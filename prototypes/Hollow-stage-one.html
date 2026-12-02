@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en-GB">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Beneath the Bloom · Drowned Ruins</title>
+<style>
+*{box-sizing:border-box}body{background:#122725;color:#f5ead5;font:17px/1.5 system-ui,sans-serif;margin:0}main{max-width:760px;margin:auto;padding:clamp(18px,5vw,50px)}header{color:#c4d4b8;letter-spacing:.12em;font-size:.8rem}h1,h2{font-family:Georgia,serif;line-height:1.15}h1{font-size:clamp(2.6rem,8vw,4.2rem);margin:.35em 0}h2{font-size:1.35rem}section{border-top:1px solid #56716b;padding:12px 0}button{font:inherit;background:#d9e6ba;color:#172c27;border:0;border-radius:5px;padding:11px 15px;margin:3px 5px 3px 0;cursor:pointer}button:focus-visible{outline:3px solid #ffbd62}small{display:block;color:#c1d5cd}aside{color:#ffdb9b}
+</style>
+<main><header>BENEATH THE BLOOM</header><h1 id="title"></h1><div id="panel"></div><aside aria-live="polite" id="notice"></aside></main>
+<script>
+'use strict';
+const rooms = {
+ gate:['Rootgate threshold','Two flooded passages open beneath the tree. Choose the material you want to bring home.'],
+ ore:['Veinstone seam','Mine the seam for ore. A crystal seed sometimes forms inside it.'],
+ grove:['Brinewillow grove','Cut the pale submerged timber. A viable brinewillow seed sometimes shakes loose.'],
+ fight:['Broken lock','A ruin sentinel bars the doors.'],
+ cache:['Ferryman’s cache','A sealed chest rests above the high-water line.'],
+ spring:['Healing spring','Cold water wells up between the roots.'],
+ rescue:['Drowned nursery','A creature is tangled in the sluice roots. Two sentinels guard it.'],
+ shrine:['Shrine of reeds','A carving offers you strength for the rest of this expedition.'],
+ vault:['Sunken seed bank','A sealed jar holds lantern-reed seed, found only on expeditions.'],
+ mini:['The Sluice Warden','The warden draws power from the turning waterwheel.'],
+ boss:['The Bell Below','The drowned bell wakes its keeper. Defeat it to reopen the Rootgate.']
+};
+const crops={'Crystal seed':'Veinstone ore','Brinewillow seed':'Brinewillow timber','Lantern-reed seed':'Lantern reed'};
+function roll(r){r.rng=(Math.imul(r.rng,1664525)+1013904223)>>>0;return r.rng/4294967296}
+function shuffle(r,list){const a=[...list];for(let i=a.length-1;i>0;i--){const j=Math.floor(roll(r)*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function makeRun(seed){
+ const r={rng:seed,seed,at:'0.0',map:{},hp:12,max:12,power:2,loot:{},rescued:0};
+ const rows=[['gate'],['ore','grove'],shuffle(r,['fight','cache','spring']),shuffle(r,['rescue','shrine']),shuffle(r,['ore','grove','spring']),shuffle(r,['vault',roll(r)<.5?'fight':'cache']),[roll(r)<.55?'mini':'boss']];
+ rows.forEach((row,d)=>row.forEach((kind,i)=>{
+  r.map[d+'.'+i]={kind,exits:[],done:false,foe:({fight:4,rescue:8,mini:7,boss:9})[kind]||0};
+ }));
+ // Rotate exit order so every generated room can be reached.
+ rows.slice(0,-1).forEach((row,d)=>{
+  const next=shuffle(r,rows[d+1].map((_,i)=>(d+1)+'.'+i));
+  row.forEach((_,i)=>{r.map[d+'.'+i].exits=Array.from({length:Math.min(2,next.length)},(_,j)=>next[(i+j)%next.length])});
+ });
+ return r;
+}
+function add(bag,k,n=1){if(n)bag[k]=(bag[k]||0)+n}
+function inventory(bag){return Object.entries(bag).filter(([,n])=>n).map(([k,n])=>n+' × '+k).join(' · ')||'Empty'}
+const key='beneath-the-bloom.tide-prototype.v1';
+let game={run:null,bank:{},plots:{},rescues:0,clears:0,message:'The Rootgate is ready.'};
+try{const saved=localStorage.getItem(key);if(saved)game=JSON.parse(saved)}catch{}
+function finish(knocked){
+ const r=game.run;
+ // Lose half of all carried units, rounded down, sampled without replacement.
+ if(knocked){let units=Object.values(r.loot).reduce((a,b)=>a+b,0);const loss=Math.floor(units/2);
+ for(let i=0;i<loss;i++){let pick=Math.floor(roll(r)*units--);for(const k in r.loot){if(pick<r.loot[k]){r.loot[k]--;break}pick-=r.loot[k]}}}
+ for(const [k,n] of Object.entries(r.loot))add(game.bank,k,n);
+ game.rescues+=r.rescued;game.run=null;
+ game.message=(knocked?'The roots pulled you home. Half the cargo was lost (rounded down). ':'You returned through the roots. ')+'Brought home: '+inventory(r.loot)+'. Creatures rescued: '+r.rescued+'.';
+}
+function resolveRoom(r,room){
+ const k=room.kind;
+ if(room.foe>0){room.foe=Math.max(0,room.foe-r.power);
+ if(room.foe){const damage=k==='fight'?1:2;r.hp-=damage;game.message='The guardian struck back for '+damage+'.';if(r.hp<=0)finish(true);return}
+ }
+ room.done=true;game.message='';
+ if(k==='ore'||k==='grove'){
+ const seed=k==='ore'?'Crystal seed':'Brinewillow seed';add(r.loot,crops[seed],2);const drop=roll(r)<.35;
+ if(drop)add(r.loot,seed);game.message='Gathered 2 × '+crops[seed]+(drop?' and a '+seed.toLowerCase()+'!':'.');
+ }else if(k==='rescue'){r.rescued++;game.message='The creature is free. It will reach the valley even if you fall.'}
+ else if(k==='spring'){r.hp=Math.min(r.max,r.hp+4);game.message='Recovered up to 4 vitality.'}
+ else if(k==='shrine'){r.power++;game.message='Your strikes gain 1 power for this run.'}
+ else if(k==='vault'){add(r.loot,'Lantern-reed seed');game.message='Found a lantern-reed seed.'}
+ else if(k==='cache'||k==='fight'){add(r.loot,'Ruin shard',k==='cache'?3:1);game.message='Recovered ruin shards.'}
+ else if(k==='mini'||k==='boss'){add(r.loot,'Warden pearl',k==='mini'?1:2);game.clears++;finish(false)}
+}
+function draw(){
+ const r=game.run,p=document.querySelector('#panel'),title=document.querySelector('#title');p.replaceChildren();
+ function line(tag,text){const el=document.createElement(tag);el.textContent=text;p.append(el);return el}
+ function button(label,fn){const b=line('button',label);b.onclick=()=>{if(!b.isConnected)return;fn();try{localStorage.setItem(key,JSON.stringify(game))}catch{}draw()}}
+ if(!r){
+ title.textContent='Rootgate farm';line('p','Plant a Tide Wayseed at the dead tree to enter a new version of the drowned ruins. Trial Wayseeds are unlimited in this prototype.');
+ button('Plant Tide Wayseed',()=>{game.run=makeRun(crypto.getRandomValues(new Uint32Array(1))[0]);game.message=''});
+ line('h2','Farm stores');line('p',inventory(game.bank));
+ line('small',game.rescues+' creatures settled · '+game.clears+' stage clears');
+ line('h2','Hollow garden');line('p','Each seed establishes a permanent plot. Tend the garden to gather its produce.');
+ for(const seed in crops)if(game.bank[seed])button('Sow '+seed.toLowerCase(),()=>{game.bank[seed]--;add(game.plots,seed);game.message='Planted a new plot.'});
+ if(Object.keys(game.plots).length){line('small',inventory(game.plots));button('Tend and harvest plots',()=>{for(const [s,n] of Object.entries(game.plots))add(game.bank,crops[s],n);game.message='Garden produce moved to your stores.'})}
+ }else{
+ const room=r.map[r.at],k=room.kind;title.textContent=rooms[k][0];line('small','Drowned ruins · Depth '+r.at.split('.')[0]+'/6 · Vitality '+r.hp+'/'+r.max+' · Strike '+r.power);
+ line('p',rooms[k][1]);if(room.foe)line('small','Enemy strength remaining: '+room.foe);
+ if(!room.done&&k!=='gate')button(room.foe?'Strike':({ore:'Mine seam',grove:'Cut timber',cache:'Open chest',spring:'Drink',shrine:'Accept blessing',vault:'Recover seed'})[k],()=>resolveRoom(r,room));
+ if(room.done||k==='gate'){line('h2','Choose an exit');for(const to of room.exits){const dest=r.map[to].kind;button(rooms[dest][0]+(dest==='rescue'?' · difficult':''),()=>{r.at=to;game.message=''})}
+ button('Return to farm',()=>finish(false))}
+ line('h2','Backpack');line('p',inventory(r.loot));line('small','Creatures travelling with you: '+r.rescued);
+ }
+ document.querySelector('#notice').textContent=game.message;
+}
+draw();
+</script></html>
