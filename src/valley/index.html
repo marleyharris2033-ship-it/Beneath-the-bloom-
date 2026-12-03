@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1b2a2a">
+<title>Beneath the Bloom · Rootwood Valley</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#1b2a2a;color:#f3ead6;font:15px/1.4 Georgia,'Times New Roman',serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;left:0;top:0;image-rendering:pixelated;image-rendering:crisp-edges}
+.chip{position:fixed;top:calc(10px + env(safe-area-inset-top));padding:6px 11px;border-radius:7px;background:#2a1f1ccc;border:2px solid #6b5052;color:#f3ead6;font-size:13px;letter-spacing:.04em;pointer-events:none}
+#place{left:calc(10px + env(safe-area-inset-left))}
+#place b{display:block;font-size:15px;color:#e8bb5b;font-weight:normal;font-variant:small-caps;letter-spacing:.08em}
+#clock{right:calc(10px + env(safe-area-inset-right));pointer-events:auto;cursor:pointer;font:13px Georgia,serif}
+#talk{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));width:min(560px,calc(100% - 24px));background:#2a1f1cee;border:3px solid #b5754d;border-radius:9px;padding:12px 14px 10px;display:none;box-shadow:0 0 0 2px #3a2b26}
+#talk h2{margin:0 0 4px;font-size:14px;font-weight:normal;color:#e8bb5b;font-variant:small-caps;letter-spacing:.08em}
+#talk p{margin:0 0 8px}
+#talk .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+#talk button{font:14px Georgia,serif;color:#2a1f1c;background:#e0b870;border:2px solid #6b4b30;border-radius:6px;padding:7px 12px;min-height:40px;cursor:pointer}
+#talk button.ghost{background:#4a3a34;color:#f3ead6;border-color:#8b6a52}
+#act{position:fixed;right:calc(22px + env(safe-area-inset-right));bottom:calc(26px + env(safe-area-inset-bottom));width:78px;height:78px;border-radius:50%;background:#e0b870dd;border:3px solid #6b4b30;color:#2a1f1c;font:13px Georgia,serif;display:none;align-items:center;justify-content:center;text-align:center;padding:6px;line-height:1.1}
+#act.on{display:flex}
+#stick{position:fixed;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid #f3ead655;background:#00000022;display:none;pointer-events:none}
+#stick i{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:#f3ead688}
+#hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));font-size:12px;color:#f3ead6cc;background:#2a1f1c99;padding:4px 10px;border-radius:6px;pointer-events:none;white-space:nowrap;transition:opacity 1s}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="chip" id="place"><b>Rootwood Valley</b>Beneath the Bloom</div>
+<button class="chip" id="clock" aria-label="Skip ahead in time">☀ Afternoon</button>
+<div id="stick"><i></i></div>
+<div id="act" role="button" aria-label="Interact"></div>
+<div id="hint">Drag anywhere to walk · tap the button to look or talk</div>
+<div id="talk" role="dialog" aria-live="polite"><h2 id="talk-name"></h2><p id="talk-text"></p><div class="row" id="talk-btns"></div></div>
+<script>
+'use strict';
+/*SPRITES*/
+/*GAME*/
+</script>
+</body>
+</html>
