@@ -1111,29 +1111,28 @@ let toastT;
 function toast(t, ms = 1800) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), ms); }
 function dateStr() { return `${WEEK[(S.day - 1) % 7]}, Day ${S.day}`; }
 function timeStr() { const t = S.time % (24 * 60), h = Math.floor(t / 60), m = t % 60; return `${(h + 11) % 12 + 1}:${String(m - m % 10).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; }
-function slotSize() { return 40; }
-const hbNarrow = () => innerWidth < 900;
+function slotSize() { return Math.max(24, Math.min(40, Math.floor((Math.min(innerWidth, 640) - 96) / 12))); }
+
 function slotHTML(i, sl, cls = '') {
   if (!sl) return `<div class="slot ${cls}" data-i="${i}"></div>`;
   const it = ITEMS[sl.id], n = sl.n > 1 ? `<b>${sl.n}</b>` : '', wb = sl.id === 'can' ? `<span class="wb"><i style="width:${S.water / CAN_MAX * 100}%"></i></span>` : '';
   return `<div class="slot ${cls}" data-i="${i}" title="${it.name}"><img src="${ASSETS[it.icon]}">${n}${wb}</div>`;
 }
 function select(i) { S.sel = (i + HOT) % HOT; ui(); const h = held(); if (h) toast(itemName(h.id), 900); }
-let hbMin = false, hbOpen = false;
+let hbMin = false;
 function ui() {
   if (S.freeMats && S.gold < 999999) S.gold = 999999;   // test mode: money never runs out
   $('goldN').textContent = S.gold.toLocaleString() + 'g'; $('dateT').textContent = WX[S.weather || 'sun'].icon + ' ' + dateStr(); $('timeT').textContent = timeStr();
   $('enFill').style.width = (S.energy / MAX_EN * 100) + '%'; $('monRow').classList.toggle('down', !!S.mon.down); $('monRow').style.display = S.named ? '' : 'none';
   $('heroHp').style.width = Math.max(0, S.hero.hp / heroMax() * 100) + '%'; $('monHp').style.width = Math.max(0, S.mon.hp / monMax() * 100) + '%'; $('heroLv').textContent = 'Lv ' + S.hero.lv + (S.hero.pts ? ' ✦' : '');
   document.documentElement.style.setProperty('--s', slotSize() + 'px');
-  // phones show six larger slots (the half your held item is in); the tab opens the other six. Wide screens show all twelve.
-  const hb = $('hotbar'), narrow = hbNarrow(), page = Math.floor(S.sel / 6); hb.classList.toggle('min', hbMin && !narrow); hb.classList.toggle('two', narrow && hbOpen);
-  hb.innerHTML = S.inv.slice(0, HOT).map((sl, i) => slotHTML(i, sl, (i === S.sel ? 'on' : '') + (narrow && !hbOpen && Math.floor(i / 6) !== page ? ' pg' : ''))).join('') + `<button id="hbTab" aria-label="Show more or fewer hotbar slots"></button>`;
+  const hb = $('hotbar'); hb.classList.toggle('min', hbMin);
+  hb.innerHTML = S.inv.slice(0, HOT).map((sl, i) => slotHTML(i, sl, i === S.sel ? 'on' : '')).join('') + `<button id="hbTab" aria-label="Hide or show the hotbar">${hbMin ? '▴' : '▾'}</button>`;
   useBtn();
 }
 $('hotbar').addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation();
-  if (e.target.closest('#hbTab')) { if (hbNarrow()) hbOpen = !hbOpen; else hbMin = !hbMin; ui(); return; }
+  if (e.target.closest('#hbTab')) { hbMin = !hbMin; ui(); return; }
   const el = e.target.closest('.slot'); if (el) select(+el.dataset.i);
 });
 // the main button: what you hold on the farm; on an expedition, attack, or a hand when you face something to use
@@ -1143,7 +1142,8 @@ function useBtn() { const h = held(), ub = $('use'), ex = window.scene && scene.
 function battleUi(on) { if (!$('dodge').dataset.k) { $('dodge').dataset.k = 1; $('dodge').innerHTML = bl('act_dodge', '1px', 'act') + '<i class="cd"></i>'; } $('battle').style.display = 'none'; for (const id of ['atk', 'run']) $(id).style.display = 'none'; $('dodge').style.display = on ? 'grid' : 'none'; }
 function btnCool() {}
 const modalOpen = () => $('modal').style.display === 'flex' || $('inv').classList.contains('show') || $('km').classList.contains('show') || $('jr').classList.contains('show');
-function modal(html, wire) { $('mbox').innerHTML = html; $('modal').style.display = 'flex'; if (wire) wire(); }
+const TALKERS = /^\s*<h2>(Hollis|Bram Ironwood)<\/h2>/;   // conversations show as a speech box at the bottom
+function modal(html, wire) { $('modal').classList.toggle('talk', TALKERS.test(html)); $('mbox').innerHTML = html; $('modal').style.display = 'flex'; if (wire) wire(); }
 function closeModal() { $('modal').style.display = 'none'; $('mbox').style.width = ''; }
 function fadeThen(mid, after) { const f = $('fade'); f.classList.add('on'); setTimeout(() => { mid(); setTimeout(() => { f.classList.remove('on'); setTimeout(() => after && after(), 400); }, 150); }, 600); }
 const closeBtn = '<div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Close</button></div>';
