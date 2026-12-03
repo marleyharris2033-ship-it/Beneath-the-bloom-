@@ -64,6 +64,7 @@ DECO = {   # key: (sheet, box index)
     'dc_mush_big': ('vegetation', 108), 'dc_mush_red': ('vegetation', 116), 'dc_mush_blue': ('vegetation', 117),
     'dc_pebble_a': ('rocks', 29), 'dc_pebble_b': ('rocks', 27), 'dc_pebble_c': ('rocks', 33), 'dc_pebble_d': ('rocks', 42),
 }
+WEEDS = [38, 21, 35, 59]
 FLOWERS = [122, 123, 125, 126, 133, 135, 137, 144, 146, 147, 159, 161, 163]
 
 
@@ -80,4 +81,16 @@ def valley_assets(uri):
         A[k] = uri(crop(n, i))
     for j, i in enumerate(FLOWERS):
         A[f'dc_flower_{j}'] = uri(crop('vegetation', i))
+    # harvestable tall grass (cut it for fiber): Pixel Crawler plants turned straw-gold with a slate outline, so it stands out from the green ground and the plants that are only decoration
+    STRAW = [(123, 91, 58), (181, 117, 77), (218, 164, 99), (224, 184, 112), (248, 210, 57)]
+    for j, i in enumerate(WEEDS):
+        im = crop('vegetation', i); w, h = im.size; out = Image.new('RGBA', (w + 2, h + 2)); px = im.load(); o = out.load()
+        lum = sorted(sum(px[x, y][:3]) for y in range(h) for x in range(w) if px[x, y][3] > 128); lo, hi = lum[0], lum[-1]
+        for y in range(h):
+            for x in range(w):
+                if px[x, y][3] > 128: o[x + 1, y + 1] = STRAW[min(4, int((sum(px[x, y][:3]) - lo) / max(1, hi - lo) * 4.99))] + (255,)
+        for y in range(h + 2):
+            for x in range(w + 2):
+                if o[x, y][3] == 0 and any(0 <= x + dx < w + 2 and 0 <= y + dy < h + 2 and o[x + dx, y + dy][3] == 255 and o[x + dx, y + dy][:3] != (58, 58, 80) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))): o[x, y] = (58, 58, 80, 254)
+        A[f'wd_{j}'] = uri(out)
     return A

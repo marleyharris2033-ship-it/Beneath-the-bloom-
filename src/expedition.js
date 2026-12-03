@@ -276,6 +276,7 @@ class Expedition extends Farm {
   }
   seal() {
     this.sealed = true; const gi = this.room.gaps.find(q => q.role === 'in'); if (gi && gi.open) this.closeGap(gi);
+    { const m = this.mon, p = this.p; if (this.solidAt(Math.floor(m.x / T), Math.floor((m.y - 2) / T)) || !this.free(m.x, m.y)) { m.x = p.x; m.y = p.y - 6; for (const [dx, dy] of [[14, 0], [-14, 0], [0, -16], [0, 0]]) if (this.free(p.x + dx, p.y + dy)) { m.x = p.x + dx; m.y = p.y + dy; break; } this.trail = Array.from({ length: 20 }, () => [p.x, p.y]); this.fx(m.x, m.y - 12, 'leaf_whirl'); } }
     this.cam.shake(180, .003); toast(this.room.kind === 'guardian' ? `${EN.en_orc_chief.name} rises from its throne of thorns!` : 'Thorns close the way behind you!', 2000);
     this.wilds.forEach((w, i) => this.time.delayedCall(150 + i * 120, () => { if (w.hp <= 0) return; w.cool = 0; w.aggro = true; w.target = 'hero'; w.t = rnd(.6, 1.4);
       const ex = this.add.text(w.x, w.y - 34, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '14px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setDepth(9999).setResolution(4); this.time.delayedCall(600, () => ex.destroy()); }));
@@ -325,7 +326,7 @@ class Expedition extends Farm {
       if (nd.hp > 0 && nd.spr) { const x0 = nd.spr.x; this.tweens.add({ targets: nd.spr, x: x0 + 1.5, duration: 45, yoyo: true, repeat: 1, onComplete: () => nd.spr && nd.spr.setX(x0) }); return; }
       const items = D.drop(this.room.flav), got = {}; for (const [id, k] of Object.entries(items)) { const n = rwGain(id, k); if (n) got[id] = n; }
       if (Object.keys(got).length) { this.pop(nd.x, nd.y, got); toast(Object.entries(got).map(([id, k]) => `+${k} ${itemName(id)}`).join('   '), 1600); }
-      nd.gone = true; S.run.rooms[this.roomKey].taken.push(nd.i); if (nd.k !== 'forage' && nd.k !== 'berry') this.room.grid[nd.y][nd.x] = 0;
+      nd.gone = true; if (nd.mark) nd.mark.destroy(); if (nd.pin) nd.pin.destroy(); if (nd.ring) nd.ring.destroy(); S.run.rooms[this.roomKey].taken.push(nd.i); if (nd.k !== 'forage' && nd.k !== 'berry') this.room.grid[nd.y][nd.x] = 0;
       if (nd.spr) { const s = nd.spr; this.tweens.add({ targets: s, alpha: 0, y: s.y + (D.tree ? 0 : 3), angle: D.tree ? 70 : 0, duration: 450, onComplete: () => s.destroy() }); }
       if (D.tree) this.add.image(nd.x * T + 8, (nd.y + 1) * T, 'rw_stump').setOrigin(.5, 1).setDepth((nd.y + 1) * T - 1).setScale(1);
       ui(); save(); });
@@ -389,6 +390,12 @@ class Expedition extends Farm {
             if (!S.mon.down && !S.mon.job && Math.hypot((this.mon.x - tx) / 38, (this.mon.y - 4 - ty) / 15) < 1) this.hurtMon(dmgCalc(w.atk, 0)); } } });
         w.spr.play(w.sp + '_atk_' + w.dir); w.act = 'strike'; w.spr.once('animationcomplete', () => { if (w.act === 'strike') w.act = null; }); }
       if (!w.called && w.hp < w.max / 2) { w.called = true; toast('The Chief roars for help!', 1800); for (const [dx, dy] of [[-4, 2], [4, 2]]) { const f = this.addFoe('en_wolf', Math.round(w.x / T) + dx, Math.round(w.y / T) + dy); f.cool = 0; f.aggro = true; f.target = 'hero'; this.fx(f.x, f.y - 10, 'shadow_puff'); } } }
+    // foes keep their distance from each other instead of piling onto one spot
+    { const L = this.wilds.filter(w => w.hp > 0 && w.en);
+      for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), min = (a.en.boss || b.en.boss) ? 22 : (a.en.elite || b.en.elite) ? 18 : 14;
+        if (d >= min) continue; const k = (min - d) / 2 * Math.min(1, dt * 12), ux = d > .01 ? dx / d : Math.cos(i * 2.4 + j), uy = d > .01 ? dy / d : Math.sin(i * 2.4 + j);
+        if (!a.en.boss) this.moveBy(a, -ux * k, -uy * k); if (!b.en.boss) this.moveBy(b, ux * k, uy * k); } }
+    { const m = this.mon; if (!S.mon.job && S.named && !this.free(m.x, m.y) && !this.going) { m.x = p.x; m.y = p.y; } }
     // the main button shows a hand when you face something to use, otherwise your attack
     { const [fx, fy] = this.front(p), room = this.room, at = (b) => b && fx >= b[0] && fx < b[0] + (b[2] || 1) && fy >= b[1] && fy < b[1] + (b[3] || 1);
       const f = !!(at(room.shrine) || (this.stone && at(room.extract)) || (this.bram && !this.bram.free && at(room.rescue)) || (this.portal && Math.hypot(this.portal[0] - (fx * T + 8), this.portal[1] - (fy * T + 8)) < 20) || this.nodes.some(q => !q.gone && !q.lock && q.x === fx && q.y === fy));
@@ -478,6 +485,10 @@ function rwDress(sc, room) {
   room.nodes.forEach((nd, i) => { const D = RW_NODE[nd.k], o = { ...nd, i, hp: D.hp, lock: !(S.run.rooms[S.run.depth + (room.alcove ? 'a' : '')] || {}).cleared && room.kind !== 'alcove' };
     if (taken.has(i)) { if (nd.k !== 'forage' && nd.k !== 'berry') room.grid[nd.y][nd.x] = 0; if (D.tree) sc.add.image(nd.x * T + 8, (nd.y + 1) * T, 'rw_stump').setOrigin(.5, 1).setDepth((nd.y + 1) * T - 1); return; }
     const tex = D.tex[Math.floor(R() * D.tex.length)]; if (sc.textures.exists(tex)) { o.spr = sc.add.image(nd.x * T + 8, (nd.y + 1) * T - (D.anim === 'pick' ? 1 : 0), tex).setOrigin(.5, 1).setDepth((nd.y + 1) * T - 2); if (D.tree) sc.tallProps.push(o.spr); }
+    if (o.spr) { const ic = Object.keys(D.drop(null)).find(id => ITEMS[id]) || 'wood', top = o.spr.y - Math.min(o.spr.height, 40) - 5;
+      o.pin = sc.add.circle(nd.x * T + 8, top - 3, 8, 0xF6ECD2).setStrokeStyle(1.5, 0x3A3A50).setDepth(9399);
+      o.mark = sc.add.image(nd.x * T + 8, top - 3, itemIcon(ic)).setDisplaySize(11, 11).setDepth(9400); o.markY = top - 3;
+      o.ring = sc.add.ellipse(nd.x * T + 8, (nd.y + 1) * T - 2, 18, 7).setStrokeStyle(1, 0xF8D239, .9).setDepth(-3); }
     sc.nodes.push(o); });
   // signs over branching exits
   for (const g of room.exits) if (g.flav) { const x = (g.at + 2) * T, y = 4 * T, F = RW_FLAV[g.flav];
@@ -533,6 +544,7 @@ function rwTick(sc, dt) {
   for (const s of sc.shafts) if (Math.random() < dt * 1.5) emit({ k: 5, x: s.x + rnd(0, s.w) + 20, y: rnd(3 * T, (n - 3) * T), vx: rnd(-2, 2), vy: rnd(-4, 4), life: rnd(2, 4), t: 0, c: 0xFCE7A8 });
   if (sc.p.step && Math.random() < dt * 8) emit({ k: 3, x: sc.p.x + rnd(-3, 3), y: sc.p.y - 2, vx: rnd(-5, 5), vy: rnd(-6, -2), life: .5, t: 0 });
   if (sc.room.pond && Math.random() < dt * 6) { const x = rnd(cam.x, cam.right), y = rnd(cam.y, cam.bottom), tx = Math.floor(x / T), ty = Math.floor(y / T); if (sc.room.ter[ty] && sc.room.ter[ty][tx] === 2) emit({ k: Math.random() < .2 ? 6 : 4, x, y, life: Math.random() < .2 ? 1.6 : rnd(.3, .7), t: 0 }); }
+  for (const nd of sc.nodes) { if (nd.gone || !nd.mark) continue; const on = !nd.lock, y = nd.markY + (on ? Math.round(Math.sin(T0 * 4 + nd.x) * 2) : 0); nd.mark.setAlpha(on ? 1 : .85).setY(y); nd.pin.setAlpha(on ? 1 : .85).setY(y).setStrokeStyle(1.5, on ? 0xF8D239 : 0x3A3A50); nd.ring.setAlpha(on ? .55 + Math.sin(T0 * 4 + nd.x) * .35 : .45); }
   for (const nd of sc.nodes) if (!nd.gone && !nd.lock && Math.random() < dt * .8) emit({ k: 5, x: nd.x * T + 8 + rnd(-6, 6), y: nd.y * T + 8, vx: 0, vy: rnd(-12, -6), life: rnd(.8, 1.4), t: 0, c: 0xF8D239 });
   for (const gp of sc.room.gaps) if (gp.open && gp.role !== 'in' && gp.role !== 'back' && Math.random() < dt * 10) { const [x, y] = gp.tiles[Math.floor(Math.random() * gp.tiles.length)]; emit({ k: 5, x: x * T + rnd(0, 16), y: y * T + rnd(0, 16), vx: 0, vy: rnd(-14, -8), life: rnd(.8, 1.6), t: 0, c: 0x9BE8E0 }); }
   if (sc.portal && Math.random() < dt * 25) { const a = rnd(0, 6.28), r = rnd(4, 22); emit({ k: 5, x: sc.portal[0] + Math.cos(a) * r, y: sc.portal[1] + Math.sin(a) * r * .4, vx: rnd(-3, 3), vy: rnd(-20, -8), life: rnd(1, 2), t: 0, c: [0x5BC9D2, 0x9BC246, 0xEBE4F2][Math.floor(Math.random() * 3)] }); }

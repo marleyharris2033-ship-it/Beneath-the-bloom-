@@ -4,7 +4,10 @@
 // season, the watering can holds 40 and refills at water, the shipping bin pays the next morning, debris HP and drops,
 // Ember Fablemon warm crops in their 7x7 work area (half a day of extra growth per day). Built by tools/demo/build_demo.py.
 'use strict';
-const T = 16, W = 144, H = 112, SAVE = 'fmFarm2';
+// three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
+const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
+const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT];
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -193,7 +196,7 @@ const STAGE_FRAME = [0, 2, 4, 6];
 const cropStage = c => c.g >= CROPS[c.t].days ? 3 : Math.min(2, Math.floor(c.g * 3 / CROPS[c.t].days));
 const cropRipe = c => c && c.g >= CROPS[c.t].days;
 const DEBRIS = {
-  weeds: { tex: ['tuft2', 'tuft3', 'tuft6', 'tuft7'], hp: 1, tool: 'scythe', drop: () => ({ fiber: Math.random() < .3 ? 2 : 1 }) },
+  weeds: { tex: ASSETS.wd_0 ? ['wd_0', 'wd_1', 'wd_2', 'wd_3'] : ['tuft2', 'tuft3', 'tuft6', 'tuft7'], hp: 1, tool: 'scythe', drop: () => ({ fiber: Math.random() < .3 ? 2 : 1 }) },
   pebble: { tex: ['pebble'], hp: 1, tool: 'pickaxe', drop: () => ({ stone: 1 }) },
   rocks: { tex: ['rocks'], hp: 2, tool: 'pickaxe', drop: () => ({ stone: 2 }) },
   boulder: { tex: ['boulder'], hp: 6, tool: 'pickaxe', drop: () => ({ stone: 8 }) },
@@ -369,7 +372,8 @@ if (!S.mon.st) { S.mon.st = {}; S.mon.pts = (S.mon.lv - 1) * PTS_PER_LV; S.mon.h
 if (!S.hero.hp) S.hero.hp = 40 + (HERO_BASE.vit + (S.hero.st.vit || 0)) * 8;
 S.weather = S.weather || (S.rain ? 'rain' : 'sun'); S.tomorrow = S.tomorrow || rollWeather(S.day + 1);
 const held = () => S.inv[S.sel];
-const save = () => { if (S.freeMats && S.gold < 999999) S.gold = 999999; try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} };
+let saveOff = false;   // set while switching or deleting a slot, so a stray tick can't write the save back
+const save = () => { if (saveOff) return; if (S.freeMats && S.gold < 999999) S.gold = 999999; try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} };
 const monNext = () => S.mon.lv * 20, heroNext = () => S.hero.lv * 25;
 const monStat = k => MON_BASE[k] + ((S.mon.st || {})[k] || 0) + S.mon.lv - 1;
 const monMax = () => 20 + monStat('vit') * 6;
@@ -607,7 +611,7 @@ class Farm extends Phaser.Scene {
   drawDeb(d) {
     const D = DEBRIS[d.k], key = d.tex || D.tex[d.v % D.tex.length];
     if (d.spr) d.spr.destroy();
-    d.spr = this.add.image(d.x * T + 8, (d.y + 1) * T - (d.k === 'weeds' ? 3 : 0), key).setOrigin(.5, 1).setDepth((d.y + 1) * T - 2);
+    d.spr = this.add.image(d.x * T + 8, (d.y + 1) * T - (d.k === 'weeds' && !key.startsWith('wd_') ? 3 : 1), key).setOrigin(.5, 1).setDepth((d.y + 1) * T - 2);
   }
   drawSoil(k) {
     const [x, y] = k.split(',').map(Number), s = S.soil[k]; let o = this.soilSpr[k];
@@ -1055,7 +1059,7 @@ function stickVec(sc) {
 }
 
 // ---------- settings (copied from the main game: controls, auto tool, moving and resizing the controls, saving and backing up) ----------
-const OPTS_KEY = SAVE + '_opts';
+const OPTS_KEY = 'fmFarm2_opts';   // settings are shared by all slots
 const opts = Object.assign({ controls: matchMedia('(pointer:coarse)').matches ? 'joystick' : 'joystick', autoTool: false, hud: null }, (() => { try { return JSON.parse(localStorage.getItem(OPTS_KEY)) || {}; } catch (e) { return {}; } })());
 const saveOpts = () => { try { localStorage.setItem(OPTS_KEY, JSON.stringify(opts)); } catch (e) {} };
 const hudDef = () => ({ s: 1, sx: null, sy: null, bx: null, by: null });
@@ -1558,7 +1562,7 @@ const mapPlaces = () => [['Your farm', HOUSE.x + 4, HOUSE.y - 1], ['The Rootgate
 JR.set = {
   render() { const m = opts.controls;
     return { l: { title: 'Settings', body: `<div class="jbox txt"><b>Your game</b><small>The game saves as you play and each night.</small><div class="row2"><button class="jbtn go" data-k="save">Save now</button><button class="jbtn" data-k="backup">Back up</button><button class="jbtn" data-k="restore">Restore</button></div></div>
-        ${jTog('free', S.freeMats, 'Unlimited materials (testing)')}<div class="row2"><button class="jbtn" data-k="help">How to play</button><button class="jbtn" data-k="wipe">Start over</button></div>
+        ${jTog('free', S.freeMats, 'Unlimited materials (testing)')}<div class="row2"><button class="jbtn" data-k="help">How to play</button><button class="jbtn" data-k="slots">Save slots</button><button class="jbtn" data-k="wipe">Start over</button></div>
         <small>Farm, character and animal art: Modern Farm by LimeZu (limezu.itch.io).</small>` },
       r: { title: 'Controls', body: `<div class="seg">${[['joystick', 'Joystick'], ['dpad', 'Arrows'], ['tap', 'Tap']].map(([v, l]) => `<button class="jbtn${m === v ? ' go' : ''}" data-k="ctl" data-v="${v}">${l}</button>`).join('')}</div>
         <small>${m === 'tap' ? 'Tap the ground to walk there, and tap things to use what you hold on them. Hold to keep swinging.' : m === 'dpad' ? 'Walk with the arrow buttons (press between two for diagonals) and press USE.' : 'Walk with the joystick and press USE.'}</small>
@@ -1571,7 +1575,8 @@ JR.set = {
     if (k === 'save') { save(); toast('Saved'); }
     const later = f => { J.noRedraw = true; J.close(); setTimeout(f, 240); };
     if (k === 'hud') return later(() => hudEdit(true)); if (k === 'backup') return later(backupSave); if (k === 'restore') return later(restoreSave); if (k === 'help') return later(info);
-    if (k === 'wipe') { if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = 'Tap again to wipe'; J.noRedraw = true; return; } localStorage.removeItem(SAVE); location.reload(); } },
+    if (k === 'slots') { J.noRedraw = true; return openSlots(); }
+    if (k === 'wipe') { if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = 'Tap again to wipe'; J.noRedraw = true; return; } saveOff = true; localStorage.removeItem(SAVE); location.reload(); } },
 };
 // the old menu calls all open the journal now
 function heroMenu() { openJournal('you'); }
@@ -2421,6 +2426,22 @@ function openCalendar() {   // tap the clock: today and tomorrow (no seasons any
     <p style="font-size:13px;opacity:.8">There are no seasons in the valley: every crop grows all year round.</p>${closeBtn}`, () => { $('mClose').onclick = closeModal; });
 }
 
+// ---------- save slots ----------
+function slotInfo(i) { try { const o = JSON.parse(localStorage.getItem(SLOT_KEYS[i])); if (!o) return null;
+    return { day: o.day || 1, lv: (o.hero && o.hero.lv) || 1, gold: o.gold || 0, mon: o.named && o.mon ? o.mon.name : '', bram: !!(o.villagers && o.villagers.bram) }; } catch (e) { return null; } }
+function useSlot(i) { saveOff = true; try { localStorage.setItem('bloomSlot', i); sessionStorage.setItem('fmNoTitle', '1'); } catch (e) {} location.reload(); }
+function openSlots(note) {
+  const card = i => { const f = slotInfo(i), cur = i === SLOT;
+    return `<div class="svs${cur ? ' on' : ''}"><div><b>Slot ${i + 1}${cur ? ' · current' : ''}</b><small>${f ? `Day ${f.day} · Level ${f.lv} · ${f.gold.toLocaleString()}g${f.mon ? ' · ' + f.mon : ''}` : 'Empty'}</small></div>
+      <span>${f ? `<button class="mbtn" data-del="${i}">Delete</button>` : ''}<button class="mbtn go" data-use="${i}">${f ? 'Play' : 'New game'}</button></span></div>`; };
+  modal(`<h2>Save slots</h2>${note ? `<p>${note}</p>` : ''}${[0, 1, 2].map(card).join('')}<p style="font-size:12.5px;opacity:.8">Saves are kept on this device, in this browser. Use Back up in Settings to keep a copy somewhere else.</p>
+    <div class="row" style="justify-content:space-between"><button class="mbtn" id="mRestore">Restore a backup</button><button class="mbtn" id="mClose">Close</button></div>`, () => {
+    $('mClose').onclick = closeModal; $('mRestore').onclick = () => restoreSave();
+    $('mbox').onclick = e => { const u = e.target.closest('[data-use]'), d = e.target.closest('[data-del]');
+      if (u) { $('mbox').onclick = null; try { if (+u.dataset.use !== SLOT) save(); } catch (e) {} return useSlot(+u.dataset.use); }
+      if (d) { if (!d.dataset.sure) { d.dataset.sure = 1; d.textContent = 'Tap again'; return; } const i = +d.dataset.del; if (i === SLOT) saveOff = true; localStorage.removeItem(SLOT_KEYS[i]); if (i === SLOT) return useSlot(i); $('mbox').onclick = null; openSlots(); } }; });
+}
+
 // ---------- boot ----------
 let game = null;
 function bootGame() { if (game) return; game = new Phaser.Game({
@@ -2441,17 +2462,17 @@ function titleScreen() {
     const [x, y, w, h] = D.start, st = $('tstart'); Object.assign(st.style, { left: x * s + 'px', top: y * s + 'px', width: w * s + 'px', height: h * s + 'px', display: open ? 'none' : 'block' });
     const [bx, by, bw, bh] = D.btn; [...$('tmenu').children].forEach((b, i) => Object.assign(b.style, { left: bx * s + 'px', top: (by + i * D.gap) * s + 'px', width: bw * s + 'px', height: bh * s + 'px', fontSize: Math.round(bh * s * .42) + 'px' })); };
   const has = !!localStorage.getItem(SAVE);
-  $('tmenu').innerHTML = [['go', 'Continue', !has], ['load', 'Load game'], ['new', 'New game'], ['set', 'Settings']].map(([k, l, off], i) => `<button class="tb${i === 0 && !off ? ' on' : ''}${off ? ' off' : ''}" data-t="${k}" style="--d:${i * 70}ms"><i>‹</i>${l}<i>›</i></button>`).join('');
+  $('tmenu').innerHTML = [['go', 'Continue', !has], ['load', 'Save slots'], ['new', 'New game'], ['set', 'Settings']].map(([k, l, off], i) => `<button class="tb${i === 0 && !off ? ' on' : ''}${off ? ' off' : ''}" data-t="${k}" style="--d:${i * 70}ms"><i>‹</i>${l}<i>›</i></button>`).join('');
   lay(); addEventListener('resize', lay);
   const openBook = () => { if (open) return; open = true; $('tstart').style.display = 'none'; const t = box.dataset.t; img.src = ASSETS[`ui_title_${t}_anim`];
     setTimeout(() => { img.src = ASSETS[`ui_title_${box.dataset.t}_open`]; el.classList.add('menu'); }, 1150); };
   $('tstart').onclick = openBook; img.onclick = () => { if (!open) openBook(); };
   $('tmenu').onclick = e => { const b = e.target.closest('[data-t]'); if (!b || b.classList.contains('off') || modalOpen()) return; const k = b.dataset.t;
     if (k === 'go') play();
-    if (k === 'load') restoreSave();
+    if (k === 'load') openSlots();
     if (k === 'set') openJournal('set');
-    if (k === 'new') { if (!has) return play(); if (!b.dataset.sure) { b.dataset.sure = 1; b.innerHTML = '<i>‹</i>Tap again: replaces your save<i>›</i>'; return; }
-      localStorage.removeItem(SAVE); try { sessionStorage.setItem('fmNoTitle', '1'); } catch (e) {} location.reload(); } };
+    if (k === 'new') { if (!has) return play(); const free = SLOT_KEYS.findIndex(q => !localStorage.getItem(q));   // a new game never overwrites: it takes the first empty slot
+      if (free >= 0) return useSlot(free); openSlots('All three slots are in use. Delete one to start a new game.'); } };
   const play = () => { removeEventListener('resize', lay); el.classList.add('out'); document.body.classList.remove('titling'); bootGame(); setTimeout(() => { el.style.display = 'none'; }, 700); };
   window._titlePlay = play;
 }
