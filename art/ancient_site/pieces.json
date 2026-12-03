@@ -1,0 +1,90 @@
+{
+ "tree": [
+  140,
+  115
+ ],
+ "stairs": [
+  62,
+  29
+ ],
+ "lantern_l": [
+  25,
+  37
+ ],
+ "lantern_r": [
+  25,
+  37
+ ],
+ "runestone_big": [
+  36,
+  32
+ ],
+ "runestone_small": [
+  31,
+  27
+ ],
+ "wall_l": [
+  37,
+  24
+ ],
+ "wall_r": [
+  37,
+  24
+ ],
+ "bush_white": [
+  24,
+  21
+ ],
+ "bush_pink": [
+  22,
+  18
+ ],
+ "bush_green": [
+  22,
+  19
+ ],
+ "flowers_white_s": [
+  16,
+  13
+ ],
+ "fern": [
+  20,
+  16
+ ],
+ "flowers_white": [
+  19,
+  13
+ ],
+ "flowers_pink": [
+  19,
+  12
+ ],
+ "petals": [
+  15,
+  10
+ ],
+ "rocks": [
+  24,
+  14
+ ],
+ "pebbles": [
+  12,
+  8
+ ],
+ "flowers_pink_big": [
+  23,
+  16
+ ],
+ "petals_b": [
+  9,
+  13
+ ],
+ "vine": [
+  12,
+  28
+ ],
+ "vine_flower": [
+  12,
+  28
+ ]
+}

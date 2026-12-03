@@ -1,0 +1,35 @@
+# Beneath the Bloom
+
+A cosy farm, town and expedition game. You restore your family's farm in a hidden valley, build a town for the people you rescue, and step through the Rootgate (an ancient tree) into lands that are different every time you visit.
+
+**Play:** `docs/index.html` (one file, works offline). Once GitHub Pages is turned on for `/docs`, it's at https://marleyharris2033-ship-it.github.io/Beneath-the-bloom-/
+
+## What's in the game so far
+- **The opening valley** (144 × 112 tiles): the farmstead, crops, animals, machines, cooking and crafting; the town ground; wild Fablemon; the Rootgate in its ancient site; particles, light and weather.
+- **Hollis**, the old keeper of the Rootgate, who walks you through the opening and gives you your starter (Flickit, Knellum or Skimble).
+- **Real-time fighting:** nine weapons, armour you can see, your Fablemon fighting beside you by role.
+- **Rootwood, the first expedition:** eight depths of forest built from room templates. Rooms seal while you fight; branching exits, shrines, extraction stones, Bram the blacksmith's rescue, and a guardian at the bottom.
+
+## Folders
+| Folder | What it is |
+|---|---|
+| `src/` | The game's code: `game.js` (farm, valley, fighting, menus), `valley.js` (the valley's look), `expedition.js` (Rootwood), `template.html`, Phaser and the Lora font |
+| `art/` | Art we own or may share: the Art Bible and palette, Fablemon sheets, the farmer's gear, UI kit, title screen, the ancient site and recoloured Pixel Crawler scenery |
+| `tools/build/` | `build.py` builds `docs/index.html`; `build_full.py` rebuilds every picture from scratch (needs the private packs) |
+| `tools/art/` | Recolouring and character tools |
+| `design/` | Master Game Design v1.1 and the Physical Level Design v1.0 |
+| `docs/` | The playable game |
+| `prototypes/` | Early one-off prototypes (Hollow expedition) |
+
+## Building
+`python3 tools/build/build.py` puts the current code into `docs/index.html`, keeping every picture already in it and refreshing the valley and Rootwood scenery. Needs Python 3 and Pillow.
+
+Some packs are licensed for use in the game but **not for sharing as files**, so they are never committed. Keep them in `art_private/` (ignored by git): LimeZu Modern Farm and Character Generator, Kenmi's Cute Fantasy Characters, the Minifolks animals and the ASSET v1.0 slimes. Without them the build still works; it reuses the pictures already in the game.
+
+## Credits
+- Engine: [Phaser](https://phaser.io) (MIT). Font: Lora.
+- Farm, characters and generator art: LimeZu (limezu.itch.io).
+- Forest, plants, rocks and trees: Pixel Crawler by Anokolisa (anokolisa.itch.io), recoloured to the Art Bible palette.
+- Goblins, orcs and knights: Cute Fantasy Characters by Kenmi (kenmi-art.itch.io).
+- Forest animals: Minifolks by LYASeeK. Slimes: ASSET v1.0 monster pack.
+- Other art made with ChatGPT image generation and edited for the game; code written with Claude.

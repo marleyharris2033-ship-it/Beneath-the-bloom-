@@ -1,0 +1,590 @@
+{
+  "04_Farm_objects.png": {
+    "lantern_post": [
+      0,
+      16,
+      16,
+      32
+    ],
+    "street_lamp": [
+      16,
+      0,
+      16,
+      48
+    ],
+    "barrel": [
+      32,
+      32,
+      16,
+      16
+    ],
+    "garden_bench": [
+      48,
+      24,
+      48,
+      24
+    ],
+    "flower_planter": [
+      0,
+      56,
+      48,
+      24
+    ],
+    "round_flower_bed": [
+      48,
+      48,
+      48,
+      32
+    ],
+    "trimmed_hedge": [
+      96,
+      48,
+      32,
+      32
+    ],
+    "round_bush": [
+      128,
+      64,
+      16,
+      16
+    ],
+    "wildflowers": [
+      0,
+      96,
+      16,
+      16
+    ],
+    "low_stone_wall": [
+      16,
+      80,
+      64,
+      32
+    ],
+    "stone_pillar": [
+      80,
+      80,
+      16,
+      32
+    ],
+    "cooking_fire": [
+      96,
+      88,
+      16,
+      24
+    ],
+    "closed_gate": [
+      0,
+      128,
+      16,
+      16
+    ],
+    "open_gate": [
+      16,
+      128,
+      16,
+      16
+    ],
+    "beehive": [
+      32,
+      112,
+      16,
+      32
+    ],
+    "fishing_hut": [
+      48,
+      112,
+      32,
+      32
+    ]
+  },
+  "05_Machines.png": {
+    "butter_churn": [
+      0,
+      0,
+      16,
+      32
+    ],
+    "mayonnaise_machine": [
+      16,
+      0,
+      16,
+      32
+    ],
+    "preserves_station": [
+      32,
+      0,
+      16,
+      32
+    ],
+    "spinning_wheel": [
+      0,
+      32,
+      32,
+      32
+    ],
+    "loom": [
+      32,
+      32,
+      32,
+      32
+    ],
+    "incubator": [
+      64,
+      32,
+      32,
+      32
+    ]
+  },
+  "06_Items.png": {
+    "roasted_turnip": [
+      0,
+      0,
+      16,
+      16
+    ],
+    "honey_carrots": [
+      16,
+      0,
+      16,
+      16
+    ],
+    "tomato_salad": [
+      32,
+      0,
+      16,
+      16
+    ],
+    "corn_chowder": [
+      48,
+      0,
+      16,
+      16
+    ],
+    "pumpkin_pie": [
+      64,
+      0,
+      16,
+      16
+    ],
+    "honey_jar": [
+      80,
+      0,
+      16,
+      16
+    ],
+    "butter": [
+      0,
+      16,
+      16,
+      16
+    ],
+    "mayonnaise": [
+      16,
+      16,
+      16,
+      16
+    ],
+    "duck_feather": [
+      32,
+      16,
+      16,
+      16
+    ],
+    "goat_milk": [
+      48,
+      16,
+      16,
+      16
+    ],
+    "cloth_roll": [
+      64,
+      16,
+      16,
+      16
+    ],
+    "preserves": [
+      80,
+      16,
+      16,
+      16
+    ],
+    "animal_brush": [
+      0,
+      32,
+      16,
+      16
+    ],
+    "duck_egg": [
+      16,
+      32,
+      16,
+      16
+    ],
+    "golden_egg": [
+      32,
+      32,
+      16,
+      16
+    ],
+    "goat_cheese": [
+      48,
+      32,
+      16,
+      16
+    ],
+    "potato": [
+      64,
+      32,
+      16,
+      16
+    ],
+    "potato_seeds": [
+      80,
+      32,
+      16,
+      16
+    ]
+  },
+  "08_Furniture_A.png": {
+    "patchwork_bed": [
+      0,
+      0,
+      32,
+      48
+    ],
+    "bedside_cabinet": [
+      32,
+      16,
+      16,
+      32
+    ],
+    "sage_armchair": [
+      48,
+      16,
+      16,
+      32
+    ],
+    "braided_rug": [
+      64,
+      16,
+      48,
+      32
+    ],
+    "acorn_chest": [
+      112,
+      16,
+      32,
+      32
+    ],
+    "flower_stool": [
+      144,
+      16,
+      16,
+      32
+    ],
+    "trestle_table": [
+      160,
+      16,
+      32,
+      32
+    ],
+    "ladderback_chair": [
+      0,
+      48,
+      16,
+      32
+    ],
+    "stone_cookstove": [
+      16,
+      48,
+      16,
+      32
+    ],
+    "farmhouse_sink": [
+      32,
+      48,
+      16,
+      32
+    ],
+    "crockery_dresser": [
+      48,
+      48,
+      32,
+      32
+    ],
+    "oak_bench": [
+      80,
+      48,
+      32,
+      32
+    ],
+    "carpenters_workbench": [
+      112,
+      48,
+      32,
+      32
+    ],
+    "bookcase": [
+      144,
+      48,
+      32,
+      32
+    ],
+    "writing_desk": [
+      0,
+      80,
+      32,
+      32
+    ],
+    "potted_fern": [
+      32,
+      80,
+      16,
+      32
+    ],
+    "fablemon_basket": [
+      48,
+      80,
+      16,
+      32
+    ],
+    "standing_lantern": [
+      64,
+      80,
+      16,
+      32
+    ],
+    "sage_sofa": [
+      80,
+      80,
+      32,
+      32
+    ],
+    "coffee_table": [
+      112,
+      80,
+      16,
+      32
+    ],
+    "wardrobe": [
+      128,
+      80,
+      32,
+      32
+    ]
+  },
+  "09_Furniture_B.png": {
+    "oval_mirror": [
+      0,
+      0,
+      16,
+      32
+    ],
+    "rocking_chair": [
+      16,
+      0,
+      32,
+      32
+    ],
+    "woven_runner": [
+      48,
+      0,
+      32,
+      32
+    ],
+    "cottage_fireplace": [
+      80,
+      0,
+      32,
+      32
+    ],
+    "tea_trolley": [
+      112,
+      0,
+      16,
+      32
+    ],
+    "enamel_icebox": [
+      128,
+      0,
+      16,
+      32
+    ],
+    "kitchen_island": [
+      144,
+      0,
+      32,
+      32
+    ],
+    "bakers_rack": [
+      0,
+      32,
+      16,
+      32
+    ],
+    "parlour_churn": [
+      16,
+      32,
+      16,
+      32
+    ],
+    "parlour_loom": [
+      32,
+      32,
+      16,
+      32
+    ],
+    "potters_wheel": [
+      48,
+      32,
+      16,
+      32
+    ],
+    "sewing_table": [
+      64,
+      32,
+      32,
+      32
+    ],
+    "parlour_spinning_wheel": [
+      96,
+      32,
+      16,
+      32
+    ],
+    "herb_rack": [
+      112,
+      32,
+      16,
+      32
+    ],
+    "potting_station": [
+      0,
+      64,
+      32,
+      32
+    ],
+    "cat_tree": [
+      32,
+      64,
+      16,
+      32
+    ],
+    "kennel": [
+      48,
+      64,
+      16,
+      32
+    ],
+    "feeding_bowls": [
+      64,
+      64,
+      16,
+      32
+    ],
+    "scratching_post": [
+      80,
+      64,
+      16,
+      32
+    ],
+    "moss_terrarium": [
+      96,
+      64,
+      16,
+      32
+    ],
+    "window_seat": [
+      112,
+      64,
+      32,
+      32
+    ]
+  },
+  "01_Animals_A.png": {
+    "cell": [
+      16,
+      16
+    ],
+    "columns": 24,
+    "rows": [
+      "adult_idle",
+      "adult_walk",
+      "young_idle",
+      "young_walk"
+    ],
+    "directions": [
+      "right",
+      "up",
+      "left",
+      "down"
+    ],
+    "framesPerDirection": 6
+  },
+  "02_Animals_B.png": {
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 24,
+    "rows": [
+      "adult_idle",
+      "adult_walk",
+      "young_idle",
+      "young_walk"
+    ],
+    "directions": [
+      "right",
+      "up",
+      "left",
+      "down"
+    ],
+    "framesPerDirection": 6
+  },
+  "03_Pets.png": {
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 24,
+    "rows": [
+      "ferret_idle",
+      "ferret_walk",
+      "hedgehog_idle",
+      "hedgehog_walk"
+    ],
+    "directions": [
+      "right",
+      "up",
+      "left",
+      "down"
+    ],
+    "framesPerDirection": 6
+  },
+  "07_Farmhouse_room.png": {
+    "dark_oak": [
+      0,
+      16,
+      16,
+      16
+    ],
+    "wall": [
+      16,
+      0,
+      16,
+      32
+    ],
+    "window": [
+      32,
+      0,
+      32,
+      32
+    ],
+    "door": [
+      64,
+      0,
+      16,
+      32
+    ]
+  }
+}

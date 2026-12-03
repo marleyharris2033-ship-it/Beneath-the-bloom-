@@ -1,0 +1,603 @@
+// ---------- Rootwood, the first expedition (3 Dec 2026; Physical Level Design v1.0 with the v1.1 rules) ----------
+// Step through the Rootgate into eight depths of forest. Each depth is a room built from a template (clearing, fallen logs,
+// pond, rocky ground, ruined workshop, overgrown ruins, root corridor, crossroads, guardian arena) with random dressing,
+// resources and foes. Rooms seal while you fight and open when every foe is down; resources unlock after the fight.
+// Branching exits (depths 2, 4, 6) preview what lies ahead; shrines in side alcoves heal you, tell a little of the
+// valley's story and can take you home; extraction stones stand at depths 4 and 7; the guardian waits at depth 8.
+// Bram the blacksmith is caged in the ruined workshop at depth 3 on your first run.
+// Outcomes: go home through a shrine, an extraction stone or the guardian's portal and keep everything; get knocked out and
+// keep half of what you gathered (gear, XP, gold and rescues are always kept). Town time stands still while you're away.
+// Saves: S.run (the run in progress) and S.villagers (who you've rescued) are new; old saves simply don't have them.
+
+const RWM = JSON.parse(ASSETS.ui_rw || 'null');
+const RW_DEPTHS = 8, RW_EXTRACT = [4, 7], RW_BRANCH = [2, 4, 6], RW_SHRINE = [2, 6];
+// enemy kinds: role as for wild Fablemon (WILD_ROLE), multipliers for hp/atk/def/speed, budget weight w
+const EN = {
+  en_slime: { name: 'Moss Slime', role: 'melee', hp: .7, atk: .7, def: .5, spd: .7, fx: 'leaf_whirl', w: 1 },
+  en_slime_b: { name: 'Dew Slime', role: 'magic', hp: .7, atk: .75, def: .5, spd: .7, fx: 'water_splash', w: 2 },
+  en_wolf: { name: 'Briar Wolf', role: 'melee', hp: .85, atk: .95, def: .8, spd: 1.35, fx: 'shadow_puff', w: 1 },
+  en_boar: { name: 'Tusk Boar', role: 'tank', hp: 1.15, atk: 1, def: 1, spd: 1.1, fx: 'rock_smash', w: 3 },
+  en_stag: { name: 'Wild Stag', role: 'melee', hp: 1, atk: 1.1, def: .9, spd: 1.2, fx: 'wind_gust', w: 2 },
+  en_bear: { name: 'Bramble Bear', role: 'tank', hp: 1.5, atk: 1.25, def: 1.1, spd: .9, fx: 'rock_smash', w: 3 },
+  en_gob_thief: { name: 'Goblin Cutpurse', role: 'melee', hp: .8, atk: .9, def: .8, spd: 1.25, fx: 'sword_slash', w: 1 },
+  en_gob_mace: { name: 'Goblin Basher', role: 'melee', hp: 1, atk: 1.05, def: 1, spd: 1, fx: 'rock_smash', w: 1 },
+  en_gob_spear: { name: 'Goblin Spearman', role: 'melee', hp: 1, atk: 1.1, def: 1, spd: 1, fx: 'sword_slash', w: 2 },
+  en_gob_archer: { name: 'Goblin Archer', role: 'ranged', hp: .75, atk: .95, def: .7, spd: 1, fx: 'pebble_hit', w: 2 },
+  en_orc_archer: { name: 'Orc Hunter', role: 'ranged', hp: 1.05, atk: 1.15, def: .9, spd: .95, fx: 'pebble_hit', w: 2 },
+  en_orc_grunt: { name: 'Orc Brute', role: 'tank', hp: 2.4, atk: 1.35, def: 1.3, spd: .95, fx: 'rock_smash', w: 5, elite: 1 },
+  en_orc_chief: { name: 'The Bramble Chief', role: 'tank', hp: 7, atk: 1.5, def: 1.4, spd: 1, fx: 'rock_smash', w: 0, boss: 1 },
+};
+const RW_POOL = {
+  1: ['en_slime', 'en_slime', 'en_wolf', 'en_gob_thief'], 2: ['en_slime', 'en_slime_b', 'en_wolf', 'en_gob_thief', 'en_boar'],
+  3: ['en_gob_thief', 'en_gob_mace', 'en_gob_spear', 'en_gob_archer', 'en_wolf'], 4: ['en_gob_mace', 'en_gob_spear', 'en_gob_archer', 'en_stag', 'en_boar', 'en_slime_b'],
+  5: ['en_boar', 'en_bear', 'en_stag', 'en_gob_mace', 'en_gob_archer', 'en_wolf'], 6: ['en_gob_spear', 'en_gob_archer', 'en_orc_archer', 'en_bear', 'en_gob_mace'],
+  7: ['en_gob_spear', 'en_orc_archer', 'en_bear', 'en_stag', 'en_wolf', 'en_gob_archer'],
+};
+// the room each depth uses (a pair means either, chosen by the run's seed)
+const RW_PLAN = { 1: ['clearing'], 2: ['logs', 'pond'], 3: ['workshop'], 4: ['crossroads'], 5: ['rocky'], 6: ['ruins'], 7: ['roots'], 8: ['guardian'] };
+const RW_FLAV = { ore: { name: 'Ore', icon: 'i_copper_ore', tip: 'Rocky ground: more ore' }, forage: { name: 'Forage', icon: 'i_wild_mushroom', tip: 'Thick undergrowth: more to forage' },
+  danger: { name: 'Danger', icon: 'i_amber', tip: 'Something big: tougher foes, better loot' } };
+const RW_LORE = [
+  "The stone is warm under your hand. Words are cut deep into it, worn almost smooth: <i>Every root drinks from the same deep water.</i>",
+  "Names ring the stone, each scratched by a different hand. The newest ones are from the valley: people who came through the Rootgate the night it went dark, and never went home.",
+  "Someone has carved a small tree with a door in its trunk, and beside it a great stag with a hollow chest and branches for antlers. Underneath, freshly scratched: <i>It is waking.</i>",
+];
+
+// ---------- the run ----------
+function rwStart() {
+  S.run = { seed: Math.floor(Math.random() * 1e9), depth: 1, flav: {}, rooms: {}, got: {}, gold0: S.gold, xp0: S.hero.xp, lv0: S.hero.lv, kills: 0, shrines: {} };
+  save(); fadeThen(() => { window._rwArrive = 'start'; rwScene(); });
+}
+function rwScene() { if (!game.scene.getScene('rootwood')) game.scene.add('rootwood', Expedition); scene.scene.start('rootwood'); }
+function rwGain(id, n) { if (!ITEMS[id] || n <= 0) return 0; const left = addItem(id, n) || 0, got = n - left; if (S.run && got) S.run.got[id] = (S.run.got[id] || 0) + got; return got; }
+function rwSummary(kind) {
+  const R = S.run, got = Object.entries(R.got).filter(([, n]) => n > 0), gold = Math.max(0, S.gold - R.gold0);
+  const head = { victory: 'Rootwood cleared!', extract: 'Back in the valley', defeat: 'Knocked out in Rootwood' }[kind];
+  const lead = { victory: `You beat ${EN.en_orc_chief.name} and came home through the Rootgate.`, extract: `You came home from depth ${R.depth} of ${RW_DEPTHS}.`, defeat: `You woke up at home. You kept half of what you'd gathered (rounded up), plus your gear, XP and gold.` }[kind];
+  const list = got.length ? got.map(([id, n]) => `<span class="rwi"><img src="${ASSETS[itemIcon(id)]}">${n} ${itemName(id)}</span>`).join('') : '<i>Nothing gathered this time.</i>';
+  return `<h2>${head}</h2><p>${lead}</p><p style="font-size:13px">Foes beaten: <b>${R.kills}</b> · Gold: <b>+${gold}g</b>${R.rescued ? ' · Rescued: <b>Bram</b>' : ''}</p><div class="rwlist">${list}</div>`;
+}
+// end the run: 'victory' or 'extract' keep everything; 'defeat' keeps half the gathered things; 'lost' = the page closed mid-run
+function rwEnd(kind) {
+  const R = S.run; if (!R) return;
+  if (kind === 'defeat') for (const [id, n] of Object.entries(R.got)) { const lose = Math.floor(n / 2); if (lose) { invRemove(id, lose); R.got[id] = n - lose; } }
+  const html = kind === 'lost' ? null : rwSummary(kind); S.run = null; save();
+  return html;
+}
+function rwShowSummary(html) { if (html) modal(html + closeBtn, () => { $('mClose').onclick = closeModal; }); }
+function rwGoHome(kind) {
+  const sc = scene; if (sc.going) return; sc.going = true; closeModal();
+  fadeThen(() => { const html = rwEnd(kind); window._rwHtml = html; sc.going = false; rwHud(false);
+    if (kind === 'defeat') { window._spawn = 'bed'; sc.scene.start('house'); } else { window._spawn = 'rootgate'; sc.scene.start('farm'); } },
+    () => { rwShowSummary(window._rwHtml); window._rwHtml = null; });
+}
+function rwHud(on, sc) {
+  const q = $('quest'); if (!q) return;
+  if (!on) { if (q.dataset.rw) { q.dataset.rw = ''; q.style.display = 'none'; } return; }
+  const R = S.run, room = sc.room, left = sc.wilds.filter(w => w.hp > 0 && w.en && !w.en.ambient).length;
+  const goal = room.kind === 'alcove' ? 'A quiet shrine' : room.kind === 'guardian' ? (sc.won ? 'Step into the light to go home' : `Defeat ${EN.en_orc_chief.name}`) : sc.cleared ? 'Find the way on' : sc.sealed ? 'Defeat every foe' : 'Explore the forest';
+  q.dataset.rw = 1; q.style.display = 'block';
+  q.innerHTML = `<b>Rootwood · depth ${R.depth} of ${RW_DEPTHS}</b><div>${goal}</div>${left && !sc.cleared ? `<small>• Foes left: ${left}</small>` : ''}${sc.cleared && room.extract ? '<small class="ok">• An extraction stone can take you home</small>' : ''}`;
+}
+
+// ---------- room generation ----------
+// tiles: grid[y][x] = 0 open, 1 forest wall (trees), 2 water, 3 blocked by a prop; ter[y][x] = 1 path, 2 water
+function rwRoom(R, depth, alcove) {
+  const kind = alcove ? 'alcove' : (RW_PLAN[depth][Math.floor(mulberry(R.seed + depth * 131)() * RW_PLAN[depth].length)]);
+  const n = kind === 'guardian' ? 28 : kind === 'alcove' ? 16 : 24, c = n / 2, rand = mulberry(R.seed + depth * 977 + (alcove ? 31 : 0)), pick = a => a[Math.floor(rand() * a.length)];
+  const room = { kind, n, depth, alcove, grid: [], ter: [], props: [], nodes: [], spawns: [], gaps: [], exits: [], flav: R.flav[depth] || null, rand };
+  for (let y = 0; y < n; y++) { room.grid.push(new Array(n).fill(0)); room.ter.push(new Array(n).fill(0)); }
+  const G = room.grid, inb = (x, y) => x >= 0 && y >= 0 && x < n && y < n;
+  // the forest wall: three tiles deep, bulging in and out with the noise
+  const thick = kind === 'roots' ? 6 : 3;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const d = Math.min(x, y, n - 1 - x, n - 1 - y), side = kind === 'roots' ? Math.min(x, n - 1 - x) : 99;
+    const bulge = VG.fbm(x / 3.1 + depth * 7, y / 3.1) > .62 ? 1 : 0;
+    if (d < 3 + bulge || side < thick + bulge) G[y][x] = 1; }
+  // gaps: the way in, the way(s) on, and the side door to a shrine alcove
+  const gap = (dir, at, role) => { const g = { dir, at, role, tiles: [] };
+    for (let i = 0; i < 4; i++) for (let k = 0; k < (kind === 'roots' && (dir === 'e' || dir === 'w') ? 7 : 4); k++) {
+      const x = dir === 'n' || dir === 's' ? at + i : dir === 'e' ? n - 1 - k : k, y = dir === 'e' || dir === 'w' ? at + i : dir === 'n' ? k : n - 1 - k;
+      G[y][x] = 0; g.tiles.push([x, y]); }
+    room.gaps.push(g); return g; };
+  if (alcove) gap('w', c - 2, 'back');
+  else {
+    gap('s', c - 2, 'in');
+    if (kind !== 'guardian') { if (RW_BRANCH.includes(depth)) { room.exits.push(gap('n', 4, 'out'), gap('n', n - 8, 'out')); const fl = Object.keys(RW_FLAV).sort(() => rand() - .5); room.exits[0].flav = fl[0]; room.exits[1].flav = fl[1]; }
+      else room.exits.push(gap('n', c - 2, 'out')); }
+    if (RW_SHRINE.includes(depth)) room.side = gap('e', c - 2, 'side');
+  }
+  // the path from the way in to every way out, wobbling through the clearing
+  const path = (x0, y0, x1, y1, w = 1) => { const steps = Math.abs(y1 - y0) + Math.abs(x1 - x0) + 8;
+    for (let i = 0; i <= steps; i++) { const t = i / steps, wob = Math.sin(t * Math.PI) * (VG.fbm(depth * 3 + t * 2.3, 5) - .5) * 10;
+      const x = Math.round(x0 + (x1 - x0) * t + (y0 !== y1 ? wob : 0)), y = Math.round(y0 + (y1 - y0) * t + (y0 === y1 ? wob : 0));
+      for (let j = -1; j < w; j++) for (let k = -1; k < w; k++) if (inb(x + k, y + j) && G[y + j][x + k] !== 2) room.ter[y + j][x + k] = 1; } };
+  const mid = [c - 1, c - 1];
+  for (const g of room.gaps) { const [gx, gy] = g.dir === 'n' ? [g.at + 1, 0] : g.dir === 's' ? [g.at + 1, n - 1] : g.dir === 'e' ? [n - 1, g.at + 1] : [0, g.at + 1]; path(gx, gy, mid[0], mid[1]); }
+  // keep doorways, paths and the arrival pocket free of props
+  const keep = new Set(); const nearGap = (x, y, r) => room.gaps.some(g => g.tiles.some(([a, b]) => Math.abs(a - x) <= r && Math.abs(b - y) <= r));
+  const free = (x, y, r = 0) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const a = x + i, b = y + j; if (!inb(a, b) || G[b][a] || room.ter[b][a] || keep.has(a + ',' + b)) return false; } return !nearGap(x, y, 3); };
+  const reserve = (x0, y0, r) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) keep.add((x0 + i) + ',' + (y0 + j)); };
+  if (kind === 'workshop') reserve(c, 7, 2); if (RW_EXTRACT.includes(depth) && !alcove) reserve(c + 3, 4, 1); reserve(c - 1, n - 4, 2);
+  const block = (x, y, w = 1, h = 1) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (inb(x + i, y - j)) G[y - j][x + i] = 3; };
+  const prop = (k, x, y, o = {}) => { room.props.push({ k, x, y, ...o }); };   // x, y in pixels (bottom centre)
+  const spot = (r = 0, tries = 80) => { for (let t = 0; t < tries; t++) { const x = 4 + Math.floor(rand() * (n - 8)), y = 4 + Math.floor(rand() * (n - 8)); if (free(x, y, r)) return [x, y]; } return null; };
+  // ---- template features ----
+  if (kind === 'pond') { const px = c + (rand() < .5 ? -4 : 3), py = c - 2;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (((x - px) / 3.6) ** 2 + ((y - py) / 2.7) ** 2 + (VG.fbm(x / 2, y / 2) - .5) * .5 < 1 && !G[y][x]) { G[y][x] = 2; room.ter[y][x] = 2; }
+    room.pond = [px, py]; }
+  if (kind === 'logs') for (let i = 0; i < 4; i++) { const L = [3, 4, 2][i % 3], s = spot(1); if (!s || !free(s[0] + L - 1, s[1], 1)) continue; block(s[0], s[1], L);
+    prop('rw_log' + [0, 1, 2][i % 3], (s[0] + L / 2) * T + 1, (s[1] + 1) * T - 1); if (rand() < .6) prop('dc_mush_big', (s[0] + .3) * T, (s[1] + 1) * T - 12, { d: 1 }); }
+  if (kind === 'rocky') for (let i = 0; i < 6; i++) { const s = spot(1); if (!s) continue; block(s[0], s[1], 2, 1); prop(pick(['rw_boulder_a', 'rw_boulder_b', 'rw_boulder_g', 'rw_boulder_h', 'rw_rock_e', 'rw_rock_f']), (s[0] + 1) * T, (s[1] + 1) * T); }
+  if (kind === 'workshop' || kind === 'ruins' || kind === 'guardian') {   // broken walls of an old building
+    const walls = kind === 'guardian' ? [[c - 8, 5], [c + 3, 5], [c - 8, n - 9], [c + 3, n - 9]] : kind === 'workshop' ? [[c - 7, 6], [c + 2, 6], [c - 7, 14]] : [[5, 7], [n - 10, 7], [c - 2, 15]];
+    for (const [x, y] of walls) { if (!free(x, y) && !free(x + 3, y)) continue; block(x, y, 4); prop('site_wall_l', x * T - 5, (y + 1) * T, { ox: 0 }); prop('site_wall_r', x * T + 32, (y + 1) * T, { ox: 0 });
+      if (rand() < .7) prop(rand() < .5 ? 'site_vine' : 'site_vine_flower', x * T + 2 + Math.floor(rand() * 40), (y + 1) * T + 6, { ox: 0, d: 1 }); }
+    for (let i = 0; i < (kind === 'ruins' ? 4 : 2); i++) { const s = spot(1); if (!s) continue; block(s[0], s[1]); prop(rand() < .5 ? 'site_lantern_l' : 'site_lantern_r', (s[0] + .5) * T, (s[1] + 1) * T, { glow: [0xFFC878, 26, -21] }); }
+    for (let i = 0; i < 5; i++) { const s = spot(); if (s) prop(pick(['rw_stones_a', 'rw_stones_b', 'rw_stones_c', 'site_rocks', 'site_pebbles']), (s[0] + .5) * T, (s[1] + 1) * T - 2, { flat: 1 }); }
+  }
+  if (kind === 'workshop') { const s = [c + 5, 9]; if (inb(s[0], s[1])) { block(s[0], s[1], 2); prop('o_anvil', (s[0] + 1) * T, (s[1] + 1) * T); }
+    const f = [c - 6, 10]; block(f[0], f[1], 2, 2); prop('o_forge', (f[0] + 1) * T, (f[1] + 1) * T); }
+  if (kind === 'crossroads') { block(c + 2, c - 3); prop('o_signpost', (c + 2.5) * T, (c - 2) * T); }
+  if (kind === 'alcove') { block(c - 1, c - 1, 2, 2); prop('site_runestone_big', c * T, c * T, { glow: [0x9BE8E0, 30, -16], shrine: 1 });
+    room.shrine = [c - 1, c - 1, 2, 2];
+    for (const [x, y] of [[c - 4, c - 3], [c + 3, c - 3]]) { block(x, y); prop(x < c ? 'site_lantern_l' : 'site_lantern_r', (x + .5) * T, (y + 1) * T, { glow: [0xFFC878, 26, -21] }); }
+    for (const [k, x, y] of [['rw_crystal_a', c - 5, c + 2], ['rw_crystal_b', c + 4, c + 3], ['rw_crystal_c', c - 3, c + 4]]) { block(x, y); prop(k, (x + .5) * T, (y + 1) * T, { glow: [0x5BC9D2, 16, -10] }); }
+    for (const [k, x, y] of [['site_flowers_pink', c - 2, c + 2], ['site_flowers_white', c + 1, c + 2], ['site_bush_pink', c - 6, c - 1], ['site_bush_white', c + 5, c - 1], ['site_flowers_pink_big', c + 2, c - 4], ['site_fern', c - 3, c - 5]]) prop(k, (x + .5) * T, (y + 1) * T - 1);
+    for (let i = 0; i < 12; i++) prop(rand() < .5 ? 'site_petals' : 'site_petals_b', (c - 4 + rand() * 8) * T, (c - 2 + rand() * 6) * T, { flat: 1, flip: rand() < .5 }); }
+  if (kind === 'guardian') { for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, x = Math.round(c + Math.cos(a) * 9), y = Math.round(c + Math.sin(a) * 8); if (free(x, y)) { block(x, y); prop(i % 2 ? 'site_runestone_small' : 'rw_crystal_b', (x + .5) * T, (y + 1) * T, { glow: [i % 2 ? 0xB07BE0 : 0x5BC9D2, 14, -12] }); } } }
+  // inner trees and undergrowth: the forest's edge isn't a straight line
+  for (let y = 3; y < n - 3; y++) for (let x = 3; x < n - 3; x++) { if (!free(x, y)) continue; const nearWall = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => G[y + j][x + i] === 1);
+    if (nearWall && rand() < (kind === 'alcove' ? .5 : .32)) { block(x, y); prop(pick(['rw_bush_g0', 'rw_bush_g1', 'rw_bush_g3', 'rw_bush_g4', 'rw_bush_l0', 'rw_bush_l1', 'rw_bush_g2', ...(depth > 4 ? ['rw_bush_o0', 'rw_bush_o1'] : [])]), (x + .5) * T, (y + 1) * T + 1, { bush: 1 }); } }
+  const trees = kind === 'guardian' ? ['rw_oak_dead', 'rw_tall_dead', 'rw_pine_dead', 'rw_oak_dead_s', 'rw_pine_dark'] : depth >= 6 ? ['rw_pine_dark', 'rw_tall_g', 'rw_oak_g', 'rw_pine', 'rw_oak_o', 'rw_tall_b', 'rw_oak_dead_s', 'rw_pine_dark_s']
+    : ['rw_oak_g', 'rw_oak_g', 'rw_oak_g_s', 'rw_pine', 'rw_pine_s', 'rw_tall_g', 'rw_oak_y', 'rw_oak_y_s', 'rw_pine_b', 'rw_pine_c', ...(depth >= 3 ? ['rw_oak_o_s', 'rw_tall_y'] : [])];
+  const vip = [...(kind === 'workshop' ? [[c, 7]] : []), ...(RW_EXTRACT.includes(depth) && !alcove ? [[c + 3, 4]] : [])];
+  const hides = (x, y) => vip.some(([a, b]) => Math.abs(x - a) <= 3 && y > b && y - b <= 6);
+  if (kind !== 'alcove' && kind !== 'guardian') for (let i = 0; i < 3; i++) { const s = spot(2); if (!s || hides(s[0], s[1])) continue; block(s[0], s[1]); prop(pick(['rw_oak_g_s', 'rw_pine_s', 'rw_oak_y_s']), (s[0] + .5) * T, (s[1] + 1) * T + 2, { tall: 1 }); }
+  // the wall of trees: candidate spots on the forest tiles (rwDress picks trees that won't hide the clearing)
+  room.treeKinds = trees; room.wallSpots = [];
+  for (let y = -3; y < n + 3; y++) for (let x = -3; x < n + 3; x++) {
+    if (inb(x, y) && G[y][x] !== 1) continue;
+    let dIn = 9; for (let r = 1; r < 6 && dIn === 9; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (inb(x + i, y + j) && G[y + j][x + i] !== 1 && Math.max(Math.abs(i), Math.abs(j)) === r) dIn = Math.min(dIn, r);
+    if (dIn <= 5) room.wallSpots.push([x, y, dIn, rand()]); }
+  room.wallSpots.sort((p, q) => p[2] - q[2] || p[3] - q[3]);
+  // ground dressing: ferns, flowers, mushrooms, fallen leaves, twigs and stones
+  room.deco = [];
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { if (G[y][x] || keep.has(x + ',' + y)) continue; const r = rand(), edge = Math.min(x, y, n - 1 - x, n - 1 - y), pathT = room.ter[y][x] === 1;
+    const near = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]].some(([i, j]) => inb(x + i, y + j) && G[y + j][x + i] === 1);
+    if (pathT) { if (r < .05) room.deco.push(['dc_pebble_' + 'abcd'[Math.floor(rand() * 4)], x, y]); else if (r < .07) room.deco.push([pick(['rw_branch_a', 'rw_branch_b', 'rw_twig_d']), x, y]); continue; }
+    if (near && r < .42) room.deco.push([pick(['dc_fern_a', 'dc_fern_b', 'dc_fern_c', 'dc_fern_d', 'dc_mush_red', 'dc_mush_big', 'dc_foxglove', 'rw_twig_a', 'rw_twig_b', 'dc_fern_a']), x, y, 1]);
+    else if (r < .06) room.deco.push([pick(DECO_KIND.flower), x, y, 1]);
+    else if (r < .085 && near) room.deco.push(['rw_leaves_' + 'abcd'[Math.floor(rand() * 4)], x, y]);
+    else if (r < .13) room.deco.push([pick(['dc_sprout_a', 'dc_sprout_b', 'dc_sprout_c', 'rw_branch_a', 'rw_branch_b', 'rw_branch_c', 'dc_pebble_a', 'dc_mush_blue']), x, y, 1]);
+    else if (room.kind === 'pond' && G[y + 1] && (G[y + 1][x] === 2 || (G[y - 1] && G[y - 1][x] === 2) || G[y][x + 1] === 2 || G[y][x - 1] === 2) && r < .6) room.deco.push([pick(['dc_reeds', 'dc_cattail', 'dc_cattail_s']), x, y, 1]);
+    else if (edge < 6 && r < .2) room.deco.push(['tuft' + [1, 4, 5, 8, 9, 10, 11][Math.floor(rand() * 7)], x, y]); }
+  // resources: three sockets, more on a matching branch; trees for wood, rocks for stone and ore, plants to forage
+  const N0 = kind === 'alcove' ? 0 : kind === 'guardian' ? 2 : 3, extra = room.flav === 'ore' || room.flav === 'forage' ? 3 : 0;
+  const kinds = { clearing: ['tree', 'forage', 'rock', 'forage'], logs: ['stump', 'tree', 'forage', 'forage'], pond: ['forage', 'forage', 'tree', 'rock'], workshop: ['copper', 'rock', 'copper', 'stump'],
+    crossroads: ['tree', 'rock', 'forage', 'copper'], rocky: ['copper', 'rock', 'copper', 'iron', 'rock'], ruins: ['crystal', 'copper', 'forage', 'iron'], roots: ['tree', 'stump', 'forage', 'iron'], guardian: ['iron', 'crystal'] }[kind] || [];
+  for (let i = 0; i < N0 + extra; i++) { const s = spot(1); if (!s) continue; let k = kinds[i % kinds.length]; if ((k === 'tree') && hides(s[0], s[1])) k = 'stump';
+    if (i >= N0) k = room.flav === 'ore' ? pick(['copper', 'copper', 'iron', 'rock']) : pick(['forage', 'forage', 'berry', 'forage']);
+    if (k === 'forage' && rand() < .35) k = 'berry';
+    room.nodes.push({ k, x: s[0], y: s[1] }); if (k !== 'forage') G[s[1]][s[0]] = 3; }
+  // foes: a budget that grows with depth, spread round the room away from the way in
+  if (kind !== 'alcove') {
+    const pool = RW_POOL[Math.min(7, depth)] || RW_POOL[1]; let budget = 4 + depth * 1.6 + (room.flav === 'danger' ? 3 : 0); const list = [];
+    if (kind === 'guardian') list.push('en_orc_chief', 'en_gob_spear', 'en_gob_archer', 'en_gob_spear');
+    else { if (room.flav === 'danger' || (depth >= 6 && rand() < (depth === 6 ? .5 : .35))) { list.push('en_orc_grunt'); budget -= 5; }
+      while ((budget > 0 && list.length < 10) || list.length < 4) { const k = pick(pool); list.push(k); budget -= EN[k].w; } }
+    for (const k of list) { let s = null; for (let t = 0; t < 60 && !s; t++) { const q = spot(0, 1); if (q && q[1] < n - 7 && !room.spawns.some(o => Math.abs(o.x - q[0]) + Math.abs(o.y - q[1]) < 2)) s = q; }
+      if (!s) s = [c + Math.floor(rand() * 6) - 3, 5 + Math.floor(rand() * 4)];
+      room.spawns.push({ k, x: k === 'en_orc_chief' ? c - .5 : s[0], y: k === 'en_orc_chief' ? 7 : s[1] }); }
+  }
+  // events
+  if (kind === 'workshop' && !(S.villagers && S.villagers.bram) && ASSETS.npc_bram) { room.rescue = [c, 7]; G[7][c] = 3; }
+  if (RW_EXTRACT.includes(depth) && !alcove) room.extract = [c + 3, 4];
+  return room;
+}
+
+// ---------- the scene ----------
+class Expedition extends Farm {
+  constructor() { super('rootwood'); }
+  create() {
+    window.scene = this; this.sleeping = false; this.going = false; this.redirect = false; this.won = false;
+    if (!S.run) { this.redirect = true; window._spawn = 'rootgate'; return this.scene.start('farm'); }
+    if (!this.anims.exists('f_idle_down')) this.makeAnims();
+    rwAnims(this);
+    const R = S.run, arrive = window._rwArrive || 'start'; window._rwArrive = null;
+    const alcove = arrive === 'alcove', room = this.room = rwRoom(R, R.depth, alcove), n = room.n, key = R.depth + (alcove ? 'a' : '');
+    const st = R.rooms[key] = R.rooms[key] || { taken: [] }; this.roomKey = key; this.cleared = !!st.cleared || room.kind === 'alcove';
+    this.cameras.main.setBackgroundColor('#0e2a22');
+    rwGround(this, room); rwDress(this, room);
+    this.dyn = new Set();
+    // you arrive at the way in (or back at the side door from the alcove)
+    this.p = { dir: 'up', act: null, step: null, turnT: 0, idleT: 1 };
+    const g = alcove ? room.gaps[0] : arrive === 'side' ? room.side : room.gaps.find(q => q.role === 'in');
+    if (alcove) { this.setTile(1, g.at + 1); this.p.dir = 'right'; } else if (arrive === 'side') { this.setTile(n - 2, g.at + 1); this.p.dir = 'left'; } else this.setTile(g.at + 1, n - 2);
+    this.pspr = this.add.sprite(0, 0, 'farmer', 0).setOrigin(.5, 1); this.makeGear(); this.trail = Array.from({ length: 20 }, () => [this.p.x, this.p.y]);
+    this.mon = { x: this.p.x, y: this.p.y + 10, dir: this.p.dir, act: null, inv: 0, t: 0 };
+    this.mspr = this.monSprite(); if (S.mon.job || !S.named) this.mspr.setVisible(false); if (S.mon.down) this.mspr.setAlpha(.5);
+    this.animals = []; this.wilds = []; this.shots = [];
+    if (!this.cleared) for (const s of room.spawns) this.addFoe(s.k, s.x, s.y);
+    this.night = this.add.rectangle(0, 0, 10, 10, 0x0a1a2a).setOrigin(0).setScrollFactor(0).setDepth(9000).setAlpha(0);
+    this.rainG = this.add.graphics().setScrollFactor(0).setDepth(9001); this.drops = [];
+    this.cam = this.cameras.main; this.cam.setBounds(-3 * T, -3 * T, (n + 6) * T, (n + 6) * T); this.cam.setRoundPixels(true); this.wireTap();
+    this.applyZoom(); this.cam.startFollow(this.pspr, true, .2, .2);
+    this.keys = this.input.keyboard.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D,SPACE,E');
+    this.input.keyboard.on('keydown', ev => { if (modalOpen()) return; const k = '1234567890-='.indexOf(ev.key); if (k >= 0) select(k);
+      if (ev.key === 'k' || ev.key === 'K' || ev.key === 'Shift') this.heroDodge(); if (ev.key === 'j' || ev.key === 'J') this.attack();
+      if (ev.key === 'i' || ev.key === 'I') openBag(); if (ev.key === 'Tab') { ev.preventDefault && ev.preventDefault(); openJournal('you'); } });
+    this.makeTall(); this.sealed = false;
+    // gaps: the way in closes behind you once you're inside; ways on open when the room is clear
+    for (const gp of room.gaps) { gp.open = gp.role === 'back' || (gp.role === 'in' ? !this.cleared : this.cleared); if (!gp.open) this.closeGap(gp, true); }
+    if (this.cleared) this.afterClear(true);
+    this.clockAcc = 0; this.placeAll(); battleUi(false); ui(); this.light(); rwHud(true, this);
+    this.cam.fadeIn(500, 0, 0, 0);
+    if (arrive === 'start') toast('Rootwood · depth 1', 2000); else if (!alcove && arrive !== 'side') toast(`Depth ${R.depth}${room.flav ? ' · ' + RW_FLAV[room.flav].name : ''}`, 1600);
+    save();
+  }
+  addFoe(k, tx, ty) {
+    const E = EN[k], depth = S.run.depth, lv = E.boss ? 12 : 2 + depth + (E.elite ? 2 : 0), RL = WILD_ROLE[E.role];
+    const w = { sp: k, en: E, x: tx * T + 8, y: ty * T + 12, dir: 'down', face: Math.random() < .5 ? 'left' : 'right', t: Math.random(), lv, cool: 1e9, act: null, aggro: false,
+      max: Math.round((20 + lv * 6) * RL.hp * E.hp), atk: (3 + lv * 1.5) * RL.atk * E.atk, def: Math.round(lv * RL.def * E.def), home: [tx * T + 8, ty * T + 12],
+      zone: { x0: tx - 1, y0: ty - 1, x1: tx + 1, y1: ty + 1 }, slam: 4 };
+    w.hp = w.max; w.spr = this.add.sprite(w.x, w.y, k, 0).setOrigin(.5, RWM.base / RWM.cell); w.spr.sp = k; w.spr.en = true; w.spr.play(k + '_idle_down');
+    if (E.boss || E.elite) { w.aura = this.add.ellipse(w.x, w.y, E.boss ? 30 : 22, E.boss ? 10 : 7, E.boss ? 0xB07BE0 : 0xF2B22B, .35).setDepth(-2).setBlendMode(Phaser.BlendModes.ADD); }
+    this.wilds.push(w); return w;
+  }
+  // ---- collision on the room's own grid ----
+  solidAt(tx, ty) { const n = this.room.n; return tx < 0 || ty < 0 || tx >= n || ty >= n || this.room.grid[ty][tx] !== 0 || this.dyn.has(tx + ',' + ty); }
+  passable(x, y) { return !this.solidAt(x, y); }
+  free(px, py) { for (const [dx, dy] of [[-5, -5], [5, -5], [-5, -1], [5, -1]]) if (this.solidAt(Math.floor((px + dx) / T), Math.floor((py + dy) / T))) return false; return true; }
+  spawnWild() {} tickClock() {} drawRain() {} updateGhost() {} makeGhost() {}
+  light() { this.night.setAlpha(this.room.kind === 'guardian' ? .16 : this.room.kind === 'alcove' ? .1 : .05); }
+  fadeTall(dt) {
+    if ((this.fadeAcc += dt) < .08) return; this.fadeAcc = 0; const px = this.p.x, py = this.p.y;
+    for (const o of this.tallProps) { if (!o.active || Math.abs(o.x - px) > 120 || Math.abs(o.y - py) > 200) continue;
+      const top = o.y - o.displayHeight * o.originY, left = o.x - o.displayWidth * o.originX, behind = py < o.y - 4 && py > top + 10 && px > left + 6 && px < left + o.displayWidth - 6;
+      o.setAlpha(behind ? .4 : 1); }
+  }
+  placeAll() {
+    Farm.prototype.placeAll.call(this);
+    for (const w of this.wilds) { if (w.dir === 'left' || w.dir === 'right') w.face = w.dir; const side = RWM.en[w.sp].side;
+      w.spr.setFlipX(side ? w.face === 'left' : w.dir === 'left'); if (w.aura) w.aura.setPosition(Math.round(w.x), Math.round(w.y) - 1); }
+  }
+  // ---- gaps: thorny roots grow across a closed way ----
+  closeGap(g, instant) {
+    g.open = false; g.spr = g.spr || [];
+    const rowTiles = g.tiles.filter(([x, y]) => g.dir === 'n' ? y === 3 : g.dir === 's' ? y === this.room.n - 4 : g.dir === 'e' ? x === this.room.n - 4 : x === 3);
+    for (const [x, y] of g.tiles) this.dyn.add(x + ',' + y);
+    for (const [x, y] of rowTiles) for (const k of ['rw_twig_a', 'rw_twig_c', 'rw_branch_b']) { const im = this.add.image(x * T + 8 + rnd(-5, 5), (y + 1) * T + rnd(-2, 2), k).setOrigin(.5, 1).setDepth((y + 1) * T).setTint(0x8A6A5A);
+      g.spr.push(im); if (!instant) { const y0 = im.y; im.setAlpha(0).setY(y0 + 10); this.tweens.add({ targets: im, alpha: 1, y: y0, duration: 380, delay: rnd(0, 160), ease: 'Back.out' }); } }
+    g.glow = rowTiles.map(([x, y]) => [x * T + 8, (y + .6) * T]);
+  }
+  openGap(g) {
+    g.open = true; for (const [x, y] of g.tiles) this.dyn.delete(x + ',' + y); g.glow = null;
+    for (const im of g.spr || []) this.tweens.add({ targets: im, alpha: 0, y: im.y + 8, duration: 420, delay: rnd(0, 200), onComplete: () => im.destroy() }); g.spr = [];
+  }
+  seal() {
+    this.sealed = true; const gi = this.room.gaps.find(q => q.role === 'in'); if (gi && gi.open) this.closeGap(gi);
+    this.cam.shake(180, .003); toast(this.room.kind === 'guardian' ? `${EN.en_orc_chief.name} rises from its throne of thorns!` : 'Thorns close the way behind you!', 2000);
+    this.wilds.forEach((w, i) => this.time.delayedCall(150 + i * 120, () => { if (w.hp <= 0) return; w.cool = 0; w.aggro = true; w.target = 'hero'; w.t = rnd(.6, 1.4);
+      const ex = this.add.text(w.x, w.y - 34, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '14px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setDepth(9999).setResolution(4); this.time.delayedCall(600, () => ex.destroy()); }));
+    const h = held(); if (!h || !ITEMS[h.id].weapon) { const i = S.inv.findIndex((q, k) => k < HOT && q && ITEMS[q.id].weapon); if (i >= 0) { S.sel = i; ui(); } }
+    rwHud(true, this); battleUi(true);
+  }
+  afterClear(quiet) {
+    this.cleared = true; this.sealed = false; const R = S.run, st = R.rooms[this.roomKey]; st.cleared = true;
+    for (const g of this.room.gaps) if (g.role !== 'in' && !g.open) this.openGap(g);
+    for (const nd of this.nodes) if (nd.lock) { nd.lock = false; if (!quiet) this.chips(nd.x * T + 8, nd.y * T + 4, 0xF2B22B); }
+    if (this.room.extract && !this.stone) this.makeStone();
+    if (!quiet) { this.cam.flash(200, 220, 255, 220); toast(this.room.kind === 'guardian' ? 'The Bramble Chief falls!' : 'Clear! The thorns pull back.', 2200); save(); }
+    if (this.room.kind !== 'guardian' && this.room.kind !== 'alcove' && RWM.en.wl_deer && Math.random() < .7) this.time.delayedCall(quiet ? 0 : 1500, () => rwWildlife(this));
+    rwHud(true, this);
+  }
+  makeStone() { const [x, y] = this.room.extract; this.room.grid[y][x] = 3;
+    this.stone = this.add.image((x + .5) * T, (y + 1) * T, 'site_runestone_small').setOrigin(.5, 1).setDepth((y + 1) * T - 1); this.lights.push([(x + .5) * T, (y + .2) * T, 18, 0x5BC9D2, 1]); }
+  // ---- actions ----
+  use() {
+    if (this.p.act || this.p.step || this.sleeping) return;
+    const [fx, fy] = this.front(this.p), room = this.room, at = (x, y, w = 1, h = 1) => fx >= x && fx < x + w && fy >= y && fy < y + h;
+    if (room.shrine && at(...room.shrine)) return this.shrine();
+    if (this.stone && at(room.extract[0], room.extract[1])) return this.extractAsk();
+    if (this.portal && Math.hypot(this.portal[0] - (fx * T + 8), this.portal[1] - (fy * T + 8)) < 20) return this.victoryAsk();
+    if (this.bram && !this.bram.free && at(room.rescue[0], room.rescue[1])) return this.freeBram();
+    const nd = this.nodes.find(q => !q.gone && q.x === fx && q.y === fy); if (nd) return this.harvest(nd);
+    for (const g of room.exits) if (g.flav && fx === g.at + 4 && fy === 3) return toast(RW_FLAV[g.flav].tip, 1600);
+    this.attack();
+  }
+  attack() { const h = held(); let wp = h && ITEMS[h.id].weapon ? h.id : null;
+    if (!wp) { const i = S.inv.findIndex((q, k) => k < HOT && q && ITEMS[q.id].weapon); if (i >= 0 && this.wilds.some(w => w.aggro && w.hp > 0)) { S.sel = i; ui(); wp = S.inv[i].id; } }
+    if (wp) this.heroAttack(WEAPONS[wp]); }
+  bump(x, y) {
+    const n = this.room.n, g = this.room.gaps.find(q => q.open && q.tiles.some(([a, b]) => (q.dir === 'n' && b === 0 && a === x && y < 0) || (q.dir === 'e' && a === n - 1 && b === y && x >= n) || (q.dir === 'w' && a === 0 && b === y && x < 0)));
+    if (!g || this.going) return;
+    if (g.role === 'out') return this.nextDepth(g);
+    if (g.role === 'side') return this.go('alcove');
+    if (g.role === 'back') return this.go('side');
+  }
+  go(arrive) { if (this.going) return; this.going = true; save(); fadeThen(() => { window._rwArrive = arrive; this.going = false; this.scene.restart(); }); }
+  nextDepth(g) { const R = S.run; if (g.flav) R.flav[R.depth + 1] = g.flav; R.depth++; this.go('next'); }
+  harvest(nd) {
+    if (nd.lock) return toast('Deal with the foes first!', 1200);
+    const D = RW_NODE[nd.k], anim = D.anim;
+    this.p.act = anim; this.pspr.play('f_' + anim + '_' + this.p.dir); this.pspr.once('animationcomplete', () => { this.p.act = null; if (nd.gone) return;
+      nd.hp--; this.chips(nd.x * T + 8, nd.y * T + 6, D.chip);
+      if (nd.hp > 0 && nd.spr) { const x0 = nd.spr.x; this.tweens.add({ targets: nd.spr, x: x0 + 1.5, duration: 45, yoyo: true, repeat: 1, onComplete: () => nd.spr && nd.spr.setX(x0) }); return; }
+      const items = D.drop(this.room.flav), got = {}; for (const [id, k] of Object.entries(items)) { const n = rwGain(id, k); if (n) got[id] = n; }
+      if (Object.keys(got).length) { this.pop(nd.x, nd.y, got); toast(Object.entries(got).map(([id, k]) => `+${k} ${itemName(id)}`).join('   '), 1600); }
+      nd.gone = true; S.run.rooms[this.roomKey].taken.push(nd.i); if (nd.k !== 'forage' && nd.k !== 'berry') this.room.grid[nd.y][nd.x] = 0;
+      if (nd.spr) { const s = nd.spr; this.tweens.add({ targets: s, alpha: 0, y: s.y + (D.tree ? 0 : 3), angle: D.tree ? 70 : 0, duration: 450, onComplete: () => s.destroy() }); }
+      if (D.tree) this.add.image(nd.x * T + 8, (nd.y + 1) * T, 'rw_stump').setOrigin(.5, 1).setDepth((nd.y + 1) * T - 1).setScale(1);
+      ui(); save(); });
+  }
+  shrine() {
+    const R = S.run, used = R.shrines[R.depth], lore = RW_LORE[(R.depth === 2 ? 0 : 1) + (S.villagers && S.villagers.bram && R.depth === 6 ? 1 : 0)];
+    modal(`<h2>Shrine of the Wardens</h2><p>${lore}</p><p>${used ? 'The light has gone quiet. It already gave you its rest.' : 'A soft light gathers in the carvings, waiting.'}</p>
+      <div class="row" style="justify-content:flex-end;flex-wrap:wrap;gap:6px">${used ? '' : '<button class="mbtn go" id="mRest">Rest</button>'}<button class="mbtn" id="mHome">Go home</button><button class="mbtn" id="mClose">Stay</button></div>`, () => {
+      $('mClose').onclick = closeModal; $('mHome').onclick = () => this.extractAsk();
+      if (!used) $('mRest').onclick = () => { R.shrines[R.depth] = 1; S.hero.hp = heroMax(); S.mon.hp = monMax(); if (S.mon.down) { S.mon.down = false; this.mspr.setAlpha(1); }
+        closeModal(); ui(); save(); this.fx(this.p.x, this.p.y - 14, 'heal_sparkles'); this.fx(this.mon.x, this.mon.y - 12, 'heal_sparkles'); this.cam.flash(300, 150, 240, 230); toast('You feel rested. Health restored.', 2000); };
+    });
+  }
+  extractAsk() { modal(`<h2>Go home?</h2><p>The stone's light can carry you back through the Rootgate. You'll keep everything you've found${S.run.depth < RW_DEPTHS ? ', but the forest will be new next time' : ''}.</p>
+      <div class="row" style="justify-content:flex-end;gap:6px"><button class="mbtn" id="mClose">Keep exploring</button><button class="mbtn go" id="mGo">Go home</button></div>`, () => { $('mClose').onclick = closeModal; $('mGo').onclick = () => rwGoHome('extract'); }); }
+  victoryAsk() { modal(`<h2>The way home</h2><p>The Rootgate's light opens where the Chief fell. Step through to go back to the valley with everything you've won.</p>
+      <div class="row" style="justify-content:flex-end;gap:6px"><button class="mbtn" id="mClose">Not yet</button><button class="mbtn go" id="mGo">Go home</button></div>`, () => { $('mClose').onclick = closeModal; $('mGo').onclick = () => rwGoHome('victory'); }); }
+  freeBram() {
+    if (!this.cleared) return toast('Deal with the goblins first!', 1200);
+    const b = this.bram; b.free = true;
+    modal(`<h2>Bram Ironwood</h2><p>"Ha! Took you long enough... I'm joking, I'm joking. Bram Ironwood, blacksmith. Those goblins caught me trying to light my old forge."</p>
+      <p>"You came through the Rootgate? Then it's really awake. I'll head back to the valley and wait by Hollis's camp. Once there's a town, I'll build a forge and make you something better than that."</p>${closeBtn}`, () => {
+      $('mClose').onclick = () => { closeModal(); S.villagers = S.villagers || {}; S.villagers.bram = 1; S.run.rescued = 1; save(); for (const c of b.cage) this.tweens.add({ targets: c, alpha: 0, y: c.y + 6, duration: 400, onComplete: () => c.destroy() });
+        this.room.grid[this.room.rescue[1]][this.room.rescue[0]] = 0; this.fx(b.spr.x, b.spr.y - 20, 'level_up'); toast('Bram is safe! He heads back to the valley.', 2400);
+        b.spr.play('b_walk_up'); this.tweens.add({ targets: b.spr, y: b.spr.y - 40, alpha: 0, duration: 1600, delay: 500, onComplete: () => b.spr.destroy() }); rwHud(true, this); }; });
+  }
+  // ---- fighting: the run's own settlement on a knock-out, drops, and the room clearing ----
+  hurtHero(dmg, from) {
+    if ((this.heroInv || 0) > this.time.now || this.sleeping) return; this.heroInv = this.time.now + 500;
+    S.hero.hp = Math.max(0, S.hero.hp - dmg); this.floatNum(this.p.x, this.p.y - 34, dmg, '#ff8a8a'); this.cam.shake(80, .004); this.pspr.setTint(0xff9a9a); this.time.delayedCall(150, () => this.pspr.clearTint()); ui();
+    if (S.hero.hp <= 0) { this.sleeping = true; for (const w of this.wilds) { w.aggro = false; w.cool = 1e9; }
+      S.hero.hp = Math.round(heroMax() / 2); S.mon.hp = Math.max(S.mon.hp, Math.round(monMax() / 2)); S.mon.down = false; rwGoHome('defeat'); }
+  }
+  defeat(w) {
+    Farm.prototype.defeat.call(this, w); if (!w.en) return; S.run.kills++; if (w.aura) this.tweens.add({ targets: w.aura, alpha: 0, duration: 500, onComplete: () => w.aura.destroy() });
+    const drops = {}, r = Math.random(), add = (id, n) => { if (ITEMS[id]) drops[id] = (drops[id] || 0) + n; };
+    if (w.en.boss) { add('amber', 2); add('iron_ore', 6); add('crystal', 2); add('copper_ore', 6); S.gold += 150; }
+    else if (w.en.elite) { add('copper_ore', 3); if (r < .5) add('amber', 1); else add('iron_ore', 2); }
+    else { if (r < .35) add('fiber', 1 + (Math.random() < .3 ? 1 : 0)); else if (r < .5) add(Math.random() < .5 ? 'acorn' : 'pine_cone', 1); else if (r < .6) add('wild_feather', 1); else if (r < .63 || (this.room.flav === 'danger' && r < .72)) add('amber', 1); }
+    const got = {}; for (const [id, n] of Object.entries(drops)) { const k = rwGain(id, n); if (k) got[id] = k; }
+    if (Object.keys(got).length) this.pop(Math.floor(w.x / T), Math.floor((w.y - 4) / T), got);
+    if (w.en.boss) return this.time.delayedCall(900, () => this.victory());
+    this.time.delayedCall(50, () => this.checkClear());
+  }
+  checkClear() { if (this.sealed && !this.wilds.some(w => w.hp > 0 && w.en)) this.afterClear(); rwHud(true, this); }
+  victory() { this.won = true; for (const w of this.wilds) if (w.hp > 0) { w.hp = 0; this.defeat(w); } this.afterClear();
+    const n = this.room.n; this.portal = [n / 2 * T, 7 * T]; this.cam.flash(500, 230, 255, 240); this.fx(this.portal[0], this.portal[1] - 10, 'level_up');
+    toast('The Rootgate\'s light opens where the Chief fell. Step into it to go home.', 3200); rwHud(true, this); save(); }
+  update(t, ms) {
+    if (this.redirect) return;
+    const dt = Math.min(.05, ms / 1000), p = this.p, n = this.room.n;
+    Farm.prototype.update.call(this, t, ms);
+    // the room seals once you're past the arrival pocket
+    if (!this.cleared && !this.sealed && p.ty < n - 4 && this.wilds.some(w => w.hp > 0)) this.seal();
+    // the guardian: a slow, readable ground slam (a red ring that fills, then bursts) and a call for help at half health
+    for (const w of this.wilds) { if (!w.en || !w.en.boss || w.hp <= 0 || !w.aggro) continue; w.slam -= dt;
+      if (w.slam <= 0 && !w.act) { w.slam = rnd(5, 7); const tx = p.x, ty = p.y - 4, ring = this.add.graphics().setDepth(-1); let k = 0;
+        const tick = this.time.addEvent({ delay: 30, repeat: 33, callback: () => { k++; ring.clear(); ring.fillStyle(0xCB2A2A, .12 + k / 33 * .2).fillEllipse(tx, ty, 76 * k / 33, 30 * k / 33); ring.lineStyle(1, 0xFCE7A8, .8).strokeEllipse(tx, ty, 76, 30);
+          if (k >= 33) { ring.destroy(); this.fx(tx, ty - 6, 'rock_smash'); this.fx(tx - 18, ty - 2, 'rock_smash'); this.fx(tx + 18, ty - 2, 'rock_smash'); this.cam.shake(220, .008);
+            if (w.hp > 0 && Math.hypot((p.x - tx) / 38, (p.y - 4 - ty) / 15) < 1) this.hurtHero(dmgCalc(w.atk * 1.4, heroDef()), w);
+            if (!S.mon.down && !S.mon.job && Math.hypot((this.mon.x - tx) / 38, (this.mon.y - 4 - ty) / 15) < 1) this.hurtMon(dmgCalc(w.atk, 0)); } } });
+        w.spr.play(w.sp + '_atk_' + w.dir); w.act = 'strike'; w.spr.once('animationcomplete', () => { if (w.act === 'strike') w.act = null; }); }
+      if (!w.called && w.hp < w.max / 2) { w.called = true; toast('The Chief roars for help!', 1800); for (const [dx, dy] of [[-4, 2], [4, 2]]) { const f = this.addFoe('en_wolf', Math.round(w.x / T) + dx, Math.round(w.y / T) + dy); f.cool = 0; f.aggro = true; f.target = 'hero'; this.fx(f.x, f.y - 10, 'shadow_puff'); } } }
+    rwTick(this, dt);
+  }
+}
+
+// harvest nodes: what they look like, the swing, how many hits, what they give
+const RW_NODE = {
+  tree: { tex: ['rw_oak_g_s', 'rw_pine_s', 'rw_oak_y_s'], anim: 'chop', hp: 4, tree: 1, chip: 0xB5754D, drop: () => ({ wood: 6 + Math.floor(Math.random() * 3) }) },
+  stump: { tex: ['rw_stump', 'rw_stump_moss'], anim: 'chop', hp: 2, chip: 0xB5754D, drop: () => ({ wood: 3 + Math.floor(Math.random() * 2), ...(Math.random() < .4 ? { chanterelle: 1 } : {}) }) },
+  rock: { tex: ['rw_rock_a', 'rw_rock_b', 'rw_rock_c', 'rw_rock_d'], anim: 'mine', hp: 2, chip: 0x978072, drop: () => ({ stone: 3 + Math.floor(Math.random() * 3), ...(Math.random() < .25 ? { copper_ore: 1 } : {}) }) },
+  copper: { tex: ['o_copper_rock'], anim: 'mine', hp: 3, chip: 0xCA8854, drop: f => ({ copper_ore: 2 + Math.floor(Math.random() * 2) + (f === 'ore' ? 1 : 0), stone: 1 }) },
+  iron: { tex: ['o_iron_rock'], anim: 'mine', hp: 4, chip: 0x9DA3B7, drop: () => ({ iron_ore: 2 + Math.floor(Math.random() * 2), stone: 1 }) },
+  crystal: { tex: ['rw_crystal_a', 'rw_crystal_c'], anim: 'mine', hp: 3, chip: 0x5BC9D2, drop: () => ({ crystal: 1 + (Math.random() < .3 ? 1 : 0) }) },
+  forage: { tex: ['dc_mush_big', 'rw_mush_patch', 'dc_mush_red'], anim: 'pick', hp: 1, chip: 0xF2B22B, drop: () => (Math.random() < .55 ? { wild_mushroom: 1 + (Math.random() < .3 ? 1 : 0) } : Math.random() < .5 ? { hazelnut: 2 } : { chanterelle: 1 }) },
+  berry: { tex: ['o_hearthberry_bush'], anim: 'pick', hp: 1, chip: 0xCB2A2A, drop: () => ({ hearthberry: 2 + Math.floor(Math.random() * 2), ...(Math.random() < .3 ? { blackberry: 2 } : {}) }) },
+};
+
+// ---------- drawing a room ----------
+function rwGround(sc, room) {
+  const n = room.n, key = 'rwg', tt = sc.textures; if (tt.exists(key)) tt.remove(key);
+  const cv = tt.createCanvas(key, n * T, n * T), g = cv.context; g.imageSmoothingEnabled = false;
+  const img = tt.get('terrain').getSourceImage(), SETS = { 1: [0, 0], 2: [16, 0] };
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const tile = (tx, ty) => g.drawImage(img, tx * T, ty * T, T, T, x * T, y * T, T, T); tile(3, 2);
+    const v = room.ter[y][x]; if (!v) continue;
+    const same = (i, j) => i < 0 || j < 0 || i >= n || j >= n || room.ter[j][i] === v;
+    const N = same(x, y - 1), S2 = same(x, y + 1), E = same(x + 1, y), Wt = same(x - 1, y); const [ox, oy] = SETS[v]; let px = 1, py = 1;
+    if (!N && !Wt) [px, py] = [0, 0]; else if (!N && !E) [px, py] = [2, 0]; else if (!S2 && !Wt) [px, py] = [0, 2]; else if (!S2 && !E) [px, py] = [2, 2];
+    else if (!N) [px, py] = [1, 0]; else if (!S2) [px, py] = [1, 2]; else if (!Wt) [px, py] = [0, 1]; else if (!E) [px, py] = [2, 1];
+    else if (!same(x + 1, y + 1)) [px, py] = [3, 0]; else if (!same(x - 1, y + 1)) [px, py] = [4, 0]; else if (!same(x + 1, y - 1)) [px, py] = [3, 1]; else if (!same(x - 1, y - 1)) [px, py] = [4, 1];
+    tile(ox + px, oy + py);
+  }
+  // the forest floor: deeper greens than the valley, moss, leaf litter, and shade under the trees
+  const W2 = n * T, id = g.getImageData(0, 0, W2, W2), d = id.data, { fbm, vn, hash, L2 } = VG;
+  const F = [[26, 82, 73], [23, 112, 75], [38, 139, 73], [55, 133, 78], [71, 151, 87]], LEAF = [[202, 136, 84], [171, 74, 54], [232, 187, 91], [181, 117, 77]];
+  const DIRT = [[123, 91, 58], [158, 132, 84], [170, 143, 90], [182, 156, 113]];
+  const shadeAt = (px, py) => { const tx = px >> 4, ty = py >> 4; let m = 9; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const a = tx + i, b = ty + j; if (a < 0 || b < 0 || a >= n || b >= n || room.grid[b][a] === 1) m = Math.min(m, Math.hypot(i, j)); } return m; };
+  const shadeT = []; for (let y = 0; y < n; y++) { shadeT.push([]); for (let x = 0; x < n; x++) shadeT[y].push(shadeAt(x * T + 8, y * T + 8)); }
+  const tone = room.kind === 'guardian' ? -1 : 0;
+  for (let py = 0; py < W2; py++) for (let px = 0; px < W2; px++) {
+    const i = (py * W2 + px) * 4, grass = d[i] === 71 && d[i + 1] === 151 && d[i + 2] === 87, dirt = d[i] === 170 && d[i + 1] === 143 && d[i + 2] === 90; if (!grass && !dirt) continue;
+    const tx = px >> 4, ty = py >> 4, sh = shadeT[ty][tx] + ((px & 15) - 8) / 40 + (hash(px, py) - .5) * .5;
+    const nz = fbm(px / 11 + room.depth * 5, py / 11) + (hash(px, py) - .5) * .1, big = vn(L2, px / 60 + room.depth, py / 60);
+    let c;
+    if (grass) { let k = nz < .38 ? 2 : nz > .63 ? 4 : 3; if (big > .62 && nz > .5) k = 4; if (sh < 2.2) k -= 1; if (sh < 1.3) k -= 1; k = Math.max(0, Math.min(4, k + tone)); c = F[k];
+      const h = hash(px * 3, py * 7); if (h > .996) c = [100, 182, 59]; else if (h > .9925 && sh < 3.5) c = LEAF[Math.floor(hash(px, py * 3) * 4)]; else if (h < .004) c = [155, 194, 70]; }
+    else { const h = hash(px * 5, py * 3), e = hash(px >> 1, py >> 1); c = nz < .3 && e < .6 ? DIRT[1] : nz > .7 && e > .5 ? DIRT[3] : DIRT[2]; if (h > .992) c = LEAF[Math.floor(hash(px, py) * 4)]; else if (h < .012) c = DIRT[0]; else if (h < .02) c = [92, 74, 68]; }
+    d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2];
+  }
+  g.putImageData(id, 0, 0); cv.refresh();
+  sc.add.image(0, 0, key).setOrigin(0).setDepth(-10);
+  // the dark beyond the trees
+  const out = sc.add.graphics().setDepth(-11); out.fillStyle(0x0e2a22, 1).fillRect(-200, -200, n * T + 400, n * T + 400);
+}
+function rwDress(sc, room) {
+  const n = room.n, R = room.rand; sc.tallProps = []; sc.lights = []; sc.nodes = []; sc.rwdeco = [];
+  const flats = sc.add.graphics().setDepth(-4);
+  if (room.pond) for (let y = 1; y < n - 1; y++) for (let x = 1; x < n - 1; x++) { if (room.ter[y][x] !== 2 || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => room.ter[y + j][x + i] !== 2) || R() > .18) continue;
+    const cx = x * T + 4 + R() * 8, cy = y * T + 4 + R() * 8; flats.fillStyle(0x17704B, 1).fillEllipse(cx, cy + 1, 11, 6); flats.fillStyle(0x49A92F, 1).fillEllipse(cx, cy, 10, 5); flats.fillStyle(0x3A93B0, 1).fillRect(cx, cy - 1, 4, 1);
+    if (R() < .4) { flats.fillStyle(0xEBE4F2, 1).fillRect(cx - 2, cy - 2, 3, 2); flats.fillStyle(0xF2B22B, 1).fillRect(cx - 1, cy - 2, 1, 1); } }
+  for (const [k, x, y, sway] of room.deco) { if (!sc.textures.exists(k)) continue; const flat = k.startsWith('rw_leaves') || k.startsWith('tuft') || k.startsWith('dc_pebble') || k.startsWith('rw_branch');
+    const im = sc.add.image(x * T + 8 + (R() - .5) * 8, (y + 1) * T - 2 + (R() - .5) * 4, k).setOrigin(.5, 1).setDepth(flat ? -5 : (y + 1) * T - 3); if (R() < .5) im.setFlipX(true);
+    if (sway) sc.rwdeco.push({ im, bx: im.x, ph: R() * 6, a: .5 + R() * .8 }); }
+  for (const pr of room.props) { if (!sc.textures.exists(pr.k)) continue; const im = sc.add.image(pr.x, pr.y, pr.k).setOrigin(pr.ox ?? .5, 1).setDepth(pr.flat ? -4.5 : pr.y - 1 + (pr.d || 0)); if (pr.flip) im.setFlipX(true);
+    if (pr.glow) sc.lights.push([pr.x, pr.y + pr.glow[2], pr.glow[1], pr.glow[0], 1]); if (pr.tall || im.height > 40) sc.tallProps.push(im); if (pr.bush) sc.rwdeco.push({ im, bx: im.x, ph: R() * 6, a: .25 }); }
+  // trees on the forest tiles: the biggest that fits without its crown hiding more than a sliver of the clearing; undergrowth right at the edge
+  const open = (x, y) => x >= 0 && y >= 0 && x < n && y < n && room.grid[y][x] !== 1;
+  const covers = (k, x, y) => { const f = sc.textures.get(k).getSourceImage(), hw = f.width / 2 / T, ht = f.height / T; let c = 0;
+    for (let j = Math.floor(y - ht + 1.5); j <= y; j++) for (let i = Math.ceil(x - hw + .8); i <= Math.floor(x + hw - .8); i++) if (open(i, j)) c++; return c; };
+  const kinds = room.treeKinds.filter(k => sc.textures.exists(k)), small = ['rw_bush_g2', 'rw_bush_g5', 'rw_bush_l2', 'rw_bush_l3', 'rw_bush_g1', 'rw_bush_g4', 'rw_pine_dark_s'].filter(k => sc.textures.exists(k));
+  const used = [];
+  for (const [x, y, dIn] of room.wallSpots) {
+    const gapT = room.gaps.some(g => g.tiles.some(([a, b]) => Math.abs(a - x) <= 1 && Math.abs(b - y) <= 1)); if (gapT && dIn <= 1) continue;
+    const near = used.some(([a, b, r]) => Math.abs(a - x) < r && Math.abs(b - y) < r * .75); if (near) continue;
+    const cands = dIn <= 1 ? small : [...kinds].sort(() => R() - .5).concat(small);
+    const k = cands.find(q => covers(q, x + .5, y) <= (dIn <= 1 ? 1 : 2)); if (!k) continue;
+    const px = (x + .5) * T + (R() - .5) * 6, py = (y + 1) * T + (R() - .5) * 4, im = sc.add.image(Math.round(px), Math.round(py), k).setOrigin(.5, 1).setDepth(py - 1); if (R() < .5) im.setFlipX(true);
+    const wT = sc.textures.get(k).getSourceImage().width / T; used.push([x, y, Math.max(1.6, wT * .45)]); if (im.height > 40) sc.tallProps.push(im); else sc.rwdeco.push({ im, bx: im.x, ph: R() * 6, a: .2 }); }
+  // resources
+  const taken = new Set((S.run.rooms[S.run.depth + (room.alcove ? 'a' : '')] || { taken: [] }).taken);
+  room.nodes.forEach((nd, i) => { const D = RW_NODE[nd.k], o = { ...nd, i, hp: D.hp, lock: !(S.run.rooms[S.run.depth + (room.alcove ? 'a' : '')] || {}).cleared && room.kind !== 'alcove' };
+    if (taken.has(i)) { if (nd.k !== 'forage' && nd.k !== 'berry') room.grid[nd.y][nd.x] = 0; if (D.tree) sc.add.image(nd.x * T + 8, (nd.y + 1) * T, 'rw_stump').setOrigin(.5, 1).setDepth((nd.y + 1) * T - 1); return; }
+    const tex = D.tex[Math.floor(R() * D.tex.length)]; if (sc.textures.exists(tex)) { o.spr = sc.add.image(nd.x * T + 8, (nd.y + 1) * T - (D.anim === 'pick' ? 1 : 0), tex).setOrigin(.5, 1).setDepth((nd.y + 1) * T - 2); if (D.tree) sc.tallProps.push(o.spr); }
+    sc.nodes.push(o); });
+  // signs over branching exits
+  for (const g of room.exits) if (g.flav) { const x = (g.at + 2) * T, y = 4 * T, F = RW_FLAV[g.flav];
+    g.sign = sc.add.image(x + 18, y + 2, 'o_signpost').setOrigin(.5, 1).setDepth(y + 1); room.grid[3][g.at + 4] = room.grid[3][g.at + 4] || 3;
+    const ic = sc.add.image(x, y - 24, ASSETS[F.icon] ? F.icon : 'i_wood').setDisplaySize(12, 12).setDepth(9500); sc.tweens.add({ targets: ic, y: y - 28, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    sc.add.text(x, y - 36, F.name, { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '8px', color: '#FCE7A8', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9500); }
+  // Bram in a cage of thorns
+  if (room.rescue) { const [x, y] = room.rescue, bx = x * T + 8, by = (y + 1) * T - 1; const b = sc.bram = { free: false, cage: [] };
+    b.spr = sc.add.sprite(bx, by + 1, 'npc_bram', 75).setOrigin(.5, 1).setDepth(by); b.spr.play('b_idle_down');
+    for (const [dx, dy, k] of [[-13, -3, 'rw_twig_a'], [13, -3, 'rw_twig_b'], [-15, 2, 'rw_twig_c'], [15, 2, 'rw_twig_a'], [-7, -7, 'rw_twig_d'], [8, -7, 'rw_twig_c']]) { const im = sc.add.image(bx + dx, by + dy, k).setOrigin(.5, 1).setDepth(by + dy - 1).setTint(0x8A6A5A); if (dx > 0) im.setFlipX(true); b.cage.push(im); }
+    const tag = sc.add.text(bx, by - 34, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '13px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9999); b.cage.push(tag);
+    sc.tweens.add({ targets: tag, y: by - 37, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); sc.lights.push([bx, by - 10, 20, 0xFFC878, 1]); }
+  // the forest's light: shafts, drifting shade, motes, mist, fireflies, wildlife
+  sc.rwfx = sc.add.graphics().setDepth(8990); sc.rwglow = sc.add.graphics().setDepth(9002).setBlendMode(Phaser.BlendModes.ADD);
+  sc.rwhud = sc.add.graphics().setScrollFactor(0).setDepth(9700);
+  sc.grade = sc.add.rectangle(0, 0, 10, 10, room.kind === 'guardian' ? 0xB8A8D8 : room.kind === 'alcove' ? 0xC8E0E8 : 0xCFE3C8).setOrigin(0).setScrollFactor(0).setDepth(8999).setBlendMode(Phaser.BlendModes.MULTIPLY).setAlpha(room.kind === 'guardian' ? .9 : .7);
+  sc.shafts = Array.from({ length: room.kind === 'guardian' ? 2 : 5 }, () => ({ x: (2 + R() * (n - 4)) * T, w: 14 + R() * 26, ph: R() * 6, a: .5 + R() * .5 }));
+  sc.shade = Array.from({ length: 10 }, () => ({ x: R() * n * T, y: R() * n * T, r: 26 + R() * 44, v: 3 + R() * 5 }));
+  sc.mist = Array.from({ length: 8 }, () => ({ x: R() * n * T, y: (R() < .5 ? 2 + R() * 3 : n - 5 + R() * 3) * T, r: 40 + R() * 50, v: 2 + R() * 4 }));
+  sc.rwp = []; sc.flies = Array.from({ length: room.kind === 'alcove' || room.kind === 'guardian' || room.kind === 'ruins' ? 22 : 8 }, () => ({ x: (3 + R() * (n - 6)) * T, y: (3 + R() * (n - 6)) * T, vx: 0, vy: 0, ph: R() * 6, sp: .6 + R() * .8 }));
+  sc.bugs = room.kind === 'guardian' ? [] : Array.from({ length: 3 }, () => ({ x: (4 + R() * (n - 8)) * T, y: (4 + R() * (n - 8)) * T, tx: 0, ty: 0, t: R() * 5, next: 0, c: [0xF2B22B, 0xEBE4F2, 0x5BC9D2][Math.floor(R() * 3)] }));
+  sc.rwT = 0; sc.wl = [];
+}
+function rwAnims(sc) {
+  const A = sc.anims; if (!RWM) return;
+  const DIR = { right: 0, up: 1, left: 2, down: 3 };
+  if (sc.textures.exists('npc_bram') && !A.exists('b_idle_down')) for (const d of Object.keys(DIR)) { const fr = (row, n) => Array.from({ length: n }, (_, i) => ({ key: 'npc_bram', frame: row * 56 + DIR[d] * n + i }));
+    A.create({ key: 'b_idle_' + d, frames: fr(1, 6), frameRate: 6, repeat: -1 }); A.create({ key: 'b_walk_' + d, frames: fr(2, 6), frameRate: 11, repeat: -1 }); }
+  for (const [k, M] of Object.entries(RWM.en)) { if (!sc.textures.exists(k) || A.exists(k + '_hit')) continue; const fr = (name, rate, rep) => { const [r, n] = M.rows[name]; return { frames: Array.from({ length: n }, (_, i) => ({ key: k, frame: r * M.cols + i })), frameRate: rate, repeat: rep }; };
+    for (const d of ['down', 'up', 'left', 'right']) { const s = d === 'down' ? '_d' : d === 'up' ? '_u' : '_s';
+      A.create({ key: `${k}_idle_${d}`, ...fr('idle' + s, 6, -1) }); A.create({ key: `${k}_walk_${d}`, ...fr('walk' + s, 10, -1) }); A.create({ key: `${k}_atk_${d}`, ...fr('atk' + s, 14, 0) }); }
+    A.create({ key: k + '_hit', ...fr('hit', 10, 0) }); A.create({ key: k + '_faint', ...fr('die', 8, 0) }); }
+}
+// harmless deer and rabbits come out once a room is quiet
+function rwWildlife(sc) { if (!sc.scene.isActive()) return; const n = sc.room.n, R = Math.random;
+  for (const k of R() < .5 ? ['wl_deer'] : ['wl_bunny', 'wl_bunny']) { if (!sc.textures.exists(k)) continue; let x = 0, y = 0;
+    for (let t = 0; t < 30; t++) { x = 4 + Math.floor(R() * (n - 8)); y = 4 + Math.floor(R() * (n - 8)); if (!sc.solidAt(x, y)) break; }
+    const a = { k, x: x * T + 8, y: y * T + 12, t: 0, goal: null, face: 'right' }; a.spr = sc.add.sprite(a.x, a.y, k, 0).setOrigin(.5, RWM.base / RWM.cell).setAlpha(0); a.spr.play(k + '_idle_right');
+    sc.tweens.add({ targets: a.spr, alpha: 1, duration: 800 }); sc.wl.push(a); } }
+
+// ---------- every frame: the forest's light and life, the way-on markers and arrows to foes off screen ----------
+function rwTick(sc, dt) {
+  if (!sc.rwfx) return;
+  sc.rwT += dt; const T0 = sc.rwT, cam = sc.cam.worldView, g = sc.rwfx, gl = sc.rwglow, n = sc.room.n, P = sc.rwp, wind = Math.sin(T0 * .3) * .6 + .4;
+  const L = cam.x - 40, Rt = cam.right + 40, Tp = cam.y - 60, B = cam.bottom + 60, inView = (x, y) => x > L && x < Rt && y > Tp && y < B;
+  const emit = p => { if (P.length < 400) P.push(p); };
+  sc.grade.setSize(sc.scale.width, sc.scale.height);
+  for (const o of sc.rwdeco) if (inView(o.im.x, o.im.y)) o.im.x = o.bx + Math.round(Math.sin(T0 * 1.6 + o.ph) * wind * o.a);
+  // falling leaves from the canopy, pollen, motes drifting in the light shafts, dust at your feet
+  if (Math.random() < dt * 5) { const tr = sc.tallProps[Math.floor(Math.random() * sc.tallProps.length)]; if (tr && inView(tr.x, tr.y)) emit({ k: 1, x: tr.x + rnd(-20, 20), y: tr.y - rnd(0, 10), z: rnd(30, 80), vx: rnd(3, 10), vy: rnd(8, 14), life: rnd(4, 7), t: 0, ph: rnd(0, 6),
+    c: sc.room.kind === 'guardian' ? [0x6B5052, 0x978072, 0x5C4A44][Math.floor(Math.random() * 3)] : [0x64B63B, 0x9BC246, 0x479757, 0xE8BB5B, 0xCA8854][Math.floor(Math.random() * 5)] }); }
+  if (Math.random() < dt * 4) emit({ k: 2, x: rnd(cam.x, cam.right), y: rnd(cam.y, cam.bottom), vx: rnd(2, 6), vy: rnd(-3, 1), life: rnd(3, 6), t: 0, ph: rnd(0, 6) });
+  for (const s of sc.shafts) if (Math.random() < dt * 1.5) emit({ k: 5, x: s.x + rnd(0, s.w) + 20, y: rnd(3 * T, (n - 3) * T), vx: rnd(-2, 2), vy: rnd(-4, 4), life: rnd(2, 4), t: 0, c: 0xFCE7A8 });
+  if (sc.p.step && Math.random() < dt * 8) emit({ k: 3, x: sc.p.x + rnd(-3, 3), y: sc.p.y - 2, vx: rnd(-5, 5), vy: rnd(-6, -2), life: .5, t: 0 });
+  if (sc.room.pond && Math.random() < dt * 6) { const x = rnd(cam.x, cam.right), y = rnd(cam.y, cam.bottom), tx = Math.floor(x / T), ty = Math.floor(y / T); if (sc.room.ter[ty] && sc.room.ter[ty][tx] === 2) emit({ k: Math.random() < .2 ? 6 : 4, x, y, life: Math.random() < .2 ? 1.6 : rnd(.3, .7), t: 0 }); }
+  for (const nd of sc.nodes) if (!nd.gone && !nd.lock && Math.random() < dt * .8) emit({ k: 5, x: nd.x * T + 8 + rnd(-6, 6), y: nd.y * T + 8, vx: 0, vy: rnd(-12, -6), life: rnd(.8, 1.4), t: 0, c: 0xF8D239 });
+  for (const gp of sc.room.gaps) if (gp.open && gp.role !== 'in' && gp.role !== 'back' && Math.random() < dt * 10) { const [x, y] = gp.tiles[Math.floor(Math.random() * gp.tiles.length)]; emit({ k: 5, x: x * T + rnd(0, 16), y: y * T + rnd(0, 16), vx: 0, vy: rnd(-14, -8), life: rnd(.8, 1.6), t: 0, c: 0x9BE8E0 }); }
+  if (sc.portal && Math.random() < dt * 25) { const a = rnd(0, 6.28), r = rnd(4, 22); emit({ k: 5, x: sc.portal[0] + Math.cos(a) * r, y: sc.portal[1] + Math.sin(a) * r * .4, vx: rnd(-3, 3), vy: rnd(-20, -8), life: rnd(1, 2), t: 0, c: [0x5BC9D2, 0x9BC246, 0xEBE4F2][Math.floor(Math.random() * 3)] }); }
+  for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; p.t += dt; if (p.t > p.life) { P.splice(i, 1); continue; }
+    if (p.k === 1) { p.ph += dt * 3; p.vx += (wind * 12 - p.vx) * dt * .5; p.x += (p.vx + Math.sin(p.ph) * 10) * dt; p.z = Math.max(0, p.z - p.vy * dt); if (!p.z && p.life - p.t > 2.5) p.life = p.t + 2.5; }
+    else if (p.k === 2) { p.ph += dt; p.x += (p.vx + wind * 3) * dt; p.y += (p.vy + Math.sin(p.ph * 2) * 3) * dt; }
+    else if (p.k === 3 || p.k === 5) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy *= .98; } }
+  for (const f of sc.flies) { f.vx = (f.vx + rnd(-30, 30) * dt) * .96; f.vy = (f.vy + rnd(-30, 30) * dt) * .96; f.x = Math.max(2 * T, Math.min((n - 2) * T, f.x + f.vx * dt)); f.y = Math.max(2 * T, Math.min((n - 2) * T, f.y + f.vy * dt)); f.ph += dt * f.sp * 3; }
+  for (const b of sc.bugs) { b.t += dt; if (b.t > b.next) { b.tx = Math.max(3 * T, Math.min((n - 3) * T, b.x + rnd(-60, 60))); b.ty = Math.max(3 * T, Math.min((n - 3) * T, b.y + rnd(-40, 40))); b.next = b.t + rnd(1.5, 4); }
+    b.x += (b.tx - b.x) * dt * .8 + Math.sin(b.t * 7) * .3; b.y += (b.ty - b.y) * dt * .8 + Math.cos(b.t * 9) * .3; }
+  for (const s of sc.shade) { s.x += s.v * dt * (.6 + wind * .4); if (s.x - s.r > n * T) s.x = -s.r; }
+  for (const m of sc.mist) { m.x += m.v * dt; if (m.x - m.r > n * T + 40) m.x = -m.r - 40; }
+  // wildlife: wander, and bolt away from you
+  for (const a of sc.wl) { a.t -= dt; const dp = Math.hypot(a.x - sc.p.x, a.y - sc.p.y);
+    if (dp < 40) { a.goal = [a.x + (a.x - sc.p.x) * 2, a.y + (a.y - sc.p.y) * 2]; a.t = 1; }
+    else if (a.t <= 0) { a.t = rnd(1.5, 4); a.goal = Math.random() < .5 ? [a.x + rnd(-50, 50), a.y + rnd(-40, 40)] : null; }
+    if (a.goal) { const dx = a.goal[0] - a.x, dy = a.goal[1] - a.y, d = Math.hypot(dx, dy), sp = dp < 40 ? 70 : 22;
+      if (d < 2) a.goal = null; else { const bx = a.x, by = a.y; sc.moveBy(a, dx / d * sp * dt, dy / d * sp * dt); if (bx === a.x && by === a.y) a.goal = null; if (Math.abs(dx) > .5) a.face = dx < 0 ? 'left' : 'right'; a.spr.play(a.k + '_walk_right', true); } }
+    if (!a.goal) a.spr.play(a.k + '_idle_right', true);
+    a.spr.setPosition(Math.round(a.x), Math.round(a.y)).setDepth(a.y).setFlipX(a.face === 'left'); }
+  // draw: shade drifting over the floor, mist at the forest's edge, particles
+  g.clear(); gl.clear();
+  for (const s of sc.shade) { if (s.x + s.r < L || s.x - s.r > Rt) continue; g.fillStyle(0x0E2A22, .08); g.fillEllipse(s.x, s.y, s.r * 2, s.r * 1.1); g.fillEllipse(s.x + s.r * .6, s.y + 6, s.r * 1.2, s.r * .7); }
+  for (const m of sc.mist) { if (!inView(m.x, m.y)) continue; for (let k = 3; k >= 1; k--) { g.fillStyle(0xD8E4E0, .025); g.fillEllipse(m.x, m.y, m.r * 2 * k / 3, m.r * .6 * k / 3); } }
+  for (const p of P) { const x = Math.round(p.x), y = Math.round(p.y);
+    if (p.k === 1) { const yy = Math.round(p.y - p.z), fl = Math.sin(p.ph * 2) > 0; g.fillStyle(p.c, Math.min(1, (p.life - p.t) / 1.5)); g.fillRect(x, yy, fl ? 2 : 1, 1); g.fillRect(x + 1, yy + 1, 1, 1); }
+    else if (p.k === 2) { g.fillStyle(0xF8D239, .65 * Math.sin(p.t / p.life * Math.PI)); g.fillRect(x, y, 1, 1); }
+    else if (p.k === 3) { g.fillStyle(0xC3AC90, .6 * (1 - p.t / p.life)); g.fillRect(x, y, 2, 1); }
+    else if (p.k === 4) { const a = Math.sin(p.t / p.life * Math.PI); g.fillStyle(0xF8F8F8, a); g.fillRect(x, y, 2, 1); g.fillRect(x + 1, y - 1, 1, 3); }
+    else if (p.k === 6) { const q = p.t / p.life; g.lineStyle(1, 0xEBE4F2, .55 * (1 - q)); g.strokeEllipse(x, y, 4 + q * 18, 2 + q * 6); }
+    else if (p.k === 5) { const a = Math.sin(p.t / p.life * Math.PI); gl.fillStyle(p.c, a); gl.fillRect(x, y, 1, 1); gl.fillStyle(p.c, .3 * a); gl.fillRect(x - 1, y, 3, 1); gl.fillRect(x, y - 1, 1, 3); } }
+  for (const b of sc.bugs) { const open = Math.sin(b.t * 18) > 0, x = Math.round(b.x), y = Math.round(b.y - 10 - Math.sin(b.t * 3) * 3);
+    g.fillStyle(b.c, 1); if (open) { g.fillRect(x - 2, y, 2, 2); g.fillRect(x + 1, y, 2, 2); } else { g.fillRect(x - 1, y - 1, 1, 2); g.fillRect(x + 1, y - 1, 1, 2); } g.fillStyle(0x3A3A50, 1).fillRect(x, y, 1, 2); }
+  // light: sun shafts through the canopy, pools where they land, lanterns, crystals, the shrine, fireflies
+  const top = -3 * T, bot = n * T;
+  for (const s of sc.shafts) { const a = (.035 + Math.sin(T0 * .5 + s.ph) * .015) * s.a, sl = (bot - top) * .35;
+    for (let k = 0; k < 3; k++) { const w = s.w * (1 - k * .3); gl.fillStyle(0xFCE7A8, a); gl.beginPath(); gl.moveTo(s.x + (s.w - w) / 2, top); gl.lineTo(s.x + (s.w + w) / 2, top); gl.lineTo(s.x + (s.w + w) / 2 + sl, bot); gl.lineTo(s.x + (s.w - w) / 2 + sl, bot); gl.closePath(); gl.fillPath(); } }
+  for (const [x, y, r, c] of sc.lights) { if (!inView(x, y)) continue; const fl = 1 + Math.sin(T0 * 2.1 + x) * .08; for (let k = 6; k >= 1; k--) { gl.fillStyle(c, .05); gl.fillCircle(x, y, r * fl * k / 6); } }
+  for (const f of sc.flies) { const b = Math.sin(f.ph) * .5 + .5; if (b < .05 || !inView(f.x, f.y)) continue; const x = Math.round(f.x), y = Math.round(f.y);
+    gl.fillStyle(0xC8F050, .22 * b); gl.fillRect(x - 1, y - 1, 3, 3); gl.fillStyle(0xC8F050, .5 * b); gl.fillRect(x - 1, y, 3, 1); gl.fillRect(x, y - 1, 1, 3); gl.fillStyle(0xF8F8C8, b); gl.fillRect(x, y, 1, 1); }
+  for (const gp of sc.room.gaps) if (gp.glow) for (const [x, y] of gp.glow) { gl.fillStyle(0x64B63B, .08 + Math.sin(T0 * 3 + x) * .04); gl.fillEllipse(x, y, 18, 8); }
+  if (sc.portal) { const [x, y] = sc.portal, pulse = 1 + Math.sin(T0 * 2) * .1; for (let k = 8; k >= 1; k--) { gl.fillStyle(k > 4 ? 0x5BC9D2 : 0xEBE4F2, .06); gl.fillEllipse(x, y, 34 * pulse * k / 8, 46 * pulse * k / 8); } }
+  // arrows at the screen's edge pointing to foes you can't see, and a soft vignette
+  const h = sc.rwhud, z = sc.cam.zoom, sw = sc.scale.width, sh = sc.scale.height, cx = sw / 2, cy = sh / 2; h.clear();
+  const toHud = (sx, sy) => [cx + (sx - cx) / z, cy + (sy - cy) / z];
+  for (let k = 0; k < 6; k++) { const a = .05 * (6 - k) / 6, inset = k * 7; const [x0, y0] = toHud(inset, inset), [x1, y1] = toHud(sw - inset, sh - inset); h.lineStyle(7 / z, 0x061410, a); h.strokeRect(x0, y0, x1 - x0, y1 - y0); }
+  if (sc.sealed) for (const w of sc.wilds) { if (w.hp <= 0 || !w.en) continue; const sx = (w.x - cam.x) * z, sy = (w.y - 12 - cam.y) * z; if (sx > 0 && sy > 0 && sx < sw && sy < sh) continue;
+    const ex = Math.max(26, Math.min(sw - 26, sx)), ey = Math.max(70, Math.min(sh - 90, sy)), ang = Math.atan2(sy - ey, sx - ex), [hx, hy] = toHud(ex, ey), s = 7 / z;
+    h.fillStyle(w.en.boss ? 0xB07BE0 : 0xF2B22B, .9); h.lineStyle(2 / z, 0x3A3A50, 1); h.beginPath(); h.moveTo(hx + Math.cos(ang) * s * 1.4, hy + Math.sin(ang) * s * 1.4);
+    h.lineTo(hx + Math.cos(ang + 2.4) * s, hy + Math.sin(ang + 2.4) * s); h.lineTo(hx + Math.cos(ang - 2.4) * s, hy + Math.sin(ang - 2.4) * s); h.closePath(); h.fillPath(); h.strokePath(); }
+}
+
+// ---------- the valley side: the Rootgate opens, Bram waits by the camp, a run cut short is settled ----------
+function rwValley(sc) {
+  if (S.run) { const html = rwEnd('lost'); toast('You found your way back from Rootwood with everything you gathered.', 3200); }
+  rwHud(false);
+  if (window._spawn === 'rootgate') { window._spawn = null; sc.setTile(ROOTGATE.door[0], ROOTGATE.door[1] + 1); sc.p.dir = 'down'; if (sc.trail) sc.trail = Array.from({ length: 20 }, () => [sc.p.x, sc.p.y]); sc.mon.x = sc.p.x; sc.mon.y = sc.p.y + 14; }
+  if (S.villagers && S.villagers.bram && sc.textures.exists('npc_bram')) { rwAnims(sc); const [cx, cy] = GUIDE.camp, x = (cx + 2) * T, y = cy * T + 2;
+    sc.bramV = sc.add.sprite(x, y, 'npc_bram', 75).setOrigin(.5, 1).setDepth(y); if (sc.anims.exists('b_idle_down')) sc.bramV.play('b_idle_down'); }
+}
+function rwUse(sc, fx, fy) {
+  if (sc.bramV && Math.hypot(sc.bramV.x - (fx * T + 8), sc.bramV.y - (fy * T + 14)) < 14) {
+    const lines = ["Morning! Well, whatever time it is. I'm still getting used to the light here.", "Once there's a town, I'll build a forge. Bring me copper ore and I'll show you what a real sword looks like.", "Those goblins weren't the worst of it. Something bigger sits at the bottom of Rootwood. Be careful."];
+    modal(`<h2>Bram Ironwood</h2><p>"${lines[Math.floor(Math.random() * lines.length)]}"</p>${closeBtn}`, () => { $('mClose').onclick = closeModal; }); return true; }
+  return false;
+}
+function rwGateMenu() {
+  const done = S.intro === 'done';
+  if (!done) return modal(`<h2>The Rootgate</h2><p>The oldest tree in the valley. Its roots run under the whole world, and through the hollow at its foot you can feel cool air from somewhere far away.</p><p>Hollis wants to show you something first.</p>${closeBtn}`, () => { $('mClose').onclick = closeModal; });
+  const weapon = S.inv.some(q => q && ITEMS[q.id].weapon);
+  modal(`<h2>The Rootgate</h2><p>Light moves in the hollow at the tree's foot. Beyond it you can see trees: a deep green forest that isn't in the valley. <b>Rootwood</b>.</p>
+    <p style="font-size:13px">Eight depths down to whatever guards it. Every visit is a new forest. Shrines and extraction stones can bring you home with everything you've found; if you're knocked out you keep half. Time in the valley stands still while you're away.</p>
+    ${weapon ? '' : '<p style="font-size:13px;color:#943C3F"><b>You have no weapon.</b> Craft a wooden sword in your journal first.</p>'}
+    <div class="row" style="justify-content:flex-end;gap:6px"><button class="mbtn" id="mClose">Not yet</button><button class="mbtn go" id="mGo">Step through</button></div>`, () => { $('mClose').onclick = closeModal; $('mGo').onclick = () => { closeModal(); rwStart(); }; });
+}
