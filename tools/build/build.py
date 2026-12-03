@@ -8,6 +8,7 @@ import base64, io, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from valley_assets import valley_assets, ROOT
 from rootwood_assets import rootwood_assets
+from bloom_ui import bloom_ui_assets
 
 OUT = os.path.join(ROOT, 'docs', 'index.html')
 built = open(OUT, encoding='utf-8').read()
@@ -18,6 +19,7 @@ def uri(im):
     b = io.BytesIO(); im.save(b, 'PNG', optimize=True); return 'data:image/png;base64,' + base64.b64encode(b.getvalue()).decode()
 A.update(valley_assets(uri))
 A.update(rootwood_assets(uri))   # without art_private this only refreshes the scenery; the enemies already in the build stay
+A.update(bloom_ui_assets(uri, A))   # the green-leather field journal UI kit (art/ui_bloom)
 from hollis import hollis_sheet
 hs = hollis_sheet()
 if hs is not None:   # Hollis wears his own hat now, so he has no gear anchors (no leather cap drawn on top)

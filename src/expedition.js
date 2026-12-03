@@ -72,8 +72,8 @@ function rwGoHome(kind) {
     () => { rwShowSummary(window._rwHtml); window._rwHtml = null; });
 }
 function rwHud(on, sc) {
-  const q = $('quest'); if (!q) return;
-  if (!on) { if (q.dataset.rw) { q.dataset.rw = ''; q.style.display = 'none'; } return; }
+  const q = $('quest'); if (!q) return; document.body.classList.toggle('exped', !!on);
+  if (!on) { $('boss').style.display = 'none'; if (q.dataset.rw) { q.dataset.rw = ''; q.style.display = 'none'; } if (window.scene) scene.facing = false; useBtn(); return; }
   const R = S.run, room = sc.room, left = sc.wilds.filter(w => w.hp > 0 && w.en && !w.en.ambient).length;
   const goal = room.kind === 'alcove' ? 'A quiet shrine' : room.kind === 'guardian' ? (sc.won ? 'Step into the light to go home' : `Defeat ${EN.en_orc_chief.name}`) : sc.cleared ? 'Find the way on' : sc.sealed ? 'Defeat every foe' : 'Explore the forest';
   q.dataset.rw = 1; q.style.display = 'block';
@@ -389,6 +389,13 @@ class Expedition extends Farm {
             if (!S.mon.down && !S.mon.job && Math.hypot((this.mon.x - tx) / 38, (this.mon.y - 4 - ty) / 15) < 1) this.hurtMon(dmgCalc(w.atk, 0)); } } });
         w.spr.play(w.sp + '_atk_' + w.dir); w.act = 'strike'; w.spr.once('animationcomplete', () => { if (w.act === 'strike') w.act = null; }); }
       if (!w.called && w.hp < w.max / 2) { w.called = true; toast('The Chief roars for help!', 1800); for (const [dx, dy] of [[-4, 2], [4, 2]]) { const f = this.addFoe('en_wolf', Math.round(w.x / T) + dx, Math.round(w.y / T) + dy); f.cool = 0; f.aggro = true; f.target = 'hero'; this.fx(f.x, f.y - 10, 'shadow_puff'); } } }
+    // the main button shows a hand when you face something to use, otherwise your attack
+    { const [fx, fy] = this.front(p), room = this.room, at = (b) => b && fx >= b[0] && fx < b[0] + (b[2] || 1) && fy >= b[1] && fy < b[1] + (b[3] || 1);
+      const f = !!(at(room.shrine) || (this.stone && at(room.extract)) || (this.bram && !this.bram.free && at(room.rescue)) || (this.portal && Math.hypot(this.portal[0] - (fx * T + 8), this.portal[1] - (fy * T + 8)) < 20) || this.nodes.some(q => !q.gone && !q.lock && q.x === fx && q.y === fy));
+      if (f !== this.facing) { this.facing = f; useBtn(); } }
+    { const b = this.wilds.find(w => w.en && w.en.boss), el = $('boss'), show = !!b && b.aggro && b.hp > 0;
+      if (show !== this.bossShown) { this.bossShown = show; el.style.display = show ? 'block' : 'none'; $('bossN').textContent = b ? b.en.name : ''; }
+      if (show && b.hp !== this.bossHp) { this.bossHp = b.hp; $('bossHp').style.width = (b.hp / b.max * 100) + '%'; } }
     rwTick(this, dt);
   }
 }

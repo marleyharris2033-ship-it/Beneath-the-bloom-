@@ -1,0 +1,850 @@
+{
+"book_closed": {
+"w": 52,
+"h": 71
+},
+"book_back": {
+"w": 50,
+"h": 71
+},
+"book_spine": {
+"w": 13,
+"h": 69
+},
+"page_single": {
+"w": 58,
+"h": 78
+},
+"book_open": {
+"w": 136,
+"h": 77
+},
+"page_plain": {
+"w": 45,
+"h": 64
+},
+"page_inset": {
+"w": 45,
+"h": 64
+},
+"page_ruled": {
+"w": 45,
+"h": 64
+},
+"pageflip_0": {
+"w": 28,
+"h": 39
+},
+"pageflip_1": {
+"w": 28,
+"h": 42
+},
+"pageflip_2": {
+"w": 29,
+"h": 42
+},
+"pageflip_3": {
+"w": 29,
+"h": 42
+},
+"pageflip_4": {
+"w": 30,
+"h": 41
+},
+"pageflip_5": {
+"w": 31,
+"h": 39
+},
+"rib_indigo": {
+"w": 32,
+"h": 13
+},
+"rib_indigo_on": {
+"w": 33,
+"h": 14
+},
+"rib_green": {
+"w": 32,
+"h": 13
+},
+"rib_green_on": {
+"w": 33,
+"h": 14
+},
+"rib_red": {
+"w": 32,
+"h": 13
+},
+"rib_red_on": {
+"w": 33,
+"h": 14
+},
+"rib_blue": {
+"w": 32,
+"h": 13
+},
+"rib_blue_on": {
+"w": 33,
+"h": 14
+},
+"rib_gold": {
+"w": 32,
+"h": 13
+},
+"rib_gold_on": {
+"w": 33,
+"h": 14
+},
+"rib_teal": {
+"w": 32,
+"h": 13
+},
+"rib_teal_on": {
+"w": 33,
+"h": 14
+},
+"rib_cream": {
+"w": 32,
+"h": 13
+},
+"rib_cream_on": {
+"w": 33,
+"h": 14
+},
+"rib_purple": {
+"w": 32,
+"h": 13
+},
+"rib_purple_on": {
+"w": 33,
+"h": 14
+},
+"sprig_tl": {
+"w": 16,
+"h": 14
+},
+"sprig_tr": {
+"w": 16,
+"h": 14
+},
+"sprig_bl": {
+"w": 13,
+"h": 12
+},
+"sprig_br": {
+"w": 12,
+"h": 12
+},
+"flower_sprig": {
+"w": 16,
+"h": 13
+},
+"leaf_a": {
+"w": 11,
+"h": 11
+},
+"leaf_b": {
+"w": 13,
+"h": 11
+},
+"leaf_c": {
+"w": 12,
+"h": 9
+},
+"flower": {
+"w": 8,
+"h": 8
+},
+"flower_s": {
+"w": 7,
+"h": 6
+},
+"leaf_d": {
+"w": 11,
+"h": 10
+},
+"brass_tl": {
+"w": 11,
+"h": 11
+},
+"brass_tr": {
+"w": 11,
+"h": 11
+},
+"brass_s_tl": {
+"w": 9,
+"h": 9
+},
+"brass_s_tr": {
+"w": 9,
+"h": 9
+},
+"buckle": {
+"w": 34,
+"h": 14
+},
+"stud": {
+"w": 15,
+"h": 11
+},
+"rule_dia": {
+"w": 79,
+"h": 5
+},
+"rule_dia_b": {
+"w": 78,
+"h": 4
+},
+"vine_l_s": {
+"w": 12,
+"h": 7
+},
+"flower_b": {
+"w": 9,
+"h": 10
+},
+"vine_r_s": {
+"w": 12,
+"h": 7
+},
+"vine_l": {
+"w": 20,
+"h": 9
+},
+"vine_r": {
+"w": 21,
+"h": 9
+},
+"vine_l_b": {
+"w": 16,
+"h": 8
+},
+"vine_r_b": {
+"w": 16,
+"h": 8
+},
+"plate_cream": {
+"w": 85,
+"h": 20
+},
+"plate_green": {
+"w": 81,
+"h": 20
+},
+"plate_leaf": {
+"w": 79,
+"h": 19
+},
+"plate_rule": {
+"w": 79,
+"h": 12
+},
+"spine": {
+"w": 8,
+"h": 24
+},
+"btn": {
+"w": 12,
+"h": 12,
+"slice": 4
+},
+"btn_go": {
+"w": 12,
+"h": 12,
+"slice": 4
+},
+"pill": {
+"w": 34,
+"h": 12
+},
+"pill_go": {
+"w": 34,
+"h": 11
+},
+"btn_sel": {
+"w": 12,
+"h": 12,
+"slice": 4
+},
+"btn_go_sel": {
+"w": 12,
+"h": 12,
+"slice": 4
+},
+"pill_sel": {
+"w": 35,
+"h": 12
+},
+"pill_go_sel": {
+"w": 35,
+"h": 11
+},
+"btn_dn": {
+"w": 12,
+"h": 12,
+"slice": 4
+},
+"btn_go_dn": {
+"w": 12,
+"h": 12,
+"slice": 4
+},
+"pill_dn": {
+"w": 34,
+"h": 11
+},
+"pill_go_dn": {
+"w": 34,
+"h": 11
+},
+"btn_off": {
+"w": 12,
+"h": 12,
+"slice": 4
+},
+"btn_go_off": {
+"w": 12,
+"h": 12,
+"slice": 4
+},
+"pill_off": {
+"w": 33,
+"h": 11
+},
+"pill_go_off": {
+"w": 34,
+"h": 11
+},
+"panel_parch": {
+"w": 36,
+"h": 36,
+"slice": 14
+},
+"panel_inset": {
+"w": 36,
+"h": 36,
+"slice": 14
+},
+"panel_leather": {
+"w": 40,
+"h": 40,
+"slice": 16
+},
+"panel_parch_full": {
+"w": 47,
+"h": 44
+},
+"panel_leather_full": {
+"w": 48,
+"h": 44
+},
+"slot": {
+"w": 20,
+"h": 20
+},
+"slot_inset": {
+"w": 20,
+"h": 20
+},
+"slot_plain": {
+"w": 20,
+"h": 20
+},
+"slot_uncommon": {
+"w": 20,
+"h": 20
+},
+"slot_lock": {
+"w": 20,
+"h": 20
+},
+"slot_legend": {
+"w": 20,
+"h": 20
+},
+"slot_epic": {
+"w": 20,
+"h": 20
+},
+"slot_rare": {
+"w": 20,
+"h": 20
+},
+"slot_sel": {
+"w": 20,
+"h": 20
+},
+"slot_hot": {
+"w": 20,
+"h": 20
+},
+"chip": {
+"w": 13,
+"h": 13
+},
+"chip_sprout": {
+"w": 14,
+"h": 13
+},
+"chip_flower": {
+"w": 14,
+"h": 13
+},
+"card": {
+"w": 10,
+"h": 10,
+"slice": 3
+},
+"ic_sun": {
+"w": 9,
+"h": 9
+},
+"ic_coin": {
+"w": 8,
+"h": 8
+},
+"panel_dark": {
+"w": 20,
+"h": 20,
+"slice": 8
+},
+"tooltip": {
+"w": 39,
+"h": 19
+},
+"scrollbar": {
+"w": 8,
+"h": 50
+},
+"toggle_off": {
+"w": 15,
+"h": 8
+},
+"toggle_on": {
+"w": 15,
+"h": 8
+},
+"ic_heart": {
+"w": 7,
+"h": 6
+},
+"ic_bolt": {
+"w": 5,
+"h": 7
+},
+"ic_bloom": {
+"w": 7,
+"h": 7
+},
+"ic_drop": {
+"w": 7,
+"h": 7
+},
+"ic_spirit": {
+"w": 7,
+"h": 6
+},
+"bar_track": {
+"w": 8,
+"h": 8,
+"slice": 3
+},
+"bar_track_dark": {
+"w": 8,
+"h": 8,
+"slice": 3
+},
+"fill_red": {
+"w": 2,
+"h": 3
+},
+"fill_green": {
+"w": 2,
+"h": 3
+},
+"fill_gold": {
+"w": 2,
+"h": 3
+},
+"fill_blue": {
+"w": 2,
+"h": 3
+},
+"fill_purple": {
+"w": 2,
+"h": 3
+},
+"vbar_track": {
+"w": 8,
+"h": 40
+},
+"vbar_full": {
+"w": 8,
+"h": 40
+},
+"banner": {
+"w": 121,
+"h": 30
+},
+"banner_bar": {
+"w": 88,
+"h": 5
+},
+"hotbar_full": {
+"w": 149,
+"h": 19
+},
+"hotbar": {
+"w": 10,
+"h": 10,
+"slice": 4
+},
+"hotbar_slot": {
+"w": 20,
+"h": 20
+},
+"hotbar_tab": {
+"w": 10,
+"h": 13
+},
+"stick_ring": {
+"w": 35,
+"h": 36
+},
+"stick_knob": {
+"w": 15,
+"h": 16
+},
+"round": {
+"w": 22,
+"h": 22
+},
+"divider_flower": {
+"w": 36,
+"h": 8
+},
+"divider_l": {
+"w": 15,
+"h": 7
+},
+"divider_r": {
+"w": 15,
+"h": 8
+},
+"dia_on": {
+"w": 4,
+"h": 4
+},
+"dia_b": {
+"w": 4,
+"h": 4
+},
+"dia": {
+"w": 4,
+"h": 4
+},
+"dia_c": {
+"w": 4,
+"h": 4
+},
+"plate_title": {
+"w": 43,
+"h": 13
+},
+"check_off": {
+"w": 7,
+"h": 8
+},
+"check_on": {
+"w": 7,
+"h": 8
+},
+"seal": {
+"w": 17,
+"h": 14
+},
+"nav_character": {
+"w": 15,
+"h": 16
+},
+"nav_character_sel": {
+"w": 15,
+"h": 18
+},
+"nav_character_dn": {
+"w": 15,
+"h": 16
+},
+"nav_character_off": {
+"w": 15,
+"h": 16
+},
+"nav_monsters": {
+"w": 15,
+"h": 14
+},
+"nav_monsters_sel": {
+"w": 17,
+"h": 15
+},
+"nav_monsters_dn": {
+"w": 15,
+"h": 14
+},
+"nav_monsters_off": {
+"w": 15,
+"h": 14
+},
+"nav_journal": {
+"w": 17,
+"h": 12
+},
+"nav_journal_sel": {
+"w": 18,
+"h": 14
+},
+"nav_journal_dn": {
+"w": 17,
+"h": 12
+},
+"nav_journal_off": {
+"w": 17,
+"h": 12
+},
+"nav_settlement": {
+"w": 16,
+"h": 13
+},
+"nav_settlement_sel": {
+"w": 18,
+"h": 16
+},
+"nav_settlement_dn": {
+"w": 16,
+"h": 13
+},
+"nav_settlement_off": {
+"w": 17,
+"h": 13
+},
+"nav_crafting": {
+"w": 17,
+"h": 16
+},
+"nav_crafting_sel": {
+"w": 19,
+"h": 17
+},
+"nav_crafting_dn": {
+"w": 17,
+"h": 16
+},
+"nav_crafting_off": {
+"w": 17,
+"h": 16
+},
+"nav_bag": {
+"w": 16,
+"h": 15
+},
+"nav_bag_sel": {
+"w": 17,
+"h": 16
+},
+"nav_bag_dn": {
+"w": 16,
+"h": 15
+},
+"nav_bag_off": {
+"w": 16,
+"h": 15
+},
+"nav_map": {
+"w": 18,
+"h": 15
+},
+"nav_map_sel": {
+"w": 19,
+"h": 16
+},
+"nav_map_dn": {
+"w": 18,
+"h": 15
+},
+"nav_map_off": {
+"w": 18,
+"h": 15
+},
+"nav_settings": {
+"w": 17,
+"h": 16
+},
+"nav_settings_sel": {
+"w": 19,
+"h": 18
+},
+"nav_settings_dn": {
+"w": 17,
+"h": 16
+},
+"nav_settings_off": {
+"w": 18,
+"h": 16
+},
+"el_ember": {
+"w": 24,
+"h": 28
+},
+"el_tide": {
+"w": 23,
+"h": 28
+},
+"el_leaf": {
+"w": 23,
+"h": 28
+},
+"el_stone": {
+"w": 23,
+"h": 28
+},
+"el_gale": {
+"w": 23,
+"h": 28
+},
+"el_spark": {
+"w": 22,
+"h": 28
+},
+"el_shade": {
+"w": 23,
+"h": 28
+},
+"el_light": {
+"w": 23,
+"h": 28
+},
+"el_frost": {
+"w": 23,
+"h": 28
+},
+"el_wild": {
+"w": 24,
+"h": 28
+},
+"role_melee": {
+"w": 31,
+"h": 33
+},
+"role_ranged": {
+"w": 30,
+"h": 33
+},
+"role_magic": {
+"w": 30,
+"h": 33
+},
+"role_tank": {
+"w": 30,
+"h": 33
+},
+"role_healer": {
+"w": 31,
+"h": 33
+},
+"role_stealth": {
+"w": 31,
+"h": 33
+},
+"role_support": {
+"w": 31,
+"h": 33
+},
+"st_strength": {
+"w": 22,
+"h": 21
+},
+"st_vitality": {
+"w": 21,
+"h": 19
+},
+"st_defence": {
+"w": 21,
+"h": 22
+},
+"st_agility": {
+"w": 24,
+"h": 20
+},
+"st_magic": {
+"w": 21,
+"h": 22
+},
+"st_bond": {
+"w": 23,
+"h": 23
+},
+"st_energy": {
+"w": 23,
+"h": 22
+},
+"st_potion": {
+"w": 24,
+"h": 22
+},
+"st_level": {
+"w": 26,
+"h": 22
+},
+"st_power": {
+"w": 23,
+"h": 25
+},
+"st_speed": {
+"w": 26,
+"h": 18
+},
+"act_attack": {
+"w": 33,
+"h": 33
+},
+"act_dodge": {
+"w": 35,
+"h": 29
+},
+"act_block": {
+"w": 31,
+"h": 34
+},
+"act_parry": {
+"w": 34,
+"h": 34
+},
+"act_special": {
+"w": 35,
+"h": 35
+},
+"act_swap": {
+"w": 30,
+"h": 30
+},
+"act_potion": {
+"w": 35,
+"h": 34
+},
+"act_interact": {
+"w": 33,
+"h": 33
+},
+"act_extract": {
+"w": 39,
+"h": 34
+},
+"act_auto": {
+"w": 34,
+"h": 34
+},
+"act_target": {
+"w": 36,
+"h": 35
+}
+}

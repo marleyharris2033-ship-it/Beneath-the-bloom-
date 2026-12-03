@@ -291,8 +291,10 @@ A['ui_gear'] = json.dumps(ginfo)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from valley_assets import valley_assets
 from rootwood_assets import rootwood_assets
+from bloom_ui import bloom_ui_assets
 A.update(valley_assets(uri))
 A.update(rootwood_assets(uri))   # Rootwood: enemies, forest scenery, Bram
+A.update(bloom_ui_assets(uri, A))   # the green-leather field journal UI kit (art/ui_bloom)
 
 def b64(p): return base64.b64encode(open(p, 'rb').read()).decode()
 html = open(os.path.join(ROOT, 'src', 'template.html')).read()

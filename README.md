@@ -14,10 +14,10 @@ A cosy farm, town and expedition game. You restore your family's farm in a hidde
 | Folder | What it is |
 |---|---|
 | `src/` | The game's code: `game.js` (farm, valley, fighting, menus), `valley.js` (the valley's look), `expedition.js` (Rootwood), `template.html`, Phaser and the Lora font |
-| `art/` | Art we own or may share: the Art Bible and palette, Fablemon sheets, the farmer's gear, UI kit, title screen, the ancient site and recoloured Pixel Crawler scenery |
+| `art/` | Art we own or may share: the Art Bible and palette, the UI kit (`art/ui_bloom`), Fablemon sheets, the farmer's gear, UI kit, title screen, the ancient site and recoloured Pixel Crawler scenery |
 | `tools/build/` | `build.py` builds `docs/index.html`; `build_full.py` rebuilds every picture from scratch (needs the private packs) |
 | `tools/art/` | Recolouring and character tools |
-| `design/` | Master Game Design v1.1 and the Physical Level Design v1.0 |
+| `design/` | Master Game Design v1.1, Physical Level Design v1.0 and UI Design Specification v1.0 |
 | `docs/` | The playable game |
 | `prototypes/` | Early one-off prototypes (Hollow expedition) |
 

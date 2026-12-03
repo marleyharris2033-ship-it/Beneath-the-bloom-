@@ -230,6 +230,9 @@ const SPECIES = {
   gloamfox: { name: 'Gloamfox', type: 'Shade', role: 'melee', move: 'Shade Bite', fx: 'shadow_puff', cell: 40, stage: 1, blurb: 'a shadowy fox that darts in and bites.' },
 };
 const GEAR = JSON.parse(ASSETS.ui_gear || '{}');
+// pieces of the UI kit (art/ui_bloom) at their own size: u = CSS length of one art pixel
+const BL = JSON.parse(ASSETS.ui_bl || '{}');
+const bl = (n, u = 'var(--u)', cls = '') => BL[n] ? `<img class="bli ${cls}" src="${ASSETS['bl_' + n]}" style="width:calc(${BL[n][0]}*${u});height:calc(${BL[n][1]}*${u})" alt="">` : '';
 // the starters (user's designs, 2 Dec 2026). Until their own evolutions are drawn they grow into the old lines' forms.
 Object.assign(SPECIES, {
   flickit: { name: 'Flickit', type: 'Ember', role: 'melee', move: 'Ember Pounce', fx: 'fire_claw', cell: 40, base: 37, stage: 1, evo: ['cinderclaw', 20], blurb: 'a fox cub whose ember tail flicks up just before it pounces.' },
@@ -476,7 +479,7 @@ class Farm extends Phaser.Scene {
   constructor(key = 'farm') { super(key); }
   preload() {
     for (const [k, v] of Object.entries(ASSETS)) {
-      if (k.startsWith('ui_') || k.startsWith('mk_') || k.startsWith('jk_')) continue;
+      if (k.startsWith('ui_') || k.startsWith('mk_') || k.startsWith('jk_') || k.startsWith('bl_')) continue;
       if (k === 'terrain') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 16 });
       else if (k === 'fences') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 16 });
       else if (k === 'farmer_mine') this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 });
@@ -1041,7 +1044,8 @@ const stick = { x: 0, y: 0, id: null };
   tap('dodge', () => scene.heroDodge && scene.heroDodge());
 
   for (const k of Object.keys(ASSETS)) if (k.startsWith('mk_') || (k.startsWith('ui_') && !k.startsWith('ui_title')) || k.startsWith('jk_')) document.documentElement.style.setProperty('--' + k.replace('_', '-'), `url(${ASSETS[k]})`);
-  for (const [b, k] of [['bJournal', 'journal']]) $(b).innerHTML = `<img src="${ASSETS['ui_top_' + k]}" alt="">`;
+  for (const k of Object.keys(ASSETS)) if (k.startsWith('bl_')) document.documentElement.style.setProperty('--' + k.replace(/_/g, '-'), `url(${ASSETS[k]})`);
+  $('bJournal').innerHTML = bl('nav_journal', '2px', 'up') + bl('nav_journal_dn', '2px', 'dn');
   $('bJournal').addEventListener('click', () => { if (J && J.tab === 'bag') { J.close(); return setTimeout(() => openJournal('you'), 260); } openJournal(J ? J.tab : 'you'); }); $('top').appendChild($('quest')); $('quest').onclick = () => { if (scene && scene.guide && S.intro === 'lessons' && !modalOpen()) scene.guideTalk(LESSONS[S.tut.i].talk); }; $('bBag').innerHTML = `<img src="${ASSETS.ui_bag0}" alt="Bag">`; $('bBag').addEventListener('click', openBag);  $('clock').style.cursor = 'pointer'; $('clock').addEventListener('click', () => { if (!modalOpen()) openCalendar(); });   
 })();
 function stickVec(sc) {
@@ -1107,30 +1111,36 @@ let toastT;
 function toast(t, ms = 1800) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), ms); }
 function dateStr() { return `${WEEK[(S.day - 1) % 7]}, Day ${S.day}`; }
 function timeStr() { const t = S.time % (24 * 60), h = Math.floor(t / 60), m = t % 60; return `${(h + 11) % 12 + 1}:${String(m - m % 10).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; }
-function slotSize() { return Math.max(24, Math.min(40, Math.floor((Math.min(innerWidth, 640) - 96) / 12))); }
+function slotSize() { return 40; }
+const hbNarrow = () => innerWidth < 900;
 function slotHTML(i, sl, cls = '') {
   if (!sl) return `<div class="slot ${cls}" data-i="${i}"></div>`;
   const it = ITEMS[sl.id], n = sl.n > 1 ? `<b>${sl.n}</b>` : '', wb = sl.id === 'can' ? `<span class="wb"><i style="width:${S.water / CAN_MAX * 100}%"></i></span>` : '';
   return `<div class="slot ${cls}" data-i="${i}" title="${it.name}"><img src="${ASSETS[it.icon]}">${n}${wb}</div>`;
 }
 function select(i) { S.sel = (i + HOT) % HOT; ui(); const h = held(); if (h) toast(itemName(h.id), 900); }
-let hbMin = false;
+let hbMin = false, hbOpen = false;
 function ui() {
   if (S.freeMats && S.gold < 999999) S.gold = 999999;   // test mode: money never runs out
   $('goldN').textContent = S.gold.toLocaleString() + 'g'; $('dateT').textContent = WX[S.weather || 'sun'].icon + ' ' + dateStr(); $('timeT').textContent = timeStr();
-  $('enFill').style.height = (S.energy / MAX_EN * 100) + '%';
+  $('enFill').style.width = (S.energy / MAX_EN * 100) + '%'; $('monRow').classList.toggle('down', !!S.mon.down); $('monRow').style.display = S.named ? '' : 'none';
   $('heroHp').style.width = Math.max(0, S.hero.hp / heroMax() * 100) + '%'; $('monHp').style.width = Math.max(0, S.mon.hp / monMax() * 100) + '%'; $('heroLv').textContent = 'Lv ' + S.hero.lv + (S.hero.pts ? ' ✦' : '');
   document.documentElement.style.setProperty('--s', slotSize() + 'px');
-  const hb = $('hotbar'); hb.classList.toggle('min', hbMin);
-  hb.innerHTML = S.inv.slice(0, HOT).map((sl, i) => slotHTML(i, sl, i === S.sel ? 'on' : '')).join('') + `<button id="hbTab" aria-label="Hide or show the hotbar">${hbMin ? '▴' : '▾'}</button>`;
-  const h = held(); $('use').innerHTML = h ? `<img src="${ASSETS[ITEMS[h.id].icon]}">` : 'USE';
+  // phones show six larger slots (the half your held item is in); the tab opens the other six. Wide screens show all twelve.
+  const hb = $('hotbar'), narrow = hbNarrow(), page = Math.floor(S.sel / 6); hb.classList.toggle('min', hbMin && !narrow); hb.classList.toggle('two', narrow && hbOpen);
+  hb.innerHTML = S.inv.slice(0, HOT).map((sl, i) => slotHTML(i, sl, (i === S.sel ? 'on' : '') + (narrow && !hbOpen && Math.floor(i / 6) !== page ? ' pg' : ''))).join('') + `<button id="hbTab" aria-label="Show more or fewer hotbar slots"></button>`;
+  useBtn();
 }
 $('hotbar').addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation();
-  if (e.target.closest('#hbTab')) { hbMin = !hbMin; ui(); return; }
+  if (e.target.closest('#hbTab')) { if (hbNarrow()) hbOpen = !hbOpen; else hbMin = !hbMin; ui(); return; }
   const el = e.target.closest('.slot'); if (el) select(+el.dataset.i);
 });
-function battleUi(on) { $('battle').style.display = 'none'; for (const id of ['atk', 'run']) $(id).style.display = 'none'; $('dodge').style.display = on ? 'grid' : 'none'; }
+// the main button: what you hold on the farm; on an expedition, attack, or a hand when you face something to use
+function useBtn() { const h = held(), ub = $('use'), ex = window.scene && scene.scene && scene.scene.key === 'rootwood', hand = ex && scene.facing;
+  const key = ex ? (hand ? 'hand' : 'atk') : h ? h.id : ''; if (ub.dataset.k === key) return; ub.dataset.k = key; ub.classList.toggle('hand', !!hand);
+  ub.innerHTML = ex ? bl(hand ? 'act_interact' : 'act_attack', '1px', 'act') : h ? `<img src="${ASSETS[ITEMS[h.id].icon]}">` : 'USE'; }
+function battleUi(on) { if (!$('dodge').dataset.k) { $('dodge').dataset.k = 1; $('dodge').innerHTML = bl('act_dodge', '1px', 'act') + '<i class="cd"></i>'; } $('battle').style.display = 'none'; for (const id of ['atk', 'run']) $(id).style.display = 'none'; $('dodge').style.display = on ? 'grid' : 'none'; }
 function btnCool() {}
 const modalOpen = () => $('modal').style.display === 'flex' || $('inv').classList.contains('show') || $('km').classList.contains('show') || $('jr').classList.contains('show');
 function modal(html, wire) { $('mbox').innerHTML = html; $('modal').style.display = 'flex'; if (wire) wire(); }
@@ -1384,7 +1394,8 @@ Object.assign(Farm.prototype, {
 });
 // ---------- the field journal: every menu in one book with ribbon bookmarks (the bag keeps its own satchel animation) ----------
 const JTABS = [['you', 'You'], ['mon', 'Fablemon'], ['craft', 'Crafting'], ['bag', 'Bag'], ['map', 'Map'], ['set', 'Settings']];
-const JPW = 150, JPH = 148;
+const JPW = 150, JPH = 148, JNAV = { you: 'character', mon: 'monsters', craft: 'crafting', bag: 'bag', map: 'map', set: 'settings' };
+const EL_BADGE = { Ember: 'ember', Leaf: 'leaf', Tide: 'tide', Stone: 'stone', Wild: 'wild', Shade: 'shade' };
 let J = null;
 const jrOpen = () => $('jr').classList.contains('show');
 const jSlot = (id, attrs = '', bg = '', n = 0) => `<div class="js" ${attrs} style="--s:${cssUrl(bg || (id && rarity(id) ? 'jk_slot_' + rarity(id) : 'jk_slot'))}">${id ? `<img src="${ASSETS[ITEMS[id].icon]}">${n > 1 ? `<b>${n}</b>` : ''}` : ''}</div>`;
@@ -1395,16 +1406,16 @@ function openJournal(tab = 'you', o = {}) {
   if (modalOpen() && !o.fromBag) return; if (jrOpen()) return J.go(tab);
   const jr = $('jr'), bk = $('jbook');
   J = { tab, st: { you: {}, mon: {}, craft: { cat: craftTab || 0, pick: -1 }, bag: { pick: -1, f: 'all' }, map: {}, set: {} }, btn: o.fromBag ? 'bBag' : 'bJournal', fromBag: o.fromBag };
-  const lay = () => { const tall = innerWidth < innerHeight * 1.15, nw = tall ? JPW + 12 + 26 : JPW * 2 + 8 + 12 + 26, nh = tall ? 0 : JPH + 12 + 12;
+  const lay = () => { const tall = innerWidth < innerHeight * 1.15, nw = tall ? JPW + 16 + 29 : JPW * 2 + 8 + 16 + 29, nh = tall ? 0 : JPH + 16 + 6;
     let k = tall ? innerWidth * .97 / nw : Math.min(innerWidth * .97 / nw, innerHeight * .95 / nh); k = Math.max(1.5, Math.min(4, Math.floor(k * 4) / 4));
     J.tall = tall; J.k = k; jr.style.setProperty('--k', k); bk.classList.toggle('tall', tall);
-    bk.style.setProperty('--ph', `calc(${tall ? Math.floor((innerHeight * .86) / k) - 12 : JPH}*var(--u))`); };
-  const page = (side, P, n) => `<div class="jp ${side}"><i class="fern ${side}"></i><div class="jh"><small>${side === 'l' ? 'BENEATH THE BLOOM' : 'FIELD JOURNAL'}</small><h3>${P.title}</h3><div class="jrule"></div></div><div class="jbody">${P.body}</div><div class="jn">${n}</div></div>`;
+    bk.style.setProperty('--ph', `calc(${tall ? Math.floor((innerHeight * .88) / k) - 16 : JPH}*var(--u))`); };
+  const page = (side, P, n) => `<div class="jp ${side}"><i class="fern ${side}"></i><div class="jh"><h3>${P.title}</h3><div class="jrule"></div></div><div class="jbody">${P.body}</div><div class="jn">${n}</div></div>`;
   J.pages = () => { const P = JR[J.tab].render(), i = JTABS.findIndex(t => t[0] === J.tab);
-    return J.tall ? `<div class="jp one"><i class="fern l"></i><div class="jh"><small>BENEATH THE BLOOM</small><h3>${P.l.title}</h3><div class="jrule"></div></div><div class="jbody">${P.l.body}</div>
-      <div class="jh sub"><small>FIELD JOURNAL</small><h3>${P.r.title}</h3><div class="jrule"></div></div><div class="jbody">${P.r.body}</div><div class="jn">${i * 2 + 1}</div></div>`
+    return J.tall ? `<div class="jp one"><div class="jh"><h3>${P.l.title}</h3><div class="jrule"></div></div><div class="jscroll scr"><div class="jbody">${P.l.body}</div>
+      <div class="jh sub"><h3>${P.r.title}</h3><div class="jrule"></div></div><div class="jbody">${P.r.body}</div></div><div class="jn"><i></i><b>${i + 1}</b><i class="r"></i></div></div>`
       : page('l', P.l, i * 2 + 1) + '<div class="jsp"></div>' + page('r', P.r, i * 2 + 2); };
-  J.ribs = () => `<button class="rib" data-tab="close" title="Close" style="--r:${cssUrl('jk_rib_close')}"><img src="${ASSETS.jk_ic_close}"></button>` + (J.tab === 'bag' ? [] : JTABS.filter(([t]) => t !== 'bag')).map(([t, nm]) => `<button class="rib${t === J.tab ? ' on' : ''}" data-tab="${t}" title="${nm}" style="--r:${cssUrl('jk_rib_' + t + (t === J.tab ? '_on' : ''))}"><img src="${ASSETS['jk_ic_' + (t === 'set' ? 'gear' : t)]}"></button>`).join('');
+  J.ribs = () => `<button class="rib" data-tab="close" title="Close" style="--r:${cssUrl('jk_rib_close')}"><img src="${ASSETS.jk_ic_close}"></button>` + (J.tab === 'bag' ? [] : JTABS.filter(([t]) => t !== 'bag')).map(([t, nm]) => `<button class="rib${t === J.tab ? ' on' : ''}" data-tab="${t}" title="${nm}" aria-label="${nm}" style="--r:${cssUrl('jk_rib_' + t + (t === J.tab ? '_on' : ''))}">${t === J.tab ? bl('nav_' + JNAV[t] + '_sel') : bl('nav_' + JNAV[t], 'var(--u)', 'up') + bl('nav_' + JNAV[t] + '_dn', 'var(--u)', 'dn')}</button>`).join('');
   J.draw = () => { const keep = [...bk.querySelectorAll('.scr')].map(s => [s.scrollLeft, s.scrollTop]);
     bk.innerHTML = `<div class="jcov"></div><i class="jc tl"></i><i class="jc tr"></i><i class="jc bl"></i><i class="jc br"></i>${J.tall ? '' : '<i class="jstrap t"></i><i class="jstrap b"></i><i class="jcharm"></i>'}<div class="jpages">${J.pages()}</div><div class="jribs">${J.ribs()}</div>`;
     bk.querySelectorAll('.scr').forEach((s, i) => { if (keep[i]) [s.scrollLeft, s.scrollTop] = keep[i]; }); bk.onpointerdown = bk.onpointermove = bk.onpointerup = null; if (JR[J.tab].after) JR[J.tab].after(); };
@@ -1440,7 +1451,7 @@ JR.you = {
     const eqs = sl => { const id = S.equip[sl]; return `<div class="js" data-k="eq" data-sl="${sl}" title="${EQ_SLOTS.find(e => e[0] === sl)[1]}" style="--s:${cssUrl(pick === sl ? 'jk_slot_sel' : id && rarity(id) ? 'jk_slot_' + rarity(id) : 'jk_slot')}">${id ? `<img src="${ASSETS[ITEMS[id].icon]}">` : `<span class="gl">${{ head: 'Head', body: 'Body', feet: 'Feet', hand: 'Shield', charm: 'Charm' }[sl]}</span>`}</div>`; };
     const hw = (() => { const h = held(); return h && ITEMS[h.id].weapon ? h.id : null; })();
     const weap = `<div class="js" data-k="eq" data-sl="weapon" title="In your hand" style="--s:${cssUrl(pick === 'weapon' ? 'jk_slot_sel' : 'jk_slot')}">${hw ? `<img src="${ASSETS[ITEMS[hw].icon]}">` : '<span class="gl">Hand</span>'}</div>`;
-    const stat = k => `<div class="jst"><img src="${ASSETS['sk_' + HSK[k]]}"><span class="nm">${HERO_STATS[k][0]}</span><span class="v">${heroStat(k)}</span>${H.pts ? `<button class="jplus" data-k="pt" data-st="${k}" title="Add a point">+</button>` : ''}</div>`;
+    const stat = k => `<div class="jst"><span class="ico">${bl('st_' + HSK[k]) || `<img src="${ASSETS['sk_' + HSK[k]]}">`}</span><span class="nm">${HERO_STATS[k][0]}</span><span class="v">${heroStat(k)}</span>${H.pts ? `<button class="jplus" data-k="pt" data-st="${k}" title="Add a point">+</button>` : ''}</div>`;
     let info;
     if (!pick) info = `<small>Tap a slot to see what's there and change it.</small>`;
     else if (pick === 'weapon') info = `<small>${hw ? `<b>${itemName(hw)}</b>: attack ${WEAPONS[hw].atk}. ${WEAPONS[hw].desc || ''}` : 'Nothing in your hand.'} Pick a weapon on your hotbar to hold it.</small>`;
@@ -1458,9 +1469,9 @@ JR.you = {
 };
 JR.mon = {
   render() { const sp = monSp(), P = SPECIES[sp], R = ROLES[P.role], j = S.mon.job, pts = S.mon.pts || 0, bond = Math.floor((S.mon.bond || 0) / 200);
-    const stat = k => { const v = monStat(k); return `<div class="jst"><img src="${ASSETS['sk_' + MSK[k]]}"><span class="nm">${MON_STATS[k][0]}</span><span class="v">${v}</span>${pts ? `<span class="up">» ${v + 1}</span><button class="jplus" data-k="pt" data-ms="${k}" title="Add a point">+</button>` : ''}</div>`; };
+    const stat = k => { const v = monStat(k); return `<div class="jst"><span class="ico">${bl('st_' + MSK[k]) || `<img src="${ASSETS['sk_' + MSK[k]]}">`}</span><span class="nm">${MON_STATS[k][0]}</span><span class="v">${v}</span>${pts ? `<span class="up">» ${v + 1}</span><button class="jplus" data-k="pt" data-ms="${k}" title="Add a point">+</button>` : ''}</div>`; };
     return { l: { title: S.mon.name, body: `<div class="jbox pic" style="height:calc(60*var(--u))"><div class="gr"></div><div class="pod"></div><div style="position:relative;z-index:1;margin-bottom:calc(7*var(--u))">${monPic(sp, 46)}</div></div>
-        <small class="ctr"><b>${P.name}</b> · ${P.type} · ${R.name}${bond ? ' · ' + '♥'.repeat(bond) : ''}</small>
+        <div class="badges"><span>${bl('el_' + EL_BADGE[P.type])}${P.type}</span><small class="ctr" style="flex:1"><b>${P.name}</b>${bond ? '<br>Bond ' + '♥'.repeat(bond) : ''}</small><span>${bl('role_' + P.role)}${R.name}</span></div>
         <div class="row2 sb"><b>Level ${S.mon.lv}</b><small>${P.move}</small></div>${jBar('xp', S.mon.xp, monNext(), `${S.mon.xp} / ${monNext()} XP`)}${jBar('hp', S.mon.hp, monMax(), S.mon.down ? 'Fainted' : `Health ${S.mon.hp} / ${monMax()}`)}` },
       r: { title: 'Growth', body: `${pts ? `<small class="pts">${pts} point${pts > 1 ? 's' : ''} to spend</small>` : ''}<div class="jstats">${Object.keys(MON_STATS).map(stat).join('')}</div>
         <div class="jbox txt"><div class="row2 sb"><b>Job: ${JOBS[P.type].name}</b>${kStars(jobLv(), 5)}</div><small class="scr" style="max-height:calc(26*var(--u));display:block">${JOBS[P.type].desc} Works a ${jobSize()}×${jobSize()} patch.${j ? " It's working, so it won't fight." : ''}</small>
@@ -2040,7 +2051,7 @@ Object.assign(Farm.prototype, {
   },
   heroDodge() {
     const p = this.p, now = this.time.now; if (p.act || p.step || (this.dodgeCd || 0) > now || modalOpen()) return;
-    this.dodgeCd = now + Math.max(500, 1200 - heroStat('agi') * 20); this.heroInv = now + 400;
+    this.dodgeLen = Math.max(500, 1200 - heroStat('agi') * 20); this.dodgeCd = now + this.dodgeLen; this.heroInv = now + 400;
     const d = DV[p.dir]; let n = 0; while (n < 2 && this.passable(p.tx + d[0] * (n + 1), p.ty + d[1] * (n + 1))) n++;
     if (n) { p.step = { x0: p.x, y0: p.y, x1: (p.tx + d[0] * n) * T + 8, y1: (p.ty + d[1] * n) * T + 14, t: 0, d: .16 }; p.tx += d[0] * n; p.ty += d[1] * n; }
     this.pspr.setAlpha(.5); this.time.delayedCall(380, () => this.pspr.setAlpha(1));
@@ -2151,6 +2162,7 @@ Object.assign(Farm.prototype, {
         b.spr.destroy(); this.shots.splice(this.shots.indexOf(b), 1); } }
     const fighting = this.wilds.some(w => w.aggro && w.hp > 0 && Math.hypot(w.x - p.x, w.y - p.y) < 140);
     if (fighting !== this.wasFighting) { this.wasFighting = fighting; battleUi(fighting); }
+    { const cd = Math.max(0, ((this.dodgeCd || 0) - now) / (this.dodgeLen || 1200)); if (cd !== this.cdShown) { this.cdShown = cd; $('dodge').style.setProperty('--cd', cd.toFixed(2)); } }
     // out of a fight you slowly get your breath back
     if (!fighting && S.hero.hp < heroMax() && (this.regenT = (this.regenT || 0) + dt) > 3) { this.regenT = 0; S.hero.hp = Math.min(heroMax(), S.hero.hp + 1); ui(); }
   },
