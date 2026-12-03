@@ -196,7 +196,7 @@ const STAGE_FRAME = [0, 2, 4, 6];
 const cropStage = c => c.g >= CROPS[c.t].days ? 3 : Math.min(2, Math.floor(c.g * 3 / CROPS[c.t].days));
 const cropRipe = c => c && c.g >= CROPS[c.t].days;
 const DEBRIS = {
-  weeds: { tex: ASSETS.wd_0 ? ['wd_0', 'wd_1', 'wd_2', 'wd_3'] : ['tuft2', 'tuft3', 'tuft6', 'tuft7'], hp: 1, tool: 'scythe', drop: () => ({ fiber: Math.random() < .3 ? 2 : 1 }) },
+  weeds: { tex: ASSETS.dc_fern_a ? ['dc_fern_a', 'dc_fern_b', 'dc_fern_c', 'dc_fern_d'] : ['tuft2', 'tuft3', 'tuft6', 'tuft7'], hp: 1, tool: 'scythe', drop: () => ({ fiber: Math.random() < .3 ? 2 : 1 }) },
   pebble: { tex: ['pebble'], hp: 1, tool: 'pickaxe', drop: () => ({ stone: 1 }) },
   rocks: { tex: ['rocks'], hp: 2, tool: 'pickaxe', drop: () => ({ stone: 2 }) },
   boulder: { tex: ['boulder'], hp: 6, tool: 'pickaxe', drop: () => ({ stone: 8 }) },
@@ -611,7 +611,7 @@ class Farm extends Phaser.Scene {
   drawDeb(d) {
     const D = DEBRIS[d.k], key = d.tex || D.tex[d.v % D.tex.length];
     if (d.spr) d.spr.destroy();
-    d.spr = this.add.image(d.x * T + 8, (d.y + 1) * T - (d.k === 'weeds' && !key.startsWith('wd_') ? 3 : 1), key).setOrigin(.5, 1).setDepth((d.y + 1) * T - 2);
+    d.spr = this.add.image(d.x * T + 8, (d.y + 1) * T - (d.k === 'weeds' && !key.startsWith('dc_') ? 3 : 1), key).setOrigin(.5, 1).setDepth((d.y + 1) * T - 2);
   }
   drawSoil(k) {
     const [x, y] = k.split(',').map(Number), s = S.soil[k]; let o = this.soilSpr[k];

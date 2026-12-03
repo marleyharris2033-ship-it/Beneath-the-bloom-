@@ -43,7 +43,8 @@ function valleyGround(g, x0, y0, x1, y1) {
 
 // ---------- plants on the ground ----------
 const DECO_KIND = {
-  fern: ['dc_fern_a', 'dc_fern_b', 'dc_fern_c', 'dc_fern_d'], sprout: ['dc_sprout_a', 'dc_sprout_b', 'dc_sprout_c', 'dc_sprout_d'],
+  fern: ['dc_sprout_a', 'dc_sprout_b', 'dc_sprout_c', 'dc_sprout_d'],   // the fern art is now the harvestable grass, so nothing that looks like it is just decoration
+  sprout: ['dc_sprout_a', 'dc_sprout_b', 'dc_sprout_c', 'dc_sprout_d'],
   flower: Array.from({ length: 13 }, (_, i) => 'dc_flower_' + i), mush: ['dc_mush_big', 'dc_mush_red', 'dc_mush_blue', 'dc_mush_red'],
   pebble: ['dc_pebble_a', 'dc_pebble_b', 'dc_pebble_c', 'dc_pebble_d'], reed: ['dc_reeds', 'dc_cattail', 'dc_cattail_s'], fox: ['dc_foxglove', 'dc_foxglove_s'] };
 function valleyFarmZone(x, y) { const rx = x - O.x, ry = y - O.y; return Math.hypot(rx - 29, (ry - 13) * 1.1) < 9.5 || (rx >= 25 && rx <= 32 && ry < 21 && ry > -3) || Math.hypot(rx - 19, ry - 12) < 4.5 || (rx >= 4 && rx <= 17 && ry >= 4 && ry <= 18) || (rx >= 19 && rx <= 43 && ry >= 20 && ry <= 35) || (rx >= 19 && rx <= 25 && ry >= 11 && ry <= 18); }
