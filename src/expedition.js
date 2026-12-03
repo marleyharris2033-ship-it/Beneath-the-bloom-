@@ -321,10 +321,13 @@ class Expedition extends Farm {
   harvest(nd) {
     if (nd.lock) return toast('Deal with the foes first!', 1200);
     const D = RW_NODE[nd.k], anim = D.anim;
-    this.p.act = anim; this.pspr.play('f_' + anim + '_' + this.p.dir); this.pspr.once('animationcomplete', () => { this.p.act = null; if (nd.gone) return;
+    this.p.act = anim; this.pspr.play('f_' + anim + '_' + this.p.dir);
+    this.pspr.anims.timeScale = 1 / (1 - Math.min(50, (anim === 'mine' ? sk('mine_time') : anim === 'chop' ? sk('chop_time') : 0) + sk('eff_harvest')) / 100);   // explorer skills make the swing quicker
+    this.pspr.once('animationcomplete', () => { this.pspr.anims.timeScale = 1; this.p.act = null; if (nd.gone) return;
       nd.hp--; this.chips(nd.x * T + 8, nd.y * T + 6, D.chip);
       if (nd.hp > 0 && nd.spr) { const x0 = nd.spr.x; this.tweens.add({ targets: nd.spr, x: x0 + 1.5, duration: 45, yoyo: true, repeat: 1, onComplete: () => nd.spr && nd.spr.setX(x0) }); return; }
-      const items = D.drop(this.room.flav), got = {}; for (const [id, k] of Object.entries(items)) { const n = rwGain(id, k); if (n) got[id] = n; }
+      const items = D.drop(this.room.flav), got = {};
+      { const prim = Object.keys(items)[0]; let ex = 0; if (Math.random() * 100 < sk('forage_extra') + Math.min(30, heroStat('luck'))) ex++; if ((nd.k === 'copper' || nd.k === 'iron') && Math.random() * 100 < sk('ore_extra')) ex++; if (prim) items[prim] += ex; } for (const [id, k] of Object.entries(items)) { const n = rwGain(id, k); if (n) got[id] = n; }
       if (Object.keys(got).length) { this.pop(nd.x, nd.y, got); toast(Object.entries(got).map(([id, k]) => `+${k} ${itemName(id)}`).join('   '), 1600); }
       nd.gone = true; if (nd.mark) nd.mark.destroy(); if (nd.pin) nd.pin.destroy(); if (nd.ring) nd.ring.destroy(); S.run.rooms[this.roomKey].taken.push(nd.i); if (nd.k !== 'forage' && nd.k !== 'berry') this.room.grid[nd.y][nd.x] = 0;
       if (nd.spr) { const s = nd.spr; this.tweens.add({ targets: s, alpha: 0, y: s.y + (D.tree ? 0 : 3), angle: D.tree ? 70 : 0, duration: 450, onComplete: () => s.destroy() }); }
@@ -355,7 +358,7 @@ class Expedition extends Farm {
   }
   // ---- fighting: the run's own settlement on a knock-out, drops, and the room clearing ----
   hurtHero(dmg, from) {
-    if ((this.heroInv || 0) > this.time.now || this.sleeping) return; this.heroInv = this.time.now + 500;
+    if ((this.heroInv || 0) > this.time.now || this.sleeping) return; this.heroInv = this.time.now + 500; dmg = heroTaken(dmg);
     S.hero.hp = Math.max(0, S.hero.hp - dmg); this.floatNum(this.p.x, this.p.y - 34, dmg, '#ff8a8a'); this.cam.shake(80, .004); this.pspr.setTint(0xff9a9a); this.time.delayedCall(150, () => this.pspr.clearTint()); ui();
     if (S.hero.hp <= 0) { this.sleeping = true; for (const w of this.wilds) { w.aggro = false; w.cool = 1e9; }
       S.hero.hp = Math.round(heroMax() / 2); S.mon.hp = Math.max(S.mon.hp, Math.round(monMax() / 2)); S.mon.down = false; rwGoHome('defeat'); }
@@ -368,7 +371,7 @@ class Expedition extends Farm {
     else { if (r < .35) add('fiber', 1 + (Math.random() < .3 ? 1 : 0)); else if (r < .5) add(Math.random() < .5 ? 'acorn' : 'pine_cone', 1); else if (r < .6) add('wild_feather', 1); else if (r < .63 || (this.room.flav === 'danger' && r < .72)) add('amber', 1); }
     const got = {}; for (const [id, n] of Object.entries(drops)) { const k = rwGain(id, n); if (k) got[id] = k; }
     if (Object.keys(got).length) this.pop(Math.floor(w.x / T), Math.floor((w.y - 4) / T), got);
-    if (w.en.boss) return this.time.delayedCall(900, () => this.victory());
+    if (w.en.boss) { skBoss('rootwood'); return this.time.delayedCall(900, () => this.victory()); }
     this.time.delayedCall(50, () => this.checkClear());
   }
   checkClear() { if (this.sealed && !this.wilds.some(w => w.hp > 0 && w.en)) this.afterClear(); rwHud(true, this); }

@@ -9,6 +9,8 @@ Before any art work (prompts, cutting, cleaning, recolouring, importing or repla
 ## Design
 - `design/Master_Game_Design_v1.1.docx` is the source of truth; `design/Physical_Level_Design_v1.0.docx` covers expedition rooms (v1.1 wins where they differ: no Root Blessings, villager rescues are guaranteed).
 
+- `design/Skill_Tree_Design_v1.0.docx` covers the six skill trees. Nodes live as data in `SK_TREES` (src/game.js); a node with `fx: null` waits on a mechanic the game doesn't have yet and can't take points. Give it an fx name and read it with `sk('name')` when that mechanic is built.
+
 ## Standing rules from the developer
 - Ask before balance changes. Old saves must never break (add new save fields; never rename or remove old ones).
 - Everything must work the same in portrait and landscape; it's played mostly on phones.

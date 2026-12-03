@@ -312,6 +312,28 @@ body.exped #use{background:var(--hp)}body.exped #use.hand{background:var(--moss)
 .mbtn:disabled,.mbtn.off{background:#B9B4A6;color:#6C6E85;opacity:1}
 #modal .panel.kit input.name{background:#FFF8E6;border:2px solid var(--ink);border-radius:6px}
 .svs{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;margin:6px 0;border:2px solid var(--aged);border-radius:8px;background:#FBF3DD}.svs.on{border-color:var(--moss);box-shadow:inset 0 0 0 1px var(--moss)}.svs small{display:block;opacity:.8;font-size:12.5px}.svs span{display:flex;gap:6px;flex:none}.svs .mbtn{padding:6px 10px!important}
+/* skill trees */
+#jbook .skts{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 4px}
+#jbook .skt{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;min-width:0;padding:3px 2px;border:2px solid var(--aged);border-radius:8px;background:#FBF3DD;color:var(--ink);cursor:pointer;font-family:inherit}
+#jbook .skt img{max-width:22px;max-height:22px;width:auto!important;height:auto!important;image-rendering:pixelated}#jbook .skt small{font-size:11px;line-height:1;font-weight:700;overflow:hidden;text-overflow:ellipsis}
+#jbook .skt.on{border-color:var(--c);background:#FFF8E6;box-shadow:inset 0 -3px 0 var(--c)}#jbook .skt b{position:absolute;top:-5px;right:-3px;min-width:15px;height:15px;border-radius:8px;background:var(--c);color:#fff;font-size:9.5px;line-height:15px;text-align:center}
+#jbook .skc{position:relative;margin:6px 0 2px;flex:none}#jbook .skc svg{position:absolute;inset:0;width:100%;height:100%}
+#jbook .skc line{stroke:#B89F78;stroke-width:4;stroke-linecap:round;vector-effect:non-scaling-stroke}#jbook .skc line.lit{stroke:#4F7A5C}
+#jbook .skn{position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;padding:0;border-radius:50%;border:3px solid #B08D4C;background:#E9D6AC;box-shadow:0 2px 0 #3A3A50,0 0 0 1.5px #3A3A50;cursor:pointer;display:grid;place-items:center;touch-action:manipulation}
+#jbook .skn .in{display:grid;place-items:center}#jbook .skn img{max-width:24px;max-height:24px;width:auto!important;height:auto!important;image-rendering:pixelated}
+#jbook .skn.lock{background:#5A5568;border-color:#48445A}#jbook .skn.lock img{filter:grayscale(1) brightness(.75);opacity:.7}
+#jbook .skn.later{background:#D9CDB4;border-style:dashed;border-color:#A99C82;box-shadow:none;opacity:.55}#jbook .skn.later img{filter:grayscale(1);opacity:.6}
+#jbook .skn.got{background:#5E9469;border-color:#3F6B4A}#jbook .skn.max{background:#5E9469;border-color:#F8D239}
+#jbook .skn.avail.can{animation:skp 1.6s ease-in-out infinite}@keyframes skp{50%{box-shadow:0 2px 0 #3A3A50,0 0 0 1.5px #3A3A50,0 0 0 5px rgba(248,210,57,.55)}}
+#jbook .skn.sel{outline:3px solid #F8D239;outline-offset:2px}
+#jbook .skn.keystone{width:52px;height:52px;margin:-26px 0 0 -26px;border-width:4px}
+#jbook .skn.ultimate{border-radius:9px;transform:rotate(45deg);width:42px;height:42px;margin:-21px 0 0 -21px}#jbook .skn.ultimate .in{transform:rotate(-45deg)}#jbook .skn.ultimate .pips{display:none}
+#jbook .skn .pips{position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);display:flex;gap:2px}#jbook .skn .pips i{width:7px;height:7px;transform:rotate(45deg);background:#CDBB97;border:1.5px solid #3A3A50}#jbook .skn .pips i.on{background:#F8D239}
+#jbook .skd{display:flex;flex-direction:column;gap:4px}#jbook .skd small{display:block;line-height:1.35}#jbook small.dim{opacity:.7}#jbook small.why{color:#9A4A3A;font-weight:700}
+#jbook .sku{flex:1;display:flex;align-items:center;gap:5px;min-height:34px;padding:3px 7px;border:2px dashed var(--aged);border-radius:8px}#jbook .sku.on{border-style:solid;border-color:#B08D4C;background:#FBF3DD}#jbook .sku img{max-width:20px;max-height:20px;width:auto!important;height:auto!important;image-rendering:pixelated}
+#ults{display:flex;gap:8px}#ults:empty{display:none}
+.ult{position:relative;width:52px;height:52px;border-radius:50%;background:var(--c);border:3px solid #F6ECD2;box-shadow:0 3px 0 rgba(58,58,80,.55);display:grid;place-items:center;overflow:hidden;touch-action:none}
+.ult img{max-width:28px;max-height:28px;width:auto!important;height:auto!important;image-rendering:pixelated;pointer-events:none}.ult .cd{position:absolute;inset:0;background:conic-gradient(rgba(30,28,40,.72) calc(var(--cd,0)*360deg),transparent 0);pointer-events:none}
 #modal.talk{align-items:flex-end;background:linear-gradient(transparent 55%,rgba(20,20,30,.45))}
 #modal.talk .panel.kit{overflow:visible;max-height:none;width:min(96vw,560px);margin-bottom:calc(14px + env(safe-area-inset-bottom));padding:22px 18px 12px;position:relative;border-radius:14px}
 #modal.talk .panel.kit h2{position:absolute;left:14px;top:-17px;margin:0;padding:4px 14px;font-size:16px;color:#F2E6CA;background:var(--leather);border:3px solid var(--ink);border-radius:9px;box-shadow:inset 0 0 0 1px var(--brass)}
@@ -363,7 +385,7 @@ body.exped #use{background:var(--hp)}body.exped #use.hand{background:var(--moss)
 <div id="battle"><div class="panel hp"><div id="myName">You</div><div class="bar"><i id="myHp"></i></div><div class="bar x"><i id="myXp"></i></div></div><div class="panel hp"><div id="foeName">Wild</div><div class="bar"><i id="foeHp"></i></div></div></div>
 <div id="hotbar" class="panel"></div>
 <div id="stick"><div id="knob"></div></div><div id="dpad"><i class="u">▲</i><i class="l">◀</i><i class="r">▶</i><i class="d">▼</i></div>
-<div id="btns"><div id="run" class="btn" style="display:none">RUN</div><div id="dodge" class="btn" style="display:none">DODGE</div><div id="atk" class="btn" style="display:none">ATTACK</div><div id="use" class="btn">USE</div></div>
+<div id="btns"><div id="ults"></div><div id="run" class="btn" style="display:none">RUN</div><div id="dodge" class="btn" style="display:none">DODGE</div><div id="atk" class="btn" style="display:none">ATTACK</div><div id="use" class="btn">USE</div></div>
 <div id="toast" class="panel"></div><div id="quest"></div>
 <div id="hudBar"><span>Drag the controls where you want them.</span><label>Size <input type="range" id="hudSize" min=".7" max="1.4" step=".05"></label><button id="hudReset">Reset</button><button class="go" id="hudDone">Done</button></div>
 <div id="pick"><span id="pickT"></span><button id="pickNo">Cancel</button><button class="go" id="pickGo">Place here</button></div>
