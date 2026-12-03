@@ -1516,7 +1516,7 @@ function openJournal(tab = 'you', o = {}) {
   const page = (side, P, n) => `<div class="jp ${side}"><i class="fern ${side}"></i><div class="jh"><h3>${P.title}</h3><div class="jrule"></div></div><div class="jbody">${P.body}</div><div class="jn">${n}</div></div>`;
   J.pages = () => { const P = JR[J.tab].render(), i = JTABS.findIndex(t => t[0] === J.tab);
     return J.tall ? `<div class="jp one"><div class="jh"><h3>${P.l.title}</h3><div class="jrule"></div></div><div class="jscroll scr"><div class="jbody">${P.l.body}</div>
-      <div class="jh sub"><h3>${P.r.title}</h3><div class="jrule"></div></div><div class="jbody">${P.r.body}</div></div><div class="jn"><i></i><b>${i + 1}</b><i class="r"></i></div></div>`
+      ${P.r ? `<div class="jh sub"><h3>${P.r.title}</h3><div class="jrule"></div></div><div class="jbody">${P.r.body}</div>` : ''}</div><div class="jn"><i></i><b>${i + 1}</b><i class="r"></i></div></div>`
       : page('l', P.l, i * 2 + 1) + '<div class="jsp"></div>' + page('r', P.r, i * 2 + 2); };
   J.ribs = () => `<button class="rib" data-tab="close" title="Close" style="--r:${cssUrl('jk_rib_close')}"><img src="${ASSETS.jk_ic_close}"></button>` + (J.tab === 'bag' ? [] : JTABS.filter(([t]) => t !== 'bag')).map(([t, nm]) => `<button class="rib${t === J.tab ? ' on' : ''}" data-tab="${t}" title="${nm}" aria-label="${nm}" style="--r:${cssUrl('jk_rib_' + t + (t === J.tab ? '_on' : ''))}">${t === J.tab ? bl('nav_' + JNAV[t] + '_sel') : bl('nav_' + JNAV[t], 'var(--u)', 'up') + bl('nav_' + JNAV[t] + '_dn', 'var(--u)', 'dn')}</button>`).join('');
   J.draw = () => { const keep = [...bk.querySelectorAll('.scr')].map(s => [s.scrollLeft, s.scrollTop]);
@@ -1618,20 +1618,31 @@ JR.mon = {
     if (k === 'job' || k === 'area') { J.noRedraw = true; J.close(); setTimeout(chooseWorkArea, 240); } },
 };
 JR.craft = {
-  render() { const st = J.st.craft, can = r => Object.entries(r.need).every(([id, n]) => (S.bag[id] || 0) >= n);
-    const L = RECIPES.map((r, i) => [r, i]).filter(([r]) => CRAFT_TABS[st.cat][1].includes(r.out)); if (!L.some(([, i]) => i === st.pick)) st.pick = L.length ? L[0][1] : -1;
-    const cats = CRAFT_TABS.map(([nm, ids], i) => { const id = ids.find(x => ITEMS[x]); return `<div class="js sm" data-k="cat" data-i="${i}" title="${nm}" style="--s:${cssUrl(i === st.cat ? 'jk_slot_sel' : 'jk_slot')}">${id ? `<img src="${ASSETS[itemIcon(id)]}">` : ''}</div>`; }).join('');
-    const rows = L.map(([r, i]) => `<div class="jrow${i === st.pick ? ' on' : ''}${can(r) ? '' : ' no'}" data-k="r" data-i="${i}">${jSlot(r.out, '', '', r.n)}<span>${itemName(r.out)}<small>${Object.entries(r.need).map(([id, n]) => n + ' ' + itemName(id).toLowerCase()).join(', ')}</small></span></div>`).join('');
-    const r = RECIPES[st.pick], it = r && ITEMS[r.out];
-    const det = r ? `<div class="row2 nw"><div class="jbig"><img src="${ASSETS[itemIcon(r.out)]}"></div><div><b>${it.name}${r.n > 1 ? ' ×' + r.n : ''}</b><br><small>${it.desc || ''}</small></div></div>
-      <div class="jneed">${Object.entries(r.need).map(([id, n]) => { const have = S.bag[id] || 0; return `<div class="need">${jSlot(id)}<span>${itemName(id)}</span><b class="${have >= n ? 'ok' : 'lack'}">${Math.min(have, 999)}/${n}</b></div>`; }).join('')}</div>
-      <button class="jbtn wide ${can(r) ? 'go' : 'off'}" data-k="make">${can(r) ? 'Craft' : 'Not enough materials'}</button>` : '<small>Nothing to make here yet.</small>';
-    return { l: { title: 'Crafting', body: `<div class="scr jcats"><div class="jgrid" style="--c:${CRAFT_TABS.length}">${cats}</div></div><b class="cat">${CRAFT_TABS[st.cat][0]}</b><div class="scr jlist" style="height:calc(${J.tall ? 100 : 84}*var(--u))">${rows}</div>` },
-      r: { title: 'Recipe', body: det } }; },
+  // portrait: one page, the recipe you tap opens underneath its own row. Landscape: list on the left, the recipe on the right.
+  render() { const st = J.st.craft, have = id => freeMat(id) ? 999 : (S.bag[id] || 0), can = r => Object.entries(r.need).every(([id, n]) => have(id) >= n);
+    const inCat = c => RECIPES.map((r, i) => [r, i]).filter(([r]) => CRAFT_TABS[c][1].includes(r.out));
+    const L = inCat(st.cat); if (!L.some(([, i]) => i === st.pick)) st.pick = J.tall ? -1 : L.length ? L[0][1] : -1;
+    const cats = CRAFT_TABS.map(([nm, ids], i) => { const id = ids.find(x => ITEMS[x]), n = inCat(i).filter(([r]) => can(r)).length;
+      return `<button class="cchip${i === st.cat ? ' on' : ''}" data-k="cat" data-i="${i}">${id ? `<img src="${ASSETS[itemIcon(id)]}">` : ''}<span>${nm}</span>${n ? `<b>${n}</b>` : ''}</button>`; }).join('');
+    const needs = r => Object.entries(r.need).map(([id, n]) => `<span class="cneed ${have(id) >= n ? 'ok' : 'lack'}"><img src="${ASSETS[itemIcon(id)]}">${Math.min(have(id), 999)}/${n}</span>`).join('');
+    const lack = r => Object.entries(r.need).filter(([id, n]) => have(id) < n).map(([id, n]) => `${n - have(id)} ${itemName(id).toLowerCase()}`).join(', ');
+    const det = r => { const it = ITEMS[r.out], own = S.bag[r.out] || 0; return `<div class="cdet"><small>${it.desc || ''}</small>
+      <div class="cmat">${Object.entries(r.need).map(([id, n]) => `<div class="${have(id) >= n ? 'ok' : 'lack'}"><img src="${ASSETS[itemIcon(id)]}"><span>${itemName(id)}</span><b>${Math.min(have(id), 999)} / ${n}</b></div>`).join('')}</div>
+      ${own ? `<small class="dim">You have ${own}.</small>` : ''}
+      <button class="jbtn wide ${can(r) ? 'go' : 'off'}" data-k="make">${can(r) ? `Make ${it.name}${r.n > 1 ? ' ×' + r.n : ''}` : 'You still need ' + lack(r)}</button></div>`; };
+    const rows = L.map(([r, i]) => `<div class="crow${i === st.pick ? ' on' : ''}${can(r) ? ' can' : ''}"><div class="chead" data-k="r" data-i="${i}"><span class="cico"><img src="${ASSETS[itemIcon(r.out)]}"></span>
+        <span class="cnm"><b>${itemName(r.out)}${r.n > 1 ? ' ×' + r.n : ''}</b><span class="cneeds">${needs(r)}</span></span>${can(r) ? '<i class="cready">Ready</i>' : ''}</div>${J.tall && i === st.pick ? det(r) : ''}</div>`).join('') || '<small>Nothing to make here yet.</small>';
+    const ready = L.filter(([r]) => can(r)).length, cur = CRAFT_TABS[st.cat][1].find(x => ITEMS[x]);
+    const head = `<button class="ccur${st.open ? ' open' : ''}" data-k="cats">${cur ? `<img src="${ASSETS[itemIcon(cur)]}">` : ''}<span><b>${CRAFT_TABS[st.cat][0]}</b><small>${ready ? `${ready} of ${L.length} ready to make` : `${L.length} things to make`}</small></span><i>${st.open ? 'Close' : 'Change'}</i></button>${st.open ? `<div class="cchips">${cats}</div>` : ''}`;
+    if (J.tall) return { l: { title: 'Crafting', body: `${head}<div class="clist">${rows}</div>` }, r: null };
+    const r = RECIPES[st.pick];
+    return { l: { title: 'Crafting', body: `${head}<div class="scr clist" style="flex:1">${rows}</div>` },
+      r: { title: r ? ITEMS[r.out].name : 'Recipe', body: r ? `<div class="row2 nw"><div class="jbig"><img src="${ASSETS[itemIcon(r.out)]}"></div>${det(r)}</div>` : '<small>Tap something on the left to see what it needs.</small>' } }; },
   click(el) { const st = J.st.craft, k = el.dataset.k;
-    if (k === 'cat') { st.cat = craftTab = +el.dataset.i; st.pick = -1; }
-    if (k === 'r') st.pick = +el.dataset.i;
-    if (k === 'make') { const r = RECIPES[st.pick], can = Object.entries(r.need).every(([id, n]) => (S.bag[id] || 0) >= n); if (!can) return toast('Not enough materials'); if (!invRoom(r.out, r.n)) return toast('Your backpack is full!');
+    if (k === 'cats') st.open = !st.open;
+    if (k === 'cat') { st.cat = craftTab = +el.dataset.i; st.pick = -1; st.open = false; }
+    if (k === 'r') st.pick = J.tall && st.pick === +el.dataset.i ? -1 : +el.dataset.i;
+    if (k === 'make') { const r = RECIPES[st.pick], can = Object.entries(r.need).every(([id, n]) => freeMat(id) || (S.bag[id] || 0) >= n); if (!can) return toast('Not enough materials'); if (!invRoom(r.out, r.n)) return toast('Your backpack is full!');
       for (const [id, n] of Object.entries(r.need)) invRemove(id, n); addItem(r.out, r.n); save(); ui(); toast('Made ' + itemName(r.out).toLowerCase() + (r.n > 1 ? ' ×' + r.n : '')); questEv('craft', r.out); } },
 };
 JR.bag = {
@@ -1692,14 +1703,22 @@ function mapCentre([x, y]) { const v = $('jbook') && $('jbook').querySelector('.
 const mapPlaces = () => [['Your farm', HOUSE.x + 4, HOUSE.y - 1], ['The Rootgate', ROOTGATE.door[0] + .5, ROOTGATE.y - 1.5, 'mbig'], ['Town ground', (TOWN.x0 + TOWN.x1) / 2, (TOWN.y0 + TOWN.y1) / 2, 'mbig'],
   ['Trader and Hollis', STAND.x + 1.5, STAND.y + 3.5], ...WILDS.map(z => [`${z.name} · Lv ${z.lv[0]}–${z.lv[1]}`, (z.x0 + z.x1) / 2, (z.y0 + z.y1) / 2, 'mwild'])];
 JR.set = {
-  render() { const m = opts.controls;
-    return { l: { title: 'Settings', body: `<div class="jbox txt"><b>Your game</b><small>The game saves as you play and each night.</small><div class="row2"><button class="jbtn go" data-k="save">Save now</button><button class="jbtn" data-k="backup">Back up</button><button class="jbtn" data-k="restore">Restore</button></div></div>
-        ${jTog('free', S.freeMats, 'Unlimited materials (testing)')}<div class="row2"><button class="jbtn" data-k="help">How to play</button><button class="jbtn" data-k="slots">Save slots</button><button class="jbtn" data-k="wipe">Start over</button></div>
-        <small>Farm, character and animal art: Modern Farm by LimeZu (limezu.itch.io).</small>` },
-      r: { title: 'Controls', body: `<div class="seg">${[['joystick', 'Joystick'], ['dpad', 'Arrows'], ['tap', 'Tap']].map(([v, l]) => `<button class="jbtn${m === v ? ' go' : ''}" data-k="ctl" data-v="${v}">${l}</button>`).join('')}</div>
-        <small>${m === 'tap' ? 'Tap the ground to walk there, and tap things to use what you hold on them. Hold to keep swinging.' : m === 'dpad' ? 'Walk with the arrow buttons (press between two for diagonals) and press USE.' : 'Walk with the joystick and press USE.'}</small>
-        ${jTog('auto', opts.autoTool, 'Auto-switch to the right tool')}<button class="jbtn wide" data-k="hud">Move and resize the controls</button>
-        <small>Keyboard: WASD or arrows to walk, Space to use, J attack, K dodge, 1–0 hotbar, Tab the journal, I the bag, M the map.</small>` } }; },
+  render() { const m = opts.controls, touch = matchMedia('(pointer:coarse)').matches;
+    const row = (title, sub, ctl) => `<div class="srow"><span><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span>${ctl}</div>`;
+    const tog = (k, on) => `<button class="stog${on ? ' on' : ''}" data-k="${k}" role="switch" aria-checked="${on}"><i></i></button>`;
+    const hint = m === 'tap' ? 'Tap the ground to walk there, and tap things to use what you hold on them.' : m === 'dpad' ? 'Walk with the arrow buttons; press between two for diagonals.' : 'Walk with the joystick and press the round button to use what you hold.';
+    return { l: { title: 'Settings', body: `<div class="scard"><h4>Saving</h4>
+          ${row(`Slot ${SLOT + 1}`, 'Saves by itself as you play and every night.', '<button class="jbtn go" data-k="save">Save now</button>')}
+          ${row('Save slots', 'Three separate games on this device.', '<button class="jbtn" data-k="slots">Open</button>')}
+          ${row('Keep a copy', 'Back up to a file, or bring one back.', '<span class="row2 nw"><button class="jbtn" data-k="backup">Back up</button><button class="jbtn" data-k="restore">Restore</button></span>')}</div>
+        <div class="scard"><h4>Help</h4>${row('How to play', 'The basics, any time you need them.', '<button class="jbtn" data-k="help">Open</button>')}
+          ${touch ? '' : '<small>Keyboard: WASD or arrows to walk, Space to use, J attack, K dodge, 1–0 hotbar, Tab the journal, I the bag, M the map.</small>'}</div>` },
+      r: { title: 'Controls', body: `<div class="scard"><h4>Moving</h4><div class="sseg">${[['joystick', 'Joystick'], ['dpad', 'Arrows'], ['tap', 'Tap']].map(([v, l]) => `<button class="${m === v ? 'on' : ''}" data-k="ctl" data-v="${v}">${l}</button>`).join('')}</div><small>${hint}</small>
+          ${row('Pick the right tool for me', 'Switches to the axe at a tree, the hoe at soil, and so on.', tog('auto', opts.autoTool))}
+          ${row('Button layout', 'Drag and resize the joystick and buttons.', '<button class="jbtn" data-k="hud">Change</button>')}</div>
+        <div class="scard"><h4>Testing</h4>${row('Unlimited materials', 'Endless wood, stone, fibre and money, and every skill point.', tog('free', S.freeMats))}</div>
+        <div class="scard danger">${row('Start over', `Wipes slot ${SLOT + 1} for good. Your other slots are untouched.`, '<button class="jbtn" data-k="wipe">Start over</button>')}</div>
+        <small class="dim">Farm, character and animal art: Modern Farm by LimeZu (limezu.itch.io).</small>` } }; },
   click(el) { const k = el.dataset.k;
     if (k === 'ctl') { opts.controls = el.dataset.v; saveOpts(); applyHud(); }
     if (k === 'auto') { opts.autoTool = !opts.autoTool; saveOpts(); }
