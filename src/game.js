@@ -847,7 +847,7 @@ class Farm extends Phaser.Scene {
     if (!Q[S.quest.i]) return this.endQuest();
     this.beginStep(); }
   endQuest() { questUi();
-    if (S.intro === 'weapon') return this.guideTalk([["That'll do. Keep your partner close and your weapon in your hand. Come on: to the Rootgate."]], () => this.guideToGate());
+    if (S.intro === 'weapon') return this.guideTalk([["{happy}That'll do. Keep your partner close and your weapon in your hand. Come on: to the Rootgate."]], () => this.guideToGate());
     if (S.intro === 'loop') { S.intro = 'done'; S.quest = null; save(); questUi(); this.guideTalk(GUIDE.free); } }
   guideToGate() { S.intro = 'gate'; S.gateTold = 0; questUi(); save(); toast('Follow Hollis to the Rootgate', 2400);
     this.guideWalk([[DOOR.x + .5, O.y + 19], [72, O.y + 19], [72, PLAZA.y + PLAZA.h + 1], [ROOTGATE.door[0] + 2.5, ROOTGATE.door[1] + 3]], () => this.guideTalk(GUIDE.gate, () => { S.gateTold = 1; save(); toast('Step into the hollow at the foot of the Rootgate', 2800); }), true); }
@@ -1250,6 +1250,7 @@ const stick = { x: 0, y: 0, id: null };
 
   for (const k of Object.keys(ASSETS)) if (k.startsWith('mk_') || (k.startsWith('ui_') && !k.startsWith('ui_title')) || k.startsWith('jk_')) document.documentElement.style.setProperty('--' + k.replace('_', '-'), `url(${ASSETS[k]})`);
   for (const k of Object.keys(ASSETS)) if (k.startsWith('bl_')) document.documentElement.style.setProperty('--' + k.replace(/_/g, '-'), `url(${ASSETS[k]})`);
+  for (const [v, k] of [['dl', 'dlg_l'], ['dm', 'dlg_m'], ['dr', 'dlg_r'], ['dn', 'dlg_next'], ['dh', 'dlg_hollis'], ['db', 'npc_bram']]) if (ASSETS[k]) document.documentElement.style.setProperty('--' + v, `url(${ASSETS[k]})`);   // the talk box
   $('bJournal').innerHTML = bl('nav_journal', '2px', 'up') + bl('nav_journal_dn', '2px', 'dn');
   $('bJournal').addEventListener('click', () => { if (J && J.tab === 'bag') { J.close(); return setTimeout(() => openJournal('you'), 260); } openJournal(J ? J.tab : 'you'); }); $('top').appendChild($('quest')); $('quest').onclick = () => { opts.qmin = !opts.qmin; saveOpts(); $('quest').classList.toggle('min', !!opts.qmin); }; $('bBag').innerHTML = `<img src="${ASSETS.ui_bag0}" alt="Bag">`; $('bBag').addEventListener('click', openBag);  $('clock').style.cursor = 'pointer'; $('clock').addEventListener('click', () => { if (!modalOpen()) openCalendar(); });   
 })();
@@ -1356,7 +1357,33 @@ function battleUi(on) { if (!$('dodge').dataset.k) { $('dodge').dataset.k = 1; $
 function btnCool() {}
 const modalOpen = () => !!document.getElementById('bagfx') || !!document.getElementById('bagpick') || $('modal').style.display === 'flex' || $('inv').classList.contains('show') || $('km').classList.contains('show') || $('jr').classList.contains('show');
 const TALKERS = /^\s*<h2>(Hollis|Bram Ironwood)<\/h2>/;   // conversations show as a speech box at the bottom
-function modal(html, wire) { $('modal').classList.toggle('talk', TALKERS.test(html)); $('mbox').innerHTML = html; $('modal').style.display = 'flex'; if (wire) wire(); }
+// ---- the talk box (4 Dec 2026): the user's wooden chat box and Hollis's twelve faces, rebuilt as pixel art (art/ui_dialogue).
+// Any pop-up that starts with a talker's name shows in it. Text is cut into pages that fit; tap to read on. A paragraph
+// may start with a mood in braces, e.g. "{worried}Help!", which picks the face until the next one.
+const FACES = { neutral: 0, happy: 1, laugh: 2, think: 3, shock: 4, worried: 5, angry: 6, wink: 7, confused: 8, idea: 9, calm: 10, tired: 11 };
+function dialog(html, wire) {
+  const t = document.createElement('div'); t.innerHTML = html; const who = t.querySelector('h2').textContent, ps = [...t.querySelectorAll('p')], rest = [...t.children].filter(e => e.tagName !== 'H2' && e.tagName !== 'P');
+  const M = $('modal'), box = $('mbox'); M.classList.remove('talk'); M.classList.add('dlgm');
+  const hollis = who === 'Hollis', face = hollis ? '<i class="face"></i>' : ASSETS.npc_bram ? '<i class="face bram"></i>' : '';
+  box.innerHTML = `<div class="dlgA"></div><div class="dlg"><i class="l"></i><i class="m"></i><i class="r"></i>${face}<b class="nm">${who.split(' ')[0]}</b><div class="tx"></div><i class="nx"></i></div>`;
+  const acts = box.firstChild, D = box.lastChild, tx = D.querySelector('.tx'), F = D.querySelector('.face'), nx = D.querySelector('.nx'); for (const e of rest) acts.appendChild(e); acts.style.display = 'none'; M.style.display = 'flex';
+  // pages: [mood, html]. Whole sentences are packed while they fit; a sentence too long for the box is packed by words.
+  const fits = h => { tx.innerHTML = h; return tx.scrollHeight <= tx.clientHeight + 1; }, pages = []; let mood = 'neutral';
+  for (const p of ps) { let h = p.innerHTML; const mm = h.match(/^\{(\w+)\}/); if (mm) { mood = FACES[mm[1]] !== undefined ? mm[1] : mood; h = h.slice(mm[0].length); }
+    let parts = h.match(/[^.!?]+[.!?]+["')]*\s*|[^.!?]+$/g) || [h], cur = '';
+    const flush = () => { if (cur.trim()) pages.push([mood, cur.trim()]); cur = ''; };
+    for (const s0 of parts) { if (fits(cur + s0)) { cur += s0; continue; } flush();
+      if (fits(s0)) { cur = s0; continue; }
+      for (const w of s0.split(/(?<=\s)/)) { if (fits(cur + w)) cur += w; else { flush(); cur = w; } } }
+    flush(); }
+  if (!pages.length) pages.push([mood, '']);
+  const only = rest.length === 1 && rest[0].querySelectorAll('button').length === 1 ? rest[0].querySelector('button') : null; let i = 0;
+  const show = () => { const [m, h] = pages[i]; tx.innerHTML = h; if (F && hollis) F.style.backgroundPosition = `${-(FACES[m] % 6) * 96}px ${-Math.floor(FACES[m] / 6) * 96}px`;
+    const last = i === pages.length - 1; nx.style.display = !last || only ? 'block' : 'none'; acts.style.display = last && !only && rest.length ? 'flex' : 'none'; };
+  D.onclick = () => { if (i < pages.length - 1) { i++; show(); } else if (only) only.click(); };
+  show(); if (wire) wire();
+}
+function modal(html, wire) { if (TALKERS.test(html) && ASSETS.dlg_l) return dialog(html, wire); $('modal').classList.remove('dlgm'); $('modal').classList.toggle('talk', TALKERS.test(html)); $('mbox').innerHTML = html; $('modal').style.display = 'flex'; if (wire) wire(); }
 function closeModal() { $('modal').style.display = 'none'; $('mbox').style.width = ''; }
 function fadeThen(mid, after) { const f = $('fade'); f.classList.add('on'); setTimeout(() => { mid(); setTimeout(() => { f.classList.remove('on'); setTimeout(() => after && after(), 400); }, 150); }, 600); }
 const closeBtn = '<div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Close</button></div>';
@@ -1505,18 +1532,18 @@ function drawValley() {
 // until you've rescued, built, smelted and crafted: the whole first loop. Progress lives in S.quest {i, n, shown, gift}.
 const QUESTS = {
   weapon: [{ name: 'Something to swing', who: 'Hollis', gift: { wood: 11 }, goals: [['clear_axe', 1, 'Chop a tree or stump with your axe'], ['craft_weapon', 1, 'Make a weapon: journal (top right), Crafting'], ['hold_weapon', 1, 'Hold it: tap it on your hotbar']],
-    talk: [["You're not going through that tree empty-handed. Get some wood with your axe first: any tree or stump will do. Here's a bit to start you off.",
-      "Then open your journal (the book, top right), go to Crafting and make yourself a weapon. A wooden sword will do for now. Hold it, and come with me."]] }],
+    talk: [["{think}You're not going through that tree empty-handed. Get some wood with your axe first: any tree or stump will do. Here's a bit to start you off.",
+      "{idea}Then open your journal (the book, top right), go to Crafting and make yourself a weapon. A wooden sword will do for now. Hold it, and come with me."]] }],
   loop: [
     { name: 'Meet Bram', who: 'Hollis', goals: [['talk_bram', 1, "Talk to Bram at Hollis's camp, down the road"]],
-      talk: [["You found someone! That's Bram Ironwood, the old blacksmith. I'd have known that beard anywhere. He's waiting at my camp down the road. Go and say hello."]] },
+      talk: [["{laugh}You found someone! That's Bram Ironwood, the old blacksmith. I'd have known that beard anywhere. He's waiting at my camp down the road. Go and say hello."]] },
     { name: "Bram's forge", who: 'Bram', gift: { forge: 1, copper_ore: 3 }, goals: [['place_forge', 1, 'Place the forge: hold it and press the button on open ground']],
       talk: [["You got me out of there, so here's the start of my thanks: my old forge. I dragged it out of the workshop. Put it down anywhere on open ground. Near your house is handy.",
         "And take this copper ore. Three ore makes a bar."]] },
     { name: 'Smelt copper', who: 'Bram', goals: [['smelt', 1, 'Load the copper ore: face the forge and press the button']],
       talk: [["Now feed it. Face the forge and press the button with the ore in your bag. It takes a couple of hours to come out as a bar."]] },
     { name: 'Food for the road', who: 'Hollis', goals: [['dig', 1, 'Dig soil with the hoe'], ['plant', 1, 'Plant seeds in it'], ['water', 1, 'Water them with the can']],
-      talk: [["While that heats up: you'll need food out there. Eating heals you, and whatever you don't eat you can sell in the bin by your house.",
+      talk: [["{think}While that heats up: you'll need food out there. Eating heals you, and whatever you don't eat you can sell in the bin by your house.",
         "Dig a patch with your hoe, plant your seeds and water them. They grow a day each night."]] },
     { name: 'Real gear', who: 'Bram', goals: [['bar', 1, 'Take the copper bar out of the forge'], ['craft_copper', 1, 'Make something with it: a dagger or a spear (journal, Crafting)']],
       talk: [["Your bar should be about ready. Take it out of the forge, then make something proper with it. A dagger's quick, a spear has reach. Both want a bit of wood for the handle."]] },
@@ -1728,24 +1755,24 @@ function nameMon(done) {
 const GUIDE = {
   camp: [73.5, 93.5],
   hello: [
-    ["Help! HELP! Get it off me!", "It came out of the Rootgate last night and it's been at my heels all the way down the hill!"],
-    ["My bag! There are three little monsters hiding in it. They won't listen to a word I say, but one of them might fight for you. Quick!"],
+    ["{worried}Help! HELP! Get it off me!", "It came out of the Rootgate last night and it's been at my heels all the way down the hill!"],
+    ["{shock}My bag! There are three little monsters hiding in it. They won't listen to a word I say, but one of them might fight for you. Quick!"],
   ],
   saved: () => [
-    [`Phew. Thank you. And well done, ${S.mon.name}! It wouldn't so much as look at me. It's yours now, I'd say, and you're its. The other two can stay with me.`,
-     "I'm Hollis. I keep the Rootgate, the great tree at the top of this valley."],
-    ["It went dark years ago, and everyone who was out in the other lands was lost with it. Last night it woke up, and that wolf isn't the only thing that came through.",
-     "There's someone alive in there, too. I heard them calling and I couldn't get near. With a partner beside you, you could."],
+    [`{laugh}Phew. Thank you. And well done, ${S.mon.name}! It wouldn't so much as look at me. It's yours now, I'd say, and you're its. The other two can stay with me.`,
+     "{happy}I'm Hollis. I keep the Rootgate, the great tree at the top of this valley."],
+    ["{tired}It went dark years ago, and everyone who was out in the other lands was lost with it. Last night it woke up, and that wolf isn't the only thing that came through.",
+     "{worried}There's someone alive in there, too. I heard them calling and I couldn't get near. With a partner beside you, you could."],
   ],
   gate: [
-    ["Feel that? The roots are humming. That hollow at the tree's foot is the way through, and on the other side is the Rootwood."],
-    ["Listen... there. Someone's shouting for help, deep in there. Go and find them. I'll keep the way open behind you.",
-     "Out there you can attack while you run: hold the attack button. When a fight starts, the dodge button gets you out of trouble. Your partner fights beside you."],
+    ["{think}Feel that? The roots are humming. That hollow at the tree's foot is the way through, and on the other side is the Rootwood."],
+    ["{worried}Listen... there. Someone's shouting for help, deep in there. Go and find them. I'll keep the way open behind you.",
+     "{idea}Out there you can attack while you run: hold the attack button. When a fight starts, the dodge button gets you out of trouble. Your partner fights beside you."],
   ],
   free: [
-    ["That's the way of it now: through the Rootgate, back with whatever you find, and Bram turns it into gear. Plant, cook and sell to keep yourself going in between."],
-    ["The Rootwood goes eight deep, and something big waits at the bottom. The town ground east of your farm is where everyone you bring home will live and work.",
-     "I'll be at my camp if you need me. The valley's yours."],
+    ["{happy}That's the way of it now: through the Rootgate, back with whatever you find, and Bram turns it into gear. Plant, cook and sell to keep yourself going in between."],
+    ["{worried}The Rootwood goes eight deep, and something big waits at the bottom. The town ground east of your farm is where everyone you bring home will live and work.",
+     "{wink}I'll be at my camp if you need me. The valley's yours."],
   ],
   basics: [
     ["Good pick. They'll fight beside you, and back home they can work your farm: give them a job from their page in your journal, top right. Fablemon only work the farm, mind. The shops will need people."],

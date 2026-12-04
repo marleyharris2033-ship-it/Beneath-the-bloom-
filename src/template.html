@@ -585,6 +585,17 @@ body.bagopen #hotbar{z-index:24}
 /* monsters */
 #jb .jmon{border:1px solid var(--edge);border-radius:10px;background:var(--tile);display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 10px 12px;text-align:center;box-shadow:0 2px 0 rgba(58,58,80,.15)}
 #jb .jmon .mp{height:62px;display:grid;place-items:end center}#jb .jmon .mp img{max-height:60px}
+/* ---- the talk box (art/ui_dialogue): fixed left end with the portrait frame and name plate, a middle that stretches, a right end. 1 art pixel = 1 CSS pixel ---- */
+#modal.dlgm{align-items:flex-end;background:linear-gradient(transparent 50%,rgba(20,20,30,.5))}
+#modal.dlgm #mbox{background:none!important;border:0!important;border-image:none!important;box-shadow:none!important;padding:0!important;overflow:visible!important;max-height:none!important;border-radius:0;width:min(calc(100vw - 12px - env(safe-area-inset-left) - env(safe-area-inset-right)),560px)!important;margin-bottom:calc(8px + env(safe-area-inset-bottom))}
+.dlg{position:relative;height:171px;display:flex;cursor:pointer;user-select:none;-webkit-user-select:none}.dlg i{display:block;image-rendering:pixelated}
+.dlg .l{flex:none;width:300px;background:var(--dl) no-repeat}.dlg .m{flex:1;background:var(--dm) 0 0/100% 100% no-repeat}.dlg .r{flex:none;width:70px;background:var(--dr) no-repeat}
+.dlg .face{position:absolute;left:37px;top:45px;width:96px;height:96px;background:var(--dh) no-repeat;pointer-events:none}
+.dlg .face.bram{left:35px;top:46px;width:85px;height:94px;overflow:hidden;background:none}.dlg .face.bram::before{content:'';position:absolute;left:-30px;top:-106px;width:144px;height:192px;background:var(--db) -2736px -192px/8064px 576px no-repeat;image-rendering:pixelated}
+.dlg .nm{position:absolute;left:150px;width:92px;top:23px;text-align:center;font:700 15px/20px Fable,Georgia,serif;color:#F8EBC8!important;text-shadow:0 1px 0 #2A3320;white-space:nowrap}
+.dlg .tx{position:absolute;left:148px;right:31px;top:59px;height:86px;overflow:hidden;font:500 14px/17px Fable,Georgia,serif;color:#3A3A50}.dlg .tx b{color:#354F3D}
+.dlg .nx{position:absolute;right:24px;bottom:25px;width:28px;height:21px;background:var(--dn) no-repeat;animation:dlgnx .8s steps(2) infinite}@keyframes dlgnx{50%{transform:translateY(3px)}}
+.dlgA{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin:0 4px 6px}
 /* ---- Choose your partner: the inside of Hollis's bag (4 Dec 2026) ---- */
 #bagpick{position:fixed;inset:0;z-index:41;display:flex;align-items:center;justify-content:center;background:rgba(24,30,28,.82);opacity:0;transition:opacity .25s;font-family:Fable,Georgia,serif;padding:calc(6px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left))}
 #bagpick.show{opacity:1}#bagpick *{box-sizing:border-box}
