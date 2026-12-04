@@ -20,6 +20,8 @@ Before any art work (prompts, cutting, cleaning, recolouring, importing or repla
 
 - The opening: a new game starts with a dream (`Dream` scene and `DREAM_LINES` in src/game.js; shown once, `S.dreamt`): the town as it was, in a dream bubble, with the story of its fall, ended by the knock at the door. Its townsfolk and child are cut from LimeZu Modern Interiors by `tools/build/townsfolk.py` (pack in `art_private/modern_interiors`, never committed). Its village is laid out from LimeZu's Serene Village tiles by `tools/build/dream_town.py` (pack in `art_private/serene_village`), which bakes two pictures, the village and its ruin; change the layout there. At the end the Rootgate is the same tree recoloured dead (`tools/build/dead_rootgate.py`), not a different tree (the developer's rule). The first version, assembled from the farm's own scenery, was rejected ("looks terrible"). Cute Fantasy Free is for non-commercial use only: don't use it.
 
+- Choosing a partner: `bagAnim` (src/game.js) draws Hollis's bag on a 96 px canvas in whole art pixels and hops the three starters' own map sprites up out of it (it uses only the closed, eyes and empty-open frames of `art/opening/hollis_bag_sheet.png`, so it always shows the current starters). A new game first asks your name (`nameHero`, saved as `S.hero.name`, a new field). The game lets go of the keyboard while a text box is in use (`focusin`/`focusout` by the boot code): it holds W A S D E and space for moving, which used to keep those letters out of names.
+
 ## Standing rules from the developer
 - Ask before balance changes. Old saves must never break (add new save fields; never rename or remove old ones).
 - Everything must work the same in portrait and landscape; it's played mostly on phones.
