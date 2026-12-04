@@ -16,10 +16,10 @@ from scipy import ndimage
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC, OUT = os.path.join(ROOT, 'art', 'fablemon', 'source', 'sheets'), os.path.join(ROOT, 'art', 'fablemon')
 N, CELL, FEET, SLATE = 8, 40, 37, (0x3A, 0x3A, 0x50)   # 40 px cells put a creature at about 28 px tall, like the game's other base forms beside the 22 px farmer
-NCOL = { 'cragbadger': 16, 'acorrel': 28, 'brookdart': 24, 'fernhart': 24, 'sootander': 24, 'joltpick': 32, 'timberusk': 28, 'duskowl': 28, 'whisperlynx': 28, 'quartzstag': 32, 'flickit': 24 }
+NCOL = { 'cragbadger': 16, 'acorrel': 28, 'brookdart': 24, 'fernhart': 24, 'sootander': 24, 'joltpick': 32, 'timberusk': 28, 'duskowl': 28, 'whisperlynx': 28, 'quartzstag': 32, 'flickit': 24, 'skimble': 24 }
 # A creature that is nearly all one hue (Quartzstag's purples) loses its one different colour (its peach face) in the plain palette cut;
 # a few rounds of refining the palette keep it.
-KMEANS = { 'quartzstag': 4 }
+KMEANS = { 'quartzstag': 4, 'skimble': 4 }
 # Where ChatGPT drew a row facing the wrong way: (source row, column) -> (row, column, mirrored) to use instead.
 # Brookdart: its "left attack" row faces right (mirrored here), and its "back attack" row is a side view (the back walk frames stand in).
 # Sootander: the last attack frame of each direction has fire sparks stuck to its mouth (an effect); the open-mouth frame before stands in.
@@ -27,7 +27,9 @@ KMEANS = { 'quartzstag': 4 }
 # Duskowl: its "left" rows face right and its "right" rows face left, so the two pairs change places.
 # Whisperlynx: the same left/right mix-up as Duskowl; the frames wrapped in a wind swirl use the pounce-ready frame beside them.
 # Quartzstag (sheet regridded first by tools/art/regrid_sheet.py): the side frames wrapped in a crystal swirl use the frame after them.
-SWAP = { 'quartzstag': { (3, 2): (3, 3, False), (5, 2): (5, 3, False) },
+# Skimble (regridded first): the front throw has the stone and its splash joined to the body; the wind-up before it stands in.
+SWAP = { 'skimble': { (1, 3): (1, 2, False), (7, 3): (7, 2, False) },
+         'quartzstag': { (3, 2): (3, 3, False), (5, 2): (5, 3, False) },
          'whisperlynx': { **{ (r, c): (r + 2, c, False) for r in (2, 3) for c in range(8) }, **{ (r, c): (r - 2, c, False) for r in (4, 5) for c in range(8) },
                            (1, 2): (1, 1, False), (1, 3): (1, 1, False), (3, 2): (5, 1, False), (3, 3): (5, 1, False), (5, 2): (3, 1, False), (5, 3): (3, 1, False) },
          'duskowl': { **{ (r, c): (r + 2, c, False) for r in (2, 3) for c in range(8) }, **{ (r, c): (r - 2, c, False) for r in (4, 5) for c in range(8) },
@@ -36,7 +38,7 @@ SWAP = { 'quartzstag': { (3, 2): (3, 3, False), (5, 2): (5, 3, False) },
          'sootander': { (1, 3): (1, 1, False), (3, 3): (3, 1, False), (5, 3): (5, 1, False) },
          'brookdart': { **{ (3, c): (3, c, True) for c in range(4) }, **{ (7, c): (6, 4 + c, False) for c in range(4) } } }
 DARK = { 'sootander': 60 }    # how dark a colour must be to become the slate outline (85 as a rule; lower for a creature whose body is itself very dark)
-LOOSE = { 'sootander': (1200, 5), 'joltpick': (1200, 3), 'timberusk': (1200, 4), 'duskowl': (1200, 4), 'whisperlynx': (1200, 4), 'quartzstag': (1200, 4) }  # (size, grow): drop loose bits smaller than this many source pixels before reducing (breath, sparks: effects the game draws itself); a smaller grow also trims thin bolts stuck to the body
+LOOSE = { 'sootander': (1200, 5), 'joltpick': (1200, 3), 'timberusk': (1200, 4), 'duskowl': (1200, 4), 'whisperlynx': (1200, 4), 'quartzstag': (1200, 4), 'skimble': (1200, 4) }  # (size, grow): drop loose bits smaller than this many source pixels before reducing (breath, sparks: effects the game draws itself); a smaller grow also trims thin bolts stuck to the body
 # Bolts and bursts stuck to the creature in a frame: in these source frames (row, column) bright yellow in the lowest part of the frame's art is rubbed out before reducing.
 BOLT = { 'joltpick': [(1, 2), (3, 2)] }
 CELLS = { 'flickit': 32 }   # Flickit fills its frames, so a 32 px cell brings it to about 27 px tall, beside the Rootwood ten   # a slight creature drawn small in its frame gets a bigger cell, so its face keeps enough pixels (feet line = cell - 3)
@@ -64,7 +66,8 @@ EYE_SRC = { 'brookdart': (9, { 0: [(70, 94), (100, 95)], 1: [(61, 84)], 2: [(120
                                                                                                      (1, 0): { (1, 0): LYNX_GREEN, (1, 1): LYNX_GREEN, (1, 2): 'W', (2, 0): LYNX_GREEN, (2, 1): LYNX_GREEN, (2, 2): 'K' }, (2, 0): { (1, 0): 'W', (1, 1): LYNX_GREEN, (1, 2): LYNX_GREEN, (2, 0): 'K', (2, 1): LYNX_GREEN, (2, 2): LYNX_GREEN } })),
             'quartzstag': (7, { 0: [(97, 111), (126, 110)], 1: [(68, 123)], 2: [(153, 103)] }, 'dot'),
             # Flickit (the starter, redrawn on the same kind of sheet, 4 Dec 2026): happy shut eyes, each an arch three pixels wide
-            'flickit': (10, { 0: [(61, 86), (97, 86)], 1: [(38, 69)], 2: [(121, 61)] }, ('mini', 16, { (0, 0): { (1, 1): 'K', (2, 0): 'K', (2, 2): 'K', (1, 0): 'O', (1, 2): 'O', (2, 1): 'O' }, (0, 1): { (1, 1): 'K', (2, 0): 'K', (2, 2): 'K', (1, 0): 'O', (1, 2): 'O', (2, 1): 'O' }, (1, 0): { (1, 1): 'K', (2, 0): 'K', (2, 2): 'K', (1, 0): 'O', (1, 2): 'O', (2, 1): 'O' }, (2, 0): { (1, 1): 'K', (2, 0): 'K', (2, 2): 'K', (1, 0): 'O', (1, 2): 'O', (2, 1): 'O' } })) }
+            'flickit': (10, { 0: [(61, 86), (97, 86)], 1: [(38, 69)], 2: [(121, 61)] }, ('mini', 16, { (0, 0): { (1, 1): 'K', (2, 0): 'K', (2, 2): 'K', (1, 0): 'O', (1, 2): 'O', (2, 1): 'O' }, (0, 1): { (1, 1): 'K', (2, 0): 'K', (2, 2): 'K', (1, 0): 'O', (1, 2): 'O', (2, 1): 'O' }, (1, 0): { (1, 1): 'K', (2, 0): 'K', (2, 2): 'K', (1, 0): 'O', (1, 2): 'O', (2, 1): 'O' }, (2, 0): { (1, 1): 'K', (2, 0): 'K', (2, 2): 'K', (1, 0): 'O', (1, 2): 'O', (2, 1): 'O' } })),
+            'skimble': (7, { 0: [(83, 86), (111, 86)], 1: [(68, 87)], 2: [(119, 86)] }, 'dot') }
 def follow(name):
     import cv2
     R, E, shape = EYE_SRC[name][:3]; more = EYE_SRC[name][3] if len(EYE_SRC[name]) > 3 else {}; im = Image.open(os.path.join(SRC, name + '.png')).convert('RGBA'); bg = Image.new('RGBA', im.size, (83, 166, 93, 255)); bg.alpha_composite(im)
@@ -128,6 +131,8 @@ def reduce(name):
     for r, c in BOLT.get(name, []):
         cw_ = src.width / N; sl = (slice(int(r * cw_), int((r + 1) * cw_)), slice(int(c * cw_), int((c + 1) * cw_))); ys = np.where(op[sl].any(1))[0]
         if len(ys): cut = ys.max() - (ys.max() - ys.min()) * .2; yy = np.arange(op[sl].shape[0])[:, None]; px_ = a[sl]; op[sl] &= ~((yy >= cut) & (px_[..., 0] > 200) & (px_[..., 1] > 175) & (px_[..., 2] < 215) | (yy >= cut) & (px_[..., :3].min(2) > 225))
+    toy = None
+    if name in TOY: spots, pic = lift_toy(name, a, op); toy = { d: (x / f, y / f) for d, (x, y) in spots.items() }; pic is not None and toy_picture(name, pic, f)
     if name in LOOSE:
         er = ndimage.binary_erosion(op, iterations=3); ol, on = ndimage.label(er)   # worn down a little first, so a spark that only just touches the mouth comes away
         op &= ndimage.binary_dilation(np.isin(ol, [i + 1 for i, z in enumerate(ndimage.sum(er, ol, range(1, on + 1))) if z >= LOOSE[name][0]]), iterations=LOOSE[name][1])
@@ -164,7 +169,7 @@ def reduce(name):
     lab, n = ndimage.label(solid); sz = ndimage.sum(solid, lab, range(1, n + 1)); solid = np.isin(lab, [i + 1 for i, z in enumerate(sz) if z >= 40])
     pad = np.pad(solid, 1); edge = solid & ~(pad[:-2, 1:-1] & pad[2:, 1:-1] & pad[1:-1, :-2] & pad[1:-1, 2:]); qa[edge] = SLATE
     eyes = [(x, y) for x, y in eyes if solid[y, x] and not edge[y, x]]
-    return Image.fromarray(np.dstack([qa, solid.astype(np.uint8) * 255]), 'RGBA').copy(), eyes
+    out = Image.fromarray(np.dstack([qa, solid.astype(np.uint8) * 255]), 'RGBA').copy(); out.toy = toy; return out, eyes
 def frame(sheet, r, c, swap=None):   # one source frame, stood on the feet line, keeping its sideways place
     r, c, flip = (swap or {}).get((r, c), (r, c, False)); o = Image.new('RGBA', (CELL, CELL))
     # The creature is the biggest connected shape whose middle lies in this cell. Taking the whole shape (not a square cut) keeps a crest
@@ -210,6 +215,35 @@ def settle(red, found):
             px[x, y] = (0xF8, 0xF8, 0xF8, 255)
             if y + 1 < red.height and px[x, y + 1][3]: px[x, y + 1] = SLATE + (255,)
     return {k: len(v) for k, v in rel.items()}
+# A thing a creature plays with while it stands idle (Skimble bounces its stone on its tail: the developer, 4 Dec 2026). The stone is drawn
+# on the tail in every frame. In the idle frames it is lifted off in the FULL-SIZE picture, before reducing (found by its colour inside
+# the part of the frame where it sits, then widened to take its dark outline with it), so the reduced tail gets a clean outline of its own.
+# The stone itself is reduced separately into art/fablemon/<name>_toy.png, and the game bounces that. Nothing is redrawn.
+# name: (test on a full-size pixel's r, g, b; for each direction front/left/right/back the part of the frame, as fractions x0, y0, x1, y1,
+#        where the toy sits; how many pixels to widen by for its outline)
+TOY = { 'skimble': (lambda r, g, b: (b > 195) & (b - r > 70) & (g > 140), [(.55, .45, 1, .85), (.55, .4, 1, .85), (0, .4, .45, .85), (.55, .45, 1, .85)], 7) }
+def lift_toy(name, a, op):
+    """Takes the toy out of the idle frames of the full-size sheet (op is changed in place). Returns where it was in each direction's
+    first idle frame (sheet pixels) and the toy's own full-size picture."""
+    test, zones, grow = TOY[name]; cw = a.shape[1] / N; spots = {}; pic = None; r_, g_, b_ = a[..., 0], a[..., 1], a[..., 2]
+    for d in range(4):
+        for c in range(4):
+            y0, x0 = int(2 * d * cw), int(c * cw); cell = (slice(y0, int(y0 + cw)), slice(x0, int(x0 + cw))); zx0, zy0, zx1, zy1 = zones[d]
+            zone = np.zeros(op[cell].shape, bool); zone[int(zy0 * cw):int(zy1 * cw), int(zx0 * cw):int(zx1 * cw)] = True
+            lab, n = ndimage.label(op[cell] & zone & test(r_[cell], g_[cell], b_[cell]))
+            if not n: continue
+            k = 1 + int(np.argmax(ndimage.sum(lab > 0, lab, range(1, n + 1)))); ball = ndimage.binary_dilation(ndimage.binary_fill_holes(lab == k), iterations=grow) & op[cell]
+            if c == 0: cy, cx = ndimage.center_of_mass(ball); spots[d] = (x0 + cx, y0 + cy)
+            if c == 0 and d == 1: ys, xs = np.where(ball); pic = np.where(ball[ys.min():ys.max() + 1, xs.min():xs.max() + 1, None], a[cell][ys.min():ys.max() + 1, xs.min():xs.max() + 1], 0).astype(np.uint8)
+            op[cell] &= ~ball
+    return spots, pic
+def toy_picture(name, pic, f):
+    """The lifted toy, reduced like the rest: block averages, dark to slate, a slate outline."""
+    h, w = pic.shape[:2]; W_, H_ = max(3, round(w / f)), max(3, round(h / f)); al = pic[..., 3] > 127
+    box = lambda arr: np.asarray(Image.fromarray(arr.astype(np.uint8)).resize((W_, H_), Image.BOX)).astype(float)
+    ma = box(al * 255) / 255; col = np.where(ma[..., None] > 0, box(pic[..., :3] * al[..., None]) / np.maximum(ma[..., None], 1e-3), 0).clip(0, 255).astype(np.uint8); solid = ma >= .5
+    col[col.max(2) < 85] = SLATE; pad = np.pad(solid, 1); edge = solid & ~(pad[:-2, 1:-1] & pad[2:, 1:-1] & pad[1:-1, :-2] & pad[1:-1, 2:]); col[edge] = SLATE
+    Image.fromarray(np.dstack([col, solid.astype(np.uint8) * 255]), 'RGBA').save(os.path.join(OUT, name + '_toy.png'))
 def build(name):
     global CELL, FEET; CELL = CELLS.get(name, 40); FEET = CELL - 3
     red, found = reduce(name); per = {}
@@ -222,6 +256,12 @@ def build(name):
         for i in range(4): put(10 + d, i, frame(red, a, i, sw)); put(d, i, frame(red, a, 4 + i, sw)); put(4 + d, i, frame(red, b, i, sw))
     put(8, 0, frame(red, 1, 4, sw)); put(8, 1, frame(red, 1, 5, sw))   # hit: the first two frames of the front collapse
     for i in range(4): put(9, i, frame(red, 1, 4 + i, sw))
+    if getattr(red, 'toy', None):   # where the toy rests in each direction, measured from the middle of the creature's feet line: for the game (the species record's toy.at)
+        at = {}
+        for d, (bx, by) in red.toy.items():
+            sh = red._shapes.get((2 * d, 0))
+            if sh: at[['down', 'left', 'right', 'up'][d]] = [round(bx - CELL / 2), round(by - sh[2][0].stop)]
+        print(name, 'toy rests at', at)
     S.save(os.path.join(OUT, name + '_sheet.png')); print(name, 'eyes per frame:', {r: [per.get((r, c), 0) for c in range(N)] for r in range(N)}); return S
 if __name__ == '__main__':
     for n in (sys.argv[1:] or [f[:-4] for f in sorted(os.listdir(SRC)) if f.endswith('.png')]): build(n)
