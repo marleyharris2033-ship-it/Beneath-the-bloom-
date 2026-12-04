@@ -24,11 +24,11 @@ A cosy farm, town and expedition game. You restore your family's farm in a hidde
 ## Building
 `python3 tools/build/build.py` puts the current code into `docs/index.html`, keeping every picture already in it and refreshing the valley and Rootwood scenery. Needs Python 3 and Pillow.
 
-Some packs are licensed for use in the game but **not for sharing as files**, so they are never committed. Keep them in `art_private/` (ignored by git): LimeZu Modern Farm, Character Generator and Modern Interiors (townsfolk and the child in the opening dream), Kenmi's Cute Fantasy Characters, the Minifolks animals, the ASSET v1.0 slimes and the 16×16 item icon pack (tool icons). Without them the build still works; it reuses the pictures already in the game.
+Some packs are licensed for use in the game but **not for sharing as files**, so they are never committed. Keep them in `art_private/` (ignored by git): LimeZu Modern Farm, Character Generator, Modern Interiors (townsfolk and the child in the opening dream) and Serene Village (the dream's village), Kenmi's Cute Fantasy Characters, the Minifolks animals, the ASSET v1.0 slimes and the 16×16 item icon pack (tool icons). Without them the build still works; it reuses the pictures already in the game.
 
 ## Credits
 - Engine: [Phaser](https://phaser.io) (MIT). Font: Lora.
-- Farm, characters, generator art and the dream's townsfolk (Modern Farm, Modern Interiors): LimeZu (limezu.itch.io).
+- Farm, characters, generator art and the dream's townsfolk (Modern Farm, Modern Interiors) and the village in the opening dream (Serene Village - revamped): LimeZu (limezu.itch.io).
 - Forest, plants, rocks and trees: Pixel Crawler by Anokolisa (anokolisa.itch.io), recoloured to the Art Bible palette.
 - Goblins, orcs and knights: Cute Fantasy Characters by Kenmi (kenmi-art.itch.io).
 - Forest animals: Minifolks by LYASeeK. Slimes: ASSET v1.0 monster pack.

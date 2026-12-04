@@ -36,6 +36,8 @@ for k, f in (('dlg_l', 'chat_l.png'), ('dlg_m', 'chat_m.png'), ('dlg_r', 'chat_r
     A[k] = uri(_I.open(os.path.join(ROOT, 'art', 'ui_dialogue', f)).convert('RGBA'))
 A['h_room2'] = uri(_I.open(os.path.join(ROOT, 'art', 'house', 'room.png')).convert('RGBA')); A['ui_room'] = open(os.path.join(ROOT, 'art', 'house', 'room.json')).read()   # the farmhouse room (tools/art/cut_house.py)
 for k in ('i_hoe', 'i_pickaxe', 'i_scythe'): A[k] = uri(_I.open(os.path.join(ROOT, 'art', 'icons', k + '.png')).convert('RGBA'))   # our own tool icons, one matching set (tools/art/draw_tools.py); the hoe used to borrow the shovel's
+from dream_town import dream_town_assets
+A.update(dream_town_assets(uri))   # the village in the opening dream, laid out from LimeZu's Serene Village (kept in art_private)
 from townsfolk import townsfolk_assets
 A.update(townsfolk_assets(uri))   # townsfolk and a child for the opening dream (LimeZu Modern Interiors, kept in art_private)
 from item_pack import item_pack_assets
