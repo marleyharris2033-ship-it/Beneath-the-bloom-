@@ -16,25 +16,30 @@ from scipy import ndimage
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC, OUT = os.path.join(ROOT, 'art', 'fablemon', 'source', 'sheets'), os.path.join(ROOT, 'art', 'fablemon')
 N, CELL, FEET, SLATE = 8, 40, 37, (0x3A, 0x3A, 0x50)   # 40 px cells put a creature at about 28 px tall, like the game's other base forms beside the 22 px farmer
-NCOL = { 'cragbadger': 16, 'acorrel': 28, 'brookdart': 24, 'fernhart': 24, 'sootander': 24 }
+NCOL = { 'cragbadger': 16, 'acorrel': 28, 'brookdart': 24, 'fernhart': 24, 'sootander': 24, 'joltpick': 32 }
 # Where ChatGPT drew a row facing the wrong way: (source row, column) -> (row, column, mirrored) to use instead.
 # Brookdart: its "left attack" row faces right (mirrored here), and its "back attack" row is a side view (the back walk frames stand in).
 # Sootander: the last attack frame of each direction has fire sparks stuck to its mouth (an effect); the open-mouth frame before stands in.
-SWAP = { 'sootander': { (1, 3): (1, 1, False), (3, 3): (3, 1, False), (5, 3): (5, 1, False) },
+# Joltpick: the right-facing dive has a bolt stuck fast to its beak; the left-facing dive, mirrored, stands in.
+SWAP = { 'joltpick': { (5, 2): (3, 2, True) },
+         'sootander': { (1, 3): (1, 1, False), (3, 3): (3, 1, False), (5, 3): (5, 1, False) },
          'brookdart': { **{ (3, c): (3, c, True) for c in range(4) }, **{ (7, c): (6, 4 + c, False) for c in range(4) } } }
 DARK = { 'sootander': 60 }    # how dark a colour must be to become the slate outline (85 as a rule; lower for a creature whose body is itself very dark)
-LOOSE = { 'sootander': 1200 }  # drop loose bits smaller than this many source pixels before reducing (breath, sparks: effects the game draws itself)
-CELLS = { 'fernhart': 48 }   # a slight creature drawn small in its frame gets a bigger cell, so its face keeps enough pixels (feet line = cell - 3)
+LOOSE = { 'sootander': (1200, 5), 'joltpick': (1200, 3) }  # (size, grow): drop loose bits smaller than this many source pixels before reducing (breath, sparks: effects the game draws itself); a smaller grow also trims thin bolts stuck to the body
+# Bolts and bursts stuck to the creature in a frame: in these source frames (row, column) bright yellow in the lowest part of the frame's art is rubbed out before reducing.
+BOLT = { 'joltpick': [(1, 2), (3, 2)] }
+CELLS = { 'fernhart': 48, 'joltpick': 48 }   # a slight creature drawn small in its frame gets a bigger cell, so its face keeps enough pixels (feet line = cell - 3)
 EYES = {}   # name: (front, side) eyes showing, where the automatic finder should look for other than the usual (2, 1)
 # Eyes followed by sight. Where the automatic finder puts eyes in the wrong place (slanted eyes under a brow, green eyes, small soft
 # pictures), give each eye's spot once: its middle in the FIRST frame of that direction's idle row, in source pixels from the frame's
 # top-left (0 front, 1 left, 2 right). The tool then finds that same little picture of the eye in every other frame of the direction,
 # so the eye is drawn exactly where the artist drew it, frame by frame, and is left alone where it is shut or hidden.
 # name: (half-size of the eye picture, { direction: [(x, y), ...] }, eye shape). Shapes: 'dot' one white pixel over a dark one;
-# 'block' a 2 x 2 dark eye with the white in its upper outer corner; 'lid' a sleepy eye with no white: three pixels of its own colour under a dark lid.
+# 'block' a 2 x 2 dark eye with the white in its upper outer corner; 'iris' a 2 x 2 coloured eye: its own colour on the outer side, a white glint over a dark pupil on the side nearer the beak; 'lid' a sleepy eye with no white: three pixels of its own colour under a dark lid.
 EYE_SRC = { 'brookdart': (9, { 0: [(70, 94), (100, 95)], 1: [(61, 84)], 2: [(120, 66)] }, 'dot'),
             'fernhart': (6, { 0: [(53, 69), (75, 69)], 1: [(42, 63)], 2: [(87, 62)] }, 'block'),
-            'sootander': (8, { 0: [(57, 123), (98, 123)], 1: [(60, 116)], 2: [(108, 115)] }, 'lid') }
+            'sootander': (8, { 0: [(57, 123), (98, 123)], 1: [(60, 116)], 2: [(108, 115)] }, 'lid'),
+            'joltpick': (8, { 0: [(64, 84), (93, 84)], 1: [(53, 73)], 2: [(104, 71)] }, 'iris') }
 def follow(name):
     import cv2
     R, E, shape = EYE_SRC[name]; im = Image.open(os.path.join(SRC, name + '.png')).convert('RGBA'); bg = Image.new('RGBA', im.size, (83, 166, 93, 255)); bg.alpha_composite(im)
@@ -49,12 +54,18 @@ def follow(name):
                         m = cv2.matchTemplate(cell, np.ascontiguousarray(T[:, ::-1] if flip else T), cv2.TM_CCOEFF_NORMED); _, sc, _, loc = cv2.minMaxLoc(m)
                         if sc > best[0]: best = (sc, loc[0] + R, loc[1] + R, flip)
                     if best[0] >= .68 and all(abs(best[1] - q[1]) > R for q in got): got.append(best)
-                if len(got) == len(L): out += [(cx + x, cy + y, d, flip, tuple(int(v) for v in np.median(g[cy + y - 1:cy + y + 2, cx + x - 1:cx + x + 2].reshape(-1, 3), 0))) for _, x, y, flip in got]   # all of a direction's eyes or none: never a one-eyed face
+                for k, (_, x, y, flip) in enumerate(got if len(got) == len(L) else []):
+                    P = g[cy + y - R:cy + y + R + 1, cx + x - R:cx + x + R + 1].reshape(-1, 3).astype(int); vivid = P[np.argsort(np.minimum(P[:, 0], P[:, 1]) - P[:, 2])[-9:]]   # the eye's own colour: its most vivid pixels
+                    own = tuple(int(v) for v in (np.median(vivid, 0) if shape == 'iris' else np.median(g[cy + y - 1:cy + y + 2, cx + x - 1:cx + x + 2].reshape(-1, 3), 0)))
+                    out.append((cx + x, cy + y, d, flip, own, k))   # all of a direction's eyes or none: never a one-eyed face
     return out, shape, im.width / (CELL * N)
 def stamp(red, name):
     eyes, shape, f = follow(name); px = red.load(); W, K = (0xF8, 0xF8, 0xF8, 255), SLATE + (255,); n = 0
-    for X, Y, d, flip, own in eyes:
-        if shape == 'lid': x, y = int(X / f), int(Y / f); dots = [(x + k, y, own + (255,)) for k in (-1, 0, 1)] + [(x + k, y - 1, K) for k in (-1, 0, 1)]
+    for X, Y, d, flip, own, k in eyes:
+        if shape == 'iris':
+            x, y = int(round(X / f)) - 1, int(round(Y / f)) - 1; pc = (1 - k if d == 0 else (0 if d == 1 else 1)); pc = 1 - pc if flip else pc
+            dots = [(x + pc, y, W), (x + pc, y + 1, K), (x + 1 - pc, y, own + (255,)), (x + 1 - pc, y + 1, own + (255,))]
+        elif shape == 'lid': x, y = int(X / f), int(Y / f); dots = [(x + k, y, own + (255,)) for k in (-1, 0, 1)] + [(x + k, y - 1, K) for k in (-1, 0, 1)]
         elif shape == 'dot': x, y = int(X / f), int(Y / f); dots = [(x, y, W), (x, y + 1, K)]
         else:
             x, y = int(round(X / f)) - 1, int(round(Y / f)) - 1; wx = 1 if (d == 2) != flip else 0
@@ -67,9 +78,12 @@ def reduce(name):
     src = Image.open(os.path.join(SRC, name + '.png')).convert('RGBA'); a = np.asarray(src).astype(float); W = CELL * N; f = src.width / W
     white = (a[..., 3] >= 128) & (a[..., :3].min(2) > 238); wl, wn = ndimage.label(white); wsz = ndimage.sum(white, wl, range(1, wn + 1))
     op = (a[..., 3] >= 128) & ~np.isin(wl, [i + 1 for i, z in enumerate(wsz) if z > 2000])   # opaque, and not the white paper (a white shine inside the creature stays)
+    for r, c in BOLT.get(name, []):
+        cw_ = src.width / N; sl = (slice(int(r * cw_), int((r + 1) * cw_)), slice(int(c * cw_), int((c + 1) * cw_))); ys = np.where(op[sl].any(1))[0]
+        if len(ys): cut = ys.max() - (ys.max() - ys.min()) * .2; yy = np.arange(op[sl].shape[0])[:, None]; px_ = a[sl]; op[sl] &= ~((yy >= cut) & (px_[..., 0] > 200) & (px_[..., 1] > 175) & (px_[..., 2] < 215) | (yy >= cut) & (px_[..., :3].min(2) > 225))
     if name in LOOSE:
         er = ndimage.binary_erosion(op, iterations=3); ol, on = ndimage.label(er)   # worn down a little first, so a spark that only just touches the mouth comes away
-        op &= ndimage.binary_dilation(np.isin(ol, [i + 1 for i, z in enumerate(ndimage.sum(er, ol, range(1, on + 1))) if z >= LOOSE[name]]), iterations=5)
+        op &= ndimage.binary_dilation(np.isin(ol, [i + 1 for i, z in enumerate(ndimage.sum(er, ol, range(1, on + 1))) if z >= LOOSE[name][0]]), iterations=LOOSE[name][1])
     box = lambda arr: np.asarray(Image.fromarray(arr.astype(np.uint8)).resize((W, W), Image.BOX)).astype(float)
     pm, ma = box(a[..., :3] * op[..., None]), box(op * 255) / 255
     col = np.where(ma[..., None] > 0, pm / np.maximum(ma[..., None], 1e-3), 0).clip(0, 255).astype(np.uint8); solid = ma >= .5
