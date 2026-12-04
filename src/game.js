@@ -265,8 +265,11 @@ const RW_LINES = [
   [['Whisperlynx', 'Mistpounce', 'Tempestlyx'], 'Gale', 'magic', ['Whisper Gust', 'Vortex Claw', 'Silent Tempest'], 'leaf_whirl', 'ribbonfin', 'a quiet lynx cub with cloud-marked paws that casts bursts of wind.'],
   [['Quartzstag', 'Geodestag', 'Crystitan'], 'Stone', 'melee', ['Quartz Snap', 'Crystal Crush', 'Shatterhorn'], 'rock_smash', 'cobbleshell', 'a proud stag beetle with quartz pincers that snaps at close range.'],
 ];
-for (const [names, type, role, moves, fx, art, blurb] of RW_LINES) names.forEach((name, i) => { const id = name.toLowerCase(), A = SPECIES[art];
-  SPECIES[id] = { name, type, role, move: moves[i], fx, cell: A.cell, ...(A.base ? { base: A.base } : {}), stage: i + 1, ...(i < 2 ? { evo: [names[i + 1].toLowerCase(), i ? 40 : 20] } : {}), art, standin: true, line: names[0].toLowerCase(), blurb: i ? `${blurb.replace(/^an? /, 'the grown form of the ').replace(/\.$/, '')}.` : blurb }; });
+// A base form whose sheet has been cut from the user's ChatGPT animation sheet (tools/art/cut_rootwood_sheets.py) uses it: 40 px cells,
+// feet on y = 37, with idle rows. Its grown forms borrow that sheet until they are drawn; the rest still use a stand-in (standin).
+for (const [names, type, role, moves, fx, art, blurb] of RW_LINES) names.forEach((name, i) => { const id = name.toLowerCase(), own = !!ASSETS['mon_' + names[0].toLowerCase()], A = SPECIES[art];
+  SPECIES[id] = { name, type, role, move: moves[i], fx, ...(own ? { cell: 40, base: 37, idle: 10 } : { cell: A.cell, ...(A.base ? { base: A.base } : {}) }), stage: i + 1, ...(i < 2 ? { evo: [names[i + 1].toLowerCase(), i ? 40 : 20] } : {}),
+    ...(own ? (i ? { art: names[0].toLowerCase(), standin: true } : {}) : { art, standin: true }), line: names[0].toLowerCase(), blurb: i ? `${blurb.replace(/^an? /, 'the grown form of the ').replace(/\.$/, '')}.` : blurb }; });
 // which sheet a species is drawn from: its own, or a stand-in while its art is still to come
 const monTex = sp => 'mon_' + (SPECIES[sp].art || sp);
 // where each can be rescued: rarity, weight (out of 100 across the whole pool), depths, and the kinds of room it likes
@@ -816,9 +819,10 @@ class Farm extends Phaser.Scene {
       A.create({ key: 'pet_' + k + '_idle_' + d, frames: Array.from({ length: 6 }, (_, i) => ({ key: 'pet_' + k, frame: DIR[d] * 6 + i })), frameRate: 5, repeat: -1 });
       A.create({ key: 'pet_' + k + '_walk_' + d, frames: Array.from({ length: 6 }, (_, i) => ({ key: 'pet_' + k, frame: 24 + DIR[d] * 6 + i })), frameRate: 8, repeat: -1 }); }
     const ER = { down: 0, left: 1, right: 2, up: 3 };
-    for (const sp of Object.keys(SPECIES)) { if (A.exists(sp + '_hit')) break; const ef = (row, n = 4) => Array.from({ length: n }, (_, i) => ({ key: monTex(sp), frame: row * 4 + i }));
-      for (const d of Object.keys(ER)) { A.create({ key: sp + '_walk_' + d, frames: ef(ER[d]), frameRate: 7, repeat: -1 }); A.create({ key: sp + '_atk_' + d, frames: ef(4 + ER[d]), frameRate: 12, repeat: 0 }); }
-      A.create({ key: sp + '_hit', frames: ef(8, 2), frameRate: 8, repeat: 0 }); A.create({ key: sp + '_faint', frames: ef(9), frameRate: 5, repeat: 0 }); }
+    for (const sp of Object.keys(SPECIES)) { if (A.exists(sp + '_hit')) break; const Q = SPECIES[sp], cols = Q.cols || 4, ef = (row, n = cols) => Array.from({ length: n }, (_, i) => ({ key: monTex(sp), frame: row * cols + i }));   // a sheet has 4 frames a row, or 6 with idle rows
+      for (const d of Object.keys(ER)) { A.create({ key: sp + '_walk_' + d, frames: ef(ER[d]), frameRate: cols > 4 ? 11 : 7, repeat: -1 }); A.create({ key: sp + '_atk_' + d, frames: ef(4 + ER[d]), frameRate: cols > 4 ? 16 : 12, repeat: 0 });
+        if (Q.idle) A.create({ key: sp + '_idle_' + d, frames: ef(Q.idle + ER[d], 4), frameRate: 3, repeat: -1 }); }
+      A.create({ key: sp + '_hit', frames: ef(8, 2), frameRate: 8, repeat: 0 }); A.create({ key: sp + '_faint', frames: ef(9, 4), frameRate: 5, repeat: 0 }); }
     // the farmer's weapon swings (10 frames a direction) and the combat effects (4 frames a row)
     for (const [w, tex] of [['sword', 'farmer_sword'], ['sling', 'farmer_sling'], ['staff', 'farmer_staff'], ...['spear', 'hammer', 'bow', 'boomerang', 'wand', 'orb'].map(n => [n, 'farmer_' + n])]) for (const d of Object.keys(DIR))
       if (!A.exists('f_' + w + '_' + d)) A.create({ key: 'f_' + w + '_' + d, frames: Array.from({ length: 10 }, (_, i) => ({ key: tex, frame: DIR[d] * 10 + i })), frameRate: 26, repeat: 0 });
@@ -1223,7 +1227,7 @@ class Farm extends Phaser.Scene {
     if (w.act === 'strike') return;
     w.dir = this.dirOf(dx, dy, w.dir);
     if (d > 22) { this.moveBy(w, dx / d * 48 * dt, dy / d * 48 * dt); w.spr.play(w.spr.sp + '_walk_' + w.dir, true); }
-    else { w.spr.anims.stop(); w.spr.setFrame(DI[w.dir] * 4 + 1);
+    else { w.spr.anims.stop(); w.spr.setFrame(DI[w.dir] * ((SPECIES[w.spr.sp] || {}).cols || 4) + 1);
       if (w.t <= 0) { w.act = 'wind'; w.t = .5; w.spr.setFrame((4 + DI[w.dir]) * 4);
         const ex = this.add.text(w.x, w.y - 32, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '14px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setDepth(9999).setResolution(4);
         this.time.delayedCall(450, () => ex.destroy()); } }
@@ -1282,7 +1286,8 @@ class Farm extends Phaser.Scene {
     this.tweens.add({ targets: t, y: t.y - 12, alpha: 0, duration: 1400, onComplete: () => t.destroy() }); save();
   }
   workMon(dt) { const j = S.mon.job; this.wander(this.mon, dt, { x0: j.x - 3, y0: j.y - 3, x1: j.x + 3, y1: j.y + 3 }, 14, this.mspr); }
-  idleMon(m, spr) { if (spr.en) { if (!m.act) spr.play(spr.sp + '_idle_' + m.dir, true); return; } spr.anims.stop(); if (!m.act) spr.setFrame({ down: 0, left: 1, right: 2, up: 3 }[m.dir] * 4 + 1); }
+  idleMon(m, spr) { if (spr.en) { if (!m.act) spr.play(spr.sp + '_idle_' + m.dir, true); return; } if (m.act) return spr.anims.stop(); const Q = SPECIES[spr.sp] || {}; if (Q.idle) return spr.play(spr.sp + '_idle_' + m.dir, true);   /* a breathing loop where the sheet has one */
+    spr.anims.stop(); spr.setFrame({ down: 0, left: 1, right: 2, up: 3 }[m.dir] * (Q.cols || 4) + 1); }
   wander(a, dt, R, speed, spr) {
     spr = spr || a.spr; if (a.act) return;
     a.t -= dt;
