@@ -460,6 +460,214 @@ body.exped #use{background:var(--hp)}body.exped #use.hand{background:var(--moss)
 #toast{top:auto!important;bottom:calc(env(safe-area-inset-bottom) + 205px);max-width:min(70vw,420px);font-size:13px!important;line-height:1.3;padding:4px 12px!important;background:rgba(246,236,210,.94);color:#3A3A50;border:2px solid #3A3A50;border-radius:10px;box-shadow:0 2px 0 rgba(58,58,80,.35)}
 #toast.fight{opacity:0}#toast.fight.on{opacity:.92}
 @media (orientation:landscape) and (max-height:500px){#toast{bottom:calc(env(safe-area-inset-bottom) + 70px)}}
+/* ===== the field journal, rebuilt 4 Dec 2026 (mobile mock-up): leather frame, parchment page, header, tabs, one scrolling area, bottom sections, bottom sheets ===== */
+#modal{z-index:30}
+body.bagopen #hotbar{z-index:24}
+#stick,#btns{opacity:var(--ctlop,1)}
+#jb{--paper:#F2E6CA;--aged:#DCC9A4;--tile:#E4D3AF;--edge:#B69C73;--green:#354F3D;--moss:#63836A;--brass:#C6A46A;--ink:#3A3A50;--red:#A34E46;--blue:#659DA7;--u:1px;
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);box-sizing:border-box;background:var(--green);border-radius:18px;padding:7px;box-shadow:0 0 0 1px #24372a,inset 0 0 0 1px rgba(198,164,106,.55),0 14px 45px rgba(10,20,14,.6);
+  width:min(calc(100vw - 12px - env(safe-area-inset-left) - env(safe-area-inset-right)),470px);height:min(calc(100vh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),880px);height:min(calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),880px);
+  font:15px/1.35 Fable,Georgia,serif;color:var(--ink);-webkit-tap-highlight-color:transparent}
+#jb.wide{width:min(calc(100vw - 14px - env(safe-area-inset-left) - env(safe-area-inset-right)),980px);height:calc(100vh - 10px - env(safe-area-inset-top) - env(safe-area-inset-bottom));height:calc(100dvh - 10px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+#jb *{box-sizing:border-box}
+#jb img{image-rendering:pixelated}
+#jb button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#jb button:focus-visible,#jb input:focus-visible,#jb summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+#jb .jpaper{position:relative;height:100%;background:var(--paper);border-radius:12px;padding:10px 12px 9px;display:flex;flex-direction:column;gap:9px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(198,164,106,.6)}
+#jb .jhead{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--brass);padding:0 0 8px;flex:none}
+#jb .jhead h1{margin:0;font:700 24px/1.1 Fable,Georgia,serif;color:var(--green);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#jb .jhead small{margin-left:auto;color:#786B50;font-size:12px;white-space:nowrap}
+#jb .jleaf{width:28px;height:28px;display:grid;place-items:center;flex:none}
+#jb .jx,#jb .jback{flex:none;width:44px;height:44px;border-radius:10px;border:1px solid var(--edge);background:var(--tile);display:grid;place-items:center;padding:0}
+#jb .jx svg,#jb .jback svg{width:22px;height:22px;color:var(--green)}
+#jb .jback{margin-left:-4px}
+#jb .jsum{display:flex;align-items:center;gap:12px;flex:none}
+#jb .jport{width:76px;height:76px;flex:none;border-radius:9px;background:linear-gradient(#EADBB8,#D6CCA0);display:grid;place-items:center;overflow:hidden;box-shadow:inset 0 0 0 1px var(--edge)}
+#jb .jport img{max-width:70px;max-height:70px}
+#jb .jport.sm{width:72px;height:72px}
+#jb .jsd{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+#jb .jsd>b{font-size:16px;color:var(--green)}
+#jb .jsd.one{gap:2px}
+#jb .jsd small{color:#786B50;font-size:12.5px}
+#jb .jpill{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--green);background:var(--tile);border-radius:7px;padding:2px 9px 2px 4px}
+
+#jb .jm{display:flex;align-items:center;gap:8px;font-size:12px;color:#786B50}
+#jb .jm .l{min-width:18px;font-weight:700}#jb .jm .l:empty{display:none}
+#jb .jm .t{flex:1;height:10px;background:var(--aged);border-radius:4px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(58,58,80,.12)}
+#jb .jm .t i{display:block;height:100%;background:var(--brass);border-radius:4px;transition:width .25s}
+#jb .jm.hp .t i{background:var(--red)}#jb .jm.bond .t i{background:var(--moss)}
+#jb .jm .v{min-width:44px;text-align:right;font-variant-numeric:tabular-nums}#jb .jm .v:empty{display:none}
+#jb .jtabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px;flex:none}
+#jb .jtabs button{min-height:44px;border:0;border-radius:9px;background:#E1D2AE;color:var(--green);font-weight:700;font-size:14.5px;padding:4px 8px;display:flex;align-items:center;justify-content:center;gap:6px;transition:background .12s}
+#jb .jtabs button.on{background:var(--green);color:var(--paper);box-shadow:inset 0 0 0 1px var(--brass)}
+#jb .jtabs.chips{display:flex;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;margin:0 -12px;padding:0 12px 2px}
+#jb .jtabs.chips::-webkit-scrollbar{display:none}
+#jb .jtabs.chips button{flex:none;padding:4px 12px;font-size:13.5px}
+#jb .jtabs.chips button img{width:22px;height:22px;object-fit:contain}
+#jb .jcontent{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:var(--brass) transparent;padding:1px 1px 6px;overscroll-behavior:contain}
+#jb .jfoot{display:flex;gap:8px;flex:none;padding-top:2px}
+#jb .jfoot .jbtn{flex:1}
+#jb .jnav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;border-top:1px solid var(--brass);padding-top:8px;flex:none}
+#jb .jnav button{min-height:58px;border:0;border-radius:9px;background:var(--tile);color:var(--green);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:5px 1px;font-size:11px;font-weight:700}
+#jb .jnav button img{max-height:36px}
+#jb .jnav button.on{background:var(--green);color:var(--paper);box-shadow:inset 0 0 0 1px var(--brass),0 0 0 1px rgba(198,164,106,.4)}
+#jb .jbtn{min-height:44px;border-radius:9px;border:1px solid var(--edge);background:var(--tile);font-weight:700;font-size:15px;padding:6px 14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;color:var(--green);box-shadow:0 2px 0 rgba(58,58,80,.18)}
+#jb .jbtn:active:not(:disabled),#jb .jpm:active:not(:disabled),#jb .jicon:active{transform:translateY(1px);box-shadow:none}
+#jb .jbtn.go{background:var(--green);border-color:#26382c;color:var(--paper);box-shadow:inset 0 0 0 1px var(--brass),0 2px 0 rgba(20,30,24,.35)}
+#jb .jbtn.danger{background:#F3DCD5;border-color:#C99486;color:var(--red)}
+#jb .jbtn.sm{min-height:40px;padding:4px 12px;font-size:14px;flex:none}
+#jb .jbtn.wide{width:100%}
+#jb .jbtn:disabled,#jb .jpm:disabled{opacity:.48;cursor:default;box-shadow:none}
+#jb .jbtn svg{width:20px;height:20px}
+#jb .jicon{width:44px;height:44px;flex:none;border-radius:10px;border:1px solid var(--edge);background:var(--tile);display:grid;place-items:center;padding:0;color:var(--green);box-shadow:0 2px 0 rgba(58,58,80,.18)}
+#jb .jicon svg{width:22px;height:22px}#jb .jicon.on,#jb .jicon.go{background:var(--green);color:var(--paper);border-color:#26382c;box-shadow:inset 0 0 0 1px var(--brass)}
+#jb .jpts{color:var(--moss);font-weight:700;margin:2px 0 6px;font-size:14.5px}#jb .jpts b{color:var(--green);font-size:17px}#jb .jpts small{display:block;font-weight:400;color:#786B50;font-size:12px}
+#jb .jstat{display:flex;align-items:center;gap:8px;min-height:54px;border-bottom:1px solid var(--aged)}
+#jb .jsi{flex:1;min-width:0;display:flex;align-items:center;gap:10px;border:0;background:none;padding:4px 0;text-align:left;min-height:48px}
+#jb .jsi b{font-size:15px;color:var(--ink)}
+#jb .ji{width:32px;height:32px;flex:none;display:grid;place-items:center}
+#jb .ji img{max-width:34px;max-height:34px}
+#jb .ji svg{width:21px;height:21px;color:var(--moss)}
+#jb .ji.big{width:60px;height:60px}#jb .ji.big img{max-width:56px;max-height:56px}
+#jb .jv{min-width:42px;text-align:right;font-weight:700;font-size:17px;font-variant-numeric:tabular-nums}#jb .jv em{font-style:normal;color:#477449;font-size:14px;margin-left:3px}
+#jb .jpm{width:44px;height:44px;flex:none;border-radius:9px;border:1px solid var(--edge);background:var(--tile);font-size:22px;font-weight:700;padding:0;color:var(--green);box-shadow:0 2px 0 rgba(58,58,80,.18)}
+#jb .jpm.go{background:var(--green);color:var(--paper);border-color:#26382c}
+#jb .jh3{margin:14px 0 4px;font:700 18px/1.2 Fable,Georgia,serif;color:var(--green)}
+#jb .jp{margin:6px 0;line-height:1.45}#jb .dim{color:#786B50}#jb .ok{color:#477449}#jb .lack{color:var(--red)}
+#jb .jhint{font-size:13px;color:#786B50;margin:10px 0 4px;line-height:1.4}
+#jb .jinfo{display:flex;gap:12px;align-items:flex-start}
+/* equipment */
+#jb .jdoll{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#jb .jslot{position:relative;min-height:92px;border:1px solid var(--edge);border-radius:9px;background:var(--tile);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:8px 4px;box-shadow:0 2px 0 rgba(58,58,80,.15)}
+#jb .jslot img{width:40px;height:40px;object-fit:contain}
+#jb .jslot .sil svg{width:34px;height:34px;color:#A8936E;opacity:.75}
+#jb .jslot small{font-size:12.5px;font-weight:700;color:var(--green);text-align:center;line-height:1.15}
+#jb .jslot.uncommon{border-color:#49A92F}#jb .jslot.rare{border-color:#3A93B0}#jb .jslot.epic{border-color:#86739C}#jb .jslot.legend{border-color:#E6AE55;box-shadow:0 0 0 1px #E6AE55}
+#jb .jslot.wide{margin-top:8px;width:100%;min-height:64px;flex-direction:row;gap:10px}
+#jb .jme{border-radius:9px;background:linear-gradient(#EADBB8,#D6CCA0);display:grid;place-items:center;box-shadow:inset 0 0 0 1px var(--edge)}
+#jb .jme img{max-height:84px}
+#jb .jcur,#jb .jpick{display:flex;align-items:center;gap:10px;min-height:58px;padding:8px 0;border-bottom:1px solid var(--aged)}
+#jb .jcur{background:#E9DDBE;border-radius:9px;padding:8px 10px;border:0;margin-bottom:6px}
+#jb .jcur>img,#jb .jpick>img{width:36px;height:36px;object-fit:contain;flex:none}
+#jb .jcur>div,#jb .jpick>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}#jb .jcur small,#jb .jpick small{font-size:12.5px;color:#786B50}
+/* skills */
+#jb .jgrid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}
+#jb .jtree{min-height:112px;border:1px solid var(--edge);border-radius:10px;background:var(--tile);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:10px 8px;text-align:center;box-shadow:0 2px 0 rgba(58,58,80,.15),inset 0 3px 0 var(--c,transparent)}
+#jb .jtree .emb{height:36px;display:grid;place-items:center}
+#jb .jtree b{font-size:15px;color:var(--green)}#jb .jtree small{font-size:12px;color:#786B50}
+#jb .jtree .prog{width:80%;height:6px;border-radius:3px;background:var(--aged);overflow:hidden}#jb .jtree .prog i{display:block;height:100%;background:var(--c,var(--moss))}
+#jb .jtree.flat{min-height:84px;box-shadow:0 2px 0 rgba(58,58,80,.15)}#jb .jtree.off{opacity:.6}
+#jb .jvp{position:relative;overflow:hidden;border-radius:9px;touch-action:none;height:100%;min-height:240px}
+#jb .skvp{background:radial-gradient(ellipse at 50% 30%,#F4EAD0,#E4D3AF)}
+#jb .jworld{position:absolute;left:0;top:0;transform-origin:0 0}
+#jb .jworld svg{position:absolute;left:0;top:0}
+#jb .jworld line{stroke:#B89F78;stroke-width:4;stroke-linecap:round}#jb .jworld line.lit{stroke:var(--moss)}
+#jb .jpaper.tree .jcontent{overflow:hidden;padding:0}
+#jb .skn{position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;padding:0;border-radius:50%;border:3px solid #B08D4C;background:#E9D6AC;box-shadow:0 2px 0 var(--ink),0 0 0 1.5px var(--ink);display:grid;place-items:center}
+#jb .skn .in{display:grid;place-items:center}#jb .skn img{max-width:30px;max-height:30px}
+#jb .skn.lock{background:#5A5568;border-color:#48445A}#jb .skn.lock img{filter:grayscale(1) brightness(.75);opacity:.6}
+#jb .skn .lk{position:absolute;right:-5px;top:-5px;width:18px;height:18px;border-radius:50%;background:var(--ink);display:grid;place-items:center}#jb .skn .lk svg{width:11px;height:11px;color:#E4D3AF}
+#jb .skn.later{background:#DDD2BA;border-style:dashed;border-color:#A99C82;box-shadow:none;opacity:.6}#jb .skn.later img{filter:grayscale(1);opacity:.6}
+#jb .skn.got{background:#5E9469;border-color:#3F6B4A}#jb .skn.max{background:#5E9469;border-color:#F8D239}
+#jb .skn.avail.can{animation:jskp 1.6s ease-in-out infinite}@keyframes jskp{50%{box-shadow:0 2px 0 var(--ink),0 0 0 1.5px var(--ink),0 0 0 6px rgba(248,210,57,.5)}}
+#jb .skn.sel{outline:3px solid #F8D239;outline-offset:2px}
+#jb .skn.keystone{width:52px;height:52px;margin:-26px 0 0 -26px;border-width:4px}
+#jb .skn.ultimate{border-radius:9px;transform:rotate(45deg);width:42px;height:42px;margin:-21px 0 0 -21px}#jb .skn.ultimate .in{transform:rotate(-45deg)}
+#jb .skn .pips{position:absolute;left:50%;bottom:-10px;transform:translateX(-50%);display:flex;gap:2px}#jb .skn .pips i{width:7px;height:7px;transform:rotate(45deg);background:#CDBB97;border:1.5px solid var(--ink)}#jb .skn .pips i.on{background:#F8D239}
+#jb .jfloat{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px;z-index:3}
+#jb .jlegend{display:flex;align-items:center;gap:5px;font-size:11.5px;color:#786B50;flex:none}#jb .jlegend i{width:10px;height:10px;border-radius:50%;margin-left:4px}#jb .jlegend .l1{background:#5E9469}#jb .jlegend .l2{background:#E9D6AC;box-shadow:0 0 0 1.5px var(--ink)}#jb .jlegend .l3{background:#5A5568}
+#jb .jpaper.tree .jfoot{align-items:center}#jb .jpaper.tree .jfoot .jbtn{flex:none}
+/* monsters */
+#jb .jmon{border:1px solid var(--edge);border-radius:10px;background:var(--tile);display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 10px 12px;text-align:center;box-shadow:0 2px 0 rgba(58,58,80,.15)}
+#jb .jmon .mp{height:62px;display:grid;place-items:end center}#jb .jmon .mp img{max-height:60px}
+#jb .jmon b{font-size:15px;color:var(--green)}#jb .jmon small{font-size:12px;color:#786B50}#jb .jmon .job{font-weight:700;color:var(--moss)}#jb .jmon .jm{width:100%}
+#jb .badges{display:flex;gap:6px;align-items:center;justify-content:center}#jb .badges img{max-height:28px}
+#jb .badges.row{justify-content:flex-start;gap:4px}#jb .badges.row small{margin-right:6px;font-weight:700;color:var(--green)}
+#jb .jabil{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--aged)}#jb .jabil>div{display:flex;flex-direction:column;gap:2px}#jb .jabil small{font-size:12.5px}#jb .jabil.off b{color:#786B50}
+#jb .jcard{border:1px solid var(--edge);border-radius:10px;background:var(--tile);padding:10px 12px;margin-bottom:8px;display:flex;flex-direction:column;gap:4px}#jb .jcard b{color:var(--green)}#jb .jcard small{font-size:12.5px;color:#786B50}
+#jb .jcard.on{border:2px solid var(--green);background:#EFE4C6}#jb .jcard.off{opacity:.6}
+#jb .stars{display:inline-flex;gap:2px;vertical-align:middle}#jb .stars i{width:9px;height:9px;transform:rotate(45deg);background:#CDBB97;border:1px solid var(--ink)}#jb .stars i.on{background:#F2B22B}
+/* crafting */
+#jb .jpaper.craft .jsum{gap:8px}
+#jb .jsearch{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:44px;border-radius:10px;background:var(--tile);border:1px solid var(--edge);padding:0 10px}
+#jb .jsearch svg{width:20px;height:20px;color:var(--moss);flex:none}
+#jb .jsearch input{flex:1;min-width:0;border:0;background:none;font:16px Fable,Georgia,serif;color:var(--ink);outline:none;padding:8px 0}
+#jb .jcount{display:block;color:#786B50;font-size:12.5px;margin:0 0 6px}
+#jb .jgrid3{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}
+#jb .jrec{border:1px solid var(--edge);border-radius:10px;background:var(--tile);display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 5px 8px;min-height:116px;text-align:center;box-shadow:0 2px 0 rgba(58,58,80,.15)}
+#jb .jrec .pic{width:52px;height:52px;display:grid;place-items:center;border-radius:8px;background:#EDE2C5}#jb .jrec .pic img{max-width:44px;max-height:44px}
+#jb .jrec b{font-size:13.5px;line-height:1.15;color:var(--ink)}
+#jb .jrec .st{display:flex;align-items:center;gap:4px;font-size:11px;font-weight:700;line-height:1.1}#jb .jrec .st i{width:9px;height:9px;border-radius:50%;flex:none}
+#jb .st.ready{color:#477449}#jb .st.ready i{background:#5E9469}#jb .st.part{color:#9A6A12}#jb .st.part i{background:#E6A33A}#jb .st.miss{color:var(--red)}#jb .st.miss i{background:var(--red)}
+#jb .jrhead{display:flex;gap:12px;align-items:center}#jb .jrhead .pic{width:72px;height:72px;flex:none;display:grid;place-items:center;border-radius:10px;background:#EDE2C5;box-shadow:inset 0 0 0 1px var(--edge)}#jb .jrhead .pic img{max-width:60px;max-height:60px}
+#jb .jrhead>div{display:flex;flex-direction:column;gap:4px}#jb .jrhead small{font-size:13.5px;line-height:1.4}
+#jb .jmat{display:flex;align-items:center;gap:10px;min-height:46px;border-bottom:1px solid var(--aged)}#jb .jmat span{flex:1}#jb .jmat b{font-size:16px;font-variant-numeric:tabular-nums}
+#jb .jmat .mi{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:7px;background:#EDE2C5}#jb .jmat .mi img{max-width:28px;max-height:28px}
+#jb .jmat.ok b{color:#477449}#jb .jmat.lack b{color:var(--red)}
+#jb .jqty{display:flex;align-items:center;gap:8px;margin-top:12px}#jb .jqty span{flex:1;font-weight:700;color:var(--green)}#jb .jqty>b{min-width:28px;text-align:center;font-size:18px}
+#jb .jopt{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:56px;border:1px solid var(--edge);border-radius:10px;background:var(--tile);padding:8px 12px;margin-bottom:8px;text-align:left}#jb .jopt small{color:#786B50;font-size:12.5px}#jb .jopt.on{border:2px solid var(--green);background:#EFE4C6}
+/* map */
+#jb .jpaper.map .jcontent{overflow:hidden;padding:0;display:flex}
+#jb .mapvp{flex:1;background:#2E5A4A;box-shadow:inset 0 0 0 1px var(--edge)}
+#jb .mlay{position:absolute;inset:0;pointer-events:none}
+#jb .mk{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;will-change:transform}
+#jb .mk img{width:22px;height:22px;margin:-11px 0 0 -11px;filter:drop-shadow(0 1px 0 rgba(0,0,0,.35))}
+#jb .mk em{position:absolute;top:12px;left:0;transform:translateX(-50%);font:700 11px/1.1 Fable,Georgia,serif;font-style:normal;color:var(--ink);background:rgba(242,230,202,.92);border-radius:5px;padding:1px 5px;white-space:nowrap}
+#jb .mk.who img{width:26px;height:26px;margin:-22px 0 0 -13px}#jb .mk.far em{display:none}
+#jb .jdrawer{position:absolute;left:8px;right:8px;bottom:8px;background:var(--paper);border-radius:12px;box-shadow:0 -2px 14px rgba(20,30,24,.35);z-index:4;display:flex;flex-direction:column;max-height:60%}
+#jb .jdh{display:flex;align-items:center;gap:8px;min-height:48px;border:0;background:none;padding:0 14px;text-align:left}#jb .jdh b{color:var(--green)}#jb .jdh small{flex:1;color:#786B50;font-size:12.5px}#jb .jdh svg{width:20px;height:20px;color:var(--green)}
+#jb .jplist{overflow-y:auto;padding:0 8px 8px;display:flex;flex-direction:column;gap:2px}
+#jb .jplace{display:flex;align-items:center;gap:10px;min-height:46px;border:0;border-bottom:1px solid var(--aged);background:none;padding:0 6px;text-align:left;font-weight:700;color:var(--ink)}#jb .jplace img{width:22px;height:22px}
+#jb .jrooms{display:flex;flex-direction:column;gap:8px}
+#jb .jroom{display:flex;gap:12px;align-items:center;border:1px solid var(--edge);border-radius:10px;background:var(--tile);padding:10px 12px}
+#jb .jroom .dot{width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--aged);font-weight:700;color:var(--green)}
+#jb .jroom.done .dot{background:#5E9469;color:var(--paper)}#jb .jroom.here{border:2px solid var(--green);background:#EFE4C6}#jb .jroom.here .dot{box-shadow:0 0 0 3px #F8D239}
+#jb .jroom.side{margin-left:22px}#jb .jroom.unk{opacity:.6;border-style:dashed}#jb .jroom small{color:#786B50;font-size:12.5px}
+#jb .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}#jb .tag{font-size:11px;font-weight:700;border-radius:5px;padding:1px 6px;background:var(--aged);color:var(--green)}#jb .tag.ok{background:#CFE0C2}#jb .tag.lack{background:#F0D3CC;color:var(--red)}
+/* settings */
+#jb .jrow{display:flex;align-items:center;gap:10px;min-height:56px;border-bottom:1px solid var(--aged);padding:6px 0}
+#jb .jrow .jt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}#jb .jrow .jt b{font-size:15px}#jb .jrow .jt small{font-size:12.5px;color:#786B50;line-height:1.3}
+#jb .jtog{flex:none;width:52px;height:32px;border-radius:16px;border:1px solid var(--ink);background:#B4A68A;position:relative;padding:0;transition:background .15s}
+#jb .jtog i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#FFF6DC;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:left .15s}
+#jb .jtog.on{background:var(--green)}#jb .jtog.on i{left:23px}
+#jb .jslide{display:flex;align-items:center;gap:10px;min-height:52px;border-bottom:1px solid var(--aged)}#jb .jslide span{width:64px;font-weight:700}#jb .jslide input{flex:1;accent-color:var(--green);min-height:32px}#jb .jslide b{width:46px;text-align:right;font-variant-numeric:tabular-nums}
+#jb .jdet{margin-top:10px;border:1px solid var(--edge);border-radius:10px;background:var(--tile);padding:0 12px}#jb .jdet summary{min-height:44px;display:flex;align-items:center;font-weight:700;color:var(--green);cursor:pointer}
+/* the bottom sheet */
+#jb .jsbg{position:absolute;inset:0;z-index:10;border-radius:18px;background:rgba(24,37,30,.45);display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
+#jb .jsheet{width:100%;max-height:86%;background:var(--paper);border-top:2px solid var(--brass);border-radius:16px 16px 0 0;display:flex;flex-direction:column;box-shadow:0 -5px 24px rgba(25,44,37,.3)}
+#jb .jsgrab{flex:none;height:22px;display:grid;place-items:center;touch-action:none;cursor:grab}#jb .jsgrab i{width:44px;height:5px;border-radius:3px;background:var(--aged)}
+#jb .jsheet header{display:flex;align-items:center;gap:8px;padding:0 14px 8px;border-bottom:1px solid var(--aged)}#jb .jsheet h2{flex:1;margin:0;font:700 20px/1.2 Fable,Georgia,serif;color:var(--green)}
+#jb .jsbody{overflow-y:auto;padding:8px 16px 12px;overscroll-behavior:contain;min-height:0}
+#jb .jsfoot{display:flex;gap:8px;padding:10px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--aged);flex:none}#jb .jsfoot .jbtn{flex:1}
+#jb.wide .jsbg{justify-content:flex-end}#jb.wide .jsheet{width:min(560px,62%);margin-right:10px;max-height:92%}
+/* landscape: summary and tabs on the left, content on the right (a two-page spread) */
+#jb.wide .jpaper{display:grid;grid-template-columns:minmax(210px,33%) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:8px 16px;padding:8px 12px 8px}
+#jb.wide .jhead{grid-column:1/-1;grid-row:1;padding-bottom:6px}
+#jb.wide .jhead h1{font-size:22px}
+#jb.wide .jsum{grid-column:1;grid-row:2;flex-direction:column;align-items:stretch;gap:8px}
+#jb.wide .jsum .jport{align-self:center}
+#jb.wide .jtabs{grid-column:1;grid-row:3;display:flex;flex-direction:column;align-self:stretch;overflow-y:auto;gap:5px;margin:0;padding:0}
+#jb.wide .jtabs button{justify-content:flex-start;min-height:42px;flex:none}
+#jb.wide .jcontent{grid-column:2;grid-row:2/4;border-left:1px solid var(--aged);padding-left:14px}
+#jb.wide .jfoot{grid-column:2;grid-row:4}
+#jb.wide .jnav{grid-column:1/-1;grid-row:5;padding-top:6px}
+#jb.wide .jnav button{min-height:42px;flex-direction:row;gap:7px;font-size:13px}
+#jb.wide .jpaper.nosum .jtabs{grid-row:2/4}
+#jb.wide .jpaper.notabs .jsum{grid-row:2/4;align-self:start}
+#jb.wide .jpaper.notabs .jsum:has(.jplist){align-self:stretch;overflow:hidden}
+#jb.wide .jpaper.nosum.notabs .jcontent{grid-column:1/-1;border-left:0;padding-left:1px}
+#jb.wide .jpaper.map{grid-template-columns:minmax(200px,28%) minmax(0,1fr)}
+#jb.wide .jpaper.map .jcontent,#jb.wide .jpaper.tree .jcontent{padding-left:0;border-left:0}
+#jb.wide .jsum .jplist{overflow-y:auto;max-height:100%;padding:0}
+#jb.wide .jpaper.craft .jsum{flex-direction:row}
+#jb.wide .jpaper.craft .jtabs button{font-size:13px}
+@media (max-height:460px){#jb.wide .jsum .jport{display:none}#jb.wide .jnav button{min-height:40px}#jb.wide .jhead .jx{width:40px;height:40px}}
+@media (max-width:360px){#jb .jhead small{display:none}#jb .jnav button{font-size:10px}#jb .jtabs button{font-size:13px}}
+/* landscape with a summary: the summary fills the left page, the section tabs sit across the top of the right page */
+#jb.wide .jpaper.tr .jsum{grid-row:2/4;align-self:start}
+#jb.wide .jpaper.tr .jtabs{grid-column:2;grid-row:2;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;overflow:visible}
+#jb.wide .jpaper.tr .jtabs button{justify-content:center}
+#jb.wide .jpaper.tr .jcontent{grid-row:3}
 </style>
 </head>
 <body>
@@ -489,7 +697,7 @@ body.exped #use{background:var(--hp)}body.exped #use.hand{background:var(--moss)
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '04 Dec 01:05';
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '04 Dec 01:32';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -757,14 +965,14 @@ const ARMOUR = {
   stone_helm: { name: 'Stone Helm', slot: 'head', def: 3, need: { stone: 25 }, desc: 'Heavy, but it works.' },
   fiber_tunic: { name: 'Fiber Tunic', slot: 'body', def: 2, need: { fiber: 20 }, desc: 'A woven tunic.' },
   bark_armour: { name: 'Bark Armour', slot: 'body', def: 4, need: { wood: 30, fiber: 10 }, desc: 'Plates of hardened bark.' },
-  fiber_boots: { name: 'Fiber Boots', slot: 'feet', def: 1, agi: 1, need: { fiber: 12 }, desc: 'Light boots. +1 Agility.' },
+  fiber_boots: { name: 'Fiber Boots', slot: 'feet', def: 1, agi: 1, need: { fiber: 12 }, desc: 'Light boots. +1 Dexterity.' },
   leather_cap: { name: 'Leather Cap', slot: 'head', def: 2, need: { wool: 1, fiber: 10 }, desc: 'A snug cap.' },
   iron_helm: { name: 'Iron Helm', slot: 'head', def: 5, need: { iron_bar: 4 }, desc: 'Solid iron.' },
   flower_crown: { name: 'Flower Crown', slot: 'head', def: 0, vit: 2, need: { daffodil: 2, dandelion: 2, fiber: 5 }, desc: 'Pretty, and somehow healthy. +2 Vitality.' },
   leather_vest: { name: 'Leather Vest', slot: 'body', def: 3, need: { wool: 2, fiber: 10 }, desc: 'Tough and light.' },
-  wool_cloak: { name: 'Wool Cloak', slot: 'body', def: 2, agi: 2, need: { cloth: 1 }, desc: 'Warm and easy to move in. +2 Agility.' },
+  wool_cloak: { name: 'Wool Cloak', slot: 'body', def: 2, agi: 2, need: { cloth: 1 }, desc: 'Warm and easy to move in. +2 Dexterity.' },
   iron_chestplate: { name: 'Iron Chestplate', slot: 'body', def: 7, need: { iron_bar: 6 }, desc: 'Heavy iron plate.' },
-  leather_boots: { name: 'Leather Boots', slot: 'feet', def: 2, agi: 1, need: { wool: 1, fiber: 10 }, desc: 'Good boots. +1 Agility.' },
+  leather_boots: { name: 'Leather Boots', slot: 'feet', def: 2, agi: 1, need: { wool: 1, fiber: 10 }, desc: 'Good boots. +1 Dexterity.' },
   iron_boots: { name: 'Iron Boots', slot: 'feet', def: 3, need: { iron_bar: 3 }, desc: 'Clank, clank.' },
   wooden_shield: { name: 'Wooden Shield', slot: 'hand', def: 3, need: { wood: 25 }, desc: 'Carried in your other hand.' },
   lucky_charm: { name: 'Lucky Charm', slot: 'charm', def: 0, agi: 3, need: { wild_feather: 1, amber: 1 }, desc: '+3 Agility.' },
@@ -850,7 +1058,7 @@ Object.defineProperty(S, 'bag', { enumerable: false, value: new Proxy({}, {
   ownKeys: () => [...new Set(S.inv.filter(Boolean).map(s => s.id).concat(S.freeMats ? FREE_MATS : []))],
   getOwnPropertyDescriptor: (_, id) => ({ enumerable: true, configurable: true, value: invCount(id) }),
 }) });
-S.hero = Object.assign({ lv: 1, xp: 0, pts: 0, st: {}, hp: 0 }, S.hero || {}); S.equip = Object.assign({ head: null, body: null, feet: null, hand: null, charm: null }, S.equip || {});
+S.hero = Object.assign({ lv: 1, xp: 0, pts: 0, st: {}, hp: 0 }, S.hero || {}); S.equip = Object.assign({ head: null, body: null, feet: null, hand: null, charm: null, legs: null, ring1: null, ring2: null }, S.equip || {});   // legs and rings added 4 Dec 2026
 // seven attributes (3 Dec 2026): points once put in Defence now count as Endurance and Agility as Dexterity. The old fields stay in the save untouched.
 if (!S.hero.attrV) { const t = S.hero.st; if (t.def) t.end = (t.end || 0) + t.def; if (t.agi) t.dex = (t.dex || 0) + t.agi; S.hero.attrV = 2; }
 if (!S.mon.st) { S.mon.st = {}; S.mon.pts = (S.mon.lv - 1) * PTS_PER_LV; S.mon.hp = 20 + (MON_BASE.vit + S.mon.lv - 1) * 6; }
@@ -858,11 +1066,11 @@ if (!S.hero.hp) S.hero.hp = 40 + (HERO_BASE.vit + (S.hero.st.vit || 0)) * 8;
 S.weather = S.weather || (S.rain ? 'rain' : 'sun'); S.tomorrow = S.tomorrow || rollWeather(S.day + 1);
 const held = () => S.inv[S.sel];
 let saveOff = false;   // set while switching or deleting a slot, so a stray tick can't write the save back
-const save = () => { if (saveOff) return; if (S.freeMats && S.gold < 999999) S.gold = 999999; try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} };
+const save = () => { if (saveOff) return; S.savedAt = Date.now(); if (S.freeMats && S.gold < 999999) S.gold = 999999; try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} };
 const monNext = () => S.mon.lv * 20, heroNext = () => S.hero.lv * 25;
 const monStat = k => MON_BASE[k] + ((S.mon.st || {})[k] || 0) + S.mon.lv - 1;
 const monMax = () => Math.round((20 + monStat('vit') * 6) * (1 + sk('mon_hp') / 100));
-const eqBonus = k => Object.values(S.equip || {}).reduce((a, id) => a + ((id && ARMOUR[id] && ARMOUR[id][k]) || 0), 0);
+const eqBonus = k => Object.values(S.equip || {}).reduce((a, id) => a + ((id && ARMOUR[id] && (ARMOUR[id][k] || (k === 'dex' && ARMOUR[id].agi))) || 0), 0);   // gear written as Agility counts as Dexterity
 const heroStat = k => HERO_BASE[k] + ((S.hero.st || {})[k] || 0) + eqBonus(k);
 const heroMax = () => Math.round((40 + heroStat('vit') * 8) * (1 + sk('hp') / 100)), heroDef = () => heroStat('end') + eqBonus('def');
 // ---------- skill trees (3 Dec 2026): six trees, permanent points, bought at home. Design: design/Skill_Tree_Design_v1.0.docx ----------
@@ -1554,7 +1762,7 @@ class Farm extends Phaser.Scene {
     const [vx, vy] = this.moveVec();
     this.tickClock(dt);
     {
-      if (!p.act) { const moving = this.walk(dt, vx, vy); if (moving || !(p.shootT > this.time.now)) this.pspr.play((moving ? 'f_walk_' : 'f_idle_') + p.dir, true); }
+      if (!p.act) { const moving = this.walk(dt, vx, vy); if (!(p.shootT > this.time.now)) this.pspr.play((moving ? 'f_walk_' : 'f_idle_') + p.dir, true); }
       const useDown = actHeld || this.keys.SPACE.isDown || this.keys.E.isDown, armed = wpnHeld();
       if (!useDown) this.useLock = false;
       else if (!this.useLock && !p.act && (!p.step || armed) && !modalOpen() && !this.sleeping) { this.use(); if (!p.act && !armed) this.useLock = true; }   // with a weapon you can attack on the move, and holding keeps attacking
@@ -1741,6 +1949,7 @@ function ui() {
 $('hotbar').addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation();
   if (e.target.closest('#hbTab')) { hbMin = !hbMin; ui(); return; }
+  if (bagOpen() && window._bagHot) return window._bagHot(e);   // with the bag open, the hotbar is part of it: tap or drag items between them
   const el = e.target.closest('.slot'); if (el) select(+el.dataset.i);
 });
 // the main button: what you hold on the farm; on an expedition, attack, or a hand when you face something to use
@@ -2000,249 +2209,6 @@ Object.assign(Farm.prototype, {
     else this.tap = null;
     return [0, 0]; },
 });
-// ---------- the field journal: every menu in one book with ribbon bookmarks (the bag keeps its own satchel animation) ----------
-const JTABS = [['you', 'You'], ['mon', 'Fablemon'], ['craft', 'Crafting'], ['bag', 'Bag'], ['map', 'Map'], ['set', 'Settings']];
-const JPW = 150, JPH = 148, JNAV = { you: 'character', mon: 'monsters', craft: 'crafting', bag: 'bag', map: 'map', set: 'settings' };
-const EL_BADGE = { Ember: 'ember', Leaf: 'leaf', Tide: 'tide', Stone: 'stone', Wild: 'wild', Shade: 'shade' };
-let J = null;
-const jrOpen = () => $('jr').classList.contains('show');
-const jSlot = (id, attrs = '', bg = '', n = 0) => `<div class="js" ${attrs} style="--s:${cssUrl(bg || (id && rarity(id) ? 'jk_slot_' + rarity(id) : 'jk_slot'))}">${id ? `<img src="${ASSETS[ITEMS[id].icon]}">${n > 1 ? `<b>${n}</b>` : ''}` : ''}</div>`;
-const jBar = (cls, v, max, label) => `<div class="jbar ${cls}"><i style="width:${Math.max(0, Math.min(100, v / max * 100))}%"></i><span>${label}</span></div>`;
-const jTog = (k, on, label) => `<button class="jtog${on ? ' on' : ''}" data-k="${k}"><span>${label}</span><i></i></button>`;
-function openJournal(tab = 'you', o = {}) {
-  if (tab === 'bag') return openBag();
-  if (modalOpen() && !o.fromBag) return; if (jrOpen()) return J.go(tab);
-  const jr = $('jr'), bk = $('jbook');
-  J = { tab, st: { you: {}, mon: {}, craft: { cat: craftTab || 0, pick: -1 }, bag: { pick: -1, f: 'all' }, map: {}, set: {} }, btn: o.fromBag ? 'bBag' : 'bJournal', fromBag: o.fromBag };
-  const lay = () => { const tall = innerWidth < innerHeight * 1.15, nw = tall ? JPW + 16 + 29 : JPW * 2 + 8 + 16 + 29, nh = tall ? 0 : JPH + 16 + 6;
-    let k = tall ? innerWidth * .97 / nw : Math.min(innerWidth * .97 / nw, innerHeight * .95 / nh); k = Math.max(1.5, Math.min(4, Math.floor(k * 4) / 4));
-    J.tall = tall; J.k = k; jr.style.setProperty('--k', k); bk.classList.toggle('tall', tall);
-    bk.style.setProperty('--ph', `calc(${tall ? Math.floor((innerHeight * .88) / k) - 16 : JPH}*var(--u))`); };
-  const page = (side, P, n) => `<div class="jp ${side}"><i class="fern ${side}"></i><div class="jh"><h3>${P.title}</h3><div class="jrule"></div></div><div class="jbody">${P.body}</div><div class="jn">${n}</div></div>`;
-  J.pages = () => { const P = JR[J.tab].render(), i = JTABS.findIndex(t => t[0] === J.tab);
-    return J.tall ? `<div class="jp one"><div class="jh"><h3>${P.l.title}</h3><div class="jrule"></div></div><div class="jscroll scr"><div class="jbody">${P.l.body}</div>
-      ${P.r ? `${P.r.title ? (P.r.banner ? `<div class="jban"><span>${P.r.title}</span></div>` : `<div class="jh sub"><h3>${P.r.title}</h3><div class="jrule"></div></div>`) : ''}<div class="jbody">${P.r.body}</div>` : ''}</div><div class="jn"><i></i><b>${i + 1}</b><i class="r"></i></div></div>`
-      : page('l', P.l, i * 2 + 1) + '<div class="jsp"></div>' + page('r', P.r, i * 2 + 2); };
-  J.ribs = () => `<button class="rib" data-tab="close" title="Close" style="--r:${cssUrl('jk_rib_close')}"><img src="${ASSETS.jk_ic_close}"></button>` + (J.tab === 'bag' ? [] : JTABS.filter(([t]) => t !== 'bag')).map(([t, nm]) => `<button class="rib${t === J.tab ? ' on' : ''}" data-tab="${t}" title="${nm}" aria-label="${nm}" style="--r:${cssUrl('jk_rib_' + t + (t === J.tab ? '_on' : ''))}">${t === J.tab ? bl('nav_' + JNAV[t] + '_sel') : bl('nav_' + JNAV[t], 'var(--u)', 'up') + bl('nav_' + JNAV[t] + '_dn', 'var(--u)', 'dn')}</button>`).join('');
-  J.draw = () => { const keep = [...bk.querySelectorAll('.scr')].map(s => [s.scrollLeft, s.scrollTop]);
-    bk.innerHTML = `<div class="jcov"></div><i class="jc tl"></i><i class="jc tr"></i><i class="jc bl"></i><i class="jc br"></i>${J.tall ? '' : '<i class="jstrap t"></i><i class="jstrap b"></i><i class="jcharm"></i>'}<div class="jpages">${J.pages()}</div><div class="jribs">${J.ribs()}</div>`;
-    bk.querySelectorAll('.scr').forEach((s, i) => { if (keep[i]) [s.scrollLeft, s.scrollTop] = keep[i]; }); bk.onpointerdown = bk.onpointermove = bk.onpointerup = null; if (JR[J.tab].after) JR[J.tab].after(); };
-  // turning to another ribbon: a page lifts and turns over (forwards to the right of the book, backwards to the left)
-  J.go = t => { if (t === 'close') return J.close(); if (t === J.tab || J.busy || t === 'bag') return;
-    const order = JTABS.map(x => x[0]), fwd = order.indexOf(t) > order.indexOf(J.tab), pg = bk.querySelector('.jpages'), old = pg.innerHTML;
-    if (J.tab === 'bag') J.st.bag.pick = -1;
-    J.tab = t; if (t === 'craft') J.st.craft.cat = craftTab; J.draw(); const np = bk.querySelector('.jpages');
-    const tmp = document.createElement('div'); tmp.innerHTML = old; const oL = tmp.querySelector('.jp.l, .jp.one'), oR = tmp.querySelector('.jp.r'), nL = np.querySelector('.jp.l, .jp.one'), nR = np.querySelector('.jp.r');
-    const leaf = document.createElement('div'); leaf.className = 'leaf ' + (J.tall ? 'one' : fwd ? 'fw' : 'bw');
-    if (J.tall) { leaf.innerHTML = `<div class="f">${oL.outerHTML}</div><div class="b"><div class="jp one blank"></div></div>`; }
-    else if (fwd) { leaf.innerHTML = `<div class="f">${oR.outerHTML}</div><div class="b">${nL.outerHTML}</div>`; nL.replaceWith(oL); }
-    else { leaf.innerHTML = `<div class="f">${oL.outerHTML}</div><div class="b">${nR.outerHTML}</div>`; nR.replaceWith(oR); }
-    np.appendChild(leaf); J.busy = true;
-    setTimeout(() => { leaf.remove(); J.busy = false; J.draw(); }, 520); };
-  J.close = () => { if (J.closing) return; J.closing = true; removeEventListener('resize', J.rs); const d = J.delta(); jr.classList.remove('dim');
-    bk.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${d[0]}px),calc(-50% + ${d[1]}px)) scale(.08)`, opacity: 0 }], { duration: 220, easing: 'ease-in', fill: 'forwards' });
-    setTimeout(() => { jr.classList.remove('show'); bk.innerHTML = ''; J = null; ui(); }, 220); };
-  J.delta = () => { const b = $(J.btn).getBoundingClientRect(); return [b.left + b.width / 2 - innerWidth / 2, b.top + b.height / 2 - innerHeight / 2]; };
-  J.rs = () => { lay(); J.draw(); }; addEventListener('resize', J.rs);
-  jr.onclick = e => { if (!J || J.busy || J.closing) return; const r = e.target.closest('[data-tab]'); if (r) return J.go(r.dataset.tab); const el = e.target.closest('[data-k]'); if (el && el.dataset.k === 'i') return; if (el && JR[J.tab].click) { JR[J.tab].click(el, e); if (J && !J.noRedraw) J.draw(); if (J) J.noRedraw = false; } };
-  jr.onpointerdown = e => { if (J && !J.busy && e.target === jr) J.close(); };
-  lay(); J.draw(); jr.classList.add('show'); requestAnimationFrame(() => jr.classList.add('dim')); const d = J.delta();
-  bk.animate(o.fromBag ? [{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }] : [{ transform: `translate(calc(-50% + ${d[0]}px),calc(-50% + ${d[1]}px)) scale(.08)`, opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }],
-    { duration: 300, easing: 'cubic-bezier(.2,1.25,.4,1)', fill: 'forwards' });
-  window._closeJ = () => J && J.close();
-}
-// ---- the pages ----
-const JR = {};
-const SVGI = (() => { const w = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`; return {
-  save: w('<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>'), cloud: w('<path d="M7 18a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1.3A4 4 0 0 1 17 18"/><path d="M12 19v-7m-3 3 3-3 3 3"/>'),
-  restore: w('<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>'), book: w('<path d="M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.500 2-1.500 5-2 8-1.500v-13c-3-.5-6 0-8 1.500zM12 6v13"/>'),
-  slots: w('<path d="m12 3 9 4.500-9 4.500-9-4.500zM3 12l9 4.500 9-4.500M3 16.500 12 21l9-4.500"/>'), trash: w('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>'),
-  joystick: w('<circle cx="12" cy="6" r="3"/><path d="M12 9v7M5 20v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2z"/>'), dpad: w('<rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="12" width="6" height="6" rx="1"/><rect x="16" y="12" width="6" height="6" rx="1"/>'),
-  tap: w('<path d="M9 11V5a2 2 0 0 1 4 0v6l4 1a2 2 0 0 1 1.500 2.400L17.500 20h-7L7 14.500a1.700 1.700 0 0 1 2-2.500"/>'), frame: w('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'),
-  keys: w('<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h1M10 10h1M14 10h1M18 10h0M7 14h10"/>'), target: w('<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>') }; })();
-// the skill trees: a view inside the Character ribbon. Left page is the tree, right page (or the lower half in portrait) is the skill you tapped.
-function skPage(st) { const K = skS(), tree = st.tree || 'warrior', D = SK_TREES[tree], free = skFree(), ROW = 60, Hh = ROW * 6 + 4, nodes = Object.values(SKILLS).filter(n => n.tree === tree);
-  const pos = n => [(n.x + .5) / 4 * 100, (n.tier - 1) * ROW + 26];
-  const lines = nodes.flatMap(n => [...n.par, ...(n.any || []), ...(n.need || [])].map(pid => { const a = pos(SKILLS[pid]), b = pos(n); return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" class="${skRank(n.id) && skRank(pid) ? 'lit' : ''}"/>`; })).join('');
-  const node = n => { const r = skRank(n.id), why = skWhy(n.id), p = pos(n), cls = !n.fx ? 'later' : r >= n.max ? 'max' : r ? 'got' : why && !/points|home/.test(why) ? 'lock' : 'avail';
-    return `<button class="skn ${cls} ${n.type}${st.node === n.id ? ' sel' : ''}${!why ? ' can' : ''}" data-k="sknode" data-id="${n.id}" style="left:${p[0]}%;top:${p[1]}px;--c:${D.col}" aria-label="${n.name}"><span class="in">${bl(n.type === 'passive' ? D.icon : 'act_special', '1px')}</span><span class="pips">${Array.from({ length: n.max }, (_, i) => `<i class="${i < r ? 'on' : ''}"></i>`).join('')}</span></button>`; };
-  const tabs = Object.entries(SK_TREES).map(([t, T]) => `<button class="skt${t === tree ? ' on' : ''}" data-k="sktree" data-t="${t}" style="--c:${T.col}" title="${T.name}">${bl(T.icon, '1px')}<small>${T.name}</small>${skSpent(t) ? `<b>${skSpent(t)}</b>` : ''}</button>`).join('');
-  const n = SKILLS[st.node] && SKILLS[st.node].tree === tree ? SKILLS[st.node] : null; let info;
-  if (!n) info = `<small>Tap a skill to see what it does. Skills are learned at home and stay for good; you earn a point every second level, two for each guardian you beat for the first time, and one for each major quest.</small>`;
-  else { const r = skRank(n.id), why = skWhy(n.id), kind = n.type === 'passive' ? `Rank ${r} of ${n.max}` : (n.type === 'keystone' ? 'Keystone' : 'Ultimate') + (r ? ' · learned' : '');
-    const eq = n.type === 'ultimate' && r ? (K.ults.includes(n.id) ? `<button class="jbtn" data-k="skeq" data-id="${n.id}">Unequip</button>` : `<button class="jbtn go" data-k="skeq" data-id="${n.id}">Equip</button>`) : '';
-    info = `<div class="row2 sb"><b>${n.name}</b><small>${kind}</small></div>
-      ${n.type === 'passive' ? (r ? `<small><b>Now:</b> ${skText(n, r)}</small>` : '') + (r < n.max ? `<small><b>${r ? 'Next' : 'Rank 1'}:</b> ${skText(n, r + 1)}</small>` : '') + (!r ? `<small class="dim">At rank 3: ${skText(n, 3)}</small>` : '') : `<small>${n.desc}</small>`}
-      <div class="row2 sb"><small class="${why ? 'why' : ''}">${why || `Costs ${n.cost} point${n.cost > 1 ? 's' : ''}.`}</small><span class="row2">${eq}${!why ? `<button class="jbtn go" data-k="skbuy" data-id="${n.id}">Learn</button>` : ''}</span></div>`; }
-  const slot = k => { const id = K.ults[k]; return `<div class="sku${id ? ' on' : ''}">${id ? bl(SK_TREES[SKILLS[id].tree].icon, '1px') + `<small>${SKILLS[id].name}</small>` : '<small>Empty</small>'}</div>`; };
-  const fee = skResetFee(tree), feeAll = skResetFee();
-  return { l: { title: 'Skill trees', body: `<div class="skts">${tabs}</div><div class="row2 sb"><b class="${free ? 'pts' : ''}">${free} skill point${free === 1 ? '' : 's'} to spend</b><small>${skSpent(tree)} spent here</small></div>
-      <div class="skc" style="height:${Hh}px"><svg viewBox="0 0 100 ${Hh}" preserveAspectRatio="none">${lines}</svg>${nodes.map(node).join('')}</div>` },
-    r: { title: n ? D.name : 'Skill', body: `<div class="jbox txt skd">${info}</div>
-      <div class="row2 sb"><b>Ultimates</b><small>Two can be carried</small></div><div class="row2">${slot(0)}${slot(1)}</div>
-      <div class="row2" style="flex-wrap:wrap">${fee ? `<button class="jbtn" data-k="skreset" data-t="${tree}">Reset ${D.name} (${fee}g)</button>` : ''}${feeAll && feeAll !== fee ? `<button class="jbtn" data-k="skreset" data-t="">Reset all (${feeAll}g)</button>` : ''}<button class="jbtn" data-k="skback">Back to character</button></div>
-      <small class="dim">${S.run ? 'You can look at skills here, but learning and resetting wait until you are home.' : 'Faded skills need parts of the game that are still to come.'}</small>` } }; }
-function skClick(el, st) { const k = el.dataset.k;
-  if (k === 'skills') { st.view = 'skills'; return true; }
-  if (k === 'skback') { st.view = null; return true; }
-  if (k === 'sktree') { st.tree = el.dataset.t; st.node = null; return true; }
-  if (k === 'sknode') { st.node = el.dataset.id; return true; }
-  if (k === 'skbuy') { skBuy(el.dataset.id); return true; }
-  if (k === 'skeq') { const u = skS().ults, id = el.dataset.id, at = u.indexOf(id); if (at >= 0) u[at] = null; else { const f = u.indexOf(null); if (f < 0) { toast('Both ultimate slots are full. Unequip one first.'); return true; } u[f] = id; } save(); skHud(); return true; }
-  if (k === 'skreset') { if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = 'Tap again to reset'; J.noRedraw = true; return true; } skReset(el.dataset.t || null); return true; }
-  return false; }
-
-JR.you = {
-  render() { const H = S.hero, st = J.st.you, pick = st.pick; if (st.view === 'skills') return skPage(st);
-    const GL = { head: 'eq_head', body: 'eq_body', feet: 'eq_feet', hand: 'eq_hand', charm: 'eq_charm' };
-    const eqs = sl => { const id = S.equip[sl]; return `<div class="js" data-k="eq" data-sl="${sl}" title="${EQ_SLOTS.find(e => e[0] === sl)[1]}" style="--s:${cssUrl(pick === sl ? 'jk_slot_sel' : id && rarity(id) ? 'jk_slot_' + rarity(id) : 'jk_slot')}">${id ? `<img src="${ASSETS[ITEMS[id].icon]}">` : `<span class="gl">${{ head: 'Head', body: 'Body', feet: 'Feet', hand: 'Shield', charm: 'Charm' }[sl]}</span>`}</div>`; };
-    const hw = (() => { const h = held(); return h && ITEMS[h.id].weapon ? h.id : null; })();
-    const weap = `<div class="js" data-k="eq" data-sl="weapon" title="In your hand" style="--s:${cssUrl(pick === 'weapon' ? 'jk_slot_sel' : 'jk_slot')}">${hw ? `<img src="${ASSETS[ITEMS[hw].icon]}">` : '<span class="gl">Hand</span>'}</div>`;
-    const stat = k => `<div class="jst"><span class="ico">${bl(HSK[k])}</span><span class="nm">${HERO_STATS[k][0]}</span><span class="v">${heroStat(k)}</span>${H.pts ? `<button class="jplus" data-k="pt" data-st="${k}" title="Add a point">+</button>` : ''}</div>`;
-    let info;
-    if (!pick) info = `<small>Tap a slot to see what's there and change it.</small>`;
-    else if (pick === 'weapon') info = `<small>${hw ? `<b>${itemName(hw)}</b>: attack ${WEAPONS[hw].atk}. ${WEAPONS[hw].desc || ''}` : 'Nothing in your hand.'} Pick a weapon on your hotbar to hold it.</small>`;
-    else { const id = S.equip[pick], cand = [...new Set(S.inv.filter(s => s && ITEMS[s.id].armour === pick).map(s => s.id))];
-      info = `${id ? `<div class="row2"><small style="flex:1"><b>${itemName(id)}</b>: defence +${ARMOUR[id].def}. ${ARMOUR[id].desc || ''}</small><button class="jbtn" data-k="off">Take off</button></div>` : `<small>Nothing on. ${cand.length ? 'Tap one to wear it:' : 'Make some with Crafting.'}</small>`}<div class="row2">${cand.map(c => jSlot(c, `data-k="on" data-id="${c}" title="${itemName(c)}"`)).join('')}</div>`; }
-    return { l: { title: 'Character', body: `<div class="jbox pic" style="height:calc(${J.tall ? 84 : 58}*var(--u))"><div class="gr"></div>${heroPic(J.tall ? 3 : 2)}</div>
-        <div class="jpills"><span>${bl('st_level')}Level ${H.lv}</span><i></i><span>${bl('st_defence')}Defence ${heroDef()}</span></div>${jBar('xp', H.xp, heroNext(), `${H.xp} / ${heroNext()} XP`)}${jBar('hp', S.hero.hp, heroMax(), `Health ${S.hero.hp} / ${heroMax()}`)}
-        ${H.pts ? `<small class="pts">${H.pts} attribute point${H.pts > 1 ? 's' : ''} to spend</small>` : ''}
-        <button class="jbtn go big ctrb" data-k="skills">Skill trees${skFree() ? ` (${skFree()})` : ''}</button>` },
-      r: { title: 'Equipment', body: `<div class="jgrid" style="--c:3">${['head', 'body', 'feet'].map(eqs).join('')}${eqs('hand')}${eqs('charm')}${weap}</div><div class="jhint">${info}</div><div class="jh sub in"><h3>Attributes</h3><div class="jrule"></div></div><div class="jstats">${Object.keys(HERO_STATS).map(stat).join('')}</div>` } }; },
-  click(el) { const H = S.hero, st = J.st.you, k = el.dataset.k; if (skClick(el, st)) return;
-    if (k === 'eq') st.pick = st.pick === el.dataset.sl ? null : el.dataset.sl;
-    if (k === 'pt') { const s = el.dataset.st; if (!H.pts) return; H.pts--; H.st[s] = (H.st[s] || 0) + 1; if (s === 'vit') H.hp += 8; save(); ui(); }
-    if (k === 'off') { const id = S.equip[st.pick]; if (!invRoom(id)) return toast('Your backpack is full!'); addItem(id, 1); S.equip[st.pick] = null; S.hero.hp = Math.min(S.hero.hp, heroMax()); save(); ui(); }
-    if (k === 'on') { const id = el.dataset.id, sl = ARMOUR[id].slot; invRemove(id, 1); if (S.equip[sl]) addItem(S.equip[sl], 1); S.equip[sl] = id; S.hero.hp = Math.min(S.hero.hp, heroMax()); toast('Wearing ' + itemName(id)); save(); ui(); } },
-};
-JR.mon = {
-  render() { const sp = monSp(), P = SPECIES[sp], R = ROLES[P.role], j = S.mon.job, pts = S.mon.pts || 0, bond = Math.floor((S.mon.bond || 0) / 200);
-    const stat = k => { const v = monStat(k); return `<div class="jst"><span class="ico">${bl('st_' + MSK[k]) || `<img src="${ASSETS['sk_' + MSK[k]]}">`}</span><span class="nm">${MON_STATS[k][0]}</span><span class="v">${v}</span>${pts ? `<span class="up">» ${v + 1}</span><button class="jplus" data-k="pt" data-ms="${k}" title="Add a point">+</button>` : ''}</div>`; };
-    return { l: { title: S.mon.name, body: `<div class="jbox pic" style="height:calc(60*var(--u))"><div class="gr"></div><div class="pod"></div><div style="position:relative;z-index:1;margin-bottom:calc(7*var(--u))">${monPic(sp, 46)}</div></div>
-        <div class="badges"><span>${bl('el_' + EL_BADGE[P.type])}${P.type}</span><small class="ctr" style="flex:1"><b>${P.name}</b>${bond ? '<br>Bond ' + '♥'.repeat(bond) : ''}</small><span>${bl('role_' + P.role)}${R.name}</span></div>
-        <div class="jpills"><span>${bl('st_level')}Level ${S.mon.lv}</span><i></i><span>${P.move}</span></div>${jBar('xp', S.mon.xp, monNext(), `${S.mon.xp} / ${monNext()} XP`)}${jBar('hp', S.mon.hp, monMax(), S.mon.down ? 'Fainted' : `Health ${S.mon.hp} / ${monMax()}`)}` },
-      r: { title: 'Growth', banner: 1, body: `${pts ? `<small class="pts">${pts} point${pts > 1 ? 's' : ''} to spend</small>` : ''}<div class="jstats">${Object.keys(MON_STATS).map(stat).join('')}</div>
-        <div class="scard"><div class="row2 sb"><b>Job: ${JOBS[P.type].name}</b>${kStars(jobLv(), 5)}</div><small class="scr" style="max-height:calc(26*var(--u));display:block">${JOBS[P.type].desc} Works a ${jobSize()}×${jobSize()} patch.${j ? " It's working, so it won't fight." : ''}</small>
-        <div class="row2 end">${j ? '<button class="jbtn" data-k="area">Move patch</button>' : ''}<button class="jbtn${j ? '' : ' go'}" data-k="job">${j ? 'Come with me' : 'Work here'}</button></div></div>` } }; },
-  click(el) { const k = el.dataset.k;
-    if (k === 'pt') { const s = el.dataset.ms; if (!S.mon.pts) return; S.mon.pts--; S.mon.st[s] = (S.mon.st[s] || 0) + 1; if (s === 'vit') S.mon.hp += 6; save(); ui(); }
-    if (k === 'job' && S.mon.job) { S.mon.job = null; toast(S.mon.name + ' is following you again'); save(); J.noRedraw = true; return J.close(); }
-    if (k === 'job' || k === 'area') { J.noRedraw = true; J.close(); setTimeout(chooseWorkArea, 240); } },
-};
-JR.craft = {
-  render() { const st = J.st.craft, have = id => freeMat(id) ? 999 : (S.bag[id] || 0), can = r => Object.entries(r.need).every(([id, n]) => have(id) >= n);
-    const inCat = c => RECIPES.map((r, i) => [r, i]).filter(([r]) => CRAFT_TABS[c][1].includes(r.out));
-    const L = inCat(st.cat); if (!L.some(([, i]) => i === st.pick)) st.pick = L.length ? L[0][1] : -1;
-    const seen = new Set(), short = CRAFT_TABS.map(([nm]) => { const [a, b] = nm.split(' & '); let l = a; if (seen.has(l) && b) l = b[0].toUpperCase() + b.slice(1); if (seen.has(l)) l = nm; seen.add(l); return l; });
-    const cats = CRAFT_TABS.map(([nm, ids], i) => { const id = ids.find(x => ITEMS[x]); return `<button class="ctab${i === st.cat ? ' on' : ''}" data-k="cat" data-i="${i}" title="${nm}">${id ? `<img src="${ASSETS[itemIcon(id)]}">` : ''}<span>${short[i]}</span></button>`; }).join('');
-    const needs = r => Object.entries(r.need).map(([id, n]) => `<span class="cneed ${have(id) >= n ? 'ok' : 'lack'}">${n} ${itemName(id).toLowerCase()}</span>`).join('<span class="cneed">, </span>');
-    const lack = r => Object.entries(r.need).filter(([id, n]) => have(id) < n).map(([id, n]) => `${n - have(id)} ${itemName(id).toLowerCase()}`).join(', ');
-    const rows = L.map(([r, i]) => `<div class="crow${i === st.pick ? ' on' : ''}" data-k="r" data-i="${i}"><span class="cico"><img src="${ASSETS[itemIcon(r.out)]}"></span>
-        <span class="cnm"><b>${itemName(r.out)}${r.n > 1 ? ' ×' + r.n : ''}</b><span class="cneeds">${needs(r)}</span></span>${can(r) ? '<i class="cready">Ready</i>' : ''}</div>`).join('') || '<small>Nothing to make here yet.</small>';
-    const r = RECIPES[st.pick], it = r && ITEMS[r.out], own = r ? S.bag[r.out] || 0 : 0;
-    const det = r ? `<div class="row2 nw"><div class="jbox pic cpic"><div class="gr"></div><img src="${ASSETS[itemIcon(r.out)]}"></div><div class="cinfo"><b>${it.name}${r.n > 1 ? ' ×' + r.n : ''}</b><small><i>${it.desc || ''}</i></small>${own ? `<small class="dim">You have ${own}.</small>` : ''}</div></div>
-      <div class="cmat">${Object.entries(r.need).map(([id, n]) => `<div class="${have(id) >= n ? 'ok' : 'lack'}"><span class="mi"><img src="${ASSETS[itemIcon(id)]}"></span><span>${itemName(id)}</span><b>${Math.min(have(id), 999)}/${n}</b></div>`).join('')}</div>
-      <button class="jbtn wide big ${can(r) ? 'go' : 'off'}" data-k="make">${can(r) ? `Make ${it.name}${r.n > 1 ? ' ×' + r.n : ''}` : 'You still need ' + lack(r)}</button>` : '<small>Nothing to make here yet.</small>';
-    return { l: { title: 'Crafting', body: `<div class="scr ctabs">${cats}</div><div class="jh sub in"><h3>${CRAFT_TABS[st.cat][0]}</h3><div class="jrule"></div></div>
-        <div class="cframe"${J.tall ? '' : ' style="flex:1"'}><div class="scr clist" style="${J.tall ? 'height:calc(128*var(--u))' : 'height:100%'}">${rows}</div></div>` },
-      r: { title: 'Recipe', body: det } }; },
-  after() { const t = $('jbook').querySelector('.ctab.on'), b = t && t.parentElement; if (b) { const a = t.getBoundingClientRect(), c = b.getBoundingClientRect(); if (a.left < c.left) b.scrollLeft -= c.left - a.left + 8; else if (a.right > c.right) b.scrollLeft += a.right - c.right + 8; }
-    const r = $('jbook').querySelector('.crow.on'), l = r && r.parentElement; if (l) { const a = r.getBoundingClientRect(), b = l.getBoundingClientRect(); if (a.top < b.top) l.scrollTop -= b.top - a.top + 4; else if (a.bottom > b.bottom) l.scrollTop += a.bottom - b.bottom + 4; } },
-  click(el) { const st = J.st.craft, k = el.dataset.k;
-    if (k === 'cat') { st.cat = craftTab = +el.dataset.i; st.pick = -1; }
-    if (k === 'r') st.pick = +el.dataset.i;
-    if (k === 'make') { const r = RECIPES[st.pick], can = Object.entries(r.need).every(([id, n]) => freeMat(id) || (S.bag[id] || 0) >= n); if (!can) return toast('Not enough materials'); if (!invRoom(r.out, r.n)) return toast('Your backpack is full!');
-      for (const [id, n] of Object.entries(r.need)) invRemove(id, n); addItem(r.out, r.n); save(); ui(); toast('Made ' + itemName(r.out).toLowerCase() + (r.n > 1 ? ' ×' + r.n : '')); questEv('craft', r.out); } },
-};
-JR.bag = {
-  render() { const st = J.st.bag, show = i => st.f === 'all' || (S.inv[i] && itemTab(S.inv[i].id) === st.f);
-    const bg = (i, s) => i === st.pick ? 'jk_slot_sel' : i === S.sel ? 'jk_slot_hot' : s && rarity(s.id) ? 'jk_slot_' + rarity(s.id) : 'jk_slot';
-    let cells = ''; for (let i = 0; i < INV; i++) { if (!show(i)) continue; const s = S.inv[i]; cells += jSlot(s && s.id, `data-k="i" data-i="${i}"`, bg(i, s), s ? s.n : 0); if (st.f === 'all' && i === HOT - 1) cells += '<div class="hr"></div>'; }
-    if (!cells) cells = '<small style="grid-column:1/-1">Nothing here yet.</small>';
-    const s = st.pick >= 0 ? S.inv[st.pick] : null, it = s && ITEMS[s.id];
-    const det = it ? `<div class="row2 nw"><div class="jbig"><img src="${ASSETS[it.icon]}"></div><div><b>${it.name}${s.n > 1 ? ' ×' + s.n : ''}</b><br><small>${it.desc || ''}${it.sell ? ` Sells for ${it.sell}g.` : ''}</small></div></div>
-        <div class="row2">${it.eat ? '<button class="jbtn go" data-k="eat">Eat</button>' : ''}${it.armour ? '<button class="jbtn go" data-k="wear">Wear</button>' : ''}<button class="jbtn" data-k="trash">Throw away</button></div>`
-      : `<small>Tap an item to see it. Tap another slot to move it there, or drag it. The top two rows are your hotbar.</small>`;
-    return { l: { title: 'Backpack', body: `<div class="row2 jfl">${BAG_TABS.map(([t, nm, ic]) => `<button class="jf${t === st.f ? ' on' : ''}" data-k="f" data-f="${t}" title="${nm}"><img src="${ASSETS[ic]}"></button>`).join('')}</div><div class="scr" style="height:calc(${J.tall ? 120 : 114}*var(--u))"><div class="jgrid bag" style="--c:6">${cells}</div></div>` },
-      r: { title: 'Item details', body: `<div class="jbox txt" style="min-height:calc(62*var(--u))">${det}</div><div class="row2 sb"><span class="gold"><img src="${ASSETS.ui_pouch}"><b>${S.gold.toLocaleString()}g</b></span><button class="jbtn" data-k="sort">Sort</button><div class="jbin" data-k="bin" title="Drop things here to throw them away"></div></div>` } }; },
-  click(el) { const st = J.st.bag, k = el.dataset.k;
-    if (k === 'f') { st.f = el.dataset.f; st.pick = -1; }
-    if (k === 'eat') { eatHeld(st.pick); if (!S.inv[st.pick]) st.pick = -1; }
-    if (k === 'wear') { const s = S.inv[st.pick], sl = ITEMS[s.id].armour, old = S.equip[sl]; S.inv[st.pick] = old ? { id: old, n: 1 } : null; S.equip[sl] = s.id; S.hero.hp = Math.min(S.hero.hp, heroMax()); toast('Wearing ' + itemName(s.id)); st.pick = -1; save(); }
-    if (k === 'trash') { bagTrash(st.pick); st.pick = -1; }
-    if (k === 'sort') { bagSort(); st.pick = -1; }
-    ui(); },
-  after() { // tap to pick and move, or drag (to another slot or the bin)
-    const bk = $('jbook'), st = J.st.bag; let drag = null;
-    bk.onpointerdown = e => { const el = e.target.closest('[data-k="i"]'); if (!el || J.busy) return; e.preventDefault(); drag = { i: +el.dataset.i, x: e.clientX, y: e.clientY, moved: false, has: !!S.inv[+el.dataset.i] }; };
-    bk.onpointermove = e => { if (!drag || !drag.has) return;
-      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) { drag.moved = true; const g = document.createElement('img'); g.src = ASSETS[ITEMS[S.inv[drag.i].id].icon]; g.className = 'dragghost'; g.style.zIndex = 40; document.body.appendChild(g); drag.g = g; }
-      if (drag.g) { drag.g.style.left = e.clientX + 'px'; drag.g.style.top = e.clientY + 'px'; const t = document.elementFromPoint(e.clientX, e.clientY), b = bk.querySelector('.jbin'); if (b) b.classList.toggle('hot', !!(t && t.closest('.jbin'))); } };
-    bk.onpointerup = e => { if (!drag) return; const d = drag; drag = null; if (d.g) d.g.remove();
-      if (!d.moved) { if (st.pick < 0 || !S.inv[st.pick]) st.pick = d.has ? d.i : -1; else if (st.pick === d.i) st.pick = -1; else { bagMove(st.pick, d.i); st.pick = -1; } return J.draw(); }
-      const t = document.elementFromPoint(e.clientX, e.clientY), el = t && t.closest('[data-k="i"],.jbin');
-      if (el && el.classList.contains('jbin')) bagTrash(d.i); else if (el) bagMove(d.i, +el.dataset.i); st.pick = -1; ui(); J.draw(); };
-  },
-};
-function bagMove(a, b) { if (a === b) return; const A = S.inv[a], B = S.inv[b];
-  if (A && B && A.id === B.id) { const k = Math.min(A.n, ITEMS[B.id].stack - B.n); B.n += k; A.n -= k; if (!A.n) S.inv[a] = null; } else { S.inv[a] = B; S.inv[b] = A; } save(); ui(); }
-function bagTrash(i) { const s = S.inv[i]; if (!s) return; if (ITEMS[s.id].tool) return toast("You'll need that. Tools can't be thrown away."); S.inv[i] = null; toast(`Threw away ${s.n} ${itemName(s.id)}`); save(); ui(); }
-function bagSort() { const sl = S.inv; for (let i = 0; i < INV; i++) { const a = sl[i]; if (!a) continue; for (let j = i + 1; j < INV && a.n < ITEMS[a.id].stack; j++) { const b = sl[j]; if (b && b.id === a.id) { const k = Math.min(ITEMS[a.id].stack - a.n, b.n); a.n += k; b.n -= k; if (!b.n) sl[j] = null; } } }
-  const cat = id => { const t = ITEMS[id]; return t.tool ? 0 : t.seed ? 1 : CROPS[id] ? 2 : t.place ? 4 : 3; };
-  const rest = sl.slice(HOT).filter(Boolean).sort((a, b) => cat(a.id) - cat(b.id) || itemName(a.id).localeCompare(itemName(b.id))); for (let i = HOT; i < INV; i++) sl[i] = rest[i - HOT] || null; save(); ui(); }
-JR.map = {
-  render() { const P = 3, z = mapZoom, img = J.st.map.img || (J.st.map.img = drawValley()), inside = scene && scene.scene.key !== 'farm';
-    const me = inside ? [DOOR.x, DOOR.y + 1] : [scene.p.tx, scene.p.ty], mon = !inside && scene.mon && S.named ? [Math.floor(scene.mon.x / T), Math.floor(scene.mon.y / T)] : null; J.st.map.me = me;
-    const pin = ([x, y], cls) => `<i class="mpin ${cls}" style="left:${(x + .5) * P}px;top:${(y + .5) * P}px"></i>`;
-    const PL = mapPlaces(); J.st.map.places = PL;
-    return { l: { title: 'The valley', body: `<div class="mapv scr" style="height:calc(${J.tall ? 150 : 90}*var(--u))"><div class="mapz" style="width:${W * P * z}px;height:${H * P * z}px"><div class="mapin" style="transform:scale(${z})"><img src="${img}" style="width:${W * P}px;height:${H * P}px">${pin(me, 'me')}${mon ? pin(mon, 'mon') : ''}</div>
-        ${PL.map(([n, x, y, c]) => `<span class="mlab ${c || ''}" style="left:${x * P * z}px;top:${y * P * z}px">${n}</span>`).join('')}</div></div>
-        <div class="row2 end"><button class="jbtn" data-k="z" data-z="-1">−</button><button class="jbtn" data-k="z" data-z="1">+</button><button class="jbtn go" data-k="me">${SVGI.target}<span>Find me</span></button></div>` },
-      r: { title: 'Places', body: `<div class="jlist scr" style="height:calc(${J.tall ? 120 : 104}*var(--u))">${PL.map(([n, x, y], i) => `<div class="jrow" data-k="go" data-i="${i}"><i class="dia"></i><span>${n}</span></div>`).join('')}</div><small>${inside ? "You're indoors: the red dot is the farmhouse door." : 'The red dot is you, the blue one your partner. Gold dashes mark the town ground.'}</small>` } }; },
-  click(el) { const k = el.dataset.k, v = $('jbook').querySelector('.mapv');
-    if (k === 'z') { const old = mapZoom, cx = (v.scrollLeft + v.clientWidth / 2) / old, cy = (v.scrollTop + v.clientHeight / 2) / old; mapZoom = Math.max(1, Math.min(4, mapZoom + +el.dataset.z)); J.draw(); const v2 = $('jbook').querySelector('.mapv'); v2.scrollLeft = cx * mapZoom - v2.clientWidth / 2; v2.scrollTop = cy * mapZoom - v2.clientHeight / 2; J.noRedraw = true; }
-    if (k === 'me') { mapCentre(J.st.map.me); J.noRedraw = true; }
-    if (k === 'go') { const p = J.st.map.places[+el.dataset.i]; mapCentre([p[1], p[2]]); J.noRedraw = true; } },
-  after() { const v = $('jbook').querySelector('.mapv'); if (!v) return; let d = null;
-    v.onpointerdown = e => { d = { x: e.clientX, y: e.clientY, l: v.scrollLeft, t: v.scrollTop }; v.setPointerCapture(e.pointerId); };
-    v.onpointermove = e => { if (d) { v.scrollLeft = d.l - (e.clientX - d.x); v.scrollTop = d.t - (e.clientY - d.y); } }; v.onpointerup = v.onpointercancel = () => { d = null; };
-    if (!J.st.map.centred && !J.busy) { J.st.map.centred = true; mapCentre(J.st.map.me); } },
-};
-function mapCentre([x, y]) { const v = $('jbook') && $('jbook').querySelector('.mapv'); if (!v) return; v.scrollLeft = (x + .5) * 3 * mapZoom - v.clientWidth / 2; v.scrollTop = (y + .5) * 3 * mapZoom - v.clientHeight / 2; }
-const mapPlaces = () => [['Your farm', HOUSE.x + 4, HOUSE.y - 1], ['The Rootgate', ROOTGATE.door[0] + .5, ROOTGATE.y - 1.5, 'mbig'], ['Town ground', (TOWN.x0 + TOWN.x1) / 2, (TOWN.y0 + TOWN.y1) / 2, 'mbig'],
-  ["Hollis's camp", STAND.x + 1.5, STAND.y + 3.5], ...WILDS.map(z => [`${z.name} · Lv ${z.lv[0]}–${z.lv[1]}`, (z.x0 + z.x1) / 2, (z.y0 + z.y1) / 2, 'mwild'])];
-JR.set = {
-  render() { const m = opts.controls, touch = matchMedia('(pointer:coarse)').matches;
-    const ib = (k, ic, label, cls = '') => `<button class="sbtn ${cls}" data-k="${k}">${SVGI[ic]}<span>${label}</span></button>`;
-    const tog = (k, on, label) => `<button class="stg${on ? ' on' : ''}" data-k="${k}" role="switch" aria-checked="${on}"><span>${label}</span><i></i></button>`;
-    const hint = 'Walk with the joystick. Hold the attack button to keep firing, and drag it to aim a bow or staff.';
-    return { l: { title: 'Settings', body: `<div class="scard ban"><h4>Your game</h4><small class="ctr">The game saves as you play and each night. This is slot ${SLOT + 1}.</small>
-          <div class="sgrid">${ib('save', 'save', 'Save now', 'go')}${ib('backup', 'cloud', 'Back up')}${ib('restore', 'restore', 'Restore')}</div>
-          ${tog('free', S.freeMats, 'Unlimited materials (testing)')}
-          <div class="sgrid">${ib('help', 'book', 'How to play')}${ib('slots', 'slots', 'Save slots')}${ib('wipe', 'trash', 'Start over')}</div></div>` },
-      r: { title: J.tall ? '' : 'Controls', body: `<div class="scard${J.tall ? ' ban' : ''}">${J.tall ? '<h4>Controls</h4>' : ''}
-          <small class="ctr">${hint}</small>
-          ${tog('auto', opts.autoTool, 'Auto-switch to the right tool')}
-          <button class="jbtn wide big go" data-k="hud">${SVGI.frame}<span>Move and resize the controls</span></button>
-          ${touch ? '' : `<div class="skeys">${SVGI.keys}<small><b>Keyboard:</b> WASD or arrows to walk, Space to use, J attack, K dodge, 1–0 hotbar, Tab the journal, I the bag, M the map.</small></div>`}</div>
-        <small class="dim ctr">Farm, character and animal art: Modern Farm by LimeZu (limezu.itch.io).<br>Version ${BUILD}</small>` } }; },
-  click(el) { const k = el.dataset.k;
-    if (k === 'ctl') { opts.controls = el.dataset.v; saveOpts(); applyHud(); }
-    if (k === 'auto') { opts.autoTool = !opts.autoTool; saveOpts(); }
-    if (k === 'free') { S.freeMats = !S.freeMats; save(); ui(); toast(S.freeMats ? 'Unlimited wood, stone, fibre and money' : 'Back to normal'); }
-    if (k === 'save') { save(); toast('Saved'); }
-    const later = f => { J.noRedraw = true; J.close(); setTimeout(f, 240); };
-    if (k === 'hud') return later(() => hudEdit(true)); if (k === 'backup') return later(backupSave); if (k === 'restore') return later(restoreSave); if (k === 'help') return later(info);
-    if (k === 'slots') { J.noRedraw = true; return openSlots(); }
-    if (k === 'wipe') { if (!el.dataset.sure) { el.dataset.sure = 1; el.querySelector('span').textContent = 'Tap again'; J.noRedraw = true; return; } saveOff = true; localStorage.removeItem(SAVE); location.reload(); } },
-};
-// the old menu calls all open the journal now
-function heroMenu() { openJournal('you'); }
-function monMenu() { openJournal('mon'); }
-function openCraft() { openJournal('craft'); }
-function openMap() { openJournal('map'); }
-function openSettings() { openJournal('set'); }
-// the bag: the old leather backpack, opened with the satchel (only reached through the satchel button)
 function openBag() {
   if (jrOpen()) { J.close(); return setTimeout(openBag, 260); }
   if (bagOpen() || modalOpen()) return;
@@ -2294,11 +2260,13 @@ function openBag() {
     if (drag.ghost) { drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px'; const el = document.elementFromPoint(e.clientX, e.clientY), bin = pan.querySelector('.bin'); if (bin) bin.classList.toggle('hot', !!(el && el.closest('.bin'))); } };
   const onUp = e => { if (!drag) return; const d = drag; drag = null; if (d.ghost) d.ghost.remove();
     if (!d.moved) { if (pick < 0) { if (d.has) pick = d.i; } else { move(pick, d.i); pick = -1; } return draw(); }
-    const el = document.elementFromPoint(e.clientX, e.clientY), t = el && el.closest('.islot,.bin');
+    const el = document.elementFromPoint(e.clientX, e.clientY), t = el && el.closest('.islot,.bin,#hotbar .slot');
     if (t && t.dataset.trash) trash(d.i); else if (t && t.dataset.eq) { if (ITEMS[S.inv[d.i].id].armour === t.dataset.eq) wear(d.i); else toast("That doesn't go there."); }
     else if (t && t.dataset.i !== undefined) move(d.i, +t.dataset.i); draw(); };
   addEventListener('pointermove', onMove); addEventListener('pointerup', onUp);
   inv.onpointerdown = e => { if (!busy && e.target === inv) closeBag(); };
+  window._bagHot = e => { const el = e.target.closest('.slot[data-i]'); if (!el || busy) return; eqPick = null; drag = { i: +el.dataset.i, x: e.clientX, y: e.clientY, moved: false, ghost: null, has: !!S.inv[+el.dataset.i] }; };
+  document.body.classList.add('bagopen');
   const onResize = () => { lay(); render(); }; addEventListener('resize', onResize);
   // the satchel: from the button to the middle of the screen while its 6 frames play (slow start, quick finish), then the panel grows out of it
   const k = lay(); render(); inv.classList.add('show');
@@ -2318,6 +2286,7 @@ function openBag() {
     const at2 = `translate(${c2x}px,${c2y}px) scale(1)`, home = `translate(${b2.left + b2.width / 2 - h2}px,${b2.top + b2.height / 2 - h2}px) scale(${b2.width / (60 * k2)})`;
     sat.src = ASSETS.ui_bag5; sat.animate([{ opacity: 0, transform: `translate(${c2x}px,${c2y}px) scale(1.2)` }, { opacity: 1, transform: at2, offset: .25 }, { opacity: 1, transform: at2, offset: .55 }, { opacity: 1, transform: home }], { duration: 400, easing: 'ease-in-out', fill: 'forwards' });
     [[120, 4], [150, 3], [175, 2], [195, 1], [215, 0]].forEach(([ms, f]) => setTimeout(() => { sat.src = ASSETS['ui_bag' + f]; }, ms));
+    document.body.classList.remove('bagopen'); window._bagHot = null;
     setTimeout(() => { inv.classList.remove('show'); $('bBag').style.visibility = ''; pan.innerHTML = ''; ui(); }, 400);
   }
   window._closeBag = closeBag;
@@ -2712,7 +2681,7 @@ Object.assign(Farm.prototype, {
     // every weapon works on the move and any way you aim: nothing here stops you walking. Standing still you see the swing or draw; running, you keep running.
     const atk = H.atk, d = heroAim(this); p.dir = this.dirOf(d[0], d[1], p.dir);
     const anim = 'f_' + (Wp.anim || { melee: 'sword', ranged: 'sling', magic: 'staff' }[Wp.kind]) + '_' + p.dir;
-    if (!p.step && !stickVec(this).some(Boolean)) { p.shootT = now + 320; this.pspr.play(anim); }
+    { const A = this.anims.get(anim); p.shootT = now + Math.min(360, A ? A.duration : 320); this.pspr.play(anim); }   // the swing or draw shows even while you run
     if (Wp.kind === 'melee') {
       const cx = p.x + d[0] * 14, cy = p.y - 6 + d[1] * 14, reach = Wp.reach * (1 + sk('melee_reach') / 100);
       const sl = this.fx(cx, cy, 'sword_slash', false); if (sl) { sl.setAngle(Math.atan2(d[1], d[0]) * 180 / Math.PI); if (d[0] < -.1) sl.setFlipY(true); }
@@ -3990,6 +3959,420 @@ function rwGateMenu() {
     ${weapon ? '' : '<p style="font-size:13px;color:#943C3F"><b>You have no weapon.</b> Craft a wooden sword in your journal first.</p>'}
     <div class="row" style="justify-content:flex-end;gap:6px"><button class="mbtn" id="mClose">Not yet</button><button class="mbtn go" id="mGo">Step through</button></div>`, () => { $('mClose').onclick = closeModal; $('mGo').onclick = () => { closeModal(); rwStart(); }; });
 }
+
+// ---------- the field journal (rebuilt 4 Dec 2026 to the mobile mock-up and the Mobile-First Menu spec) ----------
+// One book that fills the screen: a header, an optional summary, section tabs, one scrolling content area, an action bar,
+// and the five sections along the bottom. Details open as bottom sheets. In landscape the summary and tabs move to a left column.
+// The bag keeps its own satchel (openBag); nothing here touches it.
+const JSEC = [['you', 'Character', 'character'], ['mon', 'Monsters', 'monsters'], ['craft', 'Crafting', 'crafting'], ['map', 'Map', 'map'], ['set', 'Settings', 'settings']];
+let J = null;
+const jrOpen = () => $('jr').classList.contains('show');
+const jMotion = () => !(opts.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches);
+const jClamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const SVGI = (() => { const w = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`; return {
+  x: w('<path d="M6 6l12 12M18 6 6 18"/>'), back: w('<path d="m15 5-7 7 7 7"/>'), chev: w('<path d="m9 5 7 7-7 7"/>'), up: w('<path d="m6 15 6-6 6 6"/>'), down: w('<path d="m6 9 6 6 6-6"/>'),
+  search: w('<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>'), filter: w('<path d="M3 5h18l-7 8v6l-4 2v-8z"/>'), lock: w('<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>'),
+  plus: w('<path d="M12 5v14M5 12h14"/>'), minus: w('<path d="M5 12h14"/>'), target: w('<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>'), reset: w('<path d="M4 12a8 8 0 1 0 2.3-5.7L4 9M4 4v5h5"/>'),
+  save: w('<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>'), cloud: w('<path d="M7 18a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1.3A4 4 0 0 1 17 18"/><path d="M12 19v-7m-3 3 3-3 3 3"/>'),
+  restore: w('<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>'), book: w('<path d="M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-13c-3-.5-6 0-8 1.5zM12 6v13"/>'),
+  slots: w('<path d="m12 3 9 4.5-9 4.5-9-4.5zM3 12l9 4.5 9-4.5M3 16.5 12 21l9-4.5"/>'), trash: w('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>'), home: w('<path d="M3 11 12 4l9 7M5 10v10h14V10"/>'),
+  frame: w('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'), keys: w('<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h1M10 10h1M14 10h1M18 10h0M7 14h10"/>'), info: w('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>'),
+  heart: w('<path d="M12 20s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"/>'), star: w('<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>'),
+  // faded silhouettes for empty equipment slots
+  helm: w('<path d="M4 15v-3a8 8 0 0 1 16 0v3M2 15h20v4H2z"/>'), chest: w('<path d="m8 3-5 4 3 5 2-1.5V21h8V10.5l2 1.5 3-5-5-4a4 4 0 0 1-8 0z"/>'), legs: w('<path d="M6 3h12l1 18h-5l-2-10-2 10H5z"/>'),
+  boot: w('<path d="M7 3h7v10l6 3v5H4v-6l3-2z"/>'), sword: w('<path d="m14 4 6-1-1 6-9 9-5-5zM6 13l5 5M4 20l3-3"/>'), shield: w('<path d="m12 2 8 3v6c0 5-3.5 8.5-8 11-4.5-2.5-8-6-8-11V5z"/>'),
+  ring: w('<circle cx="12" cy="15" r="6"/><path d="m9 6 3-3 3 3-3 3z"/>'), neck: w('<path d="M5 3c0 6 3 10 7 10s7-4 7-10"/><path d="m12 13-3 3 3 5 3-5z"/>') }; })();
+const jMeter = (label, val, max, cls, text) => `<div class="jm ${cls}"><span class="l">${label}</span><div class="t"><i style="width:${max ? jClamp(val / max * 100, 0, 100) : 0}%"></i></div><span class="v">${text != null ? text : `${val}/${max}`}</span></div>`;
+const jTog = (a, on, extra = '') => `<button class="jtog${on ? ' on' : ''}" data-a="${a}" ${extra} role="switch" aria-checked="${!!on}"><i></i></button>`;
+const jRow = (ic, title, sub, ctl, extra = '') => `<div class="jrow" ${extra}>${ic ? `<span class="ji">${ic}</span>` : ''}<span class="jt"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span>${ctl || ''}</div>`;
+const jIcon = (n, unit) => bl(n, unit || (/^(ic_|leaf|flower)/.test(n) ? '3px' : /^nav_/.test(n) ? '2px' : '1px'));
+const elBadge = t => BL['el_' + String(t).toLowerCase()] ? 'el_' + String(t).toLowerCase() : 'el_wild';
+const RAR = { '': 'Common', uncommon: 'Uncommon', rare: 'Rare', epic: 'Epic', legend: 'Legendary' };
+const tierOf = id => /iron/.test(id) ? 'Iron' : /copper/.test(id) ? 'Copper' : /crystal|ember/.test(id) ? 'Crystal' : /stone/.test(id) ? 'Stone' : /leather|wool/.test(id) ? 'Leather' : /bark|wood|oak|club/.test(id) ? 'Wood' : /fiber|straw|flower/.test(id) ? 'Plant fibre' : /gold/.test(id) ? 'Gold' : 'Basic';
+// screen shake can be switched off in Display settings
+{ const C = Phaser.Cameras.Scene2D.Camera.prototype, sh = C.shake; C.shake = function (...a) { return opts.noShake ? this : sh.apply(this, a); }; }
+
+// ---- the shell ----
+function openJournal(tab = 'you', o = {}) {
+  if (tab === 'bag') return openBag();
+  if (!JP[tab]) tab = 'you';
+  if (modalOpen() && !o.fromBag) return; if (jrOpen()) return J.go(tab);
+  const jr = $('jr'); jr.innerHTML = '<div id="jb"></div>'; const bk = $('jb');
+  J = { tab, btn: 'bJournal', st: { you: { t: 'attr', pend: {} }, mon: { t: 'grow', f: 'all', pend: {}, view: null }, craft: { cat: craftTab || 0, q: '', only: false, pick: -1, n: 1 }, map: { z: null }, set: { t: 'game' } } };
+  const lay = () => { J.tall = innerWidth < innerHeight * 1.05; bk.classList.toggle('tall', J.tall); bk.classList.toggle('wide', !J.tall); };
+  J.draw = how => {   // how: 'tab' (fade the content), 'sec' (page turn), 'content' (just the content), or nothing
+    const s = J.st[J.tab], P = JP[J.tab].render(s), old = bk.querySelector('.jcontent');
+    const after = P.after || JP[J.tab].after;
+    if (how === 'content' && old) { old.innerHTML = P.main; if (after) after(s); return; }
+    const top = old && !how ? old.scrollTop : 0;
+    const tabs = P.tabs && P.tabs.length ? `<div class="jtabs${P.chips ? ' chips' : ''}" role="tablist">${P.tabs.map(([k, l, ic]) => `<button class="${k === P.tab ? 'on' : ''}" data-a="tab" data-t="${k}" role="tab" aria-selected="${k === P.tab}">${ic || ''}<span>${l}</span></button>`).join('')}</div>` : '';
+    bk.innerHTML = `<div class="jpaper${P.cls ? ' ' + P.cls : ''}${P.sum ? '' : ' nosum'}${tabs ? '' : ' notabs'}${P.sum && tabs && !P.chips ? ' tr' : ''}">
+      <header class="jhead">${P.back ? `<button class="jback" data-a="back" aria-label="Back">${SVGI.back}</button>` : `<span class="jleaf">${jIcon('leaf_a', '2px')}</span>`}<h1>${P.title}</h1><small>${P.sub || 'Field journal'}</small><button class="jx" data-a="close" aria-label="Close journal">${SVGI.x}</button></header>
+      ${P.sum ? `<section class="jsum">${P.sum}</section>` : ''}${tabs}
+      <section class="jcontent" aria-label="${P.title}">${P.main}</section>
+      ${P.foot ? `<div class="jfoot">${P.foot}</div>` : ''}
+      <nav class="jnav" aria-label="Journal sections">${JSEC.map(([k, l, ic]) => `<button class="${k === J.tab ? 'on' : ''}" data-a="sec" data-s="${k}" ${k === J.tab ? 'aria-current="page"' : ''}>${jIcon('nav_' + ic + (k === J.tab ? '_sel' : ''), '2px')}<span>${l}</span></button>`).join('')}</nav></div>`;
+    const c = bk.querySelector('.jcontent'); if (c && top) c.scrollTop = top;
+    const t = bk.querySelector('.jtabs .on'); if (t && t.parentElement.classList.contains('chips')) t.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (after) after(s);
+    if (!jMotion() || !c) return;
+    if (how === 'tab') c.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 130, easing: 'ease-out' });
+    if (how === 'sec' || how === 'back' || how === 'in') { const d = how === 'back' ? -1 : J.dir || 1;
+      for (const el of bk.querySelectorAll('.jsum,.jtabs,.jcontent,.jfoot,.jhead h1')) el.animate([{ opacity: 0, transform: `translateX(${18 * d}px)` }, { opacity: 1, transform: 'none' }], { duration: 230, easing: 'cubic-bezier(.2,.8,.3,1)' }); } };
+  J.go = t => { if (t === 'close') return J.close(); if (t === 'bag') { J.close(); return setTimeout(openBag, 240); } if (!JP[t] || J.closing) return;
+    if (t === J.tab) { const s = J.st[t]; if (s.view) { s.view = null; s.tree = null; J.dir = -1; return J.draw('back'); } return; }
+    const order = JSEC.map(x => x[0]); J.dir = order.indexOf(t) > order.indexOf(J.tab) ? 1 : -1; J.tab = t; jSheetClose(true); J.draw('sec'); };
+  J.close = () => { if (J.closing) return; J.closing = true; removeEventListener('resize', J.rs); const d = J.delta(); jr.classList.remove('dim');
+    const done = () => { jr.classList.remove('show'); jr.innerHTML = ''; J = null; ui(); };
+    if (!jMotion()) return done();
+    bk.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${d[0]}px),calc(-50% + ${d[1]}px)) scale(.08)`, opacity: 0 }], { duration: 220, easing: 'ease-in', fill: 'forwards' });
+    setTimeout(done, 220); };
+  J.delta = () => { const b = $(J.btn).getBoundingClientRect(); return [b.left + b.width / 2 - innerWidth / 2, b.top + b.height / 2 - innerHeight / 2]; };
+  J.rs = () => { const was = J.tall; lay(); if (was !== J.tall) { jSheetClose(true); J.draw(); } else { const P = JP[J.tab]; if (P.resize) P.resize(J.st[J.tab]); } };
+  addEventListener('resize', J.rs);
+  bk.onclick = e => { if (!J || J.closing) return; if (J.moved) { J.moved = false; return; } const el = e.target.closest('[data-a]'); if (!el || !bk.contains(el) || el.disabled) return; const a = el.dataset.a, s = J.st[J.tab];
+    if (a === 'close') return J.close(); if (a === 'sec') return J.go(el.dataset.s); if (a === 'sheetx') return jSheetClose();
+    if (a === 'back') { if (s.view) { s.view = null; s.tree = null; } jSheetClose(true); J.dir = -1; return J.draw('back'); }
+    if (a === 'tab') { JP[J.tab].tab(s, el.dataset.t); return J.draw('tab'); }
+    if (JP[J.tab].act) JP[J.tab].act(a, el, s); };
+  bk.oninput = e => { const el = e.target.closest('[data-in]'); if (el && JP[J.tab].input) JP[J.tab].input(el.dataset.in, el, J.st[J.tab]); };
+  jr.onpointerdown = e => { if (J && e.target === jr) J.close(); };
+  jr.classList.add('show'); lay(); J.draw(); requestAnimationFrame(() => jr.classList.add('dim'));   // shown first, so pages can measure themselves
+  if (jMotion()) { const d = J.delta(); bk.animate([{ transform: `translate(calc(-50% + ${d[0]}px),calc(-50% + ${d[1]}px)) scale(.08)`, opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }], { duration: 340, easing: 'cubic-bezier(.2,1.15,.4,1)' }); }
+  window._closeJ = () => J && J.close();
+}
+// ---- the bottom sheet: slides up over the journal; tap outside, swipe the handle down or × to close (not for confirmations that delete things) ----
+function jSheet(title, body, foot = '', o = {}) {
+  const bk = $('jb'); if (!bk) return; let bg = bk.querySelector('.jsbg'); const fresh = !bg;
+  if (fresh) { bg = document.createElement('div'); bg.className = 'jsbg'; bk.appendChild(bg); }
+  const keep = !fresh && bg.querySelector('.jsbody') ? bg.querySelector('.jsbody').scrollTop : 0;
+  bg.innerHTML = `<div class="jsheet${o.cls ? ' ' + o.cls : ''}" role="dialog" aria-modal="true" aria-label="${title.replace(/<[^>]+>/g, '')}"><div class="jsgrab" aria-hidden="true"><i></i></div>
+    <header><h2>${title}</h2>${o.lock ? '' : `<button class="jx" data-a="sheetx" aria-label="Close">${SVGI.x}</button>`}</header><div class="jsbody">${body}</div>${foot ? `<div class="jsfoot">${foot}</div>` : ''}</div>`;
+  const sh = bg.firstChild; if (keep) sh.querySelector('.jsbody').scrollTop = keep;
+  J.sheet = o;
+  if (fresh && jMotion()) { bg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); sh.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 230, easing: 'cubic-bezier(.2,.8,.3,1)' }); }
+  bg.onpointerdown = e => { if (e.target === bg && !o.lock) jSheetClose(); };
+  const g = sh.querySelector('.jsgrab'); let y0 = null;
+  g.onpointerdown = e => { if (o.lock) return; y0 = e.clientY; g.setPointerCapture(e.pointerId); };
+  g.onpointermove = e => { if (y0 != null) sh.style.transform = `translateY(${Math.max(0, e.clientY - y0)}px)`; };
+  g.onpointerup = g.onpointercancel = e => { if (y0 == null) return; const d = e.clientY - y0; y0 = null; if (d > 70) jSheetClose(); else sh.style.transform = ''; };
+}
+function jSheetClose(now) { const bk = $('jb'), bg = bk && bk.querySelector('.jsbg'); if (!bg) return; if (J) J.sheet = null; bg.classList.add('going');
+  if (now || !jMotion()) return bg.remove();
+  bg.firstChild.animate([{ transform: getComputedStyle(bg.firstChild).transform === 'none' ? 'none' : getComputedStyle(bg.firstChild).transform }, { transform: 'translateY(100%)' }], { duration: 190, easing: 'ease-in', fill: 'forwards' });
+  bg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 190, fill: 'forwards' }).onfinish = () => bg.remove(); }
+// a confirmation sheet; destructive ones can only be closed with their buttons
+function jConfirm(title, text, yes, onYes, o = {}) {
+  jSheet(title, `<p class="jp">${text}</p>`, `<button class="jbtn" data-a="sheetx">${o.no || 'Cancel'}</button><button class="jbtn ${o.danger ? 'danger' : 'go'}" data-a="cfm">${yes}</button>`, { lock: !!o.danger });
+  J.confirm = onYes;
+}
+// drag to pan, pinch or wheel to zoom; st holds the world point at the centre (x, y) and the zoom (z)
+function jPanZoom(vp, st, apply, lim) {
+  const pts = new Map(); let base = null, cap = false;
+  const snap = () => { const P = [...pts.values()], c = P.length > 1 ? [(P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2] : P[0]; return { c, d: P.length > 1 ? Math.hypot(P[0][0] - P[1][0], P[0][1] - P[1][1]) : 0, x: st.x, y: st.y, z: st.z, n: P.length }; };
+  vp.onpointerdown = e => { pts.set(e.pointerId, [e.clientX, e.clientY]); base = snap(); J.moved = false; cap = false; };
+  vp.onpointermove = e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]); const s = snap(); if (!base || s.n !== base.n) { base = s; return; }
+    const dx = s.c[0] - base.c[0], dy = s.c[1] - base.c[1]; if (!J.moved && Math.hypot(dx, dy) < 6 && s.n < 2) return;
+    if (!cap) { cap = true; try { vp.setPointerCapture(e.pointerId); } catch (_) {} } J.moved = true;
+    st.z = s.n > 1 && base.d ? jClamp(base.z * s.d / base.d, lim[0], lim[1]) : base.z; st.x = base.x - dx / st.z; st.y = base.y - dy / st.z; apply(); };
+  const up = e => { pts.delete(e.pointerId); base = pts.size ? snap() : null; };
+  vp.onpointerup = vp.onpointercancel = up;
+  vp.onwheel = e => { e.preventDefault(); st.z = jClamp(st.z * (e.deltaY < 0 ? 1.15 : 1 / 1.15), lim[0], lim[1]); apply(); };
+}
+// a + / − row for points you can spend and review before confirming
+const jStatRow = (ic, name, val, pend, can, k, kind) => `<div class="jstat"><button class="jsi" data-a="sinfo" data-k="${k}" aria-label="About ${name}"><span class="ji">${ic}</span><b>${name}</b></button>
+  <span class="jv">${val}${pend ? `<em>+${pend}</em>` : ''}</span>${can != null ? `<button class="jpm" data-a="${kind}dec" data-k="${k}" ${pend ? '' : 'disabled'} aria-label="Take a point from ${name}">−</button><button class="jpm go" data-a="${kind}inc" data-k="${k}" ${can ? '' : 'disabled'} aria-label="Add a point to ${name}">+</button>` : ''}</div>`;
+const pendSum = p => Object.values(p).reduce((a, b) => a + b, 0);
+
+const JP = {};
+// ================= Character =================
+const EQ9 = [['head', 'Helmet', 'helm'], ['body', 'Chestplate', 'chest'], ['hand', 'Shield', 'shield'], ['weapon', 'Weapon', 'sword'], null, ['legs', 'Leggings', 'legs'], ['ring1', 'Ring I', 'ring'], ['feet', 'Boots', 'boot'], ['ring2', 'Ring II', 'ring']];
+const ATTR_MORE = { str: 'Each point adds 1 to melee weapon damage.', dex: 'Each point adds 1 to bow and sling damage, and makes attacks and dodges come round 2% sooner.', int: 'Each point adds 1 to staff damage.',
+  vit: 'Each point adds 8 to your maximum health.', end: 'Each point adds 1 to your defence, so hits do less damage.', luck: 'Each point gives a 1% chance of one extra from anything you gather on an expedition (up to 30%).', aff: 'Each point makes your companion hit 2% harder.' };
+const heldWeapon = () => { const h = held(); return h && WEAPONS[h.id] ? h.id : null; };
+JP.you = {
+  render(st) { const H = S.hero;
+    if (st.view === 'tree') return skTreeRender(st);
+    const sum = `<div class="jport">${heroPic(2)}</div><div class="jsd"><b>Level ${H.lv}</b><span class="jpill">${jIcon('st_defence')}<span>Defence ${heroDef()}</span></span>
+      ${jMeter('HP', S.hero.hp, heroMax(), 'hp')}${jMeter('XP', H.xp, heroNext(), 'xp')}</div>`;
+    let main = '', foot = '';
+    if (st.t === 'attr') { const p = st.pend, left = H.pts - pendSum(p);
+      main = `<div class="jpts">${H.pts ? `<b>${left}</b> attribute point${left === 1 ? '' : 's'} to spend` : 'No attribute points to spend. You get 3 each level.'}</div>`
+        + Object.keys(HERO_STATS).map(k => jStatRow(jIcon(HSK[k]), HERO_STATS[k][0], heroStat(k), p[k] || 0, H.pts ? left > 0 : null, k, 'a')).join('');
+      if (pendSum(p)) foot = `<button class="jbtn" data-a="aundo">Undo</button><button class="jbtn go" data-a="aok">Confirm +${pendSum(p)}</button>`; }
+    if (st.t === 'eq') { const hw = heldWeapon();
+      main = `<div class="jdoll">${EQ9.map(e => { if (!e) return `<div class="jme">${heroPic(3)}</div>`; const [sl, nm, sil] = e, id = sl === 'weapon' ? hw : S.equip[sl], r = id ? rarity(id) : '';
+          return `<button class="jslot ${r}" data-a="eq" data-s="${sl}" aria-label="${nm}${id ? ': ' + itemName(id) : ', empty'}">${id ? `<img src="${ASSETS[itemIcon(id)]}" alt="">` : `<span class="sil">${SVGI[sil]}</span>`}<small>${nm}</small></button>`; }).join('')}</div>
+        <button class="jslot wide ${S.equip.charm ? rarity(S.equip.charm) : ''}" data-a="eq" data-s="charm">${S.equip.charm ? `<img src="${ASSETS[itemIcon(S.equip.charm)]}" alt="">` : `<span class="sil">${SVGI.neck}</span>`}<small>Necklace${S.equip.charm ? ': ' + itemName(S.equip.charm) : ''}</small></button>
+        <p class="jhint">Tap a slot to see what you can put there. Defence from gear: ${eqBonus('def')}.</p>`; }
+    if (st.t === 'skills') { const free = skFree(), K = skS();
+      main = `<div class="jpts">${free ? `<b>${free}</b> skill point${free === 1 ? '' : 's'} to spend` : 'No skill points to spend.'} <small>One every second level, two for each guardian's first defeat.</small></div>
+        <div class="jgrid2">${Object.entries(SK_TREES).map(([t, D]) => { const sp = skSpent(t); return `<button class="jtree" data-a="tree" data-t="${t}" style="--c:${D.col}"><span class="emb">${jIcon(D.icon, D.icon.startsWith('ic_') ? '3px' : D.icon.startsWith('nav_') ? '2px' : '1px')}</span><b>${D.name}</b><small>${sp} / 35 points</small><span class="prog"><i style="width:${sp / 35 * 100}%"></i></span></button>`; }).join('')}</div>
+        <div class="jgrid2"><button class="jtree flat" data-a="ults"><span class="emb">${jIcon('act_special')}</span><b>Ultimates</b><small>${K.ults.filter(Boolean).length} of 2 carried</small></button>
+        <button class="jtree flat off" data-a="mastery"><span class="emb">${jIcon('act_attack')}</span><b>Weapon mastery</b><small>Coming later</small></button></div>`; }
+    return { title: 'Character', sum, tabs: [['attr', 'Attributes'], ['eq', 'Equipment'], ['skills', 'Skills']], tab: st.t, main, foot }; },
+  tab(st, t) { st.t = t; },
+  act(a, el, st) { const H = S.hero, p = st.pend, k = el.dataset.k;
+    if (a === 'ainc' && H.pts - pendSum(p) > 0) { p[k] = (p[k] || 0) + 1; return J.draw(); }
+    if (a === 'adec' && p[k]) { p[k]--; if (!p[k]) delete p[k]; return J.draw(); }
+    if (a === 'aundo') { st.pend = {}; return J.draw(); }
+    if (a === 'aok') { const n = Math.min(H.pts, pendSum(p)); if (!n) return; for (const [s, v] of Object.entries(p)) { H.st[s] = (H.st[s] || 0) + v; if (s === 'vit') H.hp += 8 * v; } H.pts -= n; st.pend = {}; save(); ui(); toast(`+${n} attribute point${n > 1 ? 's' : ''} spent`, 1200); return J.draw(); }
+    if (a === 'sinfo') return jSheet(HERO_STATS[k][0], `<div class="jinfo"><span class="ji big">${jIcon(HSK[k], HSK[k].startsWith('ic_') ? '4px' : '2px')}</span><div><p class="jp">${HERO_STATS[k][1]}</p><p class="jp dim">${ATTR_MORE[k] || ''}</p><p class="jp">Now <b>${heroStat(k)}</b>${eqBonus(k === 'dex' ? 'agi' : k) ? ` (gear adds ${eqBonus(k === 'dex' ? 'agi' : k)})` : ''}.</p></div></div>`);
+    if (a === 'eq') return eqSheet(el.dataset.s);
+    if (a === 'equip') { const id = el.dataset.id, sl = ARMOUR[id].slot; invRemove(id, 1); if (S.equip[sl]) addItem(S.equip[sl], 1); S.equip[sl] = id; S.hero.hp = Math.min(S.hero.hp, heroMax()); save(); ui(); toast('Wearing ' + itemName(id), 1200); jSheetClose(); return J.draw(); }
+    if (a === 'unequip') { const sl = el.dataset.s, id = S.equip[sl]; if (!id) return; if (!invRoom(id)) return toast('Your backpack is full!'); addItem(id, 1); S.equip[sl] = null; S.hero.hp = Math.min(S.hero.hp, heroMax()); save(); ui(); toast('Took off ' + itemName(id), 1200); jSheetClose(); return J.draw(); }
+    if (a === 'hold') { const i = +el.dataset.i; if (i >= HOT) { const t = S.inv[S.sel]; S.inv[S.sel] = S.inv[i]; S.inv[i] = t; } else S.sel = i; save(); ui(); toast('Holding ' + itemName(held().id), 1200); jSheetClose(); return J.draw(); }
+    if (a === 'tocraft') { const c = CRAFT_TABS.findIndex(t => t[0] === 'Weapons & armour'); if (c >= 0) J.st.craft.cat = craftTab = c; jSheetClose(true); return J.go('craft'); }
+    if (a === 'tree') { st.view = 'tree'; st.tree = el.dataset.t; st.node = null; st.cam = null; J.dir = 1; return J.draw('sec'); }
+    if (a === 'ults') return ultSheet();
+    if (a === 'ulteq') { const u = skS().ults, id = el.dataset.id, at = u.indexOf(id); if (at >= 0) u[at] = null; else { const f = u.indexOf(null); if (f < 0) return toast('Both slots are full. Take one off first.'); u[f] = id; } save(); skHud(); ultSheet(); return J.draw('content'); }
+    if (a === 'mastery') return toast('Weapon mastery comes in a later update', 1600);
+    // skill tree screen
+    if (a === 'node') { st.node = el.dataset.id; J.draw('content'); return nodeSheet(st); }
+    if (a === 'learn') { if (skBuy(el.dataset.id)) { if (SKILLS[el.dataset.id].type === 'ultimate') skHud(); toast(SKILLS[el.dataset.id].name + ' learned', 1200); } J.draw(); return nodeSheet(st); }
+    if (a === 'treset') { const t = st.tree, fee = skResetFee(t); if (!fee) return; return jConfirm(`Reset ${SK_TREES[t].name}?`, `Every point in ${SK_TREES[t].name} comes back to you. It costs <b>${fee}g</b> (you have ${S.gold.toLocaleString()}g).`, 'Reset', () => { skReset(t); J.draw(); }, { danger: true }); }
+    if (a === 'cfm') { const f = J.confirm; J.confirm = null; jSheetClose(); if (f) f(); } },
+};
+function eqSheet(sl) {
+  const e = EQ9.find(x => x && x[0] === sl) || ['charm', 'Necklace', 'neck'], nm = e[1];
+  if (sl === 'weapon') { const hw = heldWeapon(), cur = hw ? WEAPONS[hw] : null, own = [];
+    S.inv.forEach((s, i) => { if (s && WEAPONS[s.id] && !own.some(o => o.id === s.id)) own.push({ id: s.id, i }); });
+    const body = `${hw ? `<div class="jcur"><img src="${ASSETS[itemIcon(hw)]}" alt=""><div><b>${itemName(hw)}</b><small>In your hand · ${RAR[rarity(hw) || '']} · ${tierOf(hw)} · Attack ${cur.atk} · ${cur.kind}</small></div></div>` : '<p class="jp dim">Nothing in your hand. Weapons are held from your hotbar.</p>'}
+      ${own.filter(o => o.id !== hw).map(o => { const W = WEAPONS[o.id], d = cur ? W.atk - cur.atk : W.atk; return `<div class="jpick"><img src="${ASSETS[itemIcon(o.id)]}" alt=""><div><b>${itemName(o.id)}</b><small>${RAR[rarity(o.id) || '']} · ${tierOf(o.id)} · ${W.kind} · Attack ${W.atk} <span class="${d > 0 ? 'ok' : d < 0 ? 'lack' : ''}">${d > 0 ? '+' + d : d < 0 ? d : '='}</span></small></div><button class="jbtn go sm" data-a="hold" data-i="${o.i}">Hold</button></div>`; }).join('') || (hw ? '' : '<p class="jp">You have no weapons yet.</p>')}`;
+    return jSheet('Weapon', body, `<button class="jbtn" data-a="tocraft">Make weapons</button>`); }
+  const id = S.equip[sl], cur = id ? ARMOUR[id] : null, cand = [...new Set(S.inv.filter(s => s && ITEMS[s.id].armour === sl).map(s => s.id))];
+  const bonus = A => Object.entries(A).filter(([k, v]) => ['vit', 'agi', 'str', 'luck'].includes(k) && v).map(([k, v]) => `+${v} ${k === 'agi' ? 'Dexterity' : HERO_STATS[k] ? HERO_STATS[k][0] : k}`).join(', ');
+  const none = ['legs', 'ring1', 'ring2'].includes(sl) ? `<p class="jp dim">There's no ${nm.toLowerCase().replace(/ i+$/, '')} to make yet. This slot is ready for when there is.</p>` : '';
+  const body = `${cur ? `<div class="jcur"><img src="${ASSETS[itemIcon(id)]}" alt=""><div><b>${itemName(id)}</b><small>Wearing · ${RAR[rarity(id) || '']} · ${tierOf(id)} · Defence ${cur.def}${bonus(cur) ? ' · ' + bonus(cur) : ''}</small></div><button class="jbtn sm" data-a="unequip" data-s="${sl}">Take off</button></div>` : ''}
+    ${cand.map(c => { const A = ARMOUR[c], d = A.def - (cur ? cur.def : 0); return `<div class="jpick"><img src="${ASSETS[itemIcon(c)]}" alt=""><div><b>${itemName(c)}</b><small>${RAR[rarity(c) || '']} · ${tierOf(c)} · Defence ${A.def} <span class="${d > 0 ? 'ok' : d < 0 ? 'lack' : ''}">${d > 0 ? '+' + d : d < 0 ? d : '='}</span>${bonus(A) ? ' · ' + bonus(A) : ''}</small></div><button class="jbtn go sm" data-a="equip" data-id="${c}">Wear</button></div>`; }).join('')}
+    ${!cur && !cand.length ? none || `<p class="jp dim">You don't have anything for this slot.</p>` : ''}`;
+  jSheet(nm, body, none ? '' : `<button class="jbtn" data-a="tocraft">Make armour</button>`);
+}
+function ultSheet() { const K = skS(), got = Object.values(SKILLS).filter(n => n.type === 'ultimate' && skRank(n.id));
+  jSheet('Ultimates', `<p class="jp dim">Carry up to two. Their buttons appear above the attack button.</p>${got.map(n => `<div class="jpick"><span class="ji">${jIcon(SK_TREES[n.tree].icon, SK_TREES[n.tree].icon.startsWith('ic_') ? '3px' : SK_TREES[n.tree].icon.startsWith('nav_') ? '2px' : '1px')}</span><div><b>${n.name}</b><small>${n.desc}</small></div><button class="jbtn sm ${K.ults.includes(n.id) ? '' : 'go'}" data-a="ulteq" data-id="${n.id}">${K.ults.includes(n.id) ? 'Take off' : 'Carry'}</button></div>`).join('') || '<p class="jp">You haven\'t learned an ultimate yet. Each tree ends in one.</p>'}`); }
+// the skill tree screen: zoom and pan, tap a skill for its details
+function skTreeRender(st) { const t = st.tree, D = SK_TREES[t], nodes = Object.values(SKILLS).filter(n => n.tree === t), ROW = 66, WW = 320, HH = ROW * 6 + 30;
+  const pos = n => [(n.x + .5) / 4 * WW, (n.tier - 1) * ROW + 30];
+  const lines = nodes.flatMap(n => [...n.par, ...(n.any || []), ...(n.need || [])].map(pid => { const a = pos(SKILLS[pid]), b = pos(n); return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" class="${skRank(n.id) && skRank(pid) ? 'lit' : ''}"/>`; })).join('');
+  const node = n => { const r = skRank(n.id), why = skWhy(n.id), p = pos(n), cls = !n.fx ? 'later' : r >= n.max ? 'max' : r ? 'got' : why && !/points|home/.test(why) ? 'lock' : 'avail';
+    return `<button class="skn ${cls} ${n.type}${st.node === n.id ? ' sel' : ''}${!why ? ' can' : ''}" data-a="node" data-id="${n.id}" style="left:${p[0]}px;top:${p[1]}px;--c:${D.col}" aria-label="${n.name}">${cls === 'lock' ? `<span class="lk">${SVGI.lock}</span>` : ''}<span class="in">${jIcon(n.type === 'passive' ? D.icon : 'act_special', n.type === 'passive' && D.icon.startsWith('ic_') ? '3px' : n.type === 'passive' && D.icon.startsWith('nav_') ? '2px' : '1px')}</span>${n.max > 1 ? `<span class="pips">${Array.from({ length: n.max }, (_, i) => `<i class="${i < r ? 'on' : ''}"></i>`).join('')}</span>` : ''}</button>`; };
+  const free = skFree(), fee = skResetFee(t);
+  return { title: D.name, sub: 'Skill tree', back: true, cls: 'tree',
+    sum: `<div class="jsd one"><b>${free} skill point${free === 1 ? '' : 's'} to spend</b><small>${skSpent(t)} of 35 in ${D.name}${S.run ? ' · learning waits until you are home' : ''}</small></div>`,
+    main: `<div class="jvp skvp"><div class="jworld" style="width:${WW}px;height:${HH}px"><svg viewBox="0 0 ${WW} ${HH}" width="${WW}" height="${HH}">${lines}</svg>${nodes.map(node).join('')}</div>
+      <div class="jfloat"><button class="jicon" data-a="tz" data-z="1" aria-label="Zoom in">${SVGI.plus}</button><button class="jicon" data-a="tz" data-z="-1" aria-label="Zoom out">${SVGI.minus}</button><button class="jicon" data-a="tz" data-z="0" aria-label="Fit">${SVGI.reset}</button></div></div>`,
+    foot: `<button class="jbtn" data-a="treset" ${fee && !S.run ? '' : 'disabled'}>${fee ? `Reset tree (${fee}g)` : 'Reset tree'}</button><small class="jlegend"><i class="l1"></i>Learned <i class="l2"></i>Can learn <i class="l3"></i>Locked</small>`,
+    after(s) { const vp = $('jb').querySelector('.skvp'), w = vp && vp.querySelector('.jworld'); if (!w) return;
+      const fit = () => Math.min(vp.clientWidth / WW, vp.clientHeight / HH) * .96; if (!s.cam) s.cam = { x: WW / 2, y: HH / 2, z: fit() };
+      const apply = () => { s.cam.x = jClamp(s.cam.x, 0, WW); s.cam.y = jClamp(s.cam.y, 0, HH); w.style.transform = `translate(${vp.clientWidth / 2 - s.cam.x * s.cam.z}px,${vp.clientHeight / 2 - s.cam.y * s.cam.z}px) scale(${s.cam.z})`; };
+      J.treeZoom = d => { if (!d) { s.cam = { x: WW / 2, y: HH / 2, z: fit() }; } else s.cam.z = jClamp(s.cam.z * (d > 0 ? 1.25 : .8), fit() * .8, 3); apply(); };
+      apply(); jPanZoom(vp, s.cam, apply, [fit() * .8, 3]); } };
+}
+JP.you.resize = st => { if (st.view === 'tree' && J.treeZoom) J.treeZoom(0); };
+{ const a0 = JP.you.act; JP.you.act = (a, el, st) => { if (a === 'tz') return J.treeZoom && J.treeZoom(+el.dataset.z); return a0(a, el, st); }; }
+function nodeSheet(st) { const n = SKILLS[st.node]; if (!n) return; const r = skRank(n.id), why = skWhy(n.id);
+  const kind = n.type === 'passive' ? `Rank ${r} of ${n.max}` : n.type === 'keystone' ? 'Keystone' : 'Ultimate';
+  const body = `<p class="jp dim">${kind} · Tier ${n.tier} · costs ${n.cost} point${n.cost > 1 ? 's' : ''}</p>${n.type === 'passive' ? (r ? `<p class="jp"><b>Now:</b> ${skText(n, r)}</p>` : '') + (r < n.max ? `<p class="jp"><b>${r ? 'Next' : 'Rank 1'}:</b> ${skText(n, r + 1)}</p>` : '') : `<p class="jp">${n.desc}</p>`}${why ? `<p class="jp lack">${why}</p>` : ''}`;
+  jSheet(n.name, body, `${!why ? `<button class="jbtn go" data-a="learn" data-id="${n.id}">${r ? 'Upgrade' : 'Learn'} · ${n.cost} pt${n.cost > 1 ? 's' : ''}</button>` : `<button class="jbtn" disabled>${n.fx ? (r >= n.max ? 'Fully learned' : 'Not yet') : 'Coming later'}</button>`}`); }
+
+// ================= Monsters =================
+const monChain = () => { const out = []; let sp = S.mon.sp || 'emberkin', lv = 1; while (sp && SPECIES[sp] && out.length < 4) { out.push([sp, lv]); const e = SPECIES[sp].evo; if (!e) break; sp = e[0]; lv = e[1]; } return out; };
+const monJob = () => S.mon.job ? 'farm' : 'party';
+const MON_MORE = { pow: 'Each point makes its attacks and spells hit harder.', vit: 'Each point adds 6 to its maximum health.', def: 'Each point makes hits on it do less damage.', spd: 'Each point makes it attack a little more often.' };
+JP.mon = {
+  render(st) { const sp = monSp(), P = SPECIES[sp], R = ROLES[P.role], job = monJob(), named = S.named;
+    if (!named) return { title: 'Monsters', main: '<p class="jhint">You haven\'t met your partner yet.</p>' };
+    const filters = [['all', 'All'], ['party', 'Companions'], ['farm', 'Farm workers'], ['town', 'Defenders'], ['none', 'Unassigned']];
+    const card = () => `<button class="jmon" data-a="prof"><span class="mp">${monPic(sp, 56)}</span><b>${S.mon.name}</b><small>Lv ${S.mon.lv} · ${P.name}</small>
+        <span class="badges"><span title="${P.type}">${jIcon(elBadge(P.type))}</span><span title="${R.name}">${jIcon('role_' + P.role)}</span></span>
+        <small class="job">${job === 'farm' ? JOBS[P.type].name : 'Companion'}</small>${S.mon.down ? '<small class="lack">Fainted</small>' : jMeter('', S.mon.hp, monMax(), 'hp', '')}</button>`;
+    if (!st.view && J.tall) { const show = st.f === 'all' || st.f === job;
+      return { title: 'Monsters', sub: '1 partner', tabs: filters, chips: true, tab: st.f, main: `<div class="jgrid2 mons">${show ? card() : `<p class="jhint" style="grid-column:1/-1">No monsters here yet.${st.f === 'town' ? ' Town defenders come with the town.' : ''}</p>`}</div><p class="jhint">More partners join as the valley grows.</p>` }; }
+    // a monster's profile (and, in landscape, the profile is shown straight away beside the journal's left column)
+    const sum = `<div class="jport sm">${monPic(sp, 60)}</div><div class="jsd"><b>${S.mon.name} · Lv ${S.mon.lv}</b><span class="badges row">${jIcon(elBadge(P.type))}<small>${P.type}</small>${jIcon('role_' + P.role)}<small>${R.name}</small></span>
+      ${S.mon.down ? '<small class="lack">Fainted: back on its feet soon</small>' : jMeter('HP', S.mon.hp, monMax(), 'hp')}${jMeter('XP', S.mon.xp, monNext(), 'xp')}<small>Special: <b>${P.move}</b></small></div>`;
+    let main = '', foot = '';
+    if (st.t === 'grow') { const pts = S.mon.pts || 0, p = st.pend, left = pts - pendSum(p);
+      main = `<div class="jpts">${pts ? `<b>${left}</b> point${left === 1 ? '' : 's'} to spend` : 'No points to spend. It gets 3 each level.'}</div>${Object.keys(MON_STATS).map(k => jStatRow(jIcon('st_' + MSK[k]), MON_STATS[k][0], monStat(k), p[k] || 0, pts ? left > 0 : null, k, 'm')).join('')}`;
+      const evo = P.evo, bond = S.mon.bond || 0, hearts = Math.floor(bond / 200);
+      main += `<h3 class="jh3">Evolution</h3>${evo ? `<p class="jp">Stage ${P.stage}. Evolves into <b>${SPECIES[evo[0]].name}</b> at level ${evo[1]}.</p>${jMeter('Lv', S.mon.lv, evo[1], 'xp', `${S.mon.lv}/${evo[1]}`)}` : `<p class="jp">Stage ${P.stage}: its final form.</p>`}
+        <h3 class="jh3">Bond</h3><p class="jp">${hearts ? '♥'.repeat(Math.min(5, hearts)) + ' ' : ''}Grows as you spend time together.</p>${jMeter('', bond % 200, 200, 'bond', `${Math.floor((bond % 200) / 2)}%`)}`;
+      if (pendSum(p)) foot = `<button class="jbtn" data-a="mundo">Undo</button><button class="jbtn go" data-a="mok">Confirm +${pendSum(p)}</button>`; }
+    if (st.t === 'abil') { const role = P.role, mult = { melee: 1.3, tank: .8, ranged: 1.1, magic: 1.3 }[role] || 1, cd = Math.max(600, (role === 'tank' ? 1300 : 1100) - monStat('spd') * 30) / 1000;
+      main = monChain().map(([s, lv]) => { const Q = SPECIES[s], on = S.mon.lv >= lv, m = { melee: 1.3, tank: .8, ranged: 1.1, magic: 1.3 }[Q.role] || 1;
+        return `<div class="jabil${on ? '' : ' off'}"><span class="ji">${on ? jIcon(elBadge(Q.type)) : SVGI.lock}</span><div><b>${Q.move}</b><small>${Q.type} · ${ROLES[Q.role].name} · ${on ? `about ${Math.round(monStat('pow') * monMul() * m)} damage${Q.role === 'magic' ? ' to everything near the target' : ''} · every ${cd.toFixed(1)}s` : `Unlocks at level ${lv} as ${Q.name}`}</small><small class="dim">${ROLES[Q.role].desc}</small></div></div>`; }).join('')
+        + '<p class="jhint">Abilities come by themselves as it levels and evolves.</p>'; }
+    if (st.t === 'job') { const J0 = JOBS[P.type];
+      main = `<div class="jcard ${job === 'party' ? 'on' : ''}"><b>Expedition companion</b><small>${job === 'party' ? 'Active · follows you and fights beside you' : 'Not now'}</small>${job === 'party' ? jMeter('HP', S.mon.hp, monMax(), 'hp') : ''}</div>
+        <div class="jcard ${job === 'farm' ? 'on' : ''}"><b>Farm worker: ${J0.name}</b><small>${J0.desc}</small><small>Works a ${jobSize()}×${jobSize()} patch. Skill ${kStars(jobLv(), 5)}</small>${job === 'farm' ? '<small>While it works it stays on the farm and won\'t fight.</small>' : ''}</div>
+        <div class="jcard off"><b>Town defender</b><small>Not available yet: defenders come with the town.</small></div>`;
+      foot = job === 'farm' ? `<button class="jbtn" data-a="area">Move work area</button><button class="jbtn go" data-a="recall">Bring back</button>` : `<button class="jbtn go" data-a="towork">Give it a farm job</button>`; }
+    const r = { title: S.mon.name, sub: P.name, back: J.tall, sum, tabs: [['grow', 'Growth'], ['abil', 'Abilities'], ['job', 'Job']], tab: st.t, main, foot };
+    return r; },
+  tab(st, t) { if (!st.view && J.tall) st.f = t; else st.t = t; },
+  act(a, el, st) { const p = st.pend, k = el.dataset.k, pts = S.mon.pts || 0;
+    if (a === 'prof') { st.view = 'prof'; J.dir = 1; return J.draw('sec'); }
+    if (a === 'minc' && pts - pendSum(p) > 0) { p[k] = (p[k] || 0) + 1; return J.draw(); }
+    if (a === 'mdec' && p[k]) { p[k]--; if (!p[k]) delete p[k]; return J.draw(); }
+    if (a === 'mundo') { st.pend = {}; return J.draw(); }
+    if (a === 'mok') { const n = Math.min(pts, pendSum(p)); if (!n) return; for (const [s, v] of Object.entries(p)) { S.mon.st[s] = (S.mon.st[s] || 0) + v; if (s === 'vit') S.mon.hp += 6 * v; } S.mon.pts = pts - n; st.pend = {}; save(); ui(); toast(`+${n} point${n > 1 ? 's' : ''} for ${S.mon.name}`, 1200); return J.draw(); }
+    if (a === 'sinfo') return jSheet(MON_STATS[k][0], `<div class="jinfo"><span class="ji big">${jIcon('st_' + MSK[k], '2px')}</span><div><p class="jp">${MON_STATS[k][1]}</p><p class="jp dim">${MON_MORE[k]}</p><p class="jp">Now <b>${monStat(k)}</b>.</p></div></div>`);
+    if (a === 'towork') return jConfirm('Give it a farm job?', `${S.mon.name} will work as a <b>${JOBS[SPECIES[monSp()].type].name}</b> on a patch you choose. While it works it stays on the farm and won't follow you or fight. You can bring it back from here.`, 'Choose a patch', () => { J.close(); setTimeout(chooseWorkArea, 240); });
+    if (a === 'area') { J.close(); return setTimeout(chooseWorkArea, 240); }
+    if (a === 'recall') return jConfirm('Bring it back?', `${S.mon.name} will stop working its patch and follow you again.`, 'Bring back', () => { S.mon.job = null; save(); toast(S.mon.name + ' is following you again'); J.close(); });
+    if (a === 'cfm') { const f = J.confirm; J.confirm = null; jSheetClose(); if (f) f(); } },
+};
+
+// ================= Crafting =================
+const craftHave = id => freeMat(id) ? 999 : (S.bag[id] || 0);
+const craftCan = (r, n = 1) => Object.entries(r.need).every(([id, k]) => craftHave(id) >= k * n);
+const craftMax = r => Math.min(99, ...Object.entries(r.need).map(([id, k]) => Math.floor(craftHave(id) / k)));
+const craftState = r => craftCan(r) ? 'ready' : Object.entries(r.need).some(([id, k]) => craftHave(id) >= k) ? 'part' : 'miss';
+const craftShort = () => { const seen = new Set(); return CRAFT_TABS.map(([nm]) => { const [a, b] = nm.split(' & '); let l = a; if (seen.has(l) && b) l = b[0].toUpperCase() + b.slice(1); if (seen.has(l)) l = nm; seen.add(l); return l; }); };
+JP.craft = {
+  render(st) { const q = st.q.trim().toLowerCase(), short = craftShort();
+    let list = RECIPES.map((r, i) => [r, i]).filter(([r]) => ITEMS[r.out] && (q ? itemName(r.out).toLowerCase().includes(q) : CRAFT_TABS[st.cat][1].includes(r.out)));
+    if (st.only) list = list.filter(([r]) => craftCan(r));
+    const LBL = { ready: 'Ready', part: 'Some materials', miss: 'Missing materials' };
+    const cards = list.map(([r, i]) => { const s = craftState(r); return `<button class="jrec" data-a="rec" data-i="${i}"><span class="pic"><img src="${ASSETS[itemIcon(r.out)]}" alt=""></span><b>${itemName(r.out)}${r.n > 1 ? ' ×' + r.n : ''}</b><small class="st ${s}"><i></i>${LBL[s]}</small></button>`; }).join('');
+    const head = q ? `${list.length} result${list.length === 1 ? '' : 's'} for “${st.q.trim()}”` : `${CRAFT_TABS[st.cat][0]}${st.only ? ' · craftable now' : ''}`;
+    return { title: 'Crafting', sum: `<label class="jsearch">${SVGI.search}<input type="search" data-in="q" placeholder="Search recipes" value="${st.q.replace(/"/g, '&quot;')}" autocomplete="off" enterkeyhint="search"></label><button class="jicon${st.only ? ' on' : ''}" data-a="filter" aria-label="Filter recipes">${SVGI.filter}</button>`,
+      tabs: CRAFT_TABS.map(([nm, ids], i) => { const id = ids.find(x => ITEMS[x]); return [String(i), short[i], id ? `<img src="${ASSETS[itemIcon(id)]}" alt="">` : '']; }), chips: true, tab: q ? '' : String(st.cat),
+      main: `<small class="jcount">${head}</small><div class="jgrid3">${cards || `<p class="jhint" style="grid-column:1/-1">${st.only ? 'Nothing here you can make right now.' : 'Nothing matches.'}</p>`}</div>`, cls: 'craft' }; },
+  tab(st, t) { st.cat = craftTab = +t; st.q = ''; },
+  input(k, el, st) { st.q = el.value; J.draw('content'); },
+  act(a, el, st) {
+    if (a === 'filter') return jSheet('Show', `<button class="jopt${st.only ? '' : ' on'}" data-a="fall"><b>All recipes</b><small>Everything in the category</small></button><button class="jopt${st.only ? ' on' : ''}" data-a="fnow"><b>Craftable now</b><small>Only what your materials cover</small></button>`);
+    if (a === 'fall' || a === 'fnow') { st.only = a === 'fnow'; jSheetClose(); return J.draw('content'); }
+    if (a === 'rec') { st.pick = +el.dataset.i; st.n = 1; return recSheet(st); }
+    if (a === 'qty') { const r = RECIPES[st.pick], m = Math.max(1, craftMax(r)); st.n = el.dataset.d === 'max' ? m : jClamp(st.n + +el.dataset.d, 1, Math.max(1, m)); return recSheet(st); }
+    if (a === 'make') { const r = RECIPES[st.pick], n = st.n; if (!craftCan(r, n)) return toast('Not enough materials'); if (!invRoom(r.out, r.n * n)) return toast('Your backpack is full!');
+      for (let k = 0; k < n; k++) { for (const [id, c] of Object.entries(r.need)) invRemove(id, c); addItem(r.out, r.n); questEv('craft', r.out); }
+      save(); ui(); toast(`Made ${itemName(r.out)}${r.n * n > 1 ? ' ×' + r.n * n : ''}`, 1400); st.n = 1;
+      const sh = $('jb').querySelector('.jsheet'); if (sh && jMotion()) sh.animate([{ boxShadow: '0 -6px 30px #f8d23988' }, { boxShadow: '0 -5px 24px #192c2540' }], { duration: 300 });
+      J.draw('content'); return recSheet(st); } },
+};
+function recSheet(st) { const r = RECIPES[st.pick]; if (!r) return; const it = ITEMS[r.out], n = st.n, own = S.bag[r.out] || 0, m = craftMax(r);
+  const mats = Object.entries(r.need).map(([id, k]) => { const ok = craftHave(id) >= k * n; return `<div class="jmat ${ok ? 'ok' : 'lack'}"><span class="mi"><img src="${ASSETS[itemIcon(id)]}" alt=""></span><span>${itemName(id)}</span><b>${freeMat(id) ? '∞' : Math.min(craftHave(id), 9999)} / ${k * n}</b></div>`; }).join('');
+  const lack = Object.entries(r.need).filter(([id, k]) => craftHave(id) < k * n).map(([id, k]) => `${k * n - craftHave(id)} more ${itemName(id).toLowerCase()}`).join(', ');
+  const body = `<div class="jrhead"><span class="pic"><img src="${ASSETS[itemIcon(r.out)]}" alt=""></span><div><small>${it.desc || ''}</small>${own ? `<small class="dim">You have ${own}.</small>` : ''}</div></div>
+    <h3 class="jh3">Materials</h3>${mats}
+    ${m > 1 ? `<div class="jqty"><span>How many</span><button class="jpm" data-a="qty" data-d="-1" ${n > 1 ? '' : 'disabled'} aria-label="Fewer">−</button><b>${n}</b><button class="jpm" data-a="qty" data-d="1" ${n < m ? '' : 'disabled'} aria-label="More">+</button><button class="jbtn sm" data-a="qty" data-d="max">Max ${m}</button></div>` : ''}`;
+  jSheet(it.name + (r.n > 1 ? ' ×' + r.n : ''), body, craftCan(r, n) ? `<button class="jbtn go wide" data-a="make">Craft${n > 1 ? ' ' + n : ''}</button>` : `<button class="jbtn wide" disabled>Need ${lack}</button>`, { cls: 'rec' }); }
+
+// ================= Map =================
+const MAPGLYPH = { // tiny pixel symbols, 9×9, drawn once
+  house: ['....R....', '...RRR...', '..RRRRR..', '.RRRRRRR.', '..WWWWW..', '..WDWWW..', '..WDWLW..', '..WDWWW..', '.........'], gate: ['..GGGGG..', '.GGgggGG.', 'GGg...gGG', 'Gg.....gG', 'B.......B', 'B.......B', 'B.......B', 'B.......B', '.........'],
+  town: ['.F.......', '.FYYY....', '.FYYYY...', '.FYYY....', '.F.......', '.F.......', 'BBBBBBB..', '.........', '.........'], camp: ['....T....', '...TTT...', '..TTDTT..', '.TTTDTTT.', 'TTTTDTTTT', '.........', '.........', '.........', '.........'],
+  wild: ['.K.....K.', 'KKK...KKK', '.K.....K.', '..K...K..', '...K.K...', '....K....', '...K.K...', '..K...K..', '.K.....K.'], me: ['...RRR...', '..RRRRR..', '.RRWWWRR.', '.RRWWWRR.', '..RRRRR..', '...RRR...', '....R....', '.........', '.........'],
+  mon: ['.........', '..B...B..', '..BBBBB..', '.BBWBWBB.', '.BBBBBBB.', '..BBBBB..', '...B.B...', '.........', '.........'] };
+const MAPCOL = { R: '#A34E46', W: '#F2E6CA', D: '#5C4A44', L: '#659DA7', G: '#4F7A5C', g: '#9BC246', B: '#3A3A50', F: '#3A3A50', Y: '#F2B22B', T: '#C6A46A', K: '#A34E46', '.': null };
+const glyph = (() => { const C = {}; return k => { if (C[k]) return C[k]; const g = MAPGLYPH[k], c = document.createElement('canvas'); c.width = 11; c.height = 11; const x = c.getContext('2d');
+  for (let y = 0; y < 9; y++) for (let i = 0; i < 9; i++) { const col = MAPCOL[g[y][i]]; if (col) { x.fillStyle = '#3A3A50'; x.fillRect(i, y, 3, 3); } }
+  for (let y = 0; y < 9; y++) for (let i = 0; i < 9; i++) { const col = MAPCOL[g[y][i]]; if (col) { x.fillStyle = col; x.fillRect(i + 1, y + 1, 1, 1); } }
+  return C[k] = c.toDataURL(); }; })();
+const mapPlaces = () => [['Your farm', HOUSE.x + 4, HOUSE.y + 4, 'house'], ['The Rootgate', ROOTGATE.door[0] + .5, ROOTGATE.y + 1, 'gate'], ['Town ground', (TOWN.x0 + TOWN.x1) / 2, (TOWN.y0 + TOWN.y1) / 2, 'town'],
+  ["Hollis's camp", STAND.x + 1.5, STAND.y + 2, 'camp'], ...WILDS.map(z => [`${z.name} · Lv ${z.lv[0]}–${z.lv[1]}`, (z.x0 + z.x1) / 2, (z.y0 + z.y1) / 2, 'wild'])];
+JP.map = {
+  render(st) { const inRun = S.run && window.scene && scene.scene.key === 'rootwood';
+    if (inRun) return rwMapRender();
+    const PL = mapPlaces(), P = 3, img = J.mapImg || (J.mapImg = drawValley()), inside = !scene || scene.scene.key !== 'farm';
+    const me = inside ? [DOOR.x + .5, DOOR.y + 1.5] : [scene.p.x / T, scene.p.y / T], mon = !inside && scene.mon && S.named && !S.mon.job ? [scene.mon.x / T, scene.mon.y / T] : null; st.me = me;
+    const marks = [...PL.map(([n, x, y, g], i) => ({ n, x, y, g, i })), ...(mon ? [{ n: S.mon.name, x: mon[0], y: mon[1], g: 'mon', who: 1 }] : []), { n: 'You', x: me[0], y: me[1], g: 'me', who: 1 }];
+    st.marks = marks; st.PL = PL;
+    const places = PL.map(([n, , , g], i) => `<button class="jplace" data-a="go" data-i="${i}"><img src="${glyph(g)}" alt="">${n}</button>`).join('');
+    return { title: 'The valley', sub: inside ? 'You are indoors' : 'Map', cls: 'map', sum: J.tall ? '' : `<div class="jplist">${places}</div>`,
+      main: `<div class="jvp mapvp"><div class="jworld" style="width:${W * P}px;height:${H * P}px"><img class="mimg" src="${img}" style="width:${W * P}px;height:${H * P}px" alt="Map of the valley"></div><div class="mlay"></div>
+        <div class="jfloat"><button class="jicon" data-a="mz" data-z="1" aria-label="Zoom in">${SVGI.plus}</button><button class="jicon" data-a="mz" data-z="-1" aria-label="Zoom out">${SVGI.minus}</button><button class="jicon go" data-a="me" aria-label="Find me">${SVGI.target}</button><button class="jicon" data-a="mreset" aria-label="Reset view">${SVGI.reset}</button></div>
+        ${J.tall ? `<div class="jdrawer${st.open ? ' open' : ''}"><button class="jdh" data-a="drawer" aria-expanded="${!!st.open}"><b>Places</b><small>${st.open ? 'tap to close' : 'tap to expand'}</small>${st.open ? SVGI.down : SVGI.up}</button>${st.open ? `<div class="jplist">${places}</div>` : ''}</div>` : ''}</div>` }; },
+  after(st) { const vp = $('jb').querySelector('.mapvp'); if (!vp) return; const w = vp.querySelector('.jworld'), lay = vp.querySelector('.mlay'), P = 3;
+    const fit = () => Math.min(vp.clientWidth / (W * P), vp.clientHeight / (H * P)), cover = () => Math.max(vp.clientWidth / (W * P), vp.clientHeight / (H * P));
+    if (!st.cam) st.cam = { x: st.me[0] * P, y: st.me[1] * P, z: Math.max(cover(), 1.6) };
+    lay.innerHTML = st.marks.map((m, i) => `<span class="mk ${m.who ? 'who' : ''} ${m.g}" data-m="${i}"><img src="${glyph(m.g)}" alt="">${m.who ? '' : `<em>${m.n.replace(/ · .*/, '')}</em>`}</span>`).join('');
+    const apply = () => { const z = st.cam.z, hw = vp.clientWidth / 2 / z, hh = vp.clientHeight / 2 / z;   // keep the map filling the view when it's bigger than it
+      st.cam.x = W * P > hw * 2 ? jClamp(st.cam.x, hw, W * P - hw) : W * P / 2; st.cam.y = H * P > hh * 2 ? jClamp(st.cam.y, hh, H * P - hh) : H * P / 2; const ox = vp.clientWidth / 2 - st.cam.x * z, oy = vp.clientHeight / 2 - st.cam.y * z;
+      w.style.transform = `translate(${ox}px,${oy}px) scale(${z})`;
+      lay.querySelectorAll('.mk').forEach(el => { const m = st.marks[+el.dataset.m]; el.style.transform = `translate(${ox + m.x * P * z}px,${oy + m.y * P * z}px)`; el.classList.toggle('far', z < 1.1 && !m.who && m.g === 'wild'); }); };
+    J.mapApply = apply; J.mapFit = fit; apply(); jPanZoom(vp, st.cam, apply, [fit() * .9, 6]); },
+  resize(st) { if (J.mapApply) J.mapApply(); },
+  act(a, el, st) { const P = 3;
+    if (a === 'mz') { st.cam.z = jClamp(st.cam.z * (+el.dataset.z > 0 ? 1.4 : 1 / 1.4), J.mapFit() * .9, 6); return J.mapApply(); }
+    if (a === 'me') { st.cam.x = st.me[0] * P; st.cam.y = st.me[1] * P; st.cam.z = Math.max(st.cam.z, 2); return J.mapApply(); }
+    if (a === 'mreset') { st.cam.x = W * P / 2; st.cam.y = H * P / 2; st.cam.z = J.mapFit(); return J.mapApply(); }   // the whole valley
+    if (a === 'drawer') { st.open = !st.open; return J.draw(); }
+    if (a === 'go') { const p = st.PL[+el.dataset.i]; st.cam.x = p[1] * P; st.cam.y = p[2] * P; st.cam.z = Math.max(st.cam.z, 2); if (J.tall) { st.open = false; J.draw(); } return J.mapApply(); } },
+};
+// the Rootwood: the rooms you've found so far, in order
+function rwMapRender() { const R = S.run, rows = [];
+  for (let d = 1; d <= R.depth; d++) { const r = R.rooms[d] || {}, here = d === R.depth && !(window.scene && scene.roomKey && String(scene.roomKey).endsWith('a')), alc = R.rooms[d + 'a'];
+    const tags = [r.cleared ? '<span class="tag ok">Cleared</span>' : '<span class="tag">Not cleared</span>', RW_EXTRACT.includes(d) ? '<span class="tag">Waystone home</span>' : '', d === RW_DEPTHS ? '<span class="tag lack">Guardian</span>' : ''].join('');
+    rows.push(`<div class="jroom${here ? ' here' : ''}${r.cleared ? ' done' : ''}"><span class="dot">${d}</span><div><b>${d === RW_DEPTHS ? 'The Guardian\'s glade' : 'Depth ' + d}${here ? ' · you are here' : ''}</b><div class="tags">${tags}</div></div></div>`);
+    if (alc) rows.push(`<div class="jroom side${scene.roomKey === d + 'a' ? ' here' : ''}"><span class="dot">·</span><div><b>Side path at depth ${d}${scene.roomKey === d + 'a' ? ' · you are here' : ''}</b><div class="tags"><span class="tag">Shrine</span></div></div></div>`); }
+  if (R.depth < RW_DEPTHS) rows.push(`<div class="jroom unk"><span class="dot">?</span><div><b>Unexplored</b><small>Find the way on to see more.</small></div></div>`);
+  return { title: 'The Rootwood', sub: `Depth ${R.depth} of ${RW_DEPTHS}`, main: `<div class="jrooms">${rows.reverse().join('')}</div><p class="jhint">Rooms appear here as you find them. Waystones and the light after a guardian take you home.</p>` };
+}
+
+// ================= Settings =================
+JP.set = {
+  render(st) { const fine = matchMedia('(pointer:fine)').matches, f = slotInfo(SLOT), when = S.savedAt ? new Date(S.savedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+    const btn = (a, label, cls = '') => `<button class="jbtn sm ${cls}" data-a="${a}">${label}</button>`;
+    let main = '';
+    if (st.t === 'game') main = `<h3 class="jh3">Your game</h3>
+      ${jRow(SVGI.save, 'Save now', `Slot ${SLOT + 1} · Day ${S.day} · Level ${S.hero.lv}${when ? ' · saved ' + when : ''}. It also saves as you play and each night.`, btn('save', 'Save', 'go'))}
+      ${jRow(SVGI.slots, 'Save slots', 'Three separate games on this device.', btn('slots', 'Open'))}
+      ${jRow(SVGI.cloud, 'Back up save', 'Copy this game to a file or text you can keep.', btn('backup', 'Back up'))}
+      ${jRow(SVGI.restore, 'Restore save', 'Replace this slot with a backup.', btn('restore', 'Restore'))}
+      ${jRow(SVGI.home, 'Main menu', 'Save and go back to the title screen.', btn('menu', 'Go'))}
+      ${jRow(SVGI.trash, 'Start over', `Wipes slot ${SLOT + 1} for good.`, btn('wipe', 'Start over', 'danger'))}
+      <h3 class="jh3">Developer</h3>${jRow('', 'Unlimited materials', 'Testing only: endless wood, stone, fibre and money, and every skill point.', jTog('free', S.freeMats))}`;
+    if (st.t === 'ctl') { const h = opts.hud || hudDef();
+      main = `<h3 class="jh3">Movement</h3>${jRow('', 'Joystick', 'Walk with the joystick. Hold attack to keep attacking; drag it to aim.', '')}
+      ${jRow('', 'Pick the right tool for me', 'Switches to the axe at a tree, the hoe at soil, and so on.', jTog('auto', opts.autoTool))}
+      <h3 class="jh3">Touch controls</h3>
+      <div class="jslide"><span>Size</span><input type="range" min="70" max="140" step="5" value="${Math.round((h.s || 1) * 100)}" data-in="csize" aria-label="Control size"><b>${Math.round((h.s || 1) * 100)}%</b></div>
+      <div class="jslide"><span>Opacity</span><input type="range" min="35" max="100" step="5" value="${Math.round((opts.ctlOp || 1) * 100)}" data-in="cop" aria-label="Control opacity"><b>${Math.round((opts.ctlOp || 1) * 100)}%</b></div>
+      ${jRow(SVGI.frame, 'Move the controls', 'Drag the joystick and buttons where you like.', btn('hud', 'Move'))}
+      ${jRow(SVGI.reset, 'Reset layout', 'Put the controls back where they started.', btn('hudreset', 'Reset'))}
+      ${fine ? `<details class="jdet"><summary>Keyboard</summary><p class="jp">WASD or arrows to walk · Space to use · J attack · K dodge · 1–0 hotbar · Tab the journal · I the bag · M the map · Esc closes menus</p></details>` : ''}`; }
+    if (st.t === 'disp') main = `<h3 class="jh3">Motion</h3>${jRow('', 'Reduce motion', 'Calmer menus: no page turns or sliding sheets.', jTog('rm', opts.reduceMotion))}
+      ${jRow('', 'Screen shake', 'The camera shakes on big hits.', jTog('shake', !opts.noShake))}
+      <p class="jhint">Sound settings will appear here when the game has sound.</p>`;
+    if (st.t === 'help') main = `${jRow(SVGI.book, 'How to play', 'The basics, any time you need them.', btn('help', 'Open'))}
+      ${jRow(SVGI.keys, 'Controls', 'What each button does.', btn('ctlhelp', 'Open'))}
+      ${jRow(SVGI.info, 'About the game', `Version ${BUILD}`, btn('about', 'Open'))}
+      ${jRow(SVGI.star, 'Credits', 'The artists and tools behind the game.', btn('credits', 'Open'))}`;
+    return { title: 'Settings', tabs: [['game', 'Game'], ['ctl', 'Controls'], ['disp', 'Display'], ['help', 'Help']], tab: st.t, main }; },
+  tab(st, t) { st.t = t; },
+  input(k, el, st) { const v = +el.value / 100, b = el.parentElement.querySelector('b'); if (b) b.textContent = el.value + '%';
+    if (k === 'csize') { opts.hud = opts.hud || hudDef(); opts.hud.s = v; applyHud(); }
+    if (k === 'cop') { opts.ctlOp = v; document.body.style.setProperty('--ctlop', v); }
+    clearTimeout(J.optT); J.optT = setTimeout(saveOpts, 300); },
+  act(a, el, st) { const later = f => { J.close(); setTimeout(f, 240); };
+    if (a === 'save') { save(); toast('Saved', 1000); return J.draw(); }
+    if (a === 'slots') return later(openSlots);
+    if (a === 'backup') return later(backupSave);
+    if (a === 'restore') return jConfirm('Restore a backup?', `The backup will <b>replace everything in slot ${SLOT + 1}</b>. Your other slots are untouched.`, 'Choose backup', () => later(restoreSave), { danger: true });
+    if (a === 'menu') return jConfirm('Go to the main menu?', 'Your game is saved first.', 'Main menu', () => { save(); try { sessionStorage.removeItem('fmNoTitle'); } catch (e) {} location.replace(location.pathname + location.search); });
+    if (a === 'wipe') return jConfirm('Start over?', `This wipes <b>slot ${SLOT + 1}</b> for good: farm, monsters, items, everything. Your other slots are untouched. This can't be undone.`, 'Wipe and start over', () => { saveOff = true; localStorage.removeItem(SAVE); location.reload(); }, { danger: true });
+    if (a === 'free') { S.freeMats = !S.freeMats; save(); ui(); toast(S.freeMats ? 'Unlimited wood, stone, fibre and money' : 'Back to normal'); return J.draw(); }
+    if (a === 'auto') { opts.autoTool = !opts.autoTool; saveOpts(); return J.draw(); }
+    if (a === 'rm') { opts.reduceMotion = !opts.reduceMotion; saveOpts(); return J.draw(); }
+    if (a === 'shake') { opts.noShake = !opts.noShake; saveOpts(); return J.draw(); }
+    if (a === 'hud') return later(() => hudEdit(true));
+    if (a === 'hudreset') { opts.hud = null; opts.ctlOp = 1; document.body.style.setProperty('--ctlop', 1); applyHud(); saveOpts(); toast('Controls reset', 1000); return J.draw(); }
+    if (a === 'help') return later(info);
+    if (a === 'ctlhelp') return jSheet('Controls', `<p class="jp"><b>Joystick</b> (bottom left): walk. Push further to run.</p><p class="jp"><b>Round button</b> (bottom right): use what you hold: dig, water, chop, attack. Hold it to keep going.</p><p class="jp"><b>Aiming:</b> attacks go the way you're moving. Press and drag the attack button to aim without moving.</p><p class="jp"><b>Dodge</b> (appears in a fight): dive the way you're pushing.</p><p class="jp"><b>Hotbar</b> (bottom): tap a slot to hold it. The bag button opens your backpack; the book opens this journal.</p>`);
+    if (a === 'about') return jSheet('About the game', `<p class="jp"><b>Beneath the Bloom</b></p><p class="jp">Version ${BUILD}. Saves stay on this device, in this browser.</p><p class="jp dim">Made with Phaser. Code written with Claude; some art made with ChatGPT image generation and edited for the game.</p>`);
+    if (a === 'credits') return jSheet('Credits', `<p class="jp"><b>Farm, characters and generator art</b><br>LimeZu (limezu.itch.io)</p><p class="jp"><b>Forest, plants, rocks and trees</b><br>Pixel Crawler by Anokolisa (anokolisa.itch.io)</p><p class="jp"><b>Goblins, orcs and knights</b><br>Cute Fantasy Characters by Kenmi (kenmi-art.itch.io)</p><p class="jp"><b>Forest animals</b><br>Minifolks by LYASeeK</p><p class="jp"><b>Slimes</b><br>ASSET v1.0 monster pack</p><p class="jp"><b>Engine and font</b><br>Phaser (MIT) · Lora</p>`);
+    if (a === 'cfm') { const f = J.confirm; J.confirm = null; jSheetClose(true); if (f) f(); } },
+};
+// the controls' opacity setting
+document.body.style.setProperty('--ctlop', opts.ctlOp || 1);
+function heroMenu() { openJournal('you'); }
+function monMenu() { openJournal('mon'); }
+function openCraft() { openJournal('craft'); }
+function openMap() { openJournal('map'); }
+function openSettings() { openJournal('set'); }
 </script>
 </body>
 </html>

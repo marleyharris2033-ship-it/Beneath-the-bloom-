@@ -28,7 +28,7 @@ if hs is not None:   # Hollis wears his own hat now, so he has no gear anchors (
 def b64(p): return base64.b64encode(open(p, 'rb').read()).decode()
 html = open(os.path.join(ROOT, 'src', 'template.html'), encoding='utf-8').read()
 html = html.replace('__PHASER__', open(os.path.join(ROOT, 'src', 'vendor', 'phaser.min.js'), encoding='utf-8').read())
-html = html.replace('__ASSETS__', json.dumps(A)).replace('__GAME__', open(os.path.join(ROOT, 'src', 'game.js'), encoding='utf-8').read() + '\n' + open(os.path.join(ROOT, 'src', 'valley.js'), encoding='utf-8').read() + '\n' + open(os.path.join(ROOT, 'src', 'expedition.js'), encoding='utf-8').read())
+html = html.replace('__ASSETS__', json.dumps(A)).replace('__GAME__', open(os.path.join(ROOT, 'src', 'game.js'), encoding='utf-8').read() + '\n' + open(os.path.join(ROOT, 'src', 'valley.js'), encoding='utf-8').read() + '\n' + open(os.path.join(ROOT, 'src', 'expedition.js'), encoding='utf-8').read() + '\n' + open(os.path.join(ROOT, 'src', 'journal.js'), encoding='utf-8').read())
 html = html.replace('__F5__', 'data:font/woff;base64,' + b64(os.path.join(ROOT, 'src', 'ui', 'lora500.woff')))
 html = html.replace('__F7__', 'data:font/woff;base64,' + b64(os.path.join(ROOT, 'src', 'ui', 'lora700.woff')))
 import datetime

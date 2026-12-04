@@ -275,14 +275,14 @@ const ARMOUR = {
   stone_helm: { name: 'Stone Helm', slot: 'head', def: 3, need: { stone: 25 }, desc: 'Heavy, but it works.' },
   fiber_tunic: { name: 'Fiber Tunic', slot: 'body', def: 2, need: { fiber: 20 }, desc: 'A woven tunic.' },
   bark_armour: { name: 'Bark Armour', slot: 'body', def: 4, need: { wood: 30, fiber: 10 }, desc: 'Plates of hardened bark.' },
-  fiber_boots: { name: 'Fiber Boots', slot: 'feet', def: 1, agi: 1, need: { fiber: 12 }, desc: 'Light boots. +1 Agility.' },
+  fiber_boots: { name: 'Fiber Boots', slot: 'feet', def: 1, agi: 1, need: { fiber: 12 }, desc: 'Light boots. +1 Dexterity.' },
   leather_cap: { name: 'Leather Cap', slot: 'head', def: 2, need: { wool: 1, fiber: 10 }, desc: 'A snug cap.' },
   iron_helm: { name: 'Iron Helm', slot: 'head', def: 5, need: { iron_bar: 4 }, desc: 'Solid iron.' },
   flower_crown: { name: 'Flower Crown', slot: 'head', def: 0, vit: 2, need: { daffodil: 2, dandelion: 2, fiber: 5 }, desc: 'Pretty, and somehow healthy. +2 Vitality.' },
   leather_vest: { name: 'Leather Vest', slot: 'body', def: 3, need: { wool: 2, fiber: 10 }, desc: 'Tough and light.' },
-  wool_cloak: { name: 'Wool Cloak', slot: 'body', def: 2, agi: 2, need: { cloth: 1 }, desc: 'Warm and easy to move in. +2 Agility.' },
+  wool_cloak: { name: 'Wool Cloak', slot: 'body', def: 2, agi: 2, need: { cloth: 1 }, desc: 'Warm and easy to move in. +2 Dexterity.' },
   iron_chestplate: { name: 'Iron Chestplate', slot: 'body', def: 7, need: { iron_bar: 6 }, desc: 'Heavy iron plate.' },
-  leather_boots: { name: 'Leather Boots', slot: 'feet', def: 2, agi: 1, need: { wool: 1, fiber: 10 }, desc: 'Good boots. +1 Agility.' },
+  leather_boots: { name: 'Leather Boots', slot: 'feet', def: 2, agi: 1, need: { wool: 1, fiber: 10 }, desc: 'Good boots. +1 Dexterity.' },
   iron_boots: { name: 'Iron Boots', slot: 'feet', def: 3, need: { iron_bar: 3 }, desc: 'Clank, clank.' },
   wooden_shield: { name: 'Wooden Shield', slot: 'hand', def: 3, need: { wood: 25 }, desc: 'Carried in your other hand.' },
   lucky_charm: { name: 'Lucky Charm', slot: 'charm', def: 0, agi: 3, need: { wild_feather: 1, amber: 1 }, desc: '+3 Agility.' },
@@ -368,7 +368,7 @@ Object.defineProperty(S, 'bag', { enumerable: false, value: new Proxy({}, {
   ownKeys: () => [...new Set(S.inv.filter(Boolean).map(s => s.id).concat(S.freeMats ? FREE_MATS : []))],
   getOwnPropertyDescriptor: (_, id) => ({ enumerable: true, configurable: true, value: invCount(id) }),
 }) });
-S.hero = Object.assign({ lv: 1, xp: 0, pts: 0, st: {}, hp: 0 }, S.hero || {}); S.equip = Object.assign({ head: null, body: null, feet: null, hand: null, charm: null }, S.equip || {});
+S.hero = Object.assign({ lv: 1, xp: 0, pts: 0, st: {}, hp: 0 }, S.hero || {}); S.equip = Object.assign({ head: null, body: null, feet: null, hand: null, charm: null, legs: null, ring1: null, ring2: null }, S.equip || {});   // legs and rings added 4 Dec 2026
 // seven attributes (3 Dec 2026): points once put in Defence now count as Endurance and Agility as Dexterity. The old fields stay in the save untouched.
 if (!S.hero.attrV) { const t = S.hero.st; if (t.def) t.end = (t.end || 0) + t.def; if (t.agi) t.dex = (t.dex || 0) + t.agi; S.hero.attrV = 2; }
 if (!S.mon.st) { S.mon.st = {}; S.mon.pts = (S.mon.lv - 1) * PTS_PER_LV; S.mon.hp = 20 + (MON_BASE.vit + S.mon.lv - 1) * 6; }
@@ -376,11 +376,11 @@ if (!S.hero.hp) S.hero.hp = 40 + (HERO_BASE.vit + (S.hero.st.vit || 0)) * 8;
 S.weather = S.weather || (S.rain ? 'rain' : 'sun'); S.tomorrow = S.tomorrow || rollWeather(S.day + 1);
 const held = () => S.inv[S.sel];
 let saveOff = false;   // set while switching or deleting a slot, so a stray tick can't write the save back
-const save = () => { if (saveOff) return; if (S.freeMats && S.gold < 999999) S.gold = 999999; try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} };
+const save = () => { if (saveOff) return; S.savedAt = Date.now(); if (S.freeMats && S.gold < 999999) S.gold = 999999; try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} };
 const monNext = () => S.mon.lv * 20, heroNext = () => S.hero.lv * 25;
 const monStat = k => MON_BASE[k] + ((S.mon.st || {})[k] || 0) + S.mon.lv - 1;
 const monMax = () => Math.round((20 + monStat('vit') * 6) * (1 + sk('mon_hp') / 100));
-const eqBonus = k => Object.values(S.equip || {}).reduce((a, id) => a + ((id && ARMOUR[id] && ARMOUR[id][k]) || 0), 0);
+const eqBonus = k => Object.values(S.equip || {}).reduce((a, id) => a + ((id && ARMOUR[id] && (ARMOUR[id][k] || (k === 'dex' && ARMOUR[id].agi))) || 0), 0);   // gear written as Agility counts as Dexterity
 const heroStat = k => HERO_BASE[k] + ((S.hero.st || {})[k] || 0) + eqBonus(k);
 const heroMax = () => Math.round((40 + heroStat('vit') * 8) * (1 + sk('hp') / 100)), heroDef = () => heroStat('end') + eqBonus('def');
 // ---------- skill trees (3 Dec 2026): six trees, permanent points, bought at home. Design: design/Skill_Tree_Design_v1.0.docx ----------
@@ -1072,7 +1072,7 @@ class Farm extends Phaser.Scene {
     const [vx, vy] = this.moveVec();
     this.tickClock(dt);
     {
-      if (!p.act) { const moving = this.walk(dt, vx, vy); if (moving || !(p.shootT > this.time.now)) this.pspr.play((moving ? 'f_walk_' : 'f_idle_') + p.dir, true); }
+      if (!p.act) { const moving = this.walk(dt, vx, vy); if (!(p.shootT > this.time.now)) this.pspr.play((moving ? 'f_walk_' : 'f_idle_') + p.dir, true); }
       const useDown = actHeld || this.keys.SPACE.isDown || this.keys.E.isDown, armed = wpnHeld();
       if (!useDown) this.useLock = false;
       else if (!this.useLock && !p.act && (!p.step || armed) && !modalOpen() && !this.sleeping) { this.use(); if (!p.act && !armed) this.useLock = true; }   // with a weapon you can attack on the move, and holding keeps attacking
@@ -1259,6 +1259,7 @@ function ui() {
 $('hotbar').addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation();
   if (e.target.closest('#hbTab')) { hbMin = !hbMin; ui(); return; }
+  if (bagOpen() && window._bagHot) return window._bagHot(e);   // with the bag open, the hotbar is part of it: tap or drag items between them
   const el = e.target.closest('.slot'); if (el) select(+el.dataset.i);
 });
 // the main button: what you hold on the farm; on an expedition, attack, or a hand when you face something to use
@@ -1518,249 +1519,6 @@ Object.assign(Farm.prototype, {
     else this.tap = null;
     return [0, 0]; },
 });
-// ---------- the field journal: every menu in one book with ribbon bookmarks (the bag keeps its own satchel animation) ----------
-const JTABS = [['you', 'You'], ['mon', 'Fablemon'], ['craft', 'Crafting'], ['bag', 'Bag'], ['map', 'Map'], ['set', 'Settings']];
-const JPW = 150, JPH = 148, JNAV = { you: 'character', mon: 'monsters', craft: 'crafting', bag: 'bag', map: 'map', set: 'settings' };
-const EL_BADGE = { Ember: 'ember', Leaf: 'leaf', Tide: 'tide', Stone: 'stone', Wild: 'wild', Shade: 'shade' };
-let J = null;
-const jrOpen = () => $('jr').classList.contains('show');
-const jSlot = (id, attrs = '', bg = '', n = 0) => `<div class="js" ${attrs} style="--s:${cssUrl(bg || (id && rarity(id) ? 'jk_slot_' + rarity(id) : 'jk_slot'))}">${id ? `<img src="${ASSETS[ITEMS[id].icon]}">${n > 1 ? `<b>${n}</b>` : ''}` : ''}</div>`;
-const jBar = (cls, v, max, label) => `<div class="jbar ${cls}"><i style="width:${Math.max(0, Math.min(100, v / max * 100))}%"></i><span>${label}</span></div>`;
-const jTog = (k, on, label) => `<button class="jtog${on ? ' on' : ''}" data-k="${k}"><span>${label}</span><i></i></button>`;
-function openJournal(tab = 'you', o = {}) {
-  if (tab === 'bag') return openBag();
-  if (modalOpen() && !o.fromBag) return; if (jrOpen()) return J.go(tab);
-  const jr = $('jr'), bk = $('jbook');
-  J = { tab, st: { you: {}, mon: {}, craft: { cat: craftTab || 0, pick: -1 }, bag: { pick: -1, f: 'all' }, map: {}, set: {} }, btn: o.fromBag ? 'bBag' : 'bJournal', fromBag: o.fromBag };
-  const lay = () => { const tall = innerWidth < innerHeight * 1.15, nw = tall ? JPW + 16 + 29 : JPW * 2 + 8 + 16 + 29, nh = tall ? 0 : JPH + 16 + 6;
-    let k = tall ? innerWidth * .97 / nw : Math.min(innerWidth * .97 / nw, innerHeight * .95 / nh); k = Math.max(1.5, Math.min(4, Math.floor(k * 4) / 4));
-    J.tall = tall; J.k = k; jr.style.setProperty('--k', k); bk.classList.toggle('tall', tall);
-    bk.style.setProperty('--ph', `calc(${tall ? Math.floor((innerHeight * .88) / k) - 16 : JPH}*var(--u))`); };
-  const page = (side, P, n) => `<div class="jp ${side}"><i class="fern ${side}"></i><div class="jh"><h3>${P.title}</h3><div class="jrule"></div></div><div class="jbody">${P.body}</div><div class="jn">${n}</div></div>`;
-  J.pages = () => { const P = JR[J.tab].render(), i = JTABS.findIndex(t => t[0] === J.tab);
-    return J.tall ? `<div class="jp one"><div class="jh"><h3>${P.l.title}</h3><div class="jrule"></div></div><div class="jscroll scr"><div class="jbody">${P.l.body}</div>
-      ${P.r ? `${P.r.title ? (P.r.banner ? `<div class="jban"><span>${P.r.title}</span></div>` : `<div class="jh sub"><h3>${P.r.title}</h3><div class="jrule"></div></div>`) : ''}<div class="jbody">${P.r.body}</div>` : ''}</div><div class="jn"><i></i><b>${i + 1}</b><i class="r"></i></div></div>`
-      : page('l', P.l, i * 2 + 1) + '<div class="jsp"></div>' + page('r', P.r, i * 2 + 2); };
-  J.ribs = () => `<button class="rib" data-tab="close" title="Close" style="--r:${cssUrl('jk_rib_close')}"><img src="${ASSETS.jk_ic_close}"></button>` + (J.tab === 'bag' ? [] : JTABS.filter(([t]) => t !== 'bag')).map(([t, nm]) => `<button class="rib${t === J.tab ? ' on' : ''}" data-tab="${t}" title="${nm}" aria-label="${nm}" style="--r:${cssUrl('jk_rib_' + t + (t === J.tab ? '_on' : ''))}">${t === J.tab ? bl('nav_' + JNAV[t] + '_sel') : bl('nav_' + JNAV[t], 'var(--u)', 'up') + bl('nav_' + JNAV[t] + '_dn', 'var(--u)', 'dn')}</button>`).join('');
-  J.draw = () => { const keep = [...bk.querySelectorAll('.scr')].map(s => [s.scrollLeft, s.scrollTop]);
-    bk.innerHTML = `<div class="jcov"></div><i class="jc tl"></i><i class="jc tr"></i><i class="jc bl"></i><i class="jc br"></i>${J.tall ? '' : '<i class="jstrap t"></i><i class="jstrap b"></i><i class="jcharm"></i>'}<div class="jpages">${J.pages()}</div><div class="jribs">${J.ribs()}</div>`;
-    bk.querySelectorAll('.scr').forEach((s, i) => { if (keep[i]) [s.scrollLeft, s.scrollTop] = keep[i]; }); bk.onpointerdown = bk.onpointermove = bk.onpointerup = null; if (JR[J.tab].after) JR[J.tab].after(); };
-  // turning to another ribbon: a page lifts and turns over (forwards to the right of the book, backwards to the left)
-  J.go = t => { if (t === 'close') return J.close(); if (t === J.tab || J.busy || t === 'bag') return;
-    const order = JTABS.map(x => x[0]), fwd = order.indexOf(t) > order.indexOf(J.tab), pg = bk.querySelector('.jpages'), old = pg.innerHTML;
-    if (J.tab === 'bag') J.st.bag.pick = -1;
-    J.tab = t; if (t === 'craft') J.st.craft.cat = craftTab; J.draw(); const np = bk.querySelector('.jpages');
-    const tmp = document.createElement('div'); tmp.innerHTML = old; const oL = tmp.querySelector('.jp.l, .jp.one'), oR = tmp.querySelector('.jp.r'), nL = np.querySelector('.jp.l, .jp.one'), nR = np.querySelector('.jp.r');
-    const leaf = document.createElement('div'); leaf.className = 'leaf ' + (J.tall ? 'one' : fwd ? 'fw' : 'bw');
-    if (J.tall) { leaf.innerHTML = `<div class="f">${oL.outerHTML}</div><div class="b"><div class="jp one blank"></div></div>`; }
-    else if (fwd) { leaf.innerHTML = `<div class="f">${oR.outerHTML}</div><div class="b">${nL.outerHTML}</div>`; nL.replaceWith(oL); }
-    else { leaf.innerHTML = `<div class="f">${oL.outerHTML}</div><div class="b">${nR.outerHTML}</div>`; nR.replaceWith(oR); }
-    np.appendChild(leaf); J.busy = true;
-    setTimeout(() => { leaf.remove(); J.busy = false; J.draw(); }, 520); };
-  J.close = () => { if (J.closing) return; J.closing = true; removeEventListener('resize', J.rs); const d = J.delta(); jr.classList.remove('dim');
-    bk.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${d[0]}px),calc(-50% + ${d[1]}px)) scale(.08)`, opacity: 0 }], { duration: 220, easing: 'ease-in', fill: 'forwards' });
-    setTimeout(() => { jr.classList.remove('show'); bk.innerHTML = ''; J = null; ui(); }, 220); };
-  J.delta = () => { const b = $(J.btn).getBoundingClientRect(); return [b.left + b.width / 2 - innerWidth / 2, b.top + b.height / 2 - innerHeight / 2]; };
-  J.rs = () => { lay(); J.draw(); }; addEventListener('resize', J.rs);
-  jr.onclick = e => { if (!J || J.busy || J.closing) return; const r = e.target.closest('[data-tab]'); if (r) return J.go(r.dataset.tab); const el = e.target.closest('[data-k]'); if (el && el.dataset.k === 'i') return; if (el && JR[J.tab].click) { JR[J.tab].click(el, e); if (J && !J.noRedraw) J.draw(); if (J) J.noRedraw = false; } };
-  jr.onpointerdown = e => { if (J && !J.busy && e.target === jr) J.close(); };
-  lay(); J.draw(); jr.classList.add('show'); requestAnimationFrame(() => jr.classList.add('dim')); const d = J.delta();
-  bk.animate(o.fromBag ? [{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }] : [{ transform: `translate(calc(-50% + ${d[0]}px),calc(-50% + ${d[1]}px)) scale(.08)`, opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }],
-    { duration: 300, easing: 'cubic-bezier(.2,1.25,.4,1)', fill: 'forwards' });
-  window._closeJ = () => J && J.close();
-}
-// ---- the pages ----
-const JR = {};
-const SVGI = (() => { const w = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`; return {
-  save: w('<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>'), cloud: w('<path d="M7 18a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1.3A4 4 0 0 1 17 18"/><path d="M12 19v-7m-3 3 3-3 3 3"/>'),
-  restore: w('<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>'), book: w('<path d="M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.500 2-1.500 5-2 8-1.500v-13c-3-.5-6 0-8 1.500zM12 6v13"/>'),
-  slots: w('<path d="m12 3 9 4.500-9 4.500-9-4.500zM3 12l9 4.500 9-4.500M3 16.500 12 21l9-4.500"/>'), trash: w('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>'),
-  joystick: w('<circle cx="12" cy="6" r="3"/><path d="M12 9v7M5 20v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2z"/>'), dpad: w('<rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="12" width="6" height="6" rx="1"/><rect x="16" y="12" width="6" height="6" rx="1"/>'),
-  tap: w('<path d="M9 11V5a2 2 0 0 1 4 0v6l4 1a2 2 0 0 1 1.500 2.400L17.500 20h-7L7 14.500a1.700 1.700 0 0 1 2-2.500"/>'), frame: w('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'),
-  keys: w('<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h1M10 10h1M14 10h1M18 10h0M7 14h10"/>'), target: w('<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>') }; })();
-// the skill trees: a view inside the Character ribbon. Left page is the tree, right page (or the lower half in portrait) is the skill you tapped.
-function skPage(st) { const K = skS(), tree = st.tree || 'warrior', D = SK_TREES[tree], free = skFree(), ROW = 60, Hh = ROW * 6 + 4, nodes = Object.values(SKILLS).filter(n => n.tree === tree);
-  const pos = n => [(n.x + .5) / 4 * 100, (n.tier - 1) * ROW + 26];
-  const lines = nodes.flatMap(n => [...n.par, ...(n.any || []), ...(n.need || [])].map(pid => { const a = pos(SKILLS[pid]), b = pos(n); return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" class="${skRank(n.id) && skRank(pid) ? 'lit' : ''}"/>`; })).join('');
-  const node = n => { const r = skRank(n.id), why = skWhy(n.id), p = pos(n), cls = !n.fx ? 'later' : r >= n.max ? 'max' : r ? 'got' : why && !/points|home/.test(why) ? 'lock' : 'avail';
-    return `<button class="skn ${cls} ${n.type}${st.node === n.id ? ' sel' : ''}${!why ? ' can' : ''}" data-k="sknode" data-id="${n.id}" style="left:${p[0]}%;top:${p[1]}px;--c:${D.col}" aria-label="${n.name}"><span class="in">${bl(n.type === 'passive' ? D.icon : 'act_special', '1px')}</span><span class="pips">${Array.from({ length: n.max }, (_, i) => `<i class="${i < r ? 'on' : ''}"></i>`).join('')}</span></button>`; };
-  const tabs = Object.entries(SK_TREES).map(([t, T]) => `<button class="skt${t === tree ? ' on' : ''}" data-k="sktree" data-t="${t}" style="--c:${T.col}" title="${T.name}">${bl(T.icon, '1px')}<small>${T.name}</small>${skSpent(t) ? `<b>${skSpent(t)}</b>` : ''}</button>`).join('');
-  const n = SKILLS[st.node] && SKILLS[st.node].tree === tree ? SKILLS[st.node] : null; let info;
-  if (!n) info = `<small>Tap a skill to see what it does. Skills are learned at home and stay for good; you earn a point every second level, two for each guardian you beat for the first time, and one for each major quest.</small>`;
-  else { const r = skRank(n.id), why = skWhy(n.id), kind = n.type === 'passive' ? `Rank ${r} of ${n.max}` : (n.type === 'keystone' ? 'Keystone' : 'Ultimate') + (r ? ' · learned' : '');
-    const eq = n.type === 'ultimate' && r ? (K.ults.includes(n.id) ? `<button class="jbtn" data-k="skeq" data-id="${n.id}">Unequip</button>` : `<button class="jbtn go" data-k="skeq" data-id="${n.id}">Equip</button>`) : '';
-    info = `<div class="row2 sb"><b>${n.name}</b><small>${kind}</small></div>
-      ${n.type === 'passive' ? (r ? `<small><b>Now:</b> ${skText(n, r)}</small>` : '') + (r < n.max ? `<small><b>${r ? 'Next' : 'Rank 1'}:</b> ${skText(n, r + 1)}</small>` : '') + (!r ? `<small class="dim">At rank 3: ${skText(n, 3)}</small>` : '') : `<small>${n.desc}</small>`}
-      <div class="row2 sb"><small class="${why ? 'why' : ''}">${why || `Costs ${n.cost} point${n.cost > 1 ? 's' : ''}.`}</small><span class="row2">${eq}${!why ? `<button class="jbtn go" data-k="skbuy" data-id="${n.id}">Learn</button>` : ''}</span></div>`; }
-  const slot = k => { const id = K.ults[k]; return `<div class="sku${id ? ' on' : ''}">${id ? bl(SK_TREES[SKILLS[id].tree].icon, '1px') + `<small>${SKILLS[id].name}</small>` : '<small>Empty</small>'}</div>`; };
-  const fee = skResetFee(tree), feeAll = skResetFee();
-  return { l: { title: 'Skill trees', body: `<div class="skts">${tabs}</div><div class="row2 sb"><b class="${free ? 'pts' : ''}">${free} skill point${free === 1 ? '' : 's'} to spend</b><small>${skSpent(tree)} spent here</small></div>
-      <div class="skc" style="height:${Hh}px"><svg viewBox="0 0 100 ${Hh}" preserveAspectRatio="none">${lines}</svg>${nodes.map(node).join('')}</div>` },
-    r: { title: n ? D.name : 'Skill', body: `<div class="jbox txt skd">${info}</div>
-      <div class="row2 sb"><b>Ultimates</b><small>Two can be carried</small></div><div class="row2">${slot(0)}${slot(1)}</div>
-      <div class="row2" style="flex-wrap:wrap">${fee ? `<button class="jbtn" data-k="skreset" data-t="${tree}">Reset ${D.name} (${fee}g)</button>` : ''}${feeAll && feeAll !== fee ? `<button class="jbtn" data-k="skreset" data-t="">Reset all (${feeAll}g)</button>` : ''}<button class="jbtn" data-k="skback">Back to character</button></div>
-      <small class="dim">${S.run ? 'You can look at skills here, but learning and resetting wait until you are home.' : 'Faded skills need parts of the game that are still to come.'}</small>` } }; }
-function skClick(el, st) { const k = el.dataset.k;
-  if (k === 'skills') { st.view = 'skills'; return true; }
-  if (k === 'skback') { st.view = null; return true; }
-  if (k === 'sktree') { st.tree = el.dataset.t; st.node = null; return true; }
-  if (k === 'sknode') { st.node = el.dataset.id; return true; }
-  if (k === 'skbuy') { skBuy(el.dataset.id); return true; }
-  if (k === 'skeq') { const u = skS().ults, id = el.dataset.id, at = u.indexOf(id); if (at >= 0) u[at] = null; else { const f = u.indexOf(null); if (f < 0) { toast('Both ultimate slots are full. Unequip one first.'); return true; } u[f] = id; } save(); skHud(); return true; }
-  if (k === 'skreset') { if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = 'Tap again to reset'; J.noRedraw = true; return true; } skReset(el.dataset.t || null); return true; }
-  return false; }
-
-JR.you = {
-  render() { const H = S.hero, st = J.st.you, pick = st.pick; if (st.view === 'skills') return skPage(st);
-    const GL = { head: 'eq_head', body: 'eq_body', feet: 'eq_feet', hand: 'eq_hand', charm: 'eq_charm' };
-    const eqs = sl => { const id = S.equip[sl]; return `<div class="js" data-k="eq" data-sl="${sl}" title="${EQ_SLOTS.find(e => e[0] === sl)[1]}" style="--s:${cssUrl(pick === sl ? 'jk_slot_sel' : id && rarity(id) ? 'jk_slot_' + rarity(id) : 'jk_slot')}">${id ? `<img src="${ASSETS[ITEMS[id].icon]}">` : `<span class="gl">${{ head: 'Head', body: 'Body', feet: 'Feet', hand: 'Shield', charm: 'Charm' }[sl]}</span>`}</div>`; };
-    const hw = (() => { const h = held(); return h && ITEMS[h.id].weapon ? h.id : null; })();
-    const weap = `<div class="js" data-k="eq" data-sl="weapon" title="In your hand" style="--s:${cssUrl(pick === 'weapon' ? 'jk_slot_sel' : 'jk_slot')}">${hw ? `<img src="${ASSETS[ITEMS[hw].icon]}">` : '<span class="gl">Hand</span>'}</div>`;
-    const stat = k => `<div class="jst"><span class="ico">${bl(HSK[k])}</span><span class="nm">${HERO_STATS[k][0]}</span><span class="v">${heroStat(k)}</span>${H.pts ? `<button class="jplus" data-k="pt" data-st="${k}" title="Add a point">+</button>` : ''}</div>`;
-    let info;
-    if (!pick) info = `<small>Tap a slot to see what's there and change it.</small>`;
-    else if (pick === 'weapon') info = `<small>${hw ? `<b>${itemName(hw)}</b>: attack ${WEAPONS[hw].atk}. ${WEAPONS[hw].desc || ''}` : 'Nothing in your hand.'} Pick a weapon on your hotbar to hold it.</small>`;
-    else { const id = S.equip[pick], cand = [...new Set(S.inv.filter(s => s && ITEMS[s.id].armour === pick).map(s => s.id))];
-      info = `${id ? `<div class="row2"><small style="flex:1"><b>${itemName(id)}</b>: defence +${ARMOUR[id].def}. ${ARMOUR[id].desc || ''}</small><button class="jbtn" data-k="off">Take off</button></div>` : `<small>Nothing on. ${cand.length ? 'Tap one to wear it:' : 'Make some with Crafting.'}</small>`}<div class="row2">${cand.map(c => jSlot(c, `data-k="on" data-id="${c}" title="${itemName(c)}"`)).join('')}</div>`; }
-    return { l: { title: 'Character', body: `<div class="jbox pic" style="height:calc(${J.tall ? 84 : 58}*var(--u))"><div class="gr"></div>${heroPic(J.tall ? 3 : 2)}</div>
-        <div class="jpills"><span>${bl('st_level')}Level ${H.lv}</span><i></i><span>${bl('st_defence')}Defence ${heroDef()}</span></div>${jBar('xp', H.xp, heroNext(), `${H.xp} / ${heroNext()} XP`)}${jBar('hp', S.hero.hp, heroMax(), `Health ${S.hero.hp} / ${heroMax()}`)}
-        ${H.pts ? `<small class="pts">${H.pts} attribute point${H.pts > 1 ? 's' : ''} to spend</small>` : ''}
-        <button class="jbtn go big ctrb" data-k="skills">Skill trees${skFree() ? ` (${skFree()})` : ''}</button>` },
-      r: { title: 'Equipment', body: `<div class="jgrid" style="--c:3">${['head', 'body', 'feet'].map(eqs).join('')}${eqs('hand')}${eqs('charm')}${weap}</div><div class="jhint">${info}</div><div class="jh sub in"><h3>Attributes</h3><div class="jrule"></div></div><div class="jstats">${Object.keys(HERO_STATS).map(stat).join('')}</div>` } }; },
-  click(el) { const H = S.hero, st = J.st.you, k = el.dataset.k; if (skClick(el, st)) return;
-    if (k === 'eq') st.pick = st.pick === el.dataset.sl ? null : el.dataset.sl;
-    if (k === 'pt') { const s = el.dataset.st; if (!H.pts) return; H.pts--; H.st[s] = (H.st[s] || 0) + 1; if (s === 'vit') H.hp += 8; save(); ui(); }
-    if (k === 'off') { const id = S.equip[st.pick]; if (!invRoom(id)) return toast('Your backpack is full!'); addItem(id, 1); S.equip[st.pick] = null; S.hero.hp = Math.min(S.hero.hp, heroMax()); save(); ui(); }
-    if (k === 'on') { const id = el.dataset.id, sl = ARMOUR[id].slot; invRemove(id, 1); if (S.equip[sl]) addItem(S.equip[sl], 1); S.equip[sl] = id; S.hero.hp = Math.min(S.hero.hp, heroMax()); toast('Wearing ' + itemName(id)); save(); ui(); } },
-};
-JR.mon = {
-  render() { const sp = monSp(), P = SPECIES[sp], R = ROLES[P.role], j = S.mon.job, pts = S.mon.pts || 0, bond = Math.floor((S.mon.bond || 0) / 200);
-    const stat = k => { const v = monStat(k); return `<div class="jst"><span class="ico">${bl('st_' + MSK[k]) || `<img src="${ASSETS['sk_' + MSK[k]]}">`}</span><span class="nm">${MON_STATS[k][0]}</span><span class="v">${v}</span>${pts ? `<span class="up">» ${v + 1}</span><button class="jplus" data-k="pt" data-ms="${k}" title="Add a point">+</button>` : ''}</div>`; };
-    return { l: { title: S.mon.name, body: `<div class="jbox pic" style="height:calc(60*var(--u))"><div class="gr"></div><div class="pod"></div><div style="position:relative;z-index:1;margin-bottom:calc(7*var(--u))">${monPic(sp, 46)}</div></div>
-        <div class="badges"><span>${bl('el_' + EL_BADGE[P.type])}${P.type}</span><small class="ctr" style="flex:1"><b>${P.name}</b>${bond ? '<br>Bond ' + '♥'.repeat(bond) : ''}</small><span>${bl('role_' + P.role)}${R.name}</span></div>
-        <div class="jpills"><span>${bl('st_level')}Level ${S.mon.lv}</span><i></i><span>${P.move}</span></div>${jBar('xp', S.mon.xp, monNext(), `${S.mon.xp} / ${monNext()} XP`)}${jBar('hp', S.mon.hp, monMax(), S.mon.down ? 'Fainted' : `Health ${S.mon.hp} / ${monMax()}`)}` },
-      r: { title: 'Growth', banner: 1, body: `${pts ? `<small class="pts">${pts} point${pts > 1 ? 's' : ''} to spend</small>` : ''}<div class="jstats">${Object.keys(MON_STATS).map(stat).join('')}</div>
-        <div class="scard"><div class="row2 sb"><b>Job: ${JOBS[P.type].name}</b>${kStars(jobLv(), 5)}</div><small class="scr" style="max-height:calc(26*var(--u));display:block">${JOBS[P.type].desc} Works a ${jobSize()}×${jobSize()} patch.${j ? " It's working, so it won't fight." : ''}</small>
-        <div class="row2 end">${j ? '<button class="jbtn" data-k="area">Move patch</button>' : ''}<button class="jbtn${j ? '' : ' go'}" data-k="job">${j ? 'Come with me' : 'Work here'}</button></div></div>` } }; },
-  click(el) { const k = el.dataset.k;
-    if (k === 'pt') { const s = el.dataset.ms; if (!S.mon.pts) return; S.mon.pts--; S.mon.st[s] = (S.mon.st[s] || 0) + 1; if (s === 'vit') S.mon.hp += 6; save(); ui(); }
-    if (k === 'job' && S.mon.job) { S.mon.job = null; toast(S.mon.name + ' is following you again'); save(); J.noRedraw = true; return J.close(); }
-    if (k === 'job' || k === 'area') { J.noRedraw = true; J.close(); setTimeout(chooseWorkArea, 240); } },
-};
-JR.craft = {
-  render() { const st = J.st.craft, have = id => freeMat(id) ? 999 : (S.bag[id] || 0), can = r => Object.entries(r.need).every(([id, n]) => have(id) >= n);
-    const inCat = c => RECIPES.map((r, i) => [r, i]).filter(([r]) => CRAFT_TABS[c][1].includes(r.out));
-    const L = inCat(st.cat); if (!L.some(([, i]) => i === st.pick)) st.pick = L.length ? L[0][1] : -1;
-    const seen = new Set(), short = CRAFT_TABS.map(([nm]) => { const [a, b] = nm.split(' & '); let l = a; if (seen.has(l) && b) l = b[0].toUpperCase() + b.slice(1); if (seen.has(l)) l = nm; seen.add(l); return l; });
-    const cats = CRAFT_TABS.map(([nm, ids], i) => { const id = ids.find(x => ITEMS[x]); return `<button class="ctab${i === st.cat ? ' on' : ''}" data-k="cat" data-i="${i}" title="${nm}">${id ? `<img src="${ASSETS[itemIcon(id)]}">` : ''}<span>${short[i]}</span></button>`; }).join('');
-    const needs = r => Object.entries(r.need).map(([id, n]) => `<span class="cneed ${have(id) >= n ? 'ok' : 'lack'}">${n} ${itemName(id).toLowerCase()}</span>`).join('<span class="cneed">, </span>');
-    const lack = r => Object.entries(r.need).filter(([id, n]) => have(id) < n).map(([id, n]) => `${n - have(id)} ${itemName(id).toLowerCase()}`).join(', ');
-    const rows = L.map(([r, i]) => `<div class="crow${i === st.pick ? ' on' : ''}" data-k="r" data-i="${i}"><span class="cico"><img src="${ASSETS[itemIcon(r.out)]}"></span>
-        <span class="cnm"><b>${itemName(r.out)}${r.n > 1 ? ' ×' + r.n : ''}</b><span class="cneeds">${needs(r)}</span></span>${can(r) ? '<i class="cready">Ready</i>' : ''}</div>`).join('') || '<small>Nothing to make here yet.</small>';
-    const r = RECIPES[st.pick], it = r && ITEMS[r.out], own = r ? S.bag[r.out] || 0 : 0;
-    const det = r ? `<div class="row2 nw"><div class="jbox pic cpic"><div class="gr"></div><img src="${ASSETS[itemIcon(r.out)]}"></div><div class="cinfo"><b>${it.name}${r.n > 1 ? ' ×' + r.n : ''}</b><small><i>${it.desc || ''}</i></small>${own ? `<small class="dim">You have ${own}.</small>` : ''}</div></div>
-      <div class="cmat">${Object.entries(r.need).map(([id, n]) => `<div class="${have(id) >= n ? 'ok' : 'lack'}"><span class="mi"><img src="${ASSETS[itemIcon(id)]}"></span><span>${itemName(id)}</span><b>${Math.min(have(id), 999)}/${n}</b></div>`).join('')}</div>
-      <button class="jbtn wide big ${can(r) ? 'go' : 'off'}" data-k="make">${can(r) ? `Make ${it.name}${r.n > 1 ? ' ×' + r.n : ''}` : 'You still need ' + lack(r)}</button>` : '<small>Nothing to make here yet.</small>';
-    return { l: { title: 'Crafting', body: `<div class="scr ctabs">${cats}</div><div class="jh sub in"><h3>${CRAFT_TABS[st.cat][0]}</h3><div class="jrule"></div></div>
-        <div class="cframe"${J.tall ? '' : ' style="flex:1"'}><div class="scr clist" style="${J.tall ? 'height:calc(128*var(--u))' : 'height:100%'}">${rows}</div></div>` },
-      r: { title: 'Recipe', body: det } }; },
-  after() { const t = $('jbook').querySelector('.ctab.on'), b = t && t.parentElement; if (b) { const a = t.getBoundingClientRect(), c = b.getBoundingClientRect(); if (a.left < c.left) b.scrollLeft -= c.left - a.left + 8; else if (a.right > c.right) b.scrollLeft += a.right - c.right + 8; }
-    const r = $('jbook').querySelector('.crow.on'), l = r && r.parentElement; if (l) { const a = r.getBoundingClientRect(), b = l.getBoundingClientRect(); if (a.top < b.top) l.scrollTop -= b.top - a.top + 4; else if (a.bottom > b.bottom) l.scrollTop += a.bottom - b.bottom + 4; } },
-  click(el) { const st = J.st.craft, k = el.dataset.k;
-    if (k === 'cat') { st.cat = craftTab = +el.dataset.i; st.pick = -1; }
-    if (k === 'r') st.pick = +el.dataset.i;
-    if (k === 'make') { const r = RECIPES[st.pick], can = Object.entries(r.need).every(([id, n]) => freeMat(id) || (S.bag[id] || 0) >= n); if (!can) return toast('Not enough materials'); if (!invRoom(r.out, r.n)) return toast('Your backpack is full!');
-      for (const [id, n] of Object.entries(r.need)) invRemove(id, n); addItem(r.out, r.n); save(); ui(); toast('Made ' + itemName(r.out).toLowerCase() + (r.n > 1 ? ' ×' + r.n : '')); questEv('craft', r.out); } },
-};
-JR.bag = {
-  render() { const st = J.st.bag, show = i => st.f === 'all' || (S.inv[i] && itemTab(S.inv[i].id) === st.f);
-    const bg = (i, s) => i === st.pick ? 'jk_slot_sel' : i === S.sel ? 'jk_slot_hot' : s && rarity(s.id) ? 'jk_slot_' + rarity(s.id) : 'jk_slot';
-    let cells = ''; for (let i = 0; i < INV; i++) { if (!show(i)) continue; const s = S.inv[i]; cells += jSlot(s && s.id, `data-k="i" data-i="${i}"`, bg(i, s), s ? s.n : 0); if (st.f === 'all' && i === HOT - 1) cells += '<div class="hr"></div>'; }
-    if (!cells) cells = '<small style="grid-column:1/-1">Nothing here yet.</small>';
-    const s = st.pick >= 0 ? S.inv[st.pick] : null, it = s && ITEMS[s.id];
-    const det = it ? `<div class="row2 nw"><div class="jbig"><img src="${ASSETS[it.icon]}"></div><div><b>${it.name}${s.n > 1 ? ' ×' + s.n : ''}</b><br><small>${it.desc || ''}${it.sell ? ` Sells for ${it.sell}g.` : ''}</small></div></div>
-        <div class="row2">${it.eat ? '<button class="jbtn go" data-k="eat">Eat</button>' : ''}${it.armour ? '<button class="jbtn go" data-k="wear">Wear</button>' : ''}<button class="jbtn" data-k="trash">Throw away</button></div>`
-      : `<small>Tap an item to see it. Tap another slot to move it there, or drag it. The top two rows are your hotbar.</small>`;
-    return { l: { title: 'Backpack', body: `<div class="row2 jfl">${BAG_TABS.map(([t, nm, ic]) => `<button class="jf${t === st.f ? ' on' : ''}" data-k="f" data-f="${t}" title="${nm}"><img src="${ASSETS[ic]}"></button>`).join('')}</div><div class="scr" style="height:calc(${J.tall ? 120 : 114}*var(--u))"><div class="jgrid bag" style="--c:6">${cells}</div></div>` },
-      r: { title: 'Item details', body: `<div class="jbox txt" style="min-height:calc(62*var(--u))">${det}</div><div class="row2 sb"><span class="gold"><img src="${ASSETS.ui_pouch}"><b>${S.gold.toLocaleString()}g</b></span><button class="jbtn" data-k="sort">Sort</button><div class="jbin" data-k="bin" title="Drop things here to throw them away"></div></div>` } }; },
-  click(el) { const st = J.st.bag, k = el.dataset.k;
-    if (k === 'f') { st.f = el.dataset.f; st.pick = -1; }
-    if (k === 'eat') { eatHeld(st.pick); if (!S.inv[st.pick]) st.pick = -1; }
-    if (k === 'wear') { const s = S.inv[st.pick], sl = ITEMS[s.id].armour, old = S.equip[sl]; S.inv[st.pick] = old ? { id: old, n: 1 } : null; S.equip[sl] = s.id; S.hero.hp = Math.min(S.hero.hp, heroMax()); toast('Wearing ' + itemName(s.id)); st.pick = -1; save(); }
-    if (k === 'trash') { bagTrash(st.pick); st.pick = -1; }
-    if (k === 'sort') { bagSort(); st.pick = -1; }
-    ui(); },
-  after() { // tap to pick and move, or drag (to another slot or the bin)
-    const bk = $('jbook'), st = J.st.bag; let drag = null;
-    bk.onpointerdown = e => { const el = e.target.closest('[data-k="i"]'); if (!el || J.busy) return; e.preventDefault(); drag = { i: +el.dataset.i, x: e.clientX, y: e.clientY, moved: false, has: !!S.inv[+el.dataset.i] }; };
-    bk.onpointermove = e => { if (!drag || !drag.has) return;
-      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) { drag.moved = true; const g = document.createElement('img'); g.src = ASSETS[ITEMS[S.inv[drag.i].id].icon]; g.className = 'dragghost'; g.style.zIndex = 40; document.body.appendChild(g); drag.g = g; }
-      if (drag.g) { drag.g.style.left = e.clientX + 'px'; drag.g.style.top = e.clientY + 'px'; const t = document.elementFromPoint(e.clientX, e.clientY), b = bk.querySelector('.jbin'); if (b) b.classList.toggle('hot', !!(t && t.closest('.jbin'))); } };
-    bk.onpointerup = e => { if (!drag) return; const d = drag; drag = null; if (d.g) d.g.remove();
-      if (!d.moved) { if (st.pick < 0 || !S.inv[st.pick]) st.pick = d.has ? d.i : -1; else if (st.pick === d.i) st.pick = -1; else { bagMove(st.pick, d.i); st.pick = -1; } return J.draw(); }
-      const t = document.elementFromPoint(e.clientX, e.clientY), el = t && t.closest('[data-k="i"],.jbin');
-      if (el && el.classList.contains('jbin')) bagTrash(d.i); else if (el) bagMove(d.i, +el.dataset.i); st.pick = -1; ui(); J.draw(); };
-  },
-};
-function bagMove(a, b) { if (a === b) return; const A = S.inv[a], B = S.inv[b];
-  if (A && B && A.id === B.id) { const k = Math.min(A.n, ITEMS[B.id].stack - B.n); B.n += k; A.n -= k; if (!A.n) S.inv[a] = null; } else { S.inv[a] = B; S.inv[b] = A; } save(); ui(); }
-function bagTrash(i) { const s = S.inv[i]; if (!s) return; if (ITEMS[s.id].tool) return toast("You'll need that. Tools can't be thrown away."); S.inv[i] = null; toast(`Threw away ${s.n} ${itemName(s.id)}`); save(); ui(); }
-function bagSort() { const sl = S.inv; for (let i = 0; i < INV; i++) { const a = sl[i]; if (!a) continue; for (let j = i + 1; j < INV && a.n < ITEMS[a.id].stack; j++) { const b = sl[j]; if (b && b.id === a.id) { const k = Math.min(ITEMS[a.id].stack - a.n, b.n); a.n += k; b.n -= k; if (!b.n) sl[j] = null; } } }
-  const cat = id => { const t = ITEMS[id]; return t.tool ? 0 : t.seed ? 1 : CROPS[id] ? 2 : t.place ? 4 : 3; };
-  const rest = sl.slice(HOT).filter(Boolean).sort((a, b) => cat(a.id) - cat(b.id) || itemName(a.id).localeCompare(itemName(b.id))); for (let i = HOT; i < INV; i++) sl[i] = rest[i - HOT] || null; save(); ui(); }
-JR.map = {
-  render() { const P = 3, z = mapZoom, img = J.st.map.img || (J.st.map.img = drawValley()), inside = scene && scene.scene.key !== 'farm';
-    const me = inside ? [DOOR.x, DOOR.y + 1] : [scene.p.tx, scene.p.ty], mon = !inside && scene.mon && S.named ? [Math.floor(scene.mon.x / T), Math.floor(scene.mon.y / T)] : null; J.st.map.me = me;
-    const pin = ([x, y], cls) => `<i class="mpin ${cls}" style="left:${(x + .5) * P}px;top:${(y + .5) * P}px"></i>`;
-    const PL = mapPlaces(); J.st.map.places = PL;
-    return { l: { title: 'The valley', body: `<div class="mapv scr" style="height:calc(${J.tall ? 150 : 90}*var(--u))"><div class="mapz" style="width:${W * P * z}px;height:${H * P * z}px"><div class="mapin" style="transform:scale(${z})"><img src="${img}" style="width:${W * P}px;height:${H * P}px">${pin(me, 'me')}${mon ? pin(mon, 'mon') : ''}</div>
-        ${PL.map(([n, x, y, c]) => `<span class="mlab ${c || ''}" style="left:${x * P * z}px;top:${y * P * z}px">${n}</span>`).join('')}</div></div>
-        <div class="row2 end"><button class="jbtn" data-k="z" data-z="-1">−</button><button class="jbtn" data-k="z" data-z="1">+</button><button class="jbtn go" data-k="me">${SVGI.target}<span>Find me</span></button></div>` },
-      r: { title: 'Places', body: `<div class="jlist scr" style="height:calc(${J.tall ? 120 : 104}*var(--u))">${PL.map(([n, x, y], i) => `<div class="jrow" data-k="go" data-i="${i}"><i class="dia"></i><span>${n}</span></div>`).join('')}</div><small>${inside ? "You're indoors: the red dot is the farmhouse door." : 'The red dot is you, the blue one your partner. Gold dashes mark the town ground.'}</small>` } }; },
-  click(el) { const k = el.dataset.k, v = $('jbook').querySelector('.mapv');
-    if (k === 'z') { const old = mapZoom, cx = (v.scrollLeft + v.clientWidth / 2) / old, cy = (v.scrollTop + v.clientHeight / 2) / old; mapZoom = Math.max(1, Math.min(4, mapZoom + +el.dataset.z)); J.draw(); const v2 = $('jbook').querySelector('.mapv'); v2.scrollLeft = cx * mapZoom - v2.clientWidth / 2; v2.scrollTop = cy * mapZoom - v2.clientHeight / 2; J.noRedraw = true; }
-    if (k === 'me') { mapCentre(J.st.map.me); J.noRedraw = true; }
-    if (k === 'go') { const p = J.st.map.places[+el.dataset.i]; mapCentre([p[1], p[2]]); J.noRedraw = true; } },
-  after() { const v = $('jbook').querySelector('.mapv'); if (!v) return; let d = null;
-    v.onpointerdown = e => { d = { x: e.clientX, y: e.clientY, l: v.scrollLeft, t: v.scrollTop }; v.setPointerCapture(e.pointerId); };
-    v.onpointermove = e => { if (d) { v.scrollLeft = d.l - (e.clientX - d.x); v.scrollTop = d.t - (e.clientY - d.y); } }; v.onpointerup = v.onpointercancel = () => { d = null; };
-    if (!J.st.map.centred && !J.busy) { J.st.map.centred = true; mapCentre(J.st.map.me); } },
-};
-function mapCentre([x, y]) { const v = $('jbook') && $('jbook').querySelector('.mapv'); if (!v) return; v.scrollLeft = (x + .5) * 3 * mapZoom - v.clientWidth / 2; v.scrollTop = (y + .5) * 3 * mapZoom - v.clientHeight / 2; }
-const mapPlaces = () => [['Your farm', HOUSE.x + 4, HOUSE.y - 1], ['The Rootgate', ROOTGATE.door[0] + .5, ROOTGATE.y - 1.5, 'mbig'], ['Town ground', (TOWN.x0 + TOWN.x1) / 2, (TOWN.y0 + TOWN.y1) / 2, 'mbig'],
-  ["Hollis's camp", STAND.x + 1.5, STAND.y + 3.5], ...WILDS.map(z => [`${z.name} · Lv ${z.lv[0]}–${z.lv[1]}`, (z.x0 + z.x1) / 2, (z.y0 + z.y1) / 2, 'mwild'])];
-JR.set = {
-  render() { const m = opts.controls, touch = matchMedia('(pointer:coarse)').matches;
-    const ib = (k, ic, label, cls = '') => `<button class="sbtn ${cls}" data-k="${k}">${SVGI[ic]}<span>${label}</span></button>`;
-    const tog = (k, on, label) => `<button class="stg${on ? ' on' : ''}" data-k="${k}" role="switch" aria-checked="${on}"><span>${label}</span><i></i></button>`;
-    const hint = 'Walk with the joystick. Hold the attack button to keep firing, and drag it to aim a bow or staff.';
-    return { l: { title: 'Settings', body: `<div class="scard ban"><h4>Your game</h4><small class="ctr">The game saves as you play and each night. This is slot ${SLOT + 1}.</small>
-          <div class="sgrid">${ib('save', 'save', 'Save now', 'go')}${ib('backup', 'cloud', 'Back up')}${ib('restore', 'restore', 'Restore')}</div>
-          ${tog('free', S.freeMats, 'Unlimited materials (testing)')}
-          <div class="sgrid">${ib('help', 'book', 'How to play')}${ib('slots', 'slots', 'Save slots')}${ib('wipe', 'trash', 'Start over')}</div></div>` },
-      r: { title: J.tall ? '' : 'Controls', body: `<div class="scard${J.tall ? ' ban' : ''}">${J.tall ? '<h4>Controls</h4>' : ''}
-          <small class="ctr">${hint}</small>
-          ${tog('auto', opts.autoTool, 'Auto-switch to the right tool')}
-          <button class="jbtn wide big go" data-k="hud">${SVGI.frame}<span>Move and resize the controls</span></button>
-          ${touch ? '' : `<div class="skeys">${SVGI.keys}<small><b>Keyboard:</b> WASD or arrows to walk, Space to use, J attack, K dodge, 1–0 hotbar, Tab the journal, I the bag, M the map.</small></div>`}</div>
-        <small class="dim ctr">Farm, character and animal art: Modern Farm by LimeZu (limezu.itch.io).<br>Version ${BUILD}</small>` } }; },
-  click(el) { const k = el.dataset.k;
-    if (k === 'ctl') { opts.controls = el.dataset.v; saveOpts(); applyHud(); }
-    if (k === 'auto') { opts.autoTool = !opts.autoTool; saveOpts(); }
-    if (k === 'free') { S.freeMats = !S.freeMats; save(); ui(); toast(S.freeMats ? 'Unlimited wood, stone, fibre and money' : 'Back to normal'); }
-    if (k === 'save') { save(); toast('Saved'); }
-    const later = f => { J.noRedraw = true; J.close(); setTimeout(f, 240); };
-    if (k === 'hud') return later(() => hudEdit(true)); if (k === 'backup') return later(backupSave); if (k === 'restore') return later(restoreSave); if (k === 'help') return later(info);
-    if (k === 'slots') { J.noRedraw = true; return openSlots(); }
-    if (k === 'wipe') { if (!el.dataset.sure) { el.dataset.sure = 1; el.querySelector('span').textContent = 'Tap again'; J.noRedraw = true; return; } saveOff = true; localStorage.removeItem(SAVE); location.reload(); } },
-};
-// the old menu calls all open the journal now
-function heroMenu() { openJournal('you'); }
-function monMenu() { openJournal('mon'); }
-function openCraft() { openJournal('craft'); }
-function openMap() { openJournal('map'); }
-function openSettings() { openJournal('set'); }
-// the bag: the old leather backpack, opened with the satchel (only reached through the satchel button)
 function openBag() {
   if (jrOpen()) { J.close(); return setTimeout(openBag, 260); }
   if (bagOpen() || modalOpen()) return;
@@ -1812,11 +1570,13 @@ function openBag() {
     if (drag.ghost) { drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px'; const el = document.elementFromPoint(e.clientX, e.clientY), bin = pan.querySelector('.bin'); if (bin) bin.classList.toggle('hot', !!(el && el.closest('.bin'))); } };
   const onUp = e => { if (!drag) return; const d = drag; drag = null; if (d.ghost) d.ghost.remove();
     if (!d.moved) { if (pick < 0) { if (d.has) pick = d.i; } else { move(pick, d.i); pick = -1; } return draw(); }
-    const el = document.elementFromPoint(e.clientX, e.clientY), t = el && el.closest('.islot,.bin');
+    const el = document.elementFromPoint(e.clientX, e.clientY), t = el && el.closest('.islot,.bin,#hotbar .slot');
     if (t && t.dataset.trash) trash(d.i); else if (t && t.dataset.eq) { if (ITEMS[S.inv[d.i].id].armour === t.dataset.eq) wear(d.i); else toast("That doesn't go there."); }
     else if (t && t.dataset.i !== undefined) move(d.i, +t.dataset.i); draw(); };
   addEventListener('pointermove', onMove); addEventListener('pointerup', onUp);
   inv.onpointerdown = e => { if (!busy && e.target === inv) closeBag(); };
+  window._bagHot = e => { const el = e.target.closest('.slot[data-i]'); if (!el || busy) return; eqPick = null; drag = { i: +el.dataset.i, x: e.clientX, y: e.clientY, moved: false, ghost: null, has: !!S.inv[+el.dataset.i] }; };
+  document.body.classList.add('bagopen');
   const onResize = () => { lay(); render(); }; addEventListener('resize', onResize);
   // the satchel: from the button to the middle of the screen while its 6 frames play (slow start, quick finish), then the panel grows out of it
   const k = lay(); render(); inv.classList.add('show');
@@ -1836,6 +1596,7 @@ function openBag() {
     const at2 = `translate(${c2x}px,${c2y}px) scale(1)`, home = `translate(${b2.left + b2.width / 2 - h2}px,${b2.top + b2.height / 2 - h2}px) scale(${b2.width / (60 * k2)})`;
     sat.src = ASSETS.ui_bag5; sat.animate([{ opacity: 0, transform: `translate(${c2x}px,${c2y}px) scale(1.2)` }, { opacity: 1, transform: at2, offset: .25 }, { opacity: 1, transform: at2, offset: .55 }, { opacity: 1, transform: home }], { duration: 400, easing: 'ease-in-out', fill: 'forwards' });
     [[120, 4], [150, 3], [175, 2], [195, 1], [215, 0]].forEach(([ms, f]) => setTimeout(() => { sat.src = ASSETS['ui_bag' + f]; }, ms));
+    document.body.classList.remove('bagopen'); window._bagHot = null;
     setTimeout(() => { inv.classList.remove('show'); $('bBag').style.visibility = ''; pan.innerHTML = ''; ui(); }, 400);
   }
   window._closeBag = closeBag;
@@ -2230,7 +1991,7 @@ Object.assign(Farm.prototype, {
     // every weapon works on the move and any way you aim: nothing here stops you walking. Standing still you see the swing or draw; running, you keep running.
     const atk = H.atk, d = heroAim(this); p.dir = this.dirOf(d[0], d[1], p.dir);
     const anim = 'f_' + (Wp.anim || { melee: 'sword', ranged: 'sling', magic: 'staff' }[Wp.kind]) + '_' + p.dir;
-    if (!p.step && !stickVec(this).some(Boolean)) { p.shootT = now + 320; this.pspr.play(anim); }
+    { const A = this.anims.get(anim); p.shootT = now + Math.min(360, A ? A.duration : 320); this.pspr.play(anim); }   // the swing or draw shows even while you run
     if (Wp.kind === 'melee') {
       const cx = p.x + d[0] * 14, cy = p.y - 6 + d[1] * 14, reach = Wp.reach * (1 + sk('melee_reach') / 100);
       const sl = this.fx(cx, cy, 'sword_slash', false); if (sl) { sl.setAngle(Math.atan2(d[1], d[0]) * 180 / Math.PI); if (d[0] < -.1) sl.setFlipY(true); }
