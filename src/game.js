@@ -991,6 +991,10 @@ class Farm extends Phaser.Scene {
   solidAt(tx, ty) { return blocked(tx, ty); }
   free(px, py) { for (const [dx, dy] of [[-5, -5], [5, -5], [-5, -1], [5, -1]]) if (this.solidAt(Math.floor((px + dx) / T), Math.floor((py + dy) / T))) return false; return true; }
   moveBy(o, vx, vy) { if (vx && this.free(o.x + vx, o.y)) o.x += vx; if (vy && this.free(o.x, o.y + vy)) o.y += vy; }
+  // A Fablemon following you: clearly sideways shows its side, clearly up or down its back or front, and on a diagonal it shows the same
+  // pose as the farmer (or keeps its own), so it never flickers between two poses.
+  dirMon(vx, vy, cur) { const ax = Math.abs(vx), ay = Math.abs(vy); if (ax + ay < .01) return cur; const side = vx > 0 ? 'right' : 'left', vert = vy > 0 ? 'down' : 'up';
+    if (ax > ay * 2.4) return side; if (ax < ay * .8) return vert; const h = this.p && this.p.dir; return h === side || h === vert ? h : (cur === side || cur === vert ? cur : vert); }   /* on a diagonal: whichever of the two the farmer is showing */
   dirOf(vx, vy, cur) { if (!vx && !vy) return cur; return Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 'right' : 'left') : (vy > 0 ? 'down' : 'up'); }
   front(o) { const d = DV[o.dir]; if (o === this.p) return [o.tx + d[0], o.ty + d[1]]; return [Math.floor((o.x + d[0] * 12) / T), Math.floor((o.y - 6 + d[1] * 12) / T)]; }
   setTile(tx, ty) { const p = this.p; p.tx = tx; p.ty = ty; p.x = tx * T + 8; p.y = ty * T + 14; p.step = null; }
@@ -1269,7 +1273,7 @@ class Farm extends Phaser.Scene {
     if (acc < 22) { tx = m.x; ty = m.y; }
     const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy);
     if (d > .6) { const st = Math.min(d, (d > 8 ? 125 : 96) * dt); m.x += dx / d * st; m.y += dy / d * st;
-      if (d > 1.5) m.dir = this.dirOf(dx, dy, m.dir); this.mspr.play(this.mspr.sp + '_walk_' + m.dir, true); }
+      if (d > 1.5) m.dir = this.dirMon(dx, dy, m.dir); this.mspr.play(this.mspr.sp + '_walk_' + m.dir, true); }
     else this.idleMon(m, this.mspr);
   }
   cookJob() {
@@ -1361,8 +1365,8 @@ const hudDef = () => ({ s: 1, sx: null, sy: null, bx: null, by: null });
 // ---- your own HUD (4 Dec 2026): every part of the screen can be moved, resized, hidden or shown, and the layout is kept
 // separately for portrait and landscape. opts.hud2 = { p: { part: { x, y, s, hide } }, l: { ... } }; x and y are how far
 // the part has been moved from its usual place, as fractions of the screen, so a layout survives a different screen size.
-const HUD_PARTS = [['stick', 'Joystick'], ['use', 'Action button'], ['dodge', 'Dodge button'], ['ults', 'Skill buttons'], ['hotbar', 'Hotbar'], ['clock', 'Clock and health'], ['quest', 'Quest box'], ['topR', 'Journal and bag']];
-const HUD_ORIGIN = { stick: 'left bottom', use: 'right bottom', dodge: 'right bottom', ults: 'right bottom', hotbar: 'center bottom', clock: 'left top', quest: 'left top', topR: 'right top' };
+const HUD_PARTS = [['stick', 'Joystick'], ['use', 'Action button'], ['dodge', 'Dodge button'], ['ults', 'Skill buttons'], ['hotbar', 'Hotbar'], ['clock', 'Clock and health'], ['quest', 'Quest box'], ['topR', 'Journal and bag'], ['team', 'Team switcher']];
+const HUD_ORIGIN = { stick: 'left bottom', use: 'right bottom', dodge: 'right bottom', ults: 'right bottom', hotbar: 'center bottom', clock: 'left top', quest: 'left top', topR: 'right top', team: 'right top' };
 const HUD_ZOOM = { clock: 1, topR: 1 };   // the quest box scales instead: zooming it would widen the clock above it
 const hudKey = () => innerWidth > innerHeight ? 'l' : 'p';
 const hudCfg = (id, make) => { if (make) { opts.hud2 = opts.hud2 || {}; const o = opts.hud2[hudKey()] = opts.hud2[hudKey()] || {}; return o[id] = o[id] || {}; } return ((opts.hud2 || {})[hudKey()] || {})[id] || {}; };
@@ -1465,7 +1469,15 @@ function slotHTML(i, sl, cls = '') {
 }
 function select(i) { S.sel = (i + HOT) % HOT; ui(); const h = held(); if (h) toast(itemName(h.id), 900); }
 let hbMin = false;
-function ui() {
+// ---------- the team switcher: a round picture for each Fablemon travelling with you, down the right-hand side. The one beside you is ringed;
+// tap another to bring it out. Each keeps its own place in the column (ordered by when it joined), so the pictures don't jump about. ----------
+function teamUi() { const el = $('team'); if (!el) return; const team = S.team || [];
+  const list = S.named && team.length ? [{ c: S.mon, i: -1 }, ...team.map((c, i) => ({ c, i }))].sort((a, b) => (a.c.id || 0) - (b.c.id || 0)) : [];
+  const key = list.map(q => q.c.sp + ':' + q.i + ':' + (q.c.down ? 1 : 0) + ':' + (q.c.fabled ? 1 : 0)).join('|'); if (el.dataset.k === key) return; el.dataset.k = key;
+  el.innerHTML = list.map(q => { const sp = q.c.sp || monSp(), src = ASSETS['pt_' + sp];
+    return `<button class="tm${q.i < 0 ? ' on' : ''}${q.c.down ? ' dn' : ''}" data-i="${q.i}" aria-label="${q.c.name}">${src ? `<img src="${src}" alt="">` : `<span>${(q.c.name || '?')[0]}</span>`}</button>`; }).join('');
+  for (const b of el.querySelectorAll('.tm')) b.onclick = e => { e.stopPropagation(); const i = +b.dataset.i; if (i >= 0 && !document.body.classList.contains('hudEdit')) { monSwap(i); teamUi(); } }; }
+function ui() { teamUi();
   if (S.freeMats && S.gold < 999999) S.gold = 999999;   // test mode: money never runs out
   $('goldN').textContent = S.gold.toLocaleString() + 'g'; $('dateT').textContent = WX[S.weather || 'sun'].icon + ' ' + dateStr(); $('timeT').textContent = timeStr();
   $('enFill').style.width = (S.energy / MAX_EN * 100) + '%'; $('monRow').classList.toggle('down', !!S.mon.down); $('monRow').style.display = S.named ? '' : 'none';
@@ -2428,7 +2440,7 @@ Object.assign(Farm.prototype, {
     if (!foes.length) { if (m.act === 'atk') m.act = null; return false; }
     const f = foes.sort((a, b) => Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y))[0], dx = f.x - m.x, dy = f.y - m.y, d = Math.hypot(dx, dy) || 1, role = monRole();
     const want = role === 'ranged' ? 70 : role === 'magic' ? 60 : 16, sp = 90 * dt * (1 + sk('mon_speed') / 100);
-    if (!m.act) { m.dir = this.dirOf(dx, dy, m.dir);
+    if (!m.act) { m.dir = this.dirMon(dx, dy, m.dir);
       if (d > want + 6) { this.moveBy(m, dx / d * sp, dy / d * sp); this.mspr.play(this.mspr.sp + '_walk_' + m.dir, true); }
       else if (d < want - 14 && role !== 'melee' && role !== 'tank') { this.moveBy(m, -dx / d * sp, -dy / d * sp); this.mspr.play(this.mspr.sp + '_walk_' + m.dir, true); }
       else this.idleMon(m, this.mspr); }
