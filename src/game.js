@@ -382,7 +382,16 @@ function gainXP(n, quiet) { if (!n || !S.hero) return; const lv0 = S.hero.lv; S.
   if (S.hero.lv > lv0) { const sc = window.scene; if (sc && sc.fx && sc.p) sc.fx(sc.p.x, sc.p.y - 16, 'level_up'); const sk = Math.floor(S.hero.lv / 2) - Math.floor(lv0 / 2);
     setTimeout(() => toast(`Level ${S.hero.lv}! +${PTS_PER_LV * (S.hero.lv - lv0)} attribute points${sk ? `, +${sk} skill point${sk > 1 ? 's' : ''}` : ''}`, 2400), quiet ? 2500 : 0); } }
 const save = () => { if (saveOff) return; S.savedAt = Date.now(); if (S.freeMats && S.gold < 999999) S.gold = 999999; try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} };
-const monNext = () => S.mon.lv * 20, heroNext = () => S.hero.lv * 25;
+// ---------- balance (4 Dec 2026): ten regions of ten levels each, level cap 100 ----------
+// A region's foes run from level (r-1)*10+1 at its first depth to (r-1)*10+10 near its last; the guardian sits two above.
+// Tuned against an at-level player (a third of their points in their attack stat, the region's weapon, region armour):
+// a normal foe falls in about 3 hits, and you fall in about 7 of their hits early on, closing to about 4 by the last region.
+// XP: a level takes about 10-15 foes at your own level early on and about 25 near the cap. Foes 4+ levels below you give
+// less XP (down to a tenth), foes above you give up to half as much again, so the next region is the fast way to grow.
+const xpNext = L => Math.round((8 + 4 * L) * (14 + .15 * L));
+const foeXP = (foeLv, myLv) => { const gap = myLv - foeLv, m = gap > 3 ? Math.max(.1, 1 - (gap - 3) * .15) : gap < 0 ? Math.min(1.5, 1 - gap * .1) : 1; return Math.max(1, Math.round((8 + 4 * foeLv) * m)); };
+const foeStats = (lv, RL, E = {}) => ({ max: Math.round((24 + 5.5 * lv) * RL.hp * (E.hp || 1)), atk: (13 + .9 * lv) * RL.atk * (E.atk || 1), def: Math.round(.4 * lv * RL.def * (E.def || 1)) });
+const monNext = () => Math.round(xpNext(S.mon.lv) * .9), heroNext = () => xpNext(S.hero.lv);
 const monStat = k => MON_BASE[k] + ((S.mon.st || {})[k] || 0) + S.mon.lv - 1;
 const monMax = () => Math.round((20 + monStat('vit') * 6) * (1 + sk('mon_hp') / 100));
 const eqBonus = k => Object.values(S.equip || {}).reduce((a, id) => a + ((id && ARMOUR[id] && (ARMOUR[id][k] || (k === 'dex' && ARMOUR[id].agi))) || 0), 0);   // gear written as Agility counts as Dexterity
@@ -842,7 +851,7 @@ class Farm extends Phaser.Scene {
       const Z = WILDS[Math.floor(Math.random() * WILDS.length)], tx = Math.floor(rnd(Z.x0, Z.x1 + 1)), ty = Math.floor(rnd(Z.y0, Z.y1 + 1));
       if (blocked(tx, ty) || ter[ty][tx]) continue;
       const sp = WILD_SP[Math.floor(Math.random() * WILD_SP.length)], RL = WILD_ROLE[SPECIES[sp].role], lv = Z.lv[0] + Math.floor(Math.random() * (Z.lv[1] - Z.lv[0] + 1));
-      const w = { sp, zone: Z, x: tx * T + 8, y: ty * T + 12, dir: 'down', t: 0, lv, max: Math.round((20 + lv * 6) * RL.hp), atk: (3 + lv * 1.5) * RL.atk, def: Math.round(lv * RL.def), cool: 0, act: null, aggro: false, home: [tx * T + 8, ty * T + 12] };
+      const w = { sp, zone: Z, x: tx * T + 8, y: ty * T + 12, dir: 'down', t: 0, lv, ...foeStats(lv, RL), cool: 0, act: null, aggro: false, home: [tx * T + 8, ty * T + 12] };
       w.hp = w.max; w.spr = this.add.sprite(w.x, w.y, 'mon_' + sp, 1).setOrigin(.5, spOY(sp)); w.spr.sp = sp; this.wilds.push(w); return;
     }
   }
@@ -1066,7 +1075,7 @@ class Farm extends Phaser.Scene {
     if (!isMon && t.hp <= 0 && !b.ending) { b.ending = true; t.act = 'faint'; t.spr.play(t.spr.sp + '_faint');
       t.spr.once('animationcomplete', () => this.tweens.add({ targets: t.spr, alpha: 0, duration: 500, onComplete: () => {
         t.spr.destroy(); this.wilds.splice(this.wilds.indexOf(t), 1); this.time.delayedCall(20000, () => this.spawnWild());
-        const xp = 10 + t.lv * 3; S.mon.xp += xp; let msg = S.mon.name + ' won and gained ' + xp + ' XP!';
+        const xp = foeXP(t.lv, S.mon.lv); S.mon.xp += xp; let msg = S.mon.name + ' won and gained ' + xp + ' XP!';
         while (S.mon.xp >= monNext()) { S.mon.xp -= monNext(); S.mon.lv++; S.mon.hp = monMax(); msg = S.mon.name + ' grew to level ' + S.mon.lv + '!'; }
         this.endBattle(msg); } })); }
     if (isMon && S.mon.hp <= 0 && !b.ending) { b.ending = true; t.act = 'faint'; this.mspr.play(this.mspr.sp + '_faint');
@@ -2088,10 +2097,10 @@ Object.assign(Farm.prototype, {
     questEv('beat');
     w.act = 'faint'; w.spr.play(w.spr.sp + '_faint');
     w.spr.once('animationcomplete', () => this.tweens.add({ targets: w.spr, alpha: 0, duration: 400, onComplete: () => { w.spr.destroy(); this.wilds.splice(this.wilds.indexOf(w), 1); this.time.delayedCall(20000, () => this.spawnWild()); } }));
-    const xp = 10 + w.lv * 3, gold = Math.round(w.lv * 5 * (S.run ? 1 + sk('gold_pct') / 100 : 1)); S.gold += gold; let msg = `+${xp} XP, +${gold}g`;
+    const xp = foeXP(w.lv, S.hero.lv), gold = Math.round(w.lv * 5 * (S.run ? 1 + sk('gold_pct') / 100 : 1)); S.gold += gold; let msg = `+${xp} XP, +${gold}g`;
     S.hero.xp += xp; while (S.hero.xp >= heroNext() && S.hero.lv < 100) { S.hero.xp -= heroNext(); S.hero.lv++; S.hero.pts += PTS_PER_LV; S.hero.hp = heroMax(); msg = `Level ${S.hero.lv}! +${PTS_PER_LV} attribute points${S.hero.lv % 2 ? '' : ', +1 skill point'}`; }
     const form0 = monSp(), hlv = S.hero.lv;
-    if (!S.mon.job && !S.mon.down) { S.mon.xp += Math.round(xp * (S.run ? 1 + sk('mon_xp') / 100 : 1)); while (S.mon.xp >= monNext()) { S.mon.xp -= monNext(); S.mon.lv++; S.mon.pts = (S.mon.pts || 0) + PTS_PER_LV; S.mon.hp = monMax(); msg += `. ${S.mon.name} reached level ${S.mon.lv}! (see your journal)`; } }
+    if (!S.mon.job && !S.mon.down) { S.mon.xp += Math.round(foeXP(w.lv, S.mon.lv) * (S.run ? 1 + sk('mon_xp') / 100 : 1)); while (S.mon.xp >= monNext()) { S.mon.xp -= monNext(); S.mon.lv++; S.mon.pts = (S.mon.pts || 0) + PTS_PER_LV; S.mon.hp = monMax(); msg += `. ${S.mon.name} reached level ${S.mon.lv}! (see your journal)`; } }
     if (S.hero.lv > hlv) this.fx(this.p.x, this.p.y - 16, 'level_up');
     toast(msg, 2400); ui(); save(); if (monSp() !== form0) this.time.delayedCall(900, () => this.evolve(form0));
   },
@@ -2162,8 +2171,8 @@ Object.assign(Farm.prototype, {
       if (b.from === 'wild') { // a wild Fablemon's shot: hits you or your Fablemon
         const onP = Math.hypot(p.x - b.x, p.y - 10 - b.y) < 9, onM = !S.mon.down && !S.mon.job && Math.hypot(m.x - b.x, m.y - 10 - b.y) < 9;
         if (onP || onM || b.life <= 0) { const cx = b.x, cy = b.y + 10; if (b.fx) this.fx(b.x, b.y, b.fx);
-          if (b.splash) { if (Math.hypot(p.x - cx, p.y - cy) < b.splash) this.hurtHero(dmgCalc(b.dmg, heroDef()), b.src); if (!S.mon.job && Math.hypot(m.x - cx, m.y - cy) < b.splash) this.hurtMon(dmgCalc(b.dmg, 0)); }
-          else if (onP) this.hurtHero(dmgCalc(b.dmg, heroDef()), b.src); else if (onM) this.hurtMon(dmgCalc(b.dmg, 0));
+          if (b.splash) { if (Math.hypot(p.x - cx, p.y - cy) < b.splash) this.hurtHero(dmgCalc(b.dmg, heroDef()), b.src); if (!S.mon.job && Math.hypot(m.x - cx, m.y - cy) < b.splash) this.hurtMon(dmgCalc(b.dmg, monStat('def'))); }
+          else if (onP) this.hurtHero(dmgCalc(b.dmg, heroDef()), b.src); else if (onM) this.hurtMon(dmgCalc(b.dmg, monStat('def')));
           b.spr.destroy(); this.shots.splice(this.shots.indexOf(b), 1); }
         continue; }
       const hitW = this.wilds.find(w => w.hp > 0 && w !== b.skip && Math.hypot(w.x - b.x, w.y - 10 - b.y) < 10);

@@ -242,9 +242,10 @@ class Expedition extends Farm {
     save();
   }
   addFoe(k, tx, ty) {
-    const E = EN[k], depth = S.run.depth, lv = E.boss ? 12 : S.run.tut ? depth : 2 + depth + (E.elite ? 2 : 0), RL = WILD_ROLE[E.role];
+    // Rootwood is region 1: foes go from level 1 at depth 1 to 9 at depth 7, elites two above, the guardian at 12
+    const E = EN[k], depth = S.run.depth, lv = E.boss ? 12 : S.run.tut ? depth : 1 + Math.round((depth - 1) * 8 / 6) + (E.elite ? 2 : 0), RL = WILD_ROLE[E.role];
     const w = { sp: k, en: E, x: tx * T + 8, y: ty * T + 12, dir: 'down', face: Math.random() < .5 ? 'left' : 'right', t: Math.random(), lv, cool: 1e9, act: null, aggro: false,
-      max: Math.round((20 + lv * 6) * RL.hp * E.hp), atk: (3 + lv * 1.5) * RL.atk * E.atk, def: Math.round(lv * RL.def * E.def), home: [tx * T + 8, ty * T + 12],
+      ...foeStats(lv, RL, E), home: [tx * T + 8, ty * T + 12],
       zone: { x0: tx - 1, y0: ty - 1, x1: tx + 1, y1: ty + 1 }, slam: 4 };
     w.hp = w.max; w.spr = this.add.sprite(w.x, w.y, k, 0).setOrigin(.5, RWM.base / RWM.cell); w.spr.sp = k; w.spr.en = true; w.spr.play(k + '_idle_down');
     if (E.boss || E.elite) { w.aura = this.add.ellipse(w.x, w.y, E.boss ? 30 : 22, E.boss ? 10 : 7, E.boss ? 0xB07BE0 : 0xF2B22B, .35).setDepth(-2).setBlendMode(Phaser.BlendModes.ADD); }
@@ -398,7 +399,7 @@ class Expedition extends Farm {
         const tick = this.time.addEvent({ delay: 30, repeat: 33, callback: () => { k++; ring.clear(); ring.fillStyle(0xCB2A2A, .12 + k / 33 * .2).fillEllipse(tx, ty, 76 * k / 33, 30 * k / 33); ring.lineStyle(1, 0xFCE7A8, .8).strokeEllipse(tx, ty, 76, 30);
           if (k >= 33) { ring.destroy(); this.fx(tx, ty - 6, 'rock_smash'); this.fx(tx - 18, ty - 2, 'rock_smash'); this.fx(tx + 18, ty - 2, 'rock_smash'); this.cam.shake(220, .008);
             if (w.hp > 0 && Math.hypot((p.x - tx) / 38, (p.y - 4 - ty) / 15) < 1) this.hurtHero(dmgCalc(w.atk * 1.4, heroDef()), w);
-            if (!S.mon.down && !S.mon.job && Math.hypot((this.mon.x - tx) / 38, (this.mon.y - 4 - ty) / 15) < 1) this.hurtMon(dmgCalc(w.atk, 0)); } } });
+            if (!S.mon.down && !S.mon.job && Math.hypot((this.mon.x - tx) / 38, (this.mon.y - 4 - ty) / 15) < 1) this.hurtMon(dmgCalc(w.atk, monStat('def'))); } } });
         w.spr.play(w.sp + '_atk_' + w.dir); w.act = 'strike'; w.spr.once('animationcomplete', () => { if (w.act === 'strike') w.act = null; }); }
       if (!w.called && w.hp < w.max / 2) { w.called = true; toast('The Chief roars for help!', 1800); for (const [dx, dy] of [[-4, 2], [4, 2]]) { const f = this.addFoe('en_wolf', Math.round(w.x / T) + dx, Math.round(w.y / T) + dy); f.cool = 0; f.aggro = true; f.target = 'hero'; this.fx(f.x, f.y - 10, 'shadow_puff'); } } }
     // foes keep their distance from each other instead of piling onto one spot
