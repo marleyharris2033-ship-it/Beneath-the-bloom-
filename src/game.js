@@ -188,10 +188,14 @@ for (const it of Object.values(ITEMS)) if (!it.stack) it.stack = it.tool ? 1 : i
 const machReady = o => MACH[o.t] && o.out && nowMin() >= o.done;
 // time left in a machine, in game time (4 Dec 2026: exact hours and minutes, not "about"), when it will be ready, and how far along it is
 const fmtMins = m => { m = Math.max(0, Math.ceil(m)); const d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mi = m % 60; return [d ? `${d} day${d > 1 ? 's' : ''}` : '', h ? `${h} h` : '', mi && !d ? `${mi} min` : ''].filter(Boolean).join(' ') || 'a moment'; };
-const machLeft = o => fmtMins(o.done - nowMin());
+// a machine can be loaded with several batches (4 Dec 2026): they finish one after another, o.per minutes each. o.q = batches still inside
+// (finished ones waiting to be taken out count too), o.q0 = how many were loaded.
+const machDone = o => !o.out || nowMin() < o.done ? 0 : Math.min(o.q || 1, 1 + Math.floor((nowMin() - o.done) / (o.per || 1e9)));
+const machBusy = o => !!o.out && machDone(o) < (o.q || 1);
+const machLeft = o => fmtMins(o.done + ((o.q || 1) - 1) * (o.per || 0) - nowMin());
 const clockAt = t => { const dd = Math.floor(t / 1440) - S.day, m = ((t % 1440) + 1440) % 1440, h = Math.floor(m / 60); return `${(h + 11) % 12 + 1}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}${dd === 1 ? ' tomorrow' : dd > 1 ? ` in ${dd} days` : ''}`; };
 const machT0 = o => o.t0 != null ? o.t0 : o.done - (Object.values(MACH[o.t].ins).find(r => r[0] === o.out.id) || [0, 0, 120])[2];   // machines loaded before t0 was saved
-const machFrac = o => { const t0 = machT0(o); return Math.max(0, Math.min(1, (nowMin() - t0) / Math.max(1, o.done - t0))); };
+const machFrac = o => { const f = machDone(o), per = o.per || o.done - machT0(o), t0 = f ? o.done + (f - 1) * per : machT0(o); return Math.max(0, Math.min(1, (nowMin() - t0) / Math.max(1, per))); };   // of the batch being made now
 const machOutName = o => o.out.id[0] === '@' ? `a ${LV[o.out.id.slice(1)].bname.toLowerCase()}` : `${o.out.n > 1 ? o.out.n + ' ' : ''}${itemName(o.out.id)}`;
 // coop and barn sizes: room for 4, then 8 after the upgrade (the original prices)
 const SITE_UP = { coop: { gold: 6000, wood: 150, stone: 80 }, barn: { gold: 10000, wood: 300, stone: 150 } };
@@ -294,6 +298,21 @@ const ARMOUR = {
   ember_amulet: { name: 'Ember Amulet', slot: 'charm', def: 0, str: 3, need: { amber: 1, copper_bar: 2 }, desc: '+3 Strength.' },
   leaf_ring: { name: 'Leaf Ring', slot: 'charm', def: 1, vit: 2, need: { copper_bar: 1, hazelnut: 2 }, desc: '+2 Vitality.' },
 };
+// ---- how each weapon plays (4 Dec 2026). Attack numbers and speeds are unchanged; these add the feel.
+// melee style: sweep (swords: everything in an arc), stab (dagger: quick, more critical hits), thrust (spear: a long line that
+// goes through everything on it), smash (club: knocks foes back and dazes them), slam (hammer: a shockwave all round where it lands).
+// ranged: proj pebble/iron/arrow, splash (hurts foes beside the one hit, at half strength), pierce (how many more foes it flies on through).
+// magic: proj leaf/shard/fire, splash (full strength to all in it), chain (jumps to this many more foes), burn (keeps burning after).
+const WSTYLE = {
+  wood_sword: { style: 'sweep' }, stone_sword: { style: 'sweep', kb: 1 }, copper_sword: { style: 'sweep' }, iron_sword: { style: 'sweep' }, golden_sword: { style: 'sweep', crit: .1 },
+  dagger: { style: 'stab', crit: .25 }, spear: { style: 'thrust' }, wooden_club: { style: 'smash', kb: 3, daze: .6 }, hammer: { style: 'slam', kb: 2, daze: .9 },
+  slingshot: { proj: 'pebble', splash: 14 }, iron_slingshot: { proj: 'iron', splash: 18, pspd: 230, kb: 2 }, bow: { proj: 'arrow', pierce: 2, pspd: 270, range: 1.9 },
+  oak_staff: { proj: 'leaf', splash: 22, fx: 'leaf_whirl' }, crystal_staff: { proj: 'shard', splash: 0, chain: 2, pspd: 170 }, ember_staff: { proj: 'fire', splash: 26, burn: 3 } };
+const WTRAIT = { wood_sword: 'Sweeps everything in front of you.', stone_sword: 'Sweeps in front of you and shoves foes back.', copper_sword: 'Sweeps everything in front of you.', iron_sword: 'Sweeps everything in front of you.', golden_sword: 'Sweeps in front of you, with more critical hits.',
+  dagger: 'Very fast, short reach, many critical hits.', spear: 'A long thrust that goes through every foe in its line.', wooden_club: 'Slow. Knocks foes back and dazes them.', hammer: 'Very slow. Slams the ground: a shockwave hits and dazes everything round it.',
+  slingshot: 'Pebbles burst a little: foes beside the one you hit are hurt too.', iron_slingshot: 'Heavy iron shot: a bigger burst that knocks foes back.', bow: 'Fast arrows fly a long way and go through up to three foes.',
+  oak_staff: 'A slow bolt that bursts over everything near it.', crystal_staff: 'A quick shard: lightning jumps from the foe it hits to two more.', ember_staff: 'A fireball with a wide burst that leaves foes burning.' };
+for (const [id, t] of Object.entries(WSTYLE)) if (WEAPONS[id]) { Object.assign(WEAPONS[id], t); WEAPONS[id].desc = WTRAIT[id]; }
 Object.assign(WEAPONS.wooden_club, { anim: 'hammer' }); Object.assign(WEAPONS.hammer, { anim: 'hammer' }); Object.assign(WEAPONS.spear, { anim: 'spear' }); Object.assign(WEAPONS.bow, { anim: 'bow' });
 for (const [id, Wp] of Object.entries(WEAPONS)) { ITEMS[id] = { name: Wp.name, icon: 'i_' + id, weapon: 1, tool: 1, stack: 1, desc: `${Wp.desc} Attack ${Wp.atk}. Hold it and press USE.` }; RECIPES.push({ out: id, n: 1, need: Wp.need }); }
 for (const [id, Ar] of Object.entries(ARMOUR)) { ITEMS[id] = { name: Ar.name, icon: 'i_' + id, armour: Ar.slot, stack: 1, desc: `${Ar.desc} Defence +${Ar.def}. Wear it from your backpack or your page.` }; RECIPES.push({ out: id, n: 1, need: Ar.need }); }
@@ -644,7 +663,7 @@ class Farm extends Phaser.Scene {
           if (!H) put(qx ? 21 : 0, 9, 5, 8, qx ? 21 : 0, ty); }
         cv.refresh(); } }
     this.soilSpr = {}; for (const k of Object.keys(S.soil)) this.drawSoil1(k);
-    this.objSpr = {}; this.glows = []; this.machBars = new Set(); this.forgeLit = []; this.forgeFrames(); this.time.addEvent({ delay: 140, loop: true, callback: () => this.forgeTick() });
+    this.objSpr = {}; this.glows = []; this.machBars = new Set(); this.forgeLit = []; this.forgeFrames(); this.weaponFx(); this.time.addEvent({ delay: 140, loop: true, callback: () => this.forgeTick() });
     for (const k of Object.keys(S.objs)) this.drawObj(k);
     this.fenceSpr = []; this.drawFences(); this.drawSites(); this.makeAnimals();
     this.p = { dir: 'down', act: null, step: null, turnT: 0, idleT: 1 }; this.setTile(DOOR.x, DOOR.y + 1);
@@ -1846,9 +1865,9 @@ Object.assign(Farm.prototype, {
     if (ready) { const b = this.add.text(x * T + 8, y * T - im.height + 14, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '11px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9970);
       im.on('destroy', () => b.destroy()); }
     this.objSpr[k] = im;
-    if (o.t === 'forge' && this.textures.exists('o_forge_cold')) { const lit = o.out && !ready; this.forgeLit = (this.forgeLit || []).filter(q => q.active && q !== im);
+    if (o.t === 'forge' && this.textures.exists('o_forge_cold')) { const lit = o.out && (!ready || machBusy(o)); this.forgeLit = (this.forgeLit || []).filter(q => q.active && q !== im);
       if (lit) { this.forgeLit.push(im); im.setTexture('o_forge_f' + (this.forgeF || 0)); } else im.setTexture('o_forge_cold'); }
-    if (MACH[o.t] && o.out && !ready) { const g = this.add.graphics().setDepth(9969); g.mx = x * T + w * 8; g.my = y * T - im.height + 11; g.o = o; g.k = k; im.on('destroy', () => { g.destroy(); if (this.machBars) this.machBars.delete(g); }); (this.machBars = this.machBars || new Set()).add(g); this.machDraw(g); }
+    if (MACH[o.t] && o.out && (!ready || machBusy(o))) { const g = this.add.graphics().setDepth(9969); g.mx = x * T + w * 8 + (ready ? 6 : 0); g.my = y * T - im.height + 11; g.o = o; g.k = k; g.seen = machDone(o); im.on('destroy', () => { g.destroy(); if (this.machBars) this.machBars.delete(g); }); (this.machBars = this.machBars || new Set()).add(g); this.machDraw(g); }
   },
   // the forge's fire (4 Dec 2026): four hand-drawn flame frames and a cold hearth, painted into the forge's opening
   // (x 11-20, y 35-41 of its 32x48 picture) in the picture's own colours. It burns while it smelts and is cold otherwise.
@@ -1866,7 +1885,7 @@ Object.assign(Farm.prototype, {
   forgeTick() { this.forgeF = ((this.forgeF || 0) + 1) % 4; for (const im of this.forgeLit || []) if (im.active) im.setTexture('o_forge_f' + this.forgeF); },
   // a small progress bar above each working machine; when it finishes, the bar gives way to the "!" (drawObj again)
   machDraw(g) { const f = machFrac(g.o), W = 14; g.clear(); g.fillStyle(0x3A3A50, 1); g.fillRect(g.mx - W / 2 - 1, g.my - 1, W + 2, 5); g.fillStyle(0x5C4A44, 1); g.fillRect(g.mx - W / 2, g.my, W, 3); g.fillStyle(0xF2B22B, 1); g.fillRect(g.mx - W / 2, g.my, Math.max(1, Math.round(W * f)), 3); g.fillStyle(0xF8D239, 1); g.fillRect(g.mx - W / 2, g.my, Math.max(1, Math.round(W * f)), 1); },
-  machTick() { if (!this.machBars) return; for (const g of [...this.machBars]) { if (!g.o.out || S.objs[g.k] !== g.o) { this.drawObj(g.k); continue; } if (machReady(g.o)) { this.drawObj(g.k); toast(`${MACH[g.o.t].name}: ${machOutName(g.o)} is ready!`, 2200); } else this.machDraw(g); } },
+  machTick() { if (!this.machBars) return; for (const g of [...this.machBars]) { if (!g.o.out || S.objs[g.k] !== g.o) { this.drawObj(g.k); continue; } if (machDone(g.o) > g.seen) { const o = g.o; this.drawObj(g.k); toast(`${MACH[o.t].name}: ${machOutName(o)} is ready!${machBusy(o) ? ` (${machDone(o)} of ${o.q})` : ''}`, 2200); } else this.machDraw(g); } },
   // a vertical run uses the right-hand posts when the run turns west at either end (the right side of a pen)
   fenceRightSide(all, x, y) {
     const has = (i, j) => all.has(i + ',' + j);
@@ -1998,18 +2017,25 @@ Object.assign(Farm.prototype, {
     if (o.out && machReady(o)) {
       if (o.out.id[0] === '@') { const kind = o.out.id.slice(1); if (myAnimals('coop').length >= siteCap('coop')) return toast(`The egg is ready to hatch, but your coop is full${S.coop ? '' : ' (you need a coop)'}.`);
         return nameNewAnimal(kind, true, () => { o.out = null; this.drawObj(k); save(); }); }
-      if (!invRoom(o.out.id, o.out.n)) return toast('Your backpack is full!');
-      addItem(o.out.id, o.out.n); this.pop(fx, fy, { [o.out.id]: o.out.n }); toast(`+${o.out.n} ${itemName(o.out.id)}`); gainXP(2); questEv('collect', o.out.id); o.out = null; this.drawObj(k); ui(); save(); return; }
-    if (o.out) { const pc = Math.round(machFrac(o) * 100);   // busy: show what it's making and how far along it is
-      return modal(`<h2>${M.name}</h2><div class="row shop"><img src="${ASSETS[itemIcon(o.out.id)] || ''}"><span><b>${o.out.id[0] === '@' ? 'Hatching ' + machOutName(o) : machOutName(o)}</b><br><small>${machLeft(o)} left · ready at ${clockAt(o.done)}</small></span></div>
+      const f = machDone(o), n = o.out.n * f, left = (o.q || 1) - f;   // take out every batch that has finished; the rest carry on
+      if (!invRoom(o.out.id, n)) return toast('Your backpack is full!');
+      addItem(o.out.id, n); this.pop(fx, fy, { [o.out.id]: n }); toast(`+${n} ${itemName(o.out.id)}${left ? `. ${left} more on the way` : ''}`, 2200); gainXP(2 * f); questEv('collect', o.out.id);
+      if (left) { o.t0 = o.done + (f - 1) * o.per; o.done = o.t0 + o.per; o.q = left; } else o.out = null;
+      this.drawObj(k); ui(); save(); return; }
+    if (o.out) { const pc = Math.round(machFrac(o) * 100), q0 = o.q0 || 1;   // busy: show what it's making and how far along it is
+      return modal(`<h2>${M.name}</h2><div class="row shop"><img src="${ASSETS[itemIcon(o.out.id)] || ''}"><span><b>${o.out.id[0] === '@' ? 'Hatching ' + machOutName(o) : itemName(o.out.id)}${q0 > 1 ? ` · ${q0 - (o.q || 1) + 1} of ${q0}` : ''}</b><br><small>This one: ${fmtMins(o.done - nowMin())}${(o.q || 1) > 1 ? ` · all done in ${machLeft(o)}` : ''} · ready at ${clockAt(o.done + ((o.q || 1) - 1) * (o.per || 0))}</small></span></div>
         <div class="mprog"><i style="width:${pc}%"></i><b>${pc}%</b></div>${closeBtn}`, () => { $('mClose').onclick = closeModal; }); }
-    const start = id => { const r = M.ins[id], need = r[3] || 1; if ((S.bag[id] || 0) < need) return toast(`That needs ${need} ${itemName(id)}.`);
-      invRemove(id, need); o.out = { id: r[0], n: r[1] }; o.t0 = nowMin(); o.done = o.t0 + r[2]; this.drawObj(k); ui(); save(); closeModal(); questEv('load', o.t); toast(`${M.verb}: ${machOutName(o)} ready in ${machLeft(o)} (at ${clockAt(o.done)}).`, 3200); };
-    if (h && M.ins[h.id]) return start(h.id);
+    const maxOf = id => M.ins[id][0][0] === '@' ? 1 : Math.floor((S.bag[id] || 0) / (M.ins[id][3] || 1));
+    const start = (id, q = 1) => { const r = M.ins[id], need = (r[3] || 1) * q; if ((S.bag[id] || 0) < need) return toast(`That needs ${need} ${itemName(id)}.`);
+      invRemove(id, need); o.out = { id: r[0], n: r[1] }; o.q = o.q0 = q; o.per = r[2]; o.t0 = nowMin(); o.done = o.t0 + r[2]; this.drawObj(k); ui(); save(); closeModal(); questEv('load', o.t);
+      toast(`${M.verb}: ${q > 1 ? q * r[1] + ' ' : ''}${itemName(r[0]).replace(/^a /, '')}${q > 1 ? `, one every ${fmtMins(r[2])}. All done` : ' ready'} in ${machLeft(o)} (at ${clockAt(o.done + (q - 1) * r[2])}).`, 3600); };
+    if (h && M.ins[h.id] && maxOf(h.id) === 1) return start(h.id);
     const have = Object.keys(M.ins).filter(id => (S.bag[id] || 0) >= (M.ins[id][3] || 1));
-    modal(`<h2>${M.name}</h2><p>${M.desc}</p>${have.length ? have.map(id => `<div class="row shop"><img src="${ASSETS[itemIcon(id)]}"><span>${itemName(id)}${(M.ins[id][3] || 1) > 1 ? ' ×' + M.ins[id][3] : ''}<br><small>You have ${S.bag[id]} · makes ${M.ins[id][1] > 1 ? M.ins[id][1] + ' ' : ''}${M.ins[id][0][0] === '@' ? 'a chick' : itemName(M.ins[id][0])} in ${fmtMins(M.ins[id][2])}</small></span><button class="mbtn" data-m="${id}">${M.verb}</button></div>`).join('')
+    modal(`<h2>${M.name}</h2><p>${M.desc}</p>${have.length ? have.map(id => `<div class="row shop"><img src="${ASSETS[itemIcon(id)]}"><span>${itemName(id)}${(M.ins[id][3] || 1) > 1 ? ' ×' + M.ins[id][3] : ''}<br><small>You have ${S.bag[id]} · makes ${M.ins[id][1] > 1 ? M.ins[id][1] + ' ' : ''}${M.ins[id][0][0] === '@' ? 'a chick' : itemName(M.ins[id][0])} in ${fmtMins(M.ins[id][2])}</small>${maxOf(id) > 1 ? `<br><span class="mqty"><button class="mbtn" data-q="${id}" data-d="-1">−</button><b data-qn="${id}">1</b><button class="mbtn" data-q="${id}" data-d="1">+</button><button class="mbtn" data-q="${id}" data-d="max">All ${maxOf(id)}</button></span>` : ''}</span><button class="mbtn go" data-m="${id}">${M.verb}</button></div>`).join('')
       : `<p style="opacity:.75">It takes: ${[...new Set(Object.keys(M.ins).map(itemName))].join(', ')}.</p>`}${closeBtn}`, () => {
-      $('mClose').onclick = closeModal; for (const b of document.querySelectorAll('[data-m]')) b.onclick = () => start(b.dataset.m); });
+      $('mClose').onclick = closeModal; const Q = {};
+      for (const b of document.querySelectorAll('[data-q]')) b.onclick = () => { const id = b.dataset.q, mx = maxOf(id); Q[id] = b.dataset.d === 'max' ? mx : Math.max(1, Math.min(mx, (Q[id] || 1) + +b.dataset.d)); document.querySelector(`[data-qn="${id}"]`).textContent = Q[id]; document.querySelector(`[data-m="${id}"]`).textContent = `${M.verb} ${Q[id] > 1 ? Q[id] + ' · ' + fmtMins(M.ins[id][2] * Q[id]) : ''}`.trim(); };
+      for (const b of document.querySelectorAll('[data-m]')) b.onclick = () => start(b.dataset.m, Q[b.dataset.m] || 1); });
   },
   tendAnimal(b) {
     const a = b.d, K = LV[a.kind], h = held(), id = h && h.id, hearts = () => '♥'.repeat(Math.floor((a.love || 0) / 200)) + '♡'.repeat(5 - Math.floor((a.love || 0) / 200));
@@ -2178,19 +2204,55 @@ Object.assign(Farm.prototype, {
   // the farmer's weapons: swords hit in front, the slingshot fires a pebble, the staff a bolt that bursts
   heroAttack(Wp) {
     const p = this.p, now = this.time.now; if (p.act || (this.heroCd || 0) > now) return;
-    questEv('swing'); const H = heroHit(Wp), quick = Wp.kind === 'melee' ? 0 : Math.min(40, sk(Wp.kind + '_interval')) / 100;
+    this.weaponFx(); questEv('swing'); const H = heroHit(Wp), quick = Wp.kind === 'melee' ? 0 : Math.min(40, sk(Wp.kind + '_interval')) / 100;
     this.heroCd = now + Wp.cd * 1000 * Math.max(.5, 1 - heroStat('dex') * .02) * (1 - quick);
     // every weapon works on the move and any way you aim: nothing here stops you walking. Standing still you see the swing or draw; running, you keep running.
     const atk = H.atk, d = heroAim(this); p.dir = this.dirOf(d[0], d[1], p.dir);
     const anim = 'f_' + (Wp.anim || { melee: 'sword', ranged: 'sling', magic: 'staff' }[Wp.kind]) + '_' + p.dir;
     { const A = this.anims.get(anim); p.shootT = now + Math.min(360, A ? A.duration : 320); this.pspr.play(anim); }   // the swing or draw shows even while you run
     if (Wp.kind === 'melee') {
-      const cx = p.x + d[0] * 14, cy = p.y - 6 + d[1] * 14, reach = Wp.reach * (1 + sk('melee_reach') / 100);
-      const sl = this.fx(cx, cy, 'sword_slash', false); if (sl) { sl.setAngle(Math.atan2(d[1], d[0]) * 180 / Math.PI); if (d[0] < -.1) sl.setFlipY(true); }
-      for (const w of [...this.wilds]) if (w.hp > 0 && Math.hypot(w.x - cx, w.y - 8 - cy) < reach) { const c = Math.random() < H.crit; this.hitWild(w, dmgCalc(atk * (c ? H.mul : 1), w.def * (1 - H.pen)), p, c); }
-    } else this.time.delayedCall(140, () => this.shoot(p.x + d[0] * 8, p.y - 10 + d[1] * 6, d[0], d[1], Wp.kind === 'magic' ? { spd: 110, col: 0x9C7BE0, r: 3, dmg: atk * 1.2, splash: 22 * (1 + sk('magic_area') / 100), from: 'hero', img: 'bolt', fx: Wp.fx || 'magic_burst', H, kind: 'magic' }
-      : { spd: 200 * (1 + sk('proj_speed') / 100), col: 0x978072, r: 2, dmg: atk, from: 'hero', img: 'fx_pebble', fx: 'pebble_hit', H, kind: 'ranged', basic: 1, life: 1.4 * (1 + sk('proj_range') / 100) }));
+      const reach = Wp.reach * (1 + sk('melee_reach') / 100), style = Wp.style || 'sweep', ang = Math.atan2(d[1], d[0]) * 180 / Math.PI;
+      const hit = (w, mul = 1) => { const c = Math.random() < H.crit + (Wp.crit || 0); this.hitWild(w, dmgCalc(atk * mul * (c ? H.mul : 1), w.def * (1 - H.pen)), p, c);
+        if (w.hp > 0) { if (Wp.kb) { const kx = w.x - p.x, ky = w.y - p.y, kd = Math.hypot(kx, ky) || 1; for (let i = 0; i < Wp.kb * 3; i++) this.moveBy(w, kx / kd * 3, ky / kd * 3); }
+          if (Wp.daze) { w.t = Math.max(w.t || 0, Wp.daze + .4); if (w.act === 'wind') w.act = null; this.dazeMark(w, Wp.daze); } } };
+      if (style === 'thrust') {   // the spear: a long narrow line, through everything on it
+        const L = reach * 1.45, x0 = p.x + d[0] * 6, y0 = p.y - 8 + d[1] * 6; this.thrustFx(x0, y0, d, L);
+        for (const w of [...this.wilds]) { if (w.hp <= 0) continue; const rx = w.x - x0, ry = w.y - 8 - y0, t = rx * d[0] + ry * d[1], side = Math.abs(rx * d[1] - ry * d[0]); if (t > -4 && t < L + 6 && side < 10) hit(w); }
+      } else if (style === 'slam') {   // the hammer: it lands in front of you and the shock goes all round
+        const cx = p.x + d[0] * 18, cy = p.y - 6 + d[1] * 18, R = reach * 1.4;
+        this.time.delayedCall(120, () => { this.ringFx(cx, cy + 6, R); this.fx(cx, cy, 'rock_smash'); this.cam.shake(120, .006);
+          for (const w of [...this.wilds]) if (w.hp > 0 && Math.hypot(w.x - cx, w.y - 8 - cy) < R) hit(w); });
+      } else { const cx = p.x + d[0] * 14, cy = p.y - 6 + d[1] * 14, r = style === 'stab' ? reach : reach;
+        const sl = this.fx(cx, cy, 'sword_slash', false); if (sl) { sl.setAngle(ang); if (d[0] < -.1) sl.setFlipY(true); if (style === 'stab') { sl.setScale(.6); sl.anims.timeScale = 1.6; } if (style === 'smash') sl.setScale(1.2); }
+        let any = false; for (const w of [...this.wilds]) if (w.hp > 0 && Math.hypot(w.x - cx, w.y - 8 - cy) < r) { hit(w); any = true; }
+        if (style === 'smash' && any) { this.fx(cx, cy, 'rock_smash'); this.cam.shake(70, .004); } }
+    } else this.time.delayedCall(140, () => { const x = p.x + d[0] * 8, y = p.y - 10 + d[1] * 6, img = 'pj_' + (Wp.proj || (Wp.kind === 'magic' ? 'leaf' : 'pebble')), tex = this.textures.exists(img) ? img : Wp.kind === 'magic' ? 'bolt' : 'fx_pebble';
+      if (Wp.kind === 'magic') this.shoot(x, y, d[0], d[1], { spd: Wp.pspd || 110, col: 0x9C7BE0, r: 3, dmg: atk * 1.2, splash: (Wp.splash == null ? 22 : Wp.splash) * (1 + sk('magic_area') / 100), from: 'hero', img: tex, rot: 1, fx: Wp.fx || (Wp.proj === 'fire' ? 'fire_claw' : Wp.proj === 'shard' ? 'spark_zap' : 'magic_burst'), H, kind: 'magic', chain: Wp.chain || 0, burn: Wp.burn || 0, trail: Wp.proj === 'fire' ? 0xF2B22B : Wp.proj === 'shard' ? 0x5BC9D2 : 0x7FBF40 });
+      else this.shoot(x, y, d[0], d[1], { spd: (Wp.pspd || 200) * (1 + sk('proj_speed') / 100), col: 0x978072, r: 2, dmg: atk, from: 'hero', img: tex, rot: 1, fx: Wp.proj === 'arrow' ? null : 'pebble_hit', H, kind: 'ranged', basic: 1, life: (Wp.range || 1.4) * (1 + sk('proj_range') / 100), splash: Wp.splash || 0, splashMul: .5, pierce: Wp.pierce || 0, kb: Wp.kb || 0 }); });
   },
+  // ---- bespoke weapon effects: drawn shots (arrow, iron shot, leaf bolt, crystal shard, fireball), the spear's streak, the hammer's ring, a daze mark ----
+  weaponFx() { if (this.textures.exists('pj_arrow')) return;
+    const C = { o: '#3A3A50', w: '#B5754D', d: '#6B4B30', s: '#9DA3B7', l: '#EBE4F2', f: '#F8F8F8', g: '#565972', G: '#7D7F99', a: '#268B49', b: '#49A92F', c: '#9BC246', q: '#3A93B0', r: '#5BC9D2', R: '#CB2A2A', O: '#F2B22B', Y: '#F8D239', E: '#E8862A' };
+    const P = { arrow: ['.f........o.', 'ffodddddddso', '.f........o.'].map(r => r), arrow_: 0,
+      iron: ['.ooo.', 'oGlGo', 'oGGgo', 'ogggo', '.ooo.'], pebble: ['.ooo.', 'osllo', 'osGso', '.ooo.'],
+      leaf: ['..ooo..', '.obcbo.', 'obccabo', 'obcabao', '.oabao.', '..ooo..'], shard: ['...oooo..', 'ooorrrfo.', 'oqqrrffro', 'ooorrrro.', '...oooo..'],
+      fire: ['...ooooo.', '.ooEOOYOo', 'oREOOYYYo', '.ooEOOYOo', '...ooooo.'] };
+    P.arrow = ['.l.........o..', 'lloddddddddsso', '.l.........o..'];
+    for (const [k, rows] of Object.entries(P)) { if (!Array.isArray(rows)) continue; const t = this.textures.createCanvas('pj_' + k, rows[0].length, rows.length), g = t.getContext();
+      rows.forEach((row, j) => [...row].forEach((ch, i) => { if (C[ch]) { g.fillStyle = C[ch]; g.fillRect(i, j, 1, 1); } })); t.refresh(); } },
+  thrustFx(x, y, d, L) { const g = this.add.graphics().setDepth(9987), nx = -d[1], ny = d[0]; g.fillStyle(0xF8F8F8, .95); g.fillTriangle(x + nx * 2.5, y + ny * 2.5, x - nx * 2.5, y - ny * 2.5, x + d[0] * L, y + d[1] * L);
+    g.lineStyle(1, 0x9DA3B7, 1); g.lineBetween(x, y, x + d[0] * L, y + d[1] * L); this.tweens.add({ targets: g, alpha: 0, duration: 170, onComplete: () => g.destroy() }); },
+  ringFx(x, y, R) { const g = this.add.graphics().setDepth(y - 2), st = { r: 6 }; this.tweens.add({ targets: st, r: R, duration: 220, onUpdate: () => { g.clear(); g.lineStyle(3, 0x3A3A50, .5 * (1 - st.r / R) + .2); g.strokeEllipse(x, y, st.r * 2, st.r * 1.1); g.lineStyle(1.5, 0xE8BB5B, 1 - st.r / R * .7); g.strokeEllipse(x, y, st.r * 2 - 3, st.r * 1.1 - 2); }, onComplete: () => g.destroy() }); },
+  dazeMark(w, secs) { if (w.dz && w.dz.active) w.dz.destroy(); const t = w.dz = this.add.text(w.x, w.y - 30, '✶', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '10px', color: '#F8D239', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9998);
+    this.tweens.add({ targets: t, angle: 360, duration: 600, repeat: -1 }); const ev = this.time.addEvent({ delay: 50, loop: true, callback: () => { if (!t.active) return ev.remove(); t.setPosition(w.x, w.y - 30); if (w.hp <= 0) { t.destroy(); ev.remove(); } } });
+    this.time.delayedCall(secs * 1000 + 400, () => { if (t.active) t.destroy(); ev.remove(); }); },
+  // lightning from the foe a crystal shard hit to the nearest others; fire that keeps burning
+  chainHit(b, from, src) { const near = this.wilds.filter(w => w.hp > 0 && w !== from && Math.hypot(w.x - from.x, w.y - from.y) < 56).sort((a, c) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(c.x - from.x, c.y - from.y)).slice(0, b.chain);
+    let prev = from; for (const w of near) { const g = this.add.graphics().setDepth(9988), mx = (prev.x + w.x) / 2 + rnd(-5, 5), my = (prev.y + w.y) / 2 - 10 + rnd(-5, 5); g.lineStyle(2, 0xF8F8F8, 1); g.beginPath(); g.moveTo(prev.x, prev.y - 10); g.lineTo(mx, my); g.lineTo(w.x, w.y - 10); g.strokePath(); g.lineStyle(1, 0x5BC9D2, 1); g.strokePath();
+      this.tweens.add({ targets: g, alpha: 0, duration: 200, onComplete: () => g.destroy() }); this.fx(w.x, w.y - 10, 'spark_zap'); const d0 = b.dmg; b.dmg = d0 * .6; this.shotHit(b, w, src); b.dmg = d0; prev = w; } },
+  burnOn(w, dmg, n, src) { if (w.burnEv) w.burnEv.remove(); w.spr.setTint(0xFFB070); let k = 0;
+    w.burnEv = this.time.addEvent({ delay: 800, repeat: n - 1, callback: () => { k++; if (w.hp > 0 && w.spr.active) { const v = Math.max(1, Math.round(dmg * .2)); w.hp = Math.max(0, w.hp - v); this.floatNum(w.x, w.y - 30, v, '#F2B22B'); const f = this.fx(w.x, w.y - 10, 'fire_claw'); if (f) f.setScale(.6); if (w.hp <= 0) this.defeat(w); }
+      if (k >= n && w.spr.active) w.spr.clearTint(); } }); },
   // a shot landing on a foe: your own shots carry crits, armour piercing and the ranger's distance and fourth-shot skills
   shotHit(b, w, src) {
     if (b.grp) { if (!w.vol || w.vol[0] !== b.grp) w.vol = [b.grp, 0]; if (w.vol[1] >= 2) return; w.vol[1]++; }
@@ -2210,7 +2272,7 @@ Object.assign(Farm.prototype, {
   },
   shoot(x, y, dx, dy, o) { const n = Math.hypot(dx, dy) || 1; const b = { x, y, x0: x, y0: y, vx: dx / n * o.spd, vy: dy / n * o.spd, life: 1.4, ...o };
     if (o.img === 'bolt') { b.spr = this.add.sprite(x, y, 'fx', 12).setDepth(9985).setScale(.75); b.spr.play({ key: 'fx_magic_bolt', repeat: -1 }); }
-    else if (o.img) b.spr = this.add.image(x, y, o.img).setDepth(9985);
+    else if (o.img) { b.spr = this.add.image(x, y, o.img).setDepth(9985); if (o.rot) b.spr.setRotation(Math.atan2(dy, dx)); }
     else b.spr = this.add.circle(x, y, o.r, o.col).setStrokeStyle(1, 0x3A3A50).setDepth(9985);
     (this.shots = this.shots || []).push(b); },
   // hit a wild Fablemon (it turns on whoever hit it)
@@ -2299,6 +2361,7 @@ Object.assign(Farm.prototype, {
     }
     // shots in flight
     for (const b of [...(this.shots || [])]) { b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; b.spr.setPosition(b.x, b.y);
+      if (b.trail && (b.tr = (b.tr || 0) + dt) > .04) { b.tr = 0; const q = this.add.rectangle(b.x + rnd(-1, 1), b.y + rnd(-1, 1), 2, 2, b.trail).setDepth(9984); this.tweens.add({ targets: q, alpha: 0, y: q.y - 3, duration: 260, onComplete: () => q.destroy() }); }
       if (b.from === 'wild') { // a wild Fablemon's shot: hits you or your Fablemon
         const onP = Math.hypot(p.x - b.x, p.y - 10 - b.y) < 9, onM = !S.mon.down && !S.mon.job && Math.hypot(m.x - b.x, m.y - 10 - b.y) < 9;
         if (onP || onM || b.life <= 0) { const cx = b.x, cy = b.y + 10; if (b.fx) this.fx(b.x, b.y, b.fx);
@@ -2306,13 +2369,17 @@ Object.assign(Farm.prototype, {
           else if (onP) this.hurtHero(dmgCalc(b.dmg, heroDef()), b.src); else if (onM) this.hurtMon(dmgCalc(b.dmg, monStat('def')));
           b.spr.destroy(); this.shots.splice(this.shots.indexOf(b), 1); }
         continue; }
-      const hitW = this.wilds.find(w => w.hp > 0 && w !== b.skip && Math.hypot(w.x - b.x, w.y - 10 - b.y) < 10);
+      const hitW = this.wilds.find(w => w.hp > 0 && w !== b.skip && !(b.hits && b.hits.includes(w)) && Math.hypot(w.x - b.x, w.y - 10 - b.y) < 10);
       if (hitW || b.life <= 0 || this.solidAt(Math.floor(b.x / T), Math.floor((b.y + 8) / T)) && !hitW && b.life < 1.3) {
         const src = b.from === 'hero' ? p : m;
         if (b.fx) this.fx(hitW ? hitW.x : b.x, hitW ? hitW.y - 10 : b.y, b.fx);
         if (b.splash) { const cx = hitW ? hitW.x : b.x, cy = hitW ? hitW.y : b.y + 10;
-          for (const w of [...this.wilds]) if (w.hp > 0 && Math.hypot(w.x - cx, w.y - cy) < b.splash) this.shotHit(b, w, src); }
-        else if (hitW) { this.shotHit(b, hitW, src); if (b.thru === 1) { b.thru = 2; b.skip = hitW; continue; } }
+          const d0 = b.dmg; for (const w of [...this.wilds]) if (w.hp > 0 && Math.hypot(w.x - cx, w.y - cy) < b.splash) { b.dmg = d0 * (w === hitW || !b.splashMul ? 1 : b.splashMul); this.shotHit(b, w, src);
+            if (w.hp > 0 && b.burn) this.burnOn(w, d0, b.burn, src);
+            if (w.hp > 0 && b.kb) { const kx = w.x - cx, ky = w.y - cy, kd = Math.hypot(kx, ky) || 1; for (let i = 0; i < b.kb * 3; i++) this.moveBy(w, kx / kd * 3, ky / kd * 3); } } b.dmg = d0; }
+        else if (hitW) { this.shotHit(b, hitW, src); if (b.chain) this.chainHit(b, hitW, src);
+          if (b.pierce > 0) { b.pierce--; b.dmg *= .8; (b.hits = b.hits || []).push(hitW); this.fx(hitW.x, hitW.y - 10, 'pebble_hit'); continue; }   // an arrow flies on, a little weaker each time
+          if (b.thru === 1) { b.thru = 2; b.skip = hitW; continue; } }
         b.spr.destroy(); this.shots.splice(this.shots.indexOf(b), 1); } }
     const fighting = this.wilds.some(w => w.aggro && w.hp > 0 && Math.hypot(w.x - p.x, w.y - p.y) < 140);
     if (fighting !== this.wasFighting) { this.wasFighting = fighting; battleUi(fighting); if (!fighting) this.rangedHits = 0; }

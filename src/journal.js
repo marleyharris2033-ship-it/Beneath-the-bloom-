@@ -386,7 +386,9 @@ JP.set = {
     if (k === 'cop') { opts.ctlOp = v; document.body.style.setProperty('--ctlop', v); }
     clearTimeout(J.optT); J.optT = setTimeout(saveOpts, 300); },
   act(a, el, st) { const later = f => { J.close(); setTimeout(f, 240); };
-    if (a === 'save') { save(); toast('Saved', 1000); return J.draw(); }
+    if (a === 'save') { save(); let ok = false; try { const back = JSON.parse(localStorage.getItem(SAVE) || 'null'); ok = !!back && back.savedAt === S.savedAt; } catch (e) {}   // read it back, so "saved" is only said when it really was
+      J.draw(); return ok ? jSheet('Game saved', `<p class="jp"><b>Slot ${SLOT + 1}</b> · Day ${S.day}, ${timeStr()} · Level ${S.hero.lv} · ${S.gold}g</p><p class="jp dim">Your game is saved on this device. It also saves by itself as you play and every night.</p>`, `<button class="jbtn go" data-a="sheetx">OK</button>`)
+        : jSheet("Couldn't save", `<p class="jp">The game could not be saved on this device. Its storage may be full, or private browsing may be blocking it.</p><p class="jp dim">Use "Back up" below to keep a copy of your game.</p>`, `<button class="jbtn" data-a="sheetx">OK</button>`); }
     if (a === 'slots') return later(openSlots);
     if (a === 'backup') return later(backupSave);
     if (a === 'restore') return jConfirm('Restore a backup?', `The backup will <b>replace everything in slot ${SLOT + 1}</b>. Your other slots are untouched.`, 'Choose backup', () => later(restoreSave), { danger: true });
