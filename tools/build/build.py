@@ -29,6 +29,7 @@ for k, f in (('bag_anim', 'hollis_bag_sheet.png'), ('o_hbag', 'hollis_bag_map.pn
     A[k] = uri(_I.open(os.path.join(ROOT, 'art', 'opening', f)).convert('RGBA'))
 for k, f in (('dlg_l', 'chat_l.png'), ('dlg_m', 'chat_m.png'), ('dlg_r', 'chat_r.png'), ('dlg_next', 'chat_next.png'), ('dlg_hollis', 'hollis_faces.png'), ('dlg_bram', 'bram_faces.png')):   # the talk box and Hollis's faces (tools/art/cut_dialogue.py)
     A[k] = uri(_I.open(os.path.join(ROOT, 'art', 'ui_dialogue', f)).convert('RGBA'))
+A['h_room2'] = uri(_I.open(os.path.join(ROOT, 'art', 'house', 'room.png')).convert('RGBA')); A['ui_room'] = open(os.path.join(ROOT, 'art', 'house', 'room.json')).read()   # the farmhouse room (tools/art/cut_house.py)
 pdir = os.path.join(ROOT, 'art', 'fablemon', 'portraits')   # 96px menu portraits (tools/art/cut_portraits.py)
 for f in sorted(os.listdir(pdir)) if os.path.isdir(pdir) else []:
     if f.endswith('.png'): A['pt_' + f[:-4]] = uri(_I.open(os.path.join(pdir, f)).convert('RGBA'))

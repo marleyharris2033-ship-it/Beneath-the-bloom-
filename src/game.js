@@ -2482,7 +2482,8 @@ function furnTextures(sc) {
     cv.refresh();
   }
 }
-const HW = 10, HH = 8, HDX = Math.floor(HW / 2);
+const ROOM = JSON.parse(ASSETS.ui_room || 'null');   // the new farmhouse room picture (4 Dec 2026): one floor row taller, a doorway two tiles wide
+const HW = 10, HH = ROOM ? ROOM.h : 8, HDX = Math.floor(HW / 2), HDOOR = x => x === HDX || (ROOM && x === HDX - 1);
 // pets from the original game: adopt one at the animal stall and it lives in your farmhouse
 const PETS = {
   bramble: { name: 'Bramble', kind: 'terrier', fee: 500, about: 'A scruffy terrier with boundless energy. Loves a kennel of his own.', beds: ['f_kennel', 'f_basket', 'f_windowseat'], mood: ['wags his whole body', 'rolls over for a tummy rub', 'licks your hand'], speed: 1.3 },
@@ -2517,8 +2518,9 @@ class House extends Farm {
     S.furn = S.furn || [{ id: 'f_bed', x: 0, y: 2 }];
     if (!S.furn.some(f => f.id === 'f_bed') && !S.inv.some(s => s && s.id === 'f_bed')) S.furn.push({ id: 'f_bed', x: 0, y: 2 });   // never without a bed
     this.add.rectangle(-400, -400, HW * T + 800, HH * T + 800, 0x120d0a).setOrigin(0).setDepth(-11);
-    this.add.image(0, 0, 'h_room').setOrigin(0).setCrop(0, 0, HW * T, HH * T).setDepth(-10);
-    this.add.rectangle(HDX * T, HH * T - 2, T, 3, 0x2A1C14).setOrigin(0).setDepth(-9);   // the doormat edge: walk down here to go out
+    if (ROOM) this.add.image(-ROOM.ox, -ROOM.oy, 'h_room2').setOrigin(0).setDepth(-10);
+    else { this.add.image(0, 0, 'h_room').setOrigin(0).setCrop(0, 0, HW * T, HH * T).setDepth(-10);
+      this.add.rectangle(HDX * T, HH * T - 2, T, 3, 0x2A1C14).setOrigin(0).setDepth(-9); }   // the doormat edge: walk down here to go out
     this.furnSpr = []; this.drawFurn();
     this.p = { dir: 'up', act: null, step: null, turnT: 0, idleT: 1 };
     if (window._spawn === 'bed') { const bed = S.furn.find(f => f.id === 'f_bed') || { x: 0, y: 2 }; let best = [HDX, HH - 1], bd = 1e9;
@@ -2534,7 +2536,7 @@ class House extends Farm {
       const pt = { k, x: x * T + 8, y: y * T + 14, dir: 'down', t: rnd(0, 2) }; pt.spr = this.add.sprite(pt.x, pt.y, 'pet_' + k, 0).setOrigin(.5, 28 / 32); return pt; });
     this.cam = this.cameras.main; this.cam.setBounds(-200, -200, HW * T + 400, HH * T + 400); this.cam.setRoundPixels(true); this.wireTap();
     this.night = this.add.rectangle(0, 0, 10, 10, 0x1a1f4a).setOrigin(0).setScrollFactor(0).setDepth(9000).setAlpha(0);
-    this.applyZoom(); this.cam.centerOn(HW * T / 2, HH * T / 2 + 8);
+    this.applyZoom(); if (!ROOM) this.cam.centerOn(HW * T / 2, HH * T / 2 + 8);   // with the new room, applyZoom places the view
     this.keys = this.input.keyboard.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D,SPACE,E');
     this.input.keyboard.on('keydown', ev => { if (modalOpen()) return; const n = '1234567890-='.indexOf(ev.key); if (n >= 0) select(n); });
     this.clockAcc = 0; battleUi(false); ui(); this.light(); this.placeAll();
@@ -2556,7 +2558,10 @@ class House extends Farm {
   }
   light() { this.night.setAlpha(S.time >= 20 * 60 ? .18 : 0); for (const g of this.glows || []) if (g.active) g.setAlpha(S.time >= 18 * 60 ? .35 : .15); }
   passable(x, y) { return x >= 0 && y >= 2 && x < HW && y < HH && !this.block.has(x + ',' + y); }
-  bump(x, y) { if (y === HH && x === HDX && this.p.dir === 'down') this.leave(); }
+  // the whole room (gable to doorstep) has to fit above the hotbar, so a short landscape screen zooms out a step
+  applyZoom() { const w = this.scale.width, h = this.scale.height, dpr = window.devicePixelRatio || 1; let z = Math.max(1, Math.round(Math.min(w, h) / (T * 13)));
+    if (ROOM) z = Math.max(1, Math.min(z, Math.floor(w / 184), Math.floor((h - 76 * dpr) / 204))); this.cam.setZoom(z); this.night.setSize(w, h); if (ROOM) this.cam.centerOn(HW * T / 2, HH * T / 2 + (h > w ? -10 : 11)); }   // on a landscape screen the room sits clear of the hotbar
+  bump(x, y) { if (y === HH && HDOOR(x) && this.p.dir === 'down') this.leave(); }
   leave() { if (this.going || this.sleeping) return; this.going = true; if (S.intro === 'wake') { S.intro = 'start'; window._spawn = 'door'; } fadeThen(() => { this.going = false; save(); this.scene.start('farm'); }); }
   drawFurn() {
     for (const o of this.furnSpr) o.destroy(); this.furnSpr = []; this.block = new Set(); this.glows = [];
@@ -2569,13 +2574,13 @@ class House extends Farm {
   furnAt(x, y) { return S.furn.filter(f => furnTiles(f).some(([a, b]) => a === x && b === y)).sort((a, b) => !!FURN[a.id].flat - !!FURN[b.id].flat)[0]; }
   canFurn(id, x, y) { const F = FURN[id];
     for (let j = 0; j < F.h; j++) for (let i = 0; i < F.w; i++) { const a = x + i, b = y + j;
-      if (a < 0 || b < 2 || a >= HW || b >= HH || (a === HDX && b >= HH - 1) || (a === this.p.tx && b === this.p.ty && !F.flat)) return false;
+      if (a < 0 || b < 2 || a >= HW || b >= HH || (HDOOR(a) && b >= HH - 1) || (a === this.p.tx && b === this.p.ty && !F.flat)) return false;
       if (S.furn.some(f => !!FURN[f.id].flat === !!F.flat && furnTiles(f).some(([p, q]) => p === a && q === b))) return false; }
     return true; }
   use() {
     if (this.p.act || this.p.step || this.sleeping) return;
     const [fx, fy] = this.front(this.p), h = held(), f = this.furnAt(fx, fy);
-    if (fy === HH && fx === HDX) return this.leave();
+    if (fy === HH && HDOOR(fx)) return this.leave();
     if (h && ITEMS[h.id].furn) { const F = FURN[h.id], x = this.p.dir === 'left' ? fx - F.w + 1 : fx, y = this.p.dir === 'up' ? fy - F.h + 1 : fy;
       if (!this.canFurn(h.id, x, y)) return toast("There's no room for that there");
       return this.act('pick', 0, () => { S.furn.push({ id: h.id, x, y }); h.n--; if (!h.n) S.inv[S.sel] = null; this.drawFurn(); ui(); save(); }); }

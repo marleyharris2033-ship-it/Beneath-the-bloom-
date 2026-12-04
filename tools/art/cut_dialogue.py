@@ -11,17 +11,17 @@ from scipy import ndimage
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); D = os.path.join(ROOT, 'art', 'ui_dialogue'); B = 3.75
 OUT = np.array([0x3A, 0x3A, 0x50])
 
-def pixelize(im, ncol, b=B, light=0):
+def pixelize(im, ncol, b=B, light=0, by=None):   # by: a different vertical scale, when a picture has to land on a set grid
     a = np.asarray(im.convert('RGBA')).astype(int); H, W = a.shape[:2]; op = a[..., 3] >= 128
     rgb = a[..., :3].copy(); rgb[~op] = rgb[op].mean(0)   # see-through pixels must not take palette slots
     q = Image.fromarray(rgb.astype(np.uint8)).quantize(ncol, method=Image.Quantize.MAXCOVERAGE, dither=Image.Dither.NONE)
     P = np.array(q.getpalette()[:ncol * 3]).reshape(-1, 3); idx = np.asarray(q).astype(int)
     dark = (P.max(1) < 78) & (P.sum(1) < 175) & (P[:, 1] <= P[:, [0, 2]].max(1));   # near-black outline, but not the plate's dark green
     P[dark] = OUT; di = int(np.where(dark)[0][0]) if dark.any() else -1; idx[np.isin(idx, np.where(dark)[0])] = di
-    nh, nw = int(np.ceil(H / b)), int(np.ceil(W / b)); kind = -np.ones((nh, nw), int)
+    by = by or b; nh, nw = int(np.ceil(H / by)), int(np.ceil(W / b)); kind = -np.ones((nh, nw), int)
     for j in range(nh):
         for i in range(nw):
-            sl = (slice(int(j * b), max(int(j * b) + 1, int((j + 1) * b))), slice(int(i * b), max(int(i * b) + 1, int((i + 1) * b))))
+            sl = (slice(int(j * by), max(int(j * by) + 1, int((j + 1) * by))), slice(int(i * b), max(int(i * b) + 1, int((i + 1) * b))))
             if op[sl].mean() < .5: continue
             o = idx[sl][op[sl]]; nd = o[o != di]
             if len(nd) < len(o) * .5: kind[j, i] = di
