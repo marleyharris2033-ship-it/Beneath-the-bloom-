@@ -341,14 +341,24 @@ JP.map = {
     if (a === 'go') { const p = st.PL[+el.dataset.i]; st.cam.x = p[1] * P; st.cam.y = p[2] * P; st.cam.z = Math.max(st.cam.z, 2); if (J.tall) { st.open = false; J.draw(); } return J.mapApply(); } },
 };
 // the Rootwood: the rooms you've found so far, in order
-const rwMapKind = (R, d) => { const n = R.graph && (R.path || []).map(id => R.graph.nodes[id]).find(n => n && n.d === d); return n && RW_KIND_NAME[n.kind] ? ' · ' + RW_KIND_NAME[n.kind].replace(/^An? /, '').replace(/^./, c => c.toUpperCase()) : ''; };
-function rwMapRender() { const R = S.run, rows = [];
-  for (let d = 1; d <= R.depth; d++) { const r = R.rooms[d] || {}, here = d === R.depth && !(window.scene && scene.roomKey && String(scene.roomKey).endsWith('a')), alc = R.rooms[d + 'a'];
-    const tags = [r.cleared ? '<span class="tag ok">Cleared</span>' : '<span class="tag">Not cleared</span>', RW_EXTRACT.includes(d) ? '<span class="tag">Waystone home</span>' : '', d === RW_DEPTHS ? '<span class="tag lack">Guardian</span>' : ''].join('');
-    rows.push(`<div class="jroom${here ? ' here' : ''}${r.cleared ? ' done' : ''}"><span class="dot">${d}</span><div><b>${d === RW_DEPTHS ? 'The Guardian\'s glade' : 'Depth ' + d + rwMapKind(R, d)}${here ? ' · you are here' : ''}</b><div class="tags">${tags}</div></div></div>`);
-    if (alc) rows.push(`<div class="jroom side${scene.roomKey === d + 'a' ? ' here' : ''}"><span class="dot">·</span><div><b>Side path at depth ${d}${scene.roomKey === d + 'a' ? ' · you are here' : ''}</b><div class="tags"><span class="tag">Shrine</span></div></div></div>`); }
-  if (R.depth < RW_DEPTHS) rows.push(`<div class="jroom unk"><span class="dot">?</span><div><b>Unexplored</b><small>Find the way on to see more.</small></div></div>`);
-  return { title: 'The Rootwood', sub: `Depth ${R.depth} of ${RW_DEPTHS}`, main: `<div class="jrooms">${rows.reverse().join('')}</div><p class="jhint">Rooms appear here as you find them. Waystones and the light after a guardian take you home.</p>` };
+// the Rootwood: a map of the rooms you've found. A room shows what it is only once you've been in it; a passage you haven't taken ends in a "?".
+function rwMapRender() { const R = S.run, G = R.graph, N = G.nodes, here = rwNode(R), seen = new Set(R.path || [here.id]), inAlc = !!(window.scene && scene.room && scene.room.alcove);
+  const known = new Set(Object.keys(N));   // the whole web is drawn from the start, every room a "?" until you step inside
+  const wide = innerWidth > innerHeight, maxD = Math.max(...[...known].map(id => N[id].d)), rowH = wide ? 88 : 58, W = wide ? 30 + maxD * rowH : 320, H = wide ? 176 : 36 + maxD * rowH;   // sideways the Rootgate is on the left; upright it's at the bottom
+  const X = n => wide ? 46 + (n.d - 1) * rowH : 34 + n.col * (W - 68), Y = n => wide ? 30 + n.col * (H - 52) : H - 38 - (n.d - 1) * rowH;
+  const short = k => RW_KIND_NAME[k].replace(/^An? /, '').replace(/^The /, '').replace(/^./, c => c.toUpperCase()); let out = '';
+  let lab = ''; for (let d = 1; d <= maxD; d++) lab += wide ? `<text x="${46 + (d - 1) * rowH}" y="${H - 5}" class="jmd" style="text-anchor:middle">${d}</text>` : `<text x="5" y="${H - 34 - (d - 1) * rowH}" class="jmd">${d}</text>`;
+  out += `<rect width="${W}" height="${H}" rx="8" class="jmbg"/><defs><pattern id="jmgrid" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M16 0H0V16" fill="none" stroke="#A0B89B" stroke-opacity=".07"/></pattern></defs><rect width="${W}" height="${H}" rx="8" fill="url(#jmgrid)"/>`;
+  for (const id of known) for (const t of N[id].to) { const a = N[id], b = N[t], went = seen.has(id) && seen.has(t), m = wide ? (X(a) + X(b)) / 2 + (a.col - .5) * 10 : (Y(a) + Y(b)) / 2 + (a.col - .5) * 8;
+    out += `<path d="${wide ? `M${X(a)} ${Y(a)}H${m}V${Y(b)}H${X(b)}` : `M${X(a)} ${Y(a)}V${m}H${X(b)}V${Y(b)}`}" class="jml${went ? ' on' : ''}"/>`; }
+  out += lab;
+  for (const id of known) { const n = N[id], st = R.rooms[id] || {}, vis = seen.has(id), cur = id === here.id, x = X(n), y = Y(n), w = vis ? (wide ? 72 : 78) : 40, tags = [];
+    if (vis) { if (RW_EXTRACT.includes(n.d) && !R.tut) tags.push('Waystone'); if (n.shrine) tags.push('Shrine'); if (n.dead) tags.push('Dead end'); if (n.flav && st.cleared) tags.push(RW_FLAV[n.flav].name); }
+    out += `<g class="jmr${vis ? ' vis' : ''}${cur ? ' cur' : ''}${st.cleared ? ' done' : ''}"><rect x="${x - w / 2}" y="${y - 17}" width="${w}" height="34" rx="6"/>` +
+      (vis ? `<text x="${x}" y="${y - (tags.length ? 2 : -4)}" class="jmn">${n.kind === 'guardian' ? 'Guardian' : short(n.kind)}</text>${tags.length ? `<text x="${x}" y="${y + 10}" class="jmt">${tags.slice(0, 2).join(' · ')}</text>` : ''}` : `<text x="${x}" y="${y + 6}" class="jmq">?</text>`) +
+      (cur ? `<text x="${x}" y="${y - 21}" class="jmy">${inAlc ? 'YOU (side path)' : 'YOU'}</text>` : '') + (st.cleared && !cur ? `<path d="M${x + w / 2 - 14} ${y - 10}l3 3 6-7" class="jmc"/>` : '') + `</g>`; }
+  const found = seen.size, clr = [...seen].filter(id => (R.rooms[id] || {}).cleared).length;
+  return { title: 'The Rootwood', sub: `Depth ${R.depth} of ${RW_DEPTHS}`, main: `<div class="jmap"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Map of the rooms you have found">${out}</svg></div><p class="jhint">${found} room${found === 1 ? '' : 's'} found, ${clr} cleared. You only learn what a room holds by going in. Some passages end in a dead end: walk back out the way you came in and try another.</p>` };
 }
 
 // ================= Settings =================
