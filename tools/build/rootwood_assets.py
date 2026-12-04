@@ -217,7 +217,61 @@ def bram():
     try:
         import limezu_npc as LN
         if len(LN.FS) < 432: return None
-        return LN.compose([89, 96, 344, 212, 55], rows=3)   # Bram Ironwood: ginger beard, green work shirt
+        return smith(LN)
+    except Exception:
+        return None
+
+def smith(LN, body=89, eyes=96, outfit=336, hair=212, beard=55):
+    """Bram Ironwood the blacksmith: charcoal work clothes under a leather apron, ginger hair and beard.
+    The apron is drawn per frame on the outfit's own pixels: a bib and skirt down the front when he faces you,
+    a strip on the leading side when he's side-on, and crossed straps from behind."""
+    import numpy as np
+    Li = lambda i: np.asarray(Image.open(LN.FS[i]).convert('RGBA'))
+    O, E = Li(outfit), Li(eyes)
+    base = Image.new('RGBA', (896, 640))
+    for i in (body, eyes, outfit): base.alpha_composite(Image.open(LN.FS[i]).convert('RGBA'))
+    B = np.asarray(base).copy()
+    DK, MID, HI, BUCK = (107, 75, 48), (123, 91, 58), (181, 117, 77), (230, 174, 85)
+    for r in range(3):
+        for c in range(56):
+            y0, x0 = r * 32, c * 16; om = O[y0:y0 + 32, x0:x0 + 16, 3] > 0; em = E[y0:y0 + 32, x0:x0 + 16, 3] > 0
+            if om.sum() < 20: continue
+            ys, xs = np.nonzero(om); top, bot = ys.min(), ys.max(); cx = (xs.min() + xs.max()) / 2
+            leg = bot - 1                                  # leave the boots alone
+            paint = np.zeros_like(om)
+            if em.any():
+                ex = np.nonzero(em)[1]; side = ex.mean() - cx
+                if abs(side) < 1.5:                        # facing you: a bib from the chest and a skirt to the knee
+                    for y in range(top + 2, leg):
+                        half = 2 if y < top + 4 else 3
+                        for x in range(int(cx - half + .5), int(cx + half + .5) + 1): paint[y, x] = True
+                else:                                      # side-on: the apron's edge on the side he faces
+                    xs_ = np.nonzero(om[top + 2:leg].any(0))[0]
+                    edge = xs_.max() if side > 0 else xs_.min()
+                    for y in range(top + 2, leg):
+                        for x in (edge - 2, edge - 1, edge) if side > 0 else (edge, edge + 1, edge + 2): paint[y, x] = True
+            else:                                          # from behind: two straps crossing on the back
+                for k, y in enumerate(range(top + 2, min(top + 7, leg))):
+                    paint[y, int(cx - 2 + k * .9)] = paint[y, int(cx + 2 - k * .9)] = True
+            paint &= om
+            cell = B[y0:y0 + 32, x0:x0 + 16]
+            for y, x in zip(*np.nonzero(paint)):
+                edge = not all(paint[y + dy, x + dx] if 0 <= y + dy < 32 and 0 <= x + dx < 16 else False for dy, dx in ((0, 1), (0, -1), (1, 0)))
+                old = cell[y, x, :3].astype(int).sum()
+                cell[y, x, :3] = DK if (edge or old < 200) else (HI if y == top + 2 else MID)
+            if em.any() and abs(np.nonzero(em)[1].mean() - cx) < 1.5:   # a brass buckle at the waist
+                wy = top + 5
+                if wy < leg and paint[wy, int(cx)]: cell[wy, int(cx), :3] = BUCK
+    top_l = Image.fromarray(B, 'RGBA')
+    for i in (hair, beard): top_l.alpha_composite(Image.open(LN.FS[i]).convert('RGBA'))
+    big = Image.new('RGBA', (56 * 48, 3 * 64))
+    for r in range(3):
+        for c in range(56): big.alpha_composite(top_l.crop((c * 16, r * 32, c * 16 + 16, r * 32 + 32)), (c * 48 + 16, r * 64 + 32))
+    return big
+
+def _unused():
+    try:
+        pass
     except Exception:
         return None
 

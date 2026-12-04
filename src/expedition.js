@@ -331,7 +331,7 @@ class Expedition extends Farm {
       if (Object.keys(got).length) { this.pop(nd.x, nd.y, got); toast(Object.entries(got).map(([id, k]) => `+${k} ${itemName(id)}`).join('   '), 1600); }
       nd.gone = true; if (nd.mark) nd.mark.destroy(); if (nd.pin) nd.pin.destroy(); if (nd.ring) nd.ring.destroy(); S.run.rooms[this.roomKey].taken.push(nd.i); if (nd.k !== 'forage' && nd.k !== 'berry') this.room.grid[nd.y][nd.x] = 0;
       if (nd.spr) { const s = nd.spr; this.tweens.add({ targets: s, alpha: 0, y: s.y + (D.tree ? 0 : 3), angle: D.tree ? 70 : 0, duration: 450, onComplete: () => s.destroy() }); }
-      if (D.tree) this.add.image(nd.x * T + 8, (nd.y + 1) * T, 'rw_stump').setOrigin(.5, 1).setDepth((nd.y + 1) * T - 1).setScale(1);
+      if (D.tree) this.add.image(nd.x * T + 8, (nd.y + 1) * T + 2, rwStumpOf(nd)).setOrigin(.5, 1).setDepth((nd.y + 1) * T - 1);
       ui(); save(); });
   }
   shrine() {
@@ -411,6 +411,8 @@ class Expedition extends Farm {
 }
 
 // harvest nodes: what they look like, the swing, how many hits, what they give
+// a felled tree leaves a stump its own size (the big rooted stump is a harvestable of its own)
+const rwStumpOf = nd => (nd.tex || (nd.spr && nd.spr.texture.key) || '').includes('pine') ? 'stump_pine' : 'stump_oak';
 const RW_NODE = {
   tree: { tex: ['rw_oak_g_s', 'rw_pine_s', 'rw_oak_y_s'], anim: 'chop', hp: 4, tree: 1, chip: 0xB5754D, drop: () => ({ wood: 6 + Math.floor(Math.random() * 3) }) },
   stump: { tex: ['rw_stump', 'rw_stump_moss'], anim: 'chop', hp: 2, chip: 0xB5754D, drop: () => ({ wood: 3 + Math.floor(Math.random() * 2), ...(Math.random() < .4 ? { chanterelle: 1 } : {}) }) },
@@ -486,7 +488,7 @@ function rwDress(sc, room) {
   // resources
   const taken = new Set((S.run.rooms[S.run.depth + (room.alcove ? 'a' : '')] || { taken: [] }).taken);
   room.nodes.forEach((nd, i) => { const D = RW_NODE[nd.k], o = { ...nd, i, hp: D.hp, lock: !(S.run.rooms[S.run.depth + (room.alcove ? 'a' : '')] || {}).cleared && room.kind !== 'alcove' };
-    if (taken.has(i)) { if (nd.k !== 'forage' && nd.k !== 'berry') room.grid[nd.y][nd.x] = 0; if (D.tree) sc.add.image(nd.x * T + 8, (nd.y + 1) * T, 'rw_stump').setOrigin(.5, 1).setDepth((nd.y + 1) * T - 1); return; }
+    if (taken.has(i)) { if (nd.k !== 'forage' && nd.k !== 'berry') room.grid[nd.y][nd.x] = 0; if (D.tree) sc.add.image(nd.x * T + 8, (nd.y + 1) * T + 2, rwStumpOf(nd)).setOrigin(.5, 1).setDepth((nd.y + 1) * T - 1); return; }
     const tex = D.tex[Math.floor(R() * D.tex.length)]; if (sc.textures.exists(tex)) { o.spr = sc.add.image(nd.x * T + 8, (nd.y + 1) * T - (D.anim === 'pick' ? 1 : 0), tex).setOrigin(.5, 1).setDepth((nd.y + 1) * T - 2); if (D.tree) sc.tallProps.push(o.spr); }
     if (o.spr) { const ic = Object.keys(D.drop(null)).find(id => ITEMS[id]) || 'wood', top = o.spr.y - Math.min(o.spr.height, 40) - 5;
       o.pin = sc.add.circle(nd.x * T + 8, top - 3, 8, 0xF6ECD2).setStrokeStyle(1.5, 0x3A3A50).setDepth(9399);
