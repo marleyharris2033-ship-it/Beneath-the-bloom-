@@ -1633,22 +1633,17 @@ function heroPic(scl = 3) {   // the farmer facing you, wearing what you wear
 // Hollis's bag opens (art/opening/hollis_bag_sheet.png: 4x2 frames of 96px), shown large at a whole number of screen
 // pixels per art pixel: it wriggles, eyes look out, the flap opens and the three starters pop up. Tap to skip.
 function bagAnim(done) {
-  /* art/opening/hollis_bag_sheet.png: 8x8 frames of 96 px, cut from the developer's sheet by tools/art/cut_bag_sheet.py. Drawn on a 96 px
-     canvas in whole art pixels: the closed bag shakes and hops, then the sheet plays: the flap lifts, eyes look out, it opens and the
-     three pop up and cheer. (The sheet's last two rows close the bag again; they aren't used here.) Tap to skip. */
-  const dpr = window.devicePixelRatio || 1, k = Math.max(2, Math.floor(Math.min(innerWidth * .9, innerHeight * .62) * dpr / 96)), px = 96 * k / dpr;
+  /* art/opening/hollis_satchel_sheet.png: 6 frames a row of 128 px, cut from the developer's three satchel sheets by tools/art/cut_satchel.py
+     (0 at rest, 1-4 rattling, 7 flap lifting, 8 eyes in the dark, 18 the same with the eyes shut, 9 open and empty, 10-11 the three pop up,
+     12-17 their reactions). Drawn on a 128 px canvas in whole art pixels; the shake and the hops are added here. Tap to skip. */
+  const C = 128, dpr = window.devicePixelRatio || 1, k = Math.max(2, Math.floor(Math.min(innerWidth * .94, innerHeight * .62) * dpr / C)), px = C * k / dpr;
   const o = document.createElement('div'); o.id = 'bagfx';
   o.style.cssText = 'position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(24,30,28,.82);opacity:0;transition:opacity .3s';
-  o.innerHTML = `<canvas width="96" height="96" style="width:${px}px;height:${px}px;image-rendering:pixelated"></canvas><div id="bagfxT" style="font:700 17px/1.3 Fable,Georgia,serif;color:#FCE7A8;text-shadow:0 2px 0 #3A3A50;min-height:24px;text-align:center;padding:0 16px"></div>`;
+  o.innerHTML = `<canvas width="${C}" height="${C}" style="width:${px}px;height:${px}px;image-rendering:pixelated"></canvas><div id="bagfxT" style="font:700 17px/1.3 Fable,Georgia,serif;color:#FCE7A8;text-shadow:0 2px 0 #3A3A50;min-height:24px;text-align:center;padding:0 16px"></div>`;
   document.body.appendChild(o); requestAnimationFrame(() => o.style.opacity = 1);
   const cv = o.firstChild, c = cv.getContext('2d'), Tx = o.lastChild, bag = new Image(); c.imageSmoothingEnabled = false; bag.src = ASSETS.bag_anim;
   /* the timeline: [frame, how long, words, shake, hop] */
-  const tl = [[0, 700, 'The bag is moving...'], [0, 450, , 1], [0, 400], [0, 520, , 1, 3], [0, 350]];
-  for (let f = 1; f <= 8; f++) tl.push([f, 90]);
-  tl.push([9, 420, 'Something is looking at you.'], [10, 420], [11, 420], [12, 110, ''], [13, 100], [14, 100], [15, 260]);
-  for (let f = 16; f <= 23; f++) tl.push([f, 110, f === 18 ? 'Three little monsters!' : undefined, 0, f === 16 ? 3 : 0]);
-  for (let f = 24; f <= 39; f++) tl.push([f, 120]);
-  tl.push([39, 800]);
+  const tl = [[0, 650, "The bag is moving...", 0, 0], [1, 110, undefined, 0, 0], [2, 110, undefined, 0, 0], [1, 110, undefined, 0, 0], [2, 110, undefined, 0, 0], [4, 140, undefined, 0, 0], [0, 380, undefined, 0, 0], [3, 180, undefined, 0, 3], [4, 130, undefined, 0, 0], [0, 300, undefined, 0, 0], [1, 90, undefined, 0, 0], [2, 90, undefined, 0, 0], [1, 90, undefined, 0, 0], [2, 90, undefined, 0, 0], [0, 260, undefined, 0, 0], [7, 180, undefined, 0, 2], [8, 620, "Something is looking at you.", 0, 0], [18, 90, undefined, 0, 0], [8, 420, undefined, 0, 0], [18, 90, undefined, 0, 0], [8, 260, undefined, 0, 0], [9, 220, "", 0, 0], [10, 140, undefined, 0, 3], [11, 260, "Three little monsters!", 0, 0], [12, 300, undefined, 0, 0], [13, 300, undefined, 0, 2], [14, 320, undefined, 0, 0], [15, 300, undefined, 1, 0], [16, 320, undefined, 0, 2], [17, 340, undefined, 0, 0], [12, 280, undefined, 0, 0], [13, 280, undefined, 0, 2], [14, 300, undefined, 0, 0], [17, 700, undefined, 0, 0]];
   let acc = 0; for (const s of tl) { s.at = acc; acc += s[1]; } const END = acc;
   let t0 = 0, over = false, raf = 0, said = -1, i = 0;
   const end = () => { if (over) return; over = true; cancelAnimationFrame(raf); o.style.opacity = 0; setTimeout(() => { o.remove(); done(); }, 300); };
@@ -1656,7 +1651,7 @@ function bagAnim(done) {
     while (i < tl.length - 1 && t >= tl[i + 1].at) i++;
     for (let n = said + 1; n <= i; n++) if (tl[n][2] !== undefined) Tx.textContent = tl[n][2]; said = i;
     const s = tl[i], u = t - s.at, f = s[0], ox = s[3] ? (Math.floor(u / 75) % 2 ? 1 : -1) : 0, oy = s[4] && u < 240 ? -Math.round(Math.sin(u / 240 * Math.PI) * s[4]) : 0;
-    c.clearRect(0, 0, 96, 96); c.drawImage(bag, (f % 8) * 96, Math.floor(f / 8) * 96, 96, 96, ox, oy, 96, 96);
+    c.clearRect(0, 0, C, C); c.drawImage(bag, (f % 6) * C, Math.floor(f / 6) * C, C, C, ox, oy, C, C);
     raf = requestAnimationFrame(draw); };
   o.addEventListener('pointerdown', e => { e.preventDefault(); if (t0 && performance.now() - t0 > 900) end(); });
   (bag.decode ? bag.decode().catch(() => {}) : Promise.resolve()).then(() => { raf = requestAnimationFrame(draw); });
