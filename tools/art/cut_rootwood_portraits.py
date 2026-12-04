@@ -13,13 +13,14 @@ sys.path.insert(0, os.path.join(ROOT, 'tools', 'art'))
 import cut_dialogue as D
 SRC, OUT = os.path.join(ROOT, 'art', 'fablemon', 'source', 'portraits'), os.path.join(ROOT, 'art', 'fablemon', 'portraits')
 # name: colours kept. keep: also keep loose pieces at least this share of the body (Brookdart's crest drops, Whisperlynx's wisps)
-NAMES = { 'cragbadger': 18, 'acorrel': 20, 'brookdart': 22, 'fernhart': 20, 'sootander': 18, 'joltpick': 24, 'timberusk': 20, 'duskowl': 16, 'whisperlynx': 16, 'quartzstag': 18 }
+NAMES = { 'cragbadger': 20, 'acorrel': 22, 'brookdart': 20, 'fernhart': 20, 'sootander': 24, 'joltpick': 22, 'timberusk': 22, 'duskowl': 24, 'whisperlynx': 16, 'quartzstag': 20 }
 # Whisperlynx is tall and pale, so its head is only about 25 pixels wide; choosing the commonest colour in each block lost its narrow
 # eyes, nose and mouth. For it each block takes the average colour instead (thin dark lines survive as darker pixels), then the palette
 # is cut and near-black becomes the slate outline. AVG: name -> (colour boost, contrast boost).
-AVG = { 'whisperlynx': (1.3, 1.15) }
-# By hand, in final pixel coordinates: the lynx's green irises (two or three pixels each), which the average washed out to grey.
-TOUCH = { 'whisperlynx': [(40, 39, '#7C8C34'), (40, 40, '#7C8C34'), (39, 40, '#9BAA4A'), (38, 39, '#F8F8F8'), (54, 37, '#7C8C34'), (54, 38, '#9BAA4A'), (54, 36, '#F8F8F8'), (35, 43, '#E8B4A8'), (36, 43, '#E8B4A8')] }
+AVG = { 'whisperlynx': (1.3, 1.15), **{ n: (1.15, 1.1) for n in ['cragbadger', 'acorrel', 'brookdart', 'fernhart', 'sootander', 'joltpick', 'timberusk', 'duskowl', 'quartzstag'] } }   # 4 Dec: the user preferred this look, so all ten use it
+# By hand, in final pixel coordinates: eye colours the average or the short palette washed out.
+TOUCH = { 'duskowl': [(43, 35, '#F2C83A'), (44, 35, '#F2C83A'), (45, 35, '#F2C83A'), (46, 35, '#F2C83A'), (44, 36, '#F2C83A'), (45, 36, '#F2C83A'), (46, 36, '#F2C83A'), (47, 36, '#F2C83A'), (48, 36, '#F2C83A'), (43, 34, '#C98A2A'), (44, 34, '#C98A2A'), (45, 34, '#C98A2A'), (46, 34, '#C98A2A'), (65, 36, '#F2C83A'), (66, 36, '#F2C83A'), (64, 37, '#F2C83A'), (65, 37, '#F2C83A'), (63, 36, '#F2C83A'), (64, 36, '#F2C83A'), (65, 35, '#C98A2A'), (65, 34, '#C98A2A')],   # its yellow eyes, which the short palette turned pink
+  'whisperlynx': [(40, 39, '#7C8C34'), (40, 40, '#7C8C34'), (39, 40, '#9BAA4A'), (38, 39, '#F8F8F8'), (54, 37, '#7C8C34'), (54, 38, '#9BAA4A'), (54, 36, '#F8F8F8'), (35, 43, '#E8B4A8'), (36, 43, '#E8B4A8')] }
 def average(k, ncol, b, boost):
     from PIL import ImageEnhance
     w, h = round(k.width / b), round(k.height / b); al = k.getchannel('A'); kk = ImageEnhance.Contrast(ImageEnhance.Color(k.convert('RGB')).enhance(boost[0])).enhance(boost[1])
