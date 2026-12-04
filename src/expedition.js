@@ -306,7 +306,8 @@ function rwBuild(R, depth, alcove, tpl, salt) {
   for (let i = 0; i < N0 + extra; i++) { const s = sock(nodeS, 0) || spot(1); if (!s) continue; let k = kinds[i % kinds.length]; if ((k === 'tree') && hides(s[0], s[1])) k = 'stump';
     if (i >= N0) k = room.flav === 'ore' ? pick(['copper', 'copper', 'iron', 'rock']) : room.flav === 'wood' ? (hides(s[0], s[1]) ? 'stump' : pick(['tree', 'tree', 'stump'])) : pick(['forage', 'forage', 'berry', 'forage']);
     if (k === 'forage' && rand() < .35) k = 'berry';
-    room.nodes.push({ k, x: s[0], y: s[1] }); if (k !== 'forage') G[s[1]][s[0]] = 3; }
+    if (k === 'forage' && !R.tut && ((N.seed >>> 3) + s[0] * 31 + s[1] * 17) % RW_SEED.wild === 0) k = 'glowroot';   /* decided from where it is, not by another roll, so rooms of a run already under way keep their layout */
+    room.nodes.push({ k, x: s[0], y: s[1] }); if (k !== 'forage' && k !== 'glowroot') G[s[1]][s[0]] = 3; }
   // foes: a budget that grows with depth, spread round the room away from the way in
   if (kind !== 'alcove') {
     const pool = RW_POOL[Math.min(7, depth)] || RW_POOL[1]; let budget = 4 + depth * 1.6 + (room.flav === 'danger' ? 3 : 0); const list = [];
@@ -470,7 +471,7 @@ class Expedition extends Farm {
       const items = D.drop(this.room.flav), got = {};
       { const prim = Object.keys(items)[0]; let ex = 0; if (Math.random() * 100 < sk('forage_extra') + Math.min(30, heroStat('luck'))) ex++; if ((nd.k === 'copper' || nd.k === 'iron') && Math.random() * 100 < sk('ore_extra')) ex++; if (prim) items[prim] += ex; } for (const [id, k] of Object.entries(items)) { const n = rwGain(id, k); if (n) got[id] = n; }
       if (Object.keys(got).length) { this.pop(nd.x, nd.y, got); toast(Object.entries(got).map(([id, k]) => `+${k} ${itemName(id)}`).join('   '), 1600); }
-      nd.gone = true; if (nd.mark) nd.mark.destroy(); if (nd.pin) nd.pin.destroy(); if (nd.ring) nd.ring.destroy(); S.run.rooms[this.roomKey].taken.push(nd.i); if (nd.k !== 'forage' && nd.k !== 'berry') this.room.grid[nd.y][nd.x] = 0;
+      nd.gone = true; if (nd.mark) nd.mark.destroy(); if (nd.pin) nd.pin.destroy(); if (nd.ring) nd.ring.destroy(); S.run.rooms[this.roomKey].taken.push(nd.i); glowOff(this, nd.glowIm); if (nd.k !== 'forage' && nd.k !== 'berry' && nd.k !== 'glowroot') this.room.grid[nd.y][nd.x] = 0;
       if (nd.spr) { const s = nd.spr; this.tweens.add({ targets: s, alpha: 0, y: s.y + (D.tree ? 0 : 3), angle: D.tree ? 70 : 0, duration: 450, onComplete: () => s.destroy() }); }
       if (D.tree) this.add.image(nd.x * T + 8, (nd.y + 1) * T + 2, rwStumpOf(nd)).setOrigin(.5, 1).setDepth((nd.y + 1) * T - 1);
       ui(); save(); });
@@ -565,14 +566,18 @@ class Expedition extends Farm {
 // harvest nodes: what they look like, the swing, how many hits, what they give
 // a felled tree leaves a stump its own size (the big rooted stump is a harvestable of its own)
 const rwStumpOf = nd => (nd.tex || (nd.spr && nd.spr.texture.key) || '').includes('pine') ? 'stump_pine' : 'stump_oak';
+// Rootwood's expedition-only tree and crop (project doc farm-tie-in): the chance of a seed from one tree or one wild plant, and how many
+// forage spots in nine are a wild Glowroot. Balance: change only with the developer's say.
+const RW_SEED = { ironbark: .06, glowroot: .08, wild: 9 };
 const RW_NODE = {
-  tree: { tex: ['rw_oak_g_s', 'rw_pine_s', 'rw_oak_y_s'], anim: 'chop', hp: 4, tree: 1, chip: 0xB5754D, drop: () => ({ wood: 6 + Math.floor(Math.random() * 3) }) },
+  tree: { tex: ['rw_oak_g_s', 'rw_pine_s', 'rw_oak_y_s'], anim: 'chop', hp: 4, tree: 1, chip: 0xB5754D, drop: () => ({ wood: 6 + Math.floor(Math.random() * 3), ...(Math.random() < RW_SEED.ironbark ? { ironbark_seed: 1 } : {}) }) },   /* now and then an Ironbark seed falls */
   stump: { tex: ['rw_stump', 'rw_stump_moss'], anim: 'chop', hp: 2, chip: 0xB5754D, drop: () => ({ wood: 3 + Math.floor(Math.random() * 2), ...(Math.random() < .4 ? { chanterelle: 1 } : {}) }) },
   rock: { tex: ['rw_rock_a', 'rw_rock_b', 'rw_rock_c', 'rw_rock_d'], anim: 'mine', hp: 2, chip: 0x978072, drop: () => ({ stone: 3 + Math.floor(Math.random() * 3), ...(Math.random() < .25 ? { copper_ore: 1 } : {}) }) },
   copper: { tex: ['o_copper_rock'], anim: 'mine', hp: 3, chip: 0xCA8854, drop: f => ({ copper_ore: 2 + Math.floor(Math.random() * 2) + (f === 'ore' ? 1 : 0), stone: 1 }) },
   iron: { tex: ['o_iron_rock'], anim: 'mine', hp: 4, chip: 0x9DA3B7, drop: () => ({ iron_ore: 2 + Math.floor(Math.random() * 2), stone: 1 }) },
   crystal: { tex: ['rw_crystal_a', 'rw_crystal_c'], anim: 'mine', hp: 3, chip: 0x5BC9D2, drop: () => ({ crystal: 1 + (Math.random() < .3 ? 1 : 0) }) },
   forage: { tex: ['dc_mush_big', 'rw_mush_patch', 'dc_mush_red'], anim: 'pick', hp: 1, chip: 0xF2B22B, drop: () => (Math.random() < .55 ? { wild_mushroom: 1 + (Math.random() < .3 ? 1 : 0) } : Math.random() < .5 ? { hazelnut: 2 } : { chanterelle: 1 }) },
+  glowroot: { tex: ['rw_glowroot'], anim: 'pick', hp: 1, chip: 0xFFD060, glow: 0xFFD060, drop: () => ({ glowroot: 1 + (Math.random() < .5 ? 1 : 0), ...(Math.random() < RW_SEED.glowroot ? { seed_glowroot: 1 } : {}) }) },   /* wild Glowroot: Rootwood's own crop */
   berry: { tex: ['o_hearthberry_bush'], anim: 'pick', hp: 1, chip: 0xCB2A2A, drop: () => ({ hearthberry: 2 + Math.floor(Math.random() * 2), ...(Math.random() < .3 ? { blackberry: 2 } : {}) }) },
 };
 
@@ -640,8 +645,8 @@ function rwDress(sc, room) {
   // resources
   const taken = new Set((S.run.rooms[sc.roomKey] || { taken: [] }).taken);
   room.nodes.forEach((nd, i) => { const D = RW_NODE[nd.k], o = { ...nd, i, hp: D.hp, lock: !(S.run.rooms[sc.roomKey] || {}).cleared && room.kind !== 'alcove' };
-    if (taken.has(i)) { if (nd.k !== 'forage' && nd.k !== 'berry') room.grid[nd.y][nd.x] = 0; if (D.tree) sc.add.image(nd.x * T + 8, (nd.y + 1) * T + 2, rwStumpOf(nd)).setOrigin(.5, 1).setDepth((nd.y + 1) * T - 1); return; }
-    const tex = D.tex[Math.floor(R() * D.tex.length)]; if (sc.textures.exists(tex)) { o.spr = sc.add.image(nd.x * T + 8, (nd.y + 1) * T - (D.anim === 'pick' ? 1 : 0), tex).setOrigin(.5, 1).setDepth((nd.y + 1) * T - 2); if (D.tree) sc.tallProps.push(o.spr); }
+    if (taken.has(i)) { if (nd.k !== 'forage' && nd.k !== 'berry' && nd.k !== 'glowroot') room.grid[nd.y][nd.x] = 0; if (D.tree) sc.add.image(nd.x * T + 8, (nd.y + 1) * T + 2, rwStumpOf(nd)).setOrigin(.5, 1).setDepth((nd.y + 1) * T - 1); return; }
+    const tex = D.tex[Math.floor(R() * D.tex.length)]; if (sc.textures.exists(tex)) { o.spr = sc.add.image(nd.x * T + 8, (nd.y + 1) * T - (D.anim === 'pick' ? 1 : 0), tex).setOrigin(.5, 1).setDepth((nd.y + 1) * T - 2); if (D.tree) sc.tallProps.push(o.spr); if (D.glow) o.glowIm = softGlow(sc, nd.x * T + 8, (nd.y + 1) * T - 6, D.glow, (nd.y + 1) * T - 3); }
     if (o.spr) { const ic = Object.keys(D.drop(null)).find(id => ITEMS[id]) || 'wood', top = o.spr.y - Math.min(o.spr.height, 40) - 5;
       o.pin = sc.add.circle(nd.x * T + 8, top - 3, 8, 0xF6ECD2).setStrokeStyle(1.5, 0x3A3A50).setDepth(9399);
       o.mark = sc.add.image(nd.x * T + 8, top - 3, itemIcon(ic)).setDisplaySize(11, 11).setDepth(9400); o.markY = top - 3;

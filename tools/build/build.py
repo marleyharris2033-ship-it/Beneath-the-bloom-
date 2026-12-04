@@ -38,6 +38,10 @@ for k, f in (('bag_anim', 'hollis_satchel_sheet.png'), ('o_hbag', 'hollis_bag_ma
 for k, f in (('dlg_l', 'chat_l.png'), ('dlg_m', 'chat_m.png'), ('dlg_r', 'chat_r.png'), ('dlg_next', 'chat_next.png'), ('dlg_hollis', 'hollis_faces.png'), ('dlg_bram', 'bram_faces.png')):   # the talk box and Hollis's faces (tools/art/cut_dialogue.py)
     A[k] = uri(_I.open(os.path.join(ROOT, 'art', 'ui_dialogue', f)).convert('RGBA'))
 A['h_room2'] = uri(_I.open(os.path.join(ROOT, 'art', 'house', 'room.png')).convert('RGBA')); A['ui_room'] = open(os.path.join(ROOT, 'art', 'house', 'room.json')).read()   # the farmhouse room (tools/art/cut_house.py)
+# Rootwood's farm art (tools/art/cut_farm_rootwood.py): the Ironbark tree, its sapling and stump, Glowroot's growth stages and the icons
+for k, f in (('ironbark', 'ironbark'), ('sap_ironbark', 'sap_ironbark'), ('stump_ironbark', 'stump_ironbark'), ('crops_rw', 'crops_rootwood'), ('i_ironbark_log', 'i_ironbark_log'), ('i_ironbark_seed', 'i_ironbark_seed'), ('i_glowroot', 'i_glowroot'), ('i_s_glowroot', 'i_s_glowroot')):
+    A[k] = uri(_I.open(os.path.join(ROOT, 'art', 'farm', f + '.png')).convert('RGBA'))
+A['rw_glowroot'] = uri(_I.open(os.path.join(ROOT, 'art', 'farm', 'crops_rootwood.png')).convert('RGBA').crop((48, 0, 64, 32)))   # the ripe plant, as it grows wild in Rootwood
 for k in ('i_hoe', 'i_pickaxe', 'i_scythe'): A[k] = uri(_I.open(os.path.join(ROOT, 'art', 'icons', k + '.png')).convert('RGBA'))   # our own tool icons, one matching set (tools/art/draw_tools.py); the hoe used to borrow the shovel's
 from dream_town import dream_town_assets
 A.update(dream_town_assets(uri))   # the village in the opening dream, laid out from LimeZu's Serene Village (kept in art_private)

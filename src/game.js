@@ -31,6 +31,10 @@ const CROPS = {
   potato: { row: 5, name: 'Potato', days: 6, seed: 50, sell: 110, sf: [0, 1, 3, 4] },
   cabbage: { row: 6, name: 'Cabbage', days: 8, seed: 60, sell: 160, sf: [0, 1, 3, 4] },
   strawberry: { row: 7, name: 'Strawberry', days: 8, seed: 100, sell: 240, sf: [0, 1, 3, 4] },
+  // Expedition-only crops (the developer, 4 Dec 2026; design in the project doc farm-tie-in): never sold by the trader (rare). The seed comes
+  // from a wild plant on a run; at home a harvest only sometimes gives a seed back (back), so the line can run out. Their pictures are
+  // their own sheet (tex: one row of four 16x32 stages each, cut by tools/art/cut_farm_rootwood.py). glow: a ripe one gives off a soft light.
+  glowroot: { tex: 'crops_rw', row: 0, sf: [0, 1, 2, 3], name: 'Glowroot', days: 9, seed: 0, sell: 150, rare: 'Rootwood', back: .3, glow: 0xFFD060 },
 };
 // every item, with the original game's sell prices (placeables have no sell price and can't be shipped)
 const ITEMS = {
@@ -78,6 +82,9 @@ const ITEMS = {
   fishing_hut: { name: 'Fishing Hut', icon: 'fishhut', place: 'obj', water: 1, desc: 'Place it within 2 tiles of water. Catches a fish each night (up to 8).' },
   oak_sapling: { name: 'Oak Sapling', icon: 'sap_oak', place: 'obj', grows: 'oak', desc: 'Plant it on grass. Grows into an oak tree in 7 days.' },
   pine_sapling: { name: 'Pine Sapling', icon: 'sap_pine', place: 'obj', grows: 'pine', desc: 'Plant it on grass. Grows into a pine tree in 7 days.' },
+  // Rootwood's tree (expedition-only): the seed sometimes falls when you chop a tree on a run; at home it grows in 10 days, and chopping it gives the logs and sometimes a seed back
+  ironbark_seed: { name: 'Ironbark Seed', icon: 'i_ironbark_seed', place: 'obj', grows: 'ironbark', days: 10, desc: 'From the trees of Rootwood. Plant it on grass: it grows into an Ironbark tree in 10 days. Chopping the tree sometimes gives a seed back.' },
+  ironbark_log: { name: 'Ironbark Log', sell: 15, icon: 'i_ironbark_log', desc: 'Dark, heavy timber from an Ironbark tree. For stronger gear and bigger buildings.' },
 };
 for (const [k, c] of Object.entries(CROPS)) { ITEMS[k] = { name: c.name, sell: c.sell, icon: 'i_' + k, desc: `Sells for ${c.sell}g.` };
   ITEMS['seed_' + k] = { name: c.name + ' Seeds', icon: 'i_s_' + k, seed: k, desc: `Plant on dug soil. Ready in ${c.days} days.` }; }
@@ -88,6 +95,7 @@ Object.assign(ITEMS, {
   pickaxe: { name: 'Pickaxe', icon: 'i_pickaxe', tool: 1, desc: 'Breaks rocks for stone, and breaks up soil and paths.' },
   scythe: { name: 'Scythe', icon: 'i_scythe', tool: 1, desc: 'Cuts weeds for fiber. Uses no energy.' },
 });
+for (const [k, c] of Object.entries(CROPS)) if (c.rare) { ITEMS[k].desc = `A rare crop from ${c.rare}. Sells for ${c.sell}g, but it is worth more cooked.`; ITEMS['seed_' + k].desc = `Found on expeditions to ${c.rare}. Plant on dug soil. Ready in ${c.days} days; a harvest sometimes gives a seed back.`; }
 for (const it of Object.values(ITEMS)) it.stack = it.tool ? 1 : it.place === 'obj' ? 99 : 999;
 const itemName = id => ITEMS[id].name, itemSell = id => ITEMS[id].sell || 0, itemIcon = id => ITEMS[id].icon;
 // the original game's recipes for these items
@@ -204,6 +212,16 @@ const AST = { x: 80, y: 93 };   // the travelling trader's animal pen, by the va
 const STAGE_FRAME = [0, 2, 4, 6];
 const cropStage = c => c.g >= CROPS[c.t].days ? 3 : Math.min(2, Math.floor(c.g * 3 / CROPS[c.t].days));
 const cropRipe = c => c && c.g >= CROPS[c.t].days;
+// a soft pulsing light (ripe Glowroot on the farm, wild Glowroot on a run): a round glow drawn once, tinted, added on top of the scene
+function softGlow(sc, x, y, tint, depth) {   /* a wide halo just behind the thing and a small bright heart on it; both swell and fade together */
+  if (!sc.textures.exists('soft_glow')) { const cv = sc.textures.createCanvas('soft_glow', 32, 32), c = cv.getContext(), g = c.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(.35, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 32, 32); cv.refresh(); }
+  const mk = (dy, dz, s0, s1, a0, a1) => { const im = sc.add.image(x, y + dy, 'soft_glow').setBlendMode(Phaser.BlendModes.ADD).setTint(tint).setDepth(depth + dz).setScale(s0).setAlpha(a0); sc.tweens.add({ targets: im, alpha: a1, scale: s1, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }); return im; };
+  const halo = mk(0, 0, 1, 1.35, .75, 1); halo.heart = mk(3, 2, .28, .42, .55, 1);
+  if (sc.glows) { const n = halo.night = mk(1, 0, .9, 1.2, .5, .8).setDepth(9002).setVisible((sc.nightA || 0) > .05); sc.glows.push(n); }   /* after dark it shines over the night, like the lanterns */
+  return halo;
+}
+const glowOff = (sc, im) => { if (!im) return; if (im.night && sc.glows) sc.glows = sc.glows.filter(o => o !== im.night); for (const o of [im.night, im.heart, im]) if (o) { sc.tweens.killTweensOf(o); o.destroy(); } };
+
 const DEBRIS = {
   weeds: { tex: ASSETS.dc_fern_a ? ['dc_fern_a', 'dc_fern_b', 'dc_fern_c', 'dc_fern_d'] : ['tuft2', 'tuft3', 'tuft6', 'tuft7'], hp: 1, tool: 'scythe', drop: () => ({ fiber: Math.random() < .3 ? 2 : 1 }) },
   pebble: { tex: ['pebble'], hp: 1, tool: 'pickaxe', drop: () => ({ stone: 1 }) },
@@ -215,6 +233,7 @@ const DEBRIS = {
   pine: { tex: ['pine'], hp: 8, tool: 'axe', tree: 'stump_pine', drop: () => ({ wood: 10 }) },
   birch: { tex: ['birch'], hp: 8, tool: 'axe', tree: 'stump_birch', drop: () => ({ wood: 8 }) },
   apple: { tex: ['apple_tree'], hp: 8, tool: 'axe', tree: 'stump_apple', drop: () => ({ wood: 8 }) },
+  ironbark: { tex: ['ironbark'], hp: 12, tool: 'axe', tree: 'stump_ironbark', drop: () => ({ ironbark_log: 4, ...(Math.random() < .25 ? { ironbark_seed: 1 } : {}) }) },
 };
 const MAX_EN = 270, CAN_MAX = 40;
 // ---------- RPG (1 Dec 2026): you fight with weapons, wear armour, and spend stat points; Fablemon fight on their own by role ----------
@@ -441,7 +460,7 @@ Object.defineProperty(S, 'bag', { enumerable: false, value: new Proxy({}, {
   ownKeys: () => [...new Set(S.inv.filter(Boolean).map(s => s.id).concat(S.freeMats ? FREE_MATS : []))],
   getOwnPropertyDescriptor: (_, id) => ({ enumerable: true, configurable: true, value: invCount(id) }),
 }) });
-S.hero = Object.assign({ lv: 1, xp: 0, pts: 0, st: {}, hp: 0 }, S.hero || {}); S.equip = Object.assign({ head: null, body: null, feet: null, hand: null, charm: null, legs: null, ring1: null, ring2: null }, S.equip || {});   // legs and rings added 4 Dec 2026
+S.hero = Object.assign({ lv: 1, xp: 0, pts: 0, st: {}, hp: 0 }, S.hero || {}); if (S.testMons && !S.testFarm1 && S.inv) { S.testFarm1 = 1; invAdd('seed_glowroot', 6); invAdd('glowroot', 3); invAdd('ironbark_seed', 2); invAdd('ironbark_log', 8); }   /* the test save gets Rootwood's crop and tree to try */ S.equip = Object.assign({ head: null, body: null, feet: null, hand: null, charm: null, legs: null, ring1: null, ring2: null }, S.equip || {});   // legs and rings added 4 Dec 2026
 if (S.equip.charm === 'leaf_ring') { S.equip.charm = null; S.equip[S.equip.ring1 ? 'ring2' : 'ring1'] = 'leaf_ring'; }   // the Leaf Ring was filed as a necklace by mistake; it moves to a ring slot
 // seven attributes (3 Dec 2026): points once put in Defence now count as Endurance and Agility as Dexterity. The old fields stay in the save untouched.
 if (!S.hero.attrV) { const t = S.hero.st; if (t.def) t.end = (t.end || 0) + t.def; if (t.agi) t.dex = (t.dex || 0) + t.agi; S.hero.attrV = 2; }
@@ -702,7 +721,7 @@ class Farm extends Phaser.Scene {
       else if (k.startsWith('pet_')) this.load.spritesheet(k, v, { frameWidth: 32, frameHeight: 32 });
       else if (k.startsWith('tf_')) this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 32 });   // townsfolk for the opening dream: 24 x 2 cells (standing, walking)
       else if (AN_SIZE[k]) this.load.spritesheet(k, v, { frameWidth: AN_SIZE[k], frameHeight: AN_SIZE[k] });
-      else if (k === 'crops') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 32 });
+      else if (k === 'crops' || k === 'crops_rw') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 32 });
       else if (k.startsWith('ar_')) { if (armourWorn(k)) this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 }); }   // 7 MB each: only what you're wearing (armourLoad fetches the rest when you put it on)
       else if (k.startsWith('mon_')) { const c = SPECIES[k.slice(4)].cell; this.load.spritesheet(k, v, { frameWidth: c, frameHeight: c }); }
       else if (k === 'fx') this.load.spritesheet(k, v, { frameWidth: 32, frameHeight: 32 });
@@ -839,11 +858,15 @@ class Farm extends Phaser.Scene {
   soilTex(x, y) { const has = (a, b) => S.soil[a + ',' + b] ? 1 : 0; return `soil_${S.soil[x + ',' + y].w ? 'w' : 'd'}_${has(x, y - 1) | has(x + 1, y) << 1 | has(x, y + 1) << 2 | has(x - 1, y) << 3}`; }
   drawSoil1(k) {
     const [x, y] = k.split(',').map(Number), s = S.soil[k]; let o = this.soilSpr[k];
-    if (!s) { if (o) { o.soil.destroy(); if (o.crop) o.crop.destroy(); if (o.heat) o.heat.destroy(); delete this.soilSpr[k]; } return; }
+    if (!s) { if (o) { o.soil.destroy(); if (o.crop) o.crop.destroy(); if (o.heat) o.heat.destroy(); glowOff(this, o.glow); delete this.soilSpr[k]; } return; }
     if (!o) o = this.soilSpr[k] = { soil: this.add.image(x * T - 5, y * T - 5, this.soilTex(x, y)).setOrigin(0).setDepth(-4) };
     o.soil.setTexture(this.soilTex(x, y));
-    if (s.c) { if (!o.crop) o.crop = this.add.sprite(x * T + 8, y * T + 15, 'crops', 0).setOrigin(.5, 1); o.crop.setFrame(CROPS[s.c.t].row * 7 + (CROPS[s.c.t].sf || STAGE_FRAME)[cropStage(s.c)]).setDepth(y * T + 12); }
+    if (s.c) { const C = CROPS[s.c.t], sheet = C.tex && this.textures.exists(C.tex) ? C.tex : 'crops'; if (!o.crop) o.crop = this.add.sprite(x * T + 8, y * T + 15, sheet, 0).setOrigin(.5, 1);
+      o.crop.setTexture(sheet, C.row * (sheet === 'crops' ? 7 : 4) + (C.sf || STAGE_FRAME)[cropStage(s.c)]).setDepth(y * T + 12); }
     else if (o.crop) { o.crop.destroy(); o.crop = null; }
+    { const lit = s.c && CROPS[s.c.t].glow && cropRipe(s.c);   /* a ripe Glowroot glows: a soft light that swells and fades, brighter after dark */
+      if (lit && !o.glow) { o.glow = softGlow(this, x * T + 8, y * T + 10, CROPS[s.c.t].glow, y * T + 11.5);   /* just behind the plant, so the leaves stay crisp and the light spills round them */ }
+      if (!lit && o.glow) { glowOff(this, o.glow); o.glow = null; } }
     if (s.heat && s.c && !o.heat) o.heat = this.add.ellipse(x * T + 8, y * T + 12, 12, 5, 0xF2B22B, .35).setDepth(-3);
     if ((!s.heat || !s.c) && o.heat) { o.heat.destroy(); o.heat = null; }
   }
@@ -1102,7 +1125,7 @@ class Farm extends Phaser.Scene {
       return askHollis(this); }
     if (this.useFarm(fx, fy, tool)) return;
     if (S.mon.job && Math.hypot(this.mon.x - (fx * T + 8), this.mon.y - (fy * T + 10)) < 12) return monMenu();
-    if (s && s.c && cropRipe(s.c)) { if (!invRoom(s.c.t)) return toast('Your backpack is full!'); return this.act('pick', 0, () => { addItem(s.c.t, 1); gainXP(2); this.pop(fx, fy, { [s.c.t]: 1 }); toast('+1 ' + CROPS[s.c.t].name); s.c = null; s.heat = 0; this.drawSoil(k); ui(); save(); }); }
+    if (s && s.c && cropRipe(s.c)) { if (!invRoom(s.c.t)) return toast('Your backpack is full!'); return this.act('pick', 0, () => { addItem(s.c.t, 1); gainXP(2); this.pop(fx, fy, { [s.c.t]: 1 }); { const C = CROPS[s.c.t], back = C.back && Math.random() < C.back && invRoom('seed_' + s.c.t); if (back) addItem('seed_' + s.c.t, 1); toast('+1 ' + C.name + (back ? '   +1 ' + C.name + ' Seeds' : '')); } s.c = null; s.heat = 0; this.drawSoil(k); ui(); save(); }); }
     const d = debAt(fx, fy);
     const atWater = (ter[fy] && ter[fy][fx] === 2) || (fy === WELL.y + 1 && fx >= WELL.x && fx <= WELL.x + 2);
     if (tool === 'can' && atWater) {
@@ -1574,7 +1597,7 @@ function openBin() {
   });
 }
 function openShop() {
-  const rows = Object.entries(CROPS).map(([c, d]) => { const ok = true;
+  const rows = Object.entries(CROPS).filter(([, d]) => !d.rare).map(([c, d]) => { const ok = true;   /* rare crops are never sold: their seeds come from expeditions */
     return `<div class="row shop"><img src="${ASSETS['i_s_' + c]}"><span>${d.name} seeds<br><small>Ready in ${d.days} days. Sells for ${d.sell}g.</small></span><button class="mbtn" data-buy="${c}" ${ok ? '' : 'disabled'}>${d.seed}g</button></div>`; }).join('');
   modal(`<h2>Seeds</h2><p>You have ${S.gold.toLocaleString()}g. Everything grows all year round.</p>${rows}${closeBtn}`, () => {
     $('mClose').onclick = closeModal;
@@ -1583,7 +1606,7 @@ function openShop() {
 }
 // ---------- the backpack: the satchel flies out of its button and opens, then the inventory grows out of it ----------
 const BAG_TABS = [['all', 'All', 'ui_ic_all'], ['equip', 'Gear and tools', 'ui_ic_equip'], ['items', 'Items', 'ui_ic_items'], ['mats', 'Materials', 'ui_ic_mats'], ['food', 'Food', 'ui_ic_food']];
-const MAT_IDS = new Set(['wood', 'stone', 'fiber', 'hay', 'grain', 'coal', 'crystal', 'copper_ore', 'iron_ore', 'gold_ore', 'copper_bar', 'iron_bar', 'gold_bar', 'wool', 'yarn', 'cloth', 'feather', 'fertiliser', 'wild_feather', 'pine_cone', 'acorn', 'amber', 'sea_shell', 'holly', 'daffodil', 'dandelion', 'snowdrop', 'seaweed', 'old_boot']);
+const MAT_IDS = new Set(['ironbark_log', 'wood', 'stone', 'fiber', 'hay', 'grain', 'coal', 'crystal', 'copper_ore', 'iron_ore', 'gold_ore', 'copper_bar', 'iron_bar', 'gold_bar', 'wool', 'yarn', 'cloth', 'feather', 'fertiliser', 'wild_feather', 'pine_cone', 'acorn', 'amber', 'sea_shell', 'holly', 'daffodil', 'dandelion', 'snowdrop', 'seaweed', 'old_boot']);
 const itemTab = id => { const t = ITEMS[id]; if (t.weapon || t.armour || t.tool) return 'equip'; if (MAT_IDS.has(id)) return 'mats'; if (t.eat || CROPS[id] || FISH[id] || /milk|egg|cheese|butter|mayonnaise|honey|preserved_/.test(id)) return 'food'; return 'items'; };
 const rarity = id => /golden|^gold_|glowfin|treasure/.test(id) ? 'legend' : /crystal|ember_staff|ember_amulet|amber|lucky_charm/.test(id) ? 'epic' : /iron|chanterelle|silver/.test(id) ? 'rare' : /copper|leather|bark|stone_helm|wool_cloak|leaf_ring|flower_crown/.test(id) ? 'uncommon' : '';
 const EQ_SLOTS = [['head', 'Head'], ['body', 'Body'], ['feet', 'Feet'], ['hand', 'Shield'], ['charm', 'Necklace'], ['ring1', 'Ring I'], ['ring2', 'Ring II']];
@@ -2037,7 +2060,7 @@ function info() {
 
 
 // ---------- the wider farm: placed things, fences, coop and barn, animals, crafting (rules from the original game) ----------
-const OBJ_TEX = { chest: 'chest2', sprinkler: 'sprinkler', scarecrow: 'scarecrow', crate: 'crate', compost: 'compost', beehive: 'beehive', fishing_hut: 'fishhut', oak_sapling: 'sap_oak', pine_sapling: 'sap_pine', apple_sapling: 'sap_apple', well: 'well_stone', trough: 'trough_f' };
+const OBJ_TEX = { chest: 'chest2', sprinkler: 'sprinkler', scarecrow: 'scarecrow', crate: 'crate', compost: 'compost', beehive: 'beehive', fishing_hut: 'fishhut', oak_sapling: 'sap_oak', pine_sapling: 'sap_pine', apple_sapling: 'sap_apple', ironbark_seed: 'sap_ironbark', well: 'well_stone', trough: 'trough_f' };
 for (const [id, it] of Object.entries(ITEMS)) if (it.place === 'obj' && !OBJ_TEX[id]) OBJ_TEX[id] = it.icon;
 const objW = t => ITEMS[t].w || 1;
 const objAt = k => { const o = S.objs[k]; return o && o.part ? [o.part, S.objs[o.part]] : [k, o]; };
@@ -2172,7 +2195,7 @@ Object.assign(Farm.prototype, {
       if (o.t === 'fishing_hut') { const got = Object.entries(o.fish || {}).filter(([, n]) => n);
         if (!got.length) { toast('The nets are empty. Come back tomorrow morning.'); return true; }
         for (const [id, n] of got) addItem(id, n); this.pop(fx, fy, Object.fromEntries(got)); toast('+' + got.map(([id, n]) => n + ' ' + itemName(id)).join(', ')); o.fish = {}; this.drawObj(k); ui(); save(); return true; }
-      if (ITEMS[o.t].grows) { const left = Math.max(1, 7 - (S.day - o.day)); toast(`${itemName(o.t)}: about ${left} more day${left > 1 ? 's' : ''} until it's a tree.`); return true; }
+      if (ITEMS[o.t].grows) { const left = Math.max(1, (ITEMS[o.t].days || 7) - (S.day - o.day)); toast(`${itemName(o.t)}: about ${left} more day${left > 1 ? 's' : ''} until it's a tree.`); return true; }
       toast(ITEMS[o.t].desc); return true;
     }
     if (S.fences[fk] && (tool === 'axe' || tool === 'pickaxe')) { const g = S.fences[fk] !== 1; this.act('chop', 0, () => { delete S.fences[fk]; addItem(g ? 'gate' : 'fence', 1); this.drawFences(); ui(); save(); }); return true; }
@@ -2255,7 +2278,7 @@ function farmNight() {
     if (o.part) continue;
     const [x, y] = k.split(',').map(Number);
     if (o.t === 'sprinkler') for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const s = S.soil[(x + i) + ',' + (y + j)]; if (s) s.w = true; }
-    if (ITEMS[o.t].grows && S.day - o.day >= 7) { delete S.objs[k]; S.extra.push([x, y, ITEMS[o.t].grows]); }
+    if (ITEMS[o.t].grows && S.day - o.day >= (ITEMS[o.t].days || 7)) { delete S.objs[k]; S.extra.push([x, y, ITEMS[o.t].grows]); }
     if (o.t === 'beehive' && !o.honey && S.day - (o.last || o.day) >= 3) o.honey = 1 + (Object.entries(S.objs).some(([k2, o2]) => { const [a, b] = k2.split(',').map(Number); return !o2.part && ITEMS[o2.t].flower && Math.abs(a - x) <= 3 && Math.abs(b - y) <= 3; }) ? 1 : 0);
     if (o.t === 'trough' && o.food > 0 && !S.mon.away) { o.food--; S.mon.bond = Math.min(1000, (S.mon.bond || 0) + 10); }
     if (o.t === 'fishing_hut') { o.fish = o.fish || {}; if (Object.values(o.fish).reduce((a, b) => a + b, 0) < 8) { const f = FISH_ROLL(); o.fish[f] = (o.fish[f] || 0) + 1; } }
