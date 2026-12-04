@@ -221,8 +221,8 @@ def bram():
     except Exception:
         return None
 
-def smith(LN, body=89, eyes=96, outfit=336, hair=212, beard=55):
-    """Bram Ironwood the blacksmith: charcoal work clothes under a leather apron, ginger hair and beard.
+def smith(LN, body=90, eyes=96, outfit=336, hair=214, beard=55):   # 4 Dec 2026: skin 89 was the grey one; warm skin, brown hair, orange beard
+    """Bram Ironwood the blacksmith: charcoal work clothes under a leather apron, brown hair and an orange beard.
     The apron is drawn per frame on the outfit's own pixels: a bib and skirt down the front when he faces you,
     a strip on the leading side when he's side-on, and crossed straps from behind."""
     import numpy as np
