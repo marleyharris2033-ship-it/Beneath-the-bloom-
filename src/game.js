@@ -520,7 +520,7 @@ function skHud() { const K = skS(), box = $('ults'); if (!box) return; const key
 function heroAim(sc) { const a = aimPad || sc.aim || DV[sc.p.dir]; const n = Math.hypot(a[0], a[1]) || 1; return [a[0] / n, a[1] / n]; }
 // a small arrow at your feet shows where your attack will go while you hold any weapon (4 Dec 2026: melee too, not only bows, slings and staffs)
 function aimMark(sc) { const h = held(), Wp = h && WEAPONS[h.id], on = !!Wp && !sc.sleeping && !modalOpen();
-  if (!sc.aimG) sc.aimG = sc.add.graphics().setDepth(9990); const g = sc.aimG; g.clear(); if (!on) return;
+  if (!sc.aimG || !sc.aimG.scene) sc.aimG = sc.add.graphics().setDepth(9990);   /* a new room rebuilds the scene and takes the old arrow with it */ const g = sc.aimG; g.clear(); if (!on) return;
   const [ax, ay] = heroAim(sc), cx = sc.p.x, cy = sc.p.y - 8, px = -ay, py = ax, r0 = 13, r1 = 21, hot = !!aimPad;
   g.fillStyle(0x3A3A50, .55); g.fillTriangle(cx + ax * (r1 + 1.5), cy + ay * (r1 + 1.5), cx + ax * r0 + px * 5, cy + ay * r0 + py * 5, cx + ax * r0 - px * 5, cy + ay * r0 - py * 5);
   g.fillStyle(hot ? 0xF8D239 : 0xFFF6DC, hot ? .95 : .7); g.fillTriangle(cx + ax * r1, cy + ay * r1, cx + ax * (r0 + 1) + px * 3.5, cy + ay * (r0 + 1) + py * 3.5, cx + ax * (r0 + 1) - px * 3.5, cy + ay * (r0 + 1) - py * 3.5); }
