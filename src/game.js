@@ -1296,6 +1296,7 @@ const hudDef = () => ({ s: 1, sx: null, sy: null, bx: null, by: null });
 // separately for portrait and landscape. opts.hud2 = { p: { part: { x, y, s, hide } }, l: { ... } }; x and y are how far
 // the part has been moved from its usual place, as fractions of the screen, so a layout survives a different screen size.
 const HUD_PARTS = [['stick', 'Joystick'], ['use', 'Action button'], ['dodge', 'Dodge button'], ['ults', 'Skill buttons'], ['hotbar', 'Hotbar'], ['clock', 'Clock and health'], ['quest', 'Quest box'], ['topR', 'Journal and bag']];
+const HUD_ORIGIN = { stick: 'left bottom', use: 'right bottom', dodge: 'right bottom', ults: 'right bottom', hotbar: 'center bottom', clock: 'left top', quest: 'left top', topR: 'right top' };
 const hudKey = () => innerWidth > innerHeight ? 'l' : 'p';
 const hudCfg = (id, make) => { if (make) { opts.hud2 = opts.hud2 || {}; const o = opts.hud2[hudKey()] = opts.hud2[hudKey()] || {}; return o[id] = o[id] || {}; } return ((opts.hud2 || {})[hudKey()] || {})[id] || {}; };
 function applyHud() {
@@ -1303,8 +1304,18 @@ function applyHud() {
   if ($('quest')) $('quest').classList.toggle('min', !!opts.qmin);
   if (opts.hud && !opts.hud2) { const sz = Math.max(.85, opts.hud.s || 1); if (sz !== 1) { const one = () => ({ stick: { s: sz }, use: { s: sz }, dodge: { s: sz } }); opts.hud2 = { p: one(), l: one() }; } }   // the old single control size carries over
   b.style.setProperty('--ctl', 1); for (const id of ['stick', 'dpad', 'btns']) { const el = $(id); if (el) { el.style.left = el.style.top = el.style.right = el.style.bottom = ''; el.classList.remove('moved'); } }
-  for (const [id] of HUD_PARTS) { const el = $(id); if (!el) continue; const c = hudCfg(id); el.style.transformOrigin = 'center';
-    el.style.translate = c.x || c.y ? `${Math.round((c.x || 0) * innerWidth)}px ${Math.round((c.y || 0) * innerHeight)}px` : ''; el.style.scale = c.s && c.s !== 1 ? c.s : ''; el.classList.toggle('hudHide', !!c.hide); }
+  // each part grows and shrinks from the screen edge it sits against (the quest box from its top left corner, the action button from the bottom right),
+  // and is then nudged back on screen if its new size pushes it over an edge
+  const clock = $('clock'), ck = hudCfg('clock');
+  for (const [id] of HUD_PARTS) { const el = $(id); if (!el) continue; const c = hudCfg(id); let sc = c.s && c.s !== 1 ? c.s : 1; if (el.offsetWidth && el.offsetHeight) sc = Math.min(sc, innerWidth / el.offsetWidth, innerHeight / el.offsetHeight);   // never wider or taller than the screen
+    el.style.transformOrigin = HUD_ORIGIN[id] || 'center';
+    let tx = Math.round((c.x || 0) * innerWidth), ty = Math.round((c.y || 0) * innerHeight);
+    if (id === 'quest' && clock && !ck.hide && ck.s && ck.s !== 1) ty += Math.round(clock.offsetHeight * (ck.s - 1));   // a bigger clock pushes the quest box down, not under it
+    el.style.scale = sc !== 1 ? sc : ''; el.style.translate = tx || ty ? `${tx}px ${ty}px` : ''; el.classList.toggle('hudHide', !!c.hide);
+    const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue; let nx = tx, ny = ty;
+    if (r.right > innerWidth) nx -= r.right - innerWidth; if (r.left + (nx - tx) < 0) nx -= r.left + (nx - tx);
+    if (r.bottom > innerHeight) ny -= r.bottom - innerHeight; if (r.top + (ny - ty) < 0) ny -= r.top + (ny - ty);
+    if (nx !== tx || ny !== ty) el.style.translate = `${Math.round(nx)}px ${Math.round(ny)}px`; }
 }
 addEventListener('resize', () => { applyHud(); if (window._hudDraw) window._hudDraw(); });
 function hudEdit(on) {
@@ -1315,12 +1326,12 @@ function hudEdit(on) {
   const rect = id => { const el = $(id); return el ? el.getBoundingClientRect() : null; };
   const draw = () => { const name = Object.fromEntries(HUD_PARTS), c = hudCfg(sel), pc = Math.round((c.s || 1) * 100);
     ed.innerHTML = HUD_PARTS.map(([id, nm]) => { const r = rect(id); if (!r || !r.width) return ''; const h = hudCfg(id).hide;
-      return `<i class="hb${id === sel ? ' on' : ''}${h ? ' off' : ''}" style="left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px"><u>${nm}${h ? ' (hidden)' : ''}</u></i>`; }).join('') +
+      return `<i data-id="${id}" class="hb${id === sel ? ' on' : ''}${h ? ' off' : ''}" style="left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px"><u>${nm}${h ? ' (hidden)' : ''}</u></i>`; }).join('') +
       `<div class="hbar${top ? ' top' : ''}"><b>${name[sel]}</b><label>Size <input type="range" min="50" max="200" step="5" value="${pc}" id="hbS"><span id="hbP">${pc}%</span></label>
         <span class="hrow"><button id="hbH">${c.hide ? 'Show' : 'Hide'}</button><button id="hbR">Reset this</button><button id="hbA">Reset all</button><button id="hbF" aria-label="Move this bar">${top ? '▼' : '▲'}</button><button class="go" id="hbD">Done</button></span>
         <small>Tap a part to choose it. Drag it where you want it. This layout is for ${hudKey() === 'p' ? 'portrait' : 'landscape'}.</small></div>`;
     const bar = ed.querySelector('.hbar'); for (const ev of ['pointerdown', 'pointermove', 'pointerup']) bar.addEventListener(ev, e => e.stopPropagation());
-    $('hbS').oninput = e => { hudCfg(sel, 1).s = +e.target.value / 100; applyHud(); $('hbP').textContent = e.target.value + '%'; for (const q of ed.querySelectorAll('.hb')) q.remove(); }; $('hbS').onchange = draw;
+    $('hbS').oninput = e => { hudCfg(sel, 1).s = +e.target.value / 100; applyHud(); $('hbP').textContent = e.target.value + '%'; for (const q of ed.querySelectorAll('.hb')) { const r = rect(q.dataset.id); if (r) { q.style.left = r.left + 'px'; q.style.top = r.top + 'px'; q.style.width = r.width + 'px'; q.style.height = r.height + 'px'; } } }; $('hbS').onchange = draw;
     $('hbH').onclick = () => { if (sel === 'topR' && !hudCfg(sel).hide) return toast('The journal button has to stay: it is the way back to these settings.', 2600); const k = hudCfg(sel, 1); k.hide = !k.hide; applyHud(); draw(); };
     $('hbR').onclick = () => { const o = (opts.hud2 || {})[hudKey()]; if (o) delete o[sel]; applyHud(); draw(); };
     $('hbA').onclick = () => { if (opts.hud2) delete opts.hud2[hudKey()]; applyHud(); draw(); };
