@@ -1297,7 +1297,7 @@ const hudDef = () => ({ s: 1, sx: null, sy: null, bx: null, by: null });
 // the part has been moved from its usual place, as fractions of the screen, so a layout survives a different screen size.
 const HUD_PARTS = [['stick', 'Joystick'], ['use', 'Action button'], ['dodge', 'Dodge button'], ['ults', 'Skill buttons'], ['hotbar', 'Hotbar'], ['clock', 'Clock and health'], ['quest', 'Quest box'], ['topR', 'Journal and bag']];
 const HUD_ORIGIN = { stick: 'left bottom', use: 'right bottom', dodge: 'right bottom', ults: 'right bottom', hotbar: 'center bottom', clock: 'left top', quest: 'left top', topR: 'right top' };
-const HUD_ZOOM = { clock: 1, quest: 1, topR: 1 };
+const HUD_ZOOM = { clock: 1, topR: 1 };   // the quest box scales instead: zooming it would widen the clock above it
 const hudKey = () => innerWidth > innerHeight ? 'l' : 'p';
 const hudCfg = (id, make) => { if (make) { opts.hud2 = opts.hud2 || {}; const o = opts.hud2[hudKey()] = opts.hud2[hudKey()] || {}; return o[id] = o[id] || {}; } return ((opts.hud2 || {})[hudKey()] || {})[id] || {}; };
 function applyHud() {
@@ -1305,9 +1305,9 @@ function applyHud() {
   if ($('quest')) $('quest').classList.toggle('min', !!opts.qmin);
   if (opts.hud && !opts.hud2) { const sz = Math.max(.85, opts.hud.s || 1); if (sz !== 1) { const one = () => ({ stick: { s: sz }, use: { s: sz }, dodge: { s: sz } }); opts.hud2 = { p: one(), l: one() }; } }   // the old single control size carries over
   b.style.setProperty('--ctl', 1); for (const id of ['stick', 'dpad', 'btns']) { const el = $(id); if (el) { el.style.left = el.style.top = el.style.right = el.style.bottom = ''; el.classList.remove('moved'); } }
-  // The clock, quest box and journal buttons are text panels: they grow with `zoom`, which lays them out again at the new size
-  // (iPhone Safari stopped drawing the quest box when it was stretched with `scale`, and a bigger clock now pushes the quest box down by itself).
-  // Buttons and the hotbar still use `scale`, from the screen edge they sit against. Every part is then nudged back on screen.
+  // The clock and journal buttons grow with `zoom`, which lays them out again at the new size
+  // (so a bigger clock pushes the quest box down by itself).
+  // The quest box, buttons and hotbar use `scale`, from the screen edge they sit against. Every part is then nudged back on screen.
   for (const [id] of HUD_PARTS) { const el = $(id); if (!el) continue; const c = hudCfg(id), zm = HUD_ZOOM[id];
     el.style.scale = ''; el.style.zoom = ''; el.style.translate = ''; el.style.transformOrigin = HUD_ORIGIN[id] || 'center'; el.classList.toggle('hudHide', !!c.hide);
     const r0 = el.getBoundingClientRect(); let sc = c.s && c.s !== 1 ? c.s : 1;
@@ -1324,6 +1324,9 @@ function applyHud() {
 addEventListener('resize', () => { applyHud(); if (window._hudDraw) window._hudDraw(); });
 function hudEdit(on) {
   const old = $('hudEd'); if (old) old.remove(); window._hudDraw = null; document.body.classList.toggle('hudEdit', on);
+  const qb = $('quest');   // with no quest the box is empty and hidden, so the editor fills it with a sample you can size; it goes again when you finish
+  if (qb && on && !qb.dataset.rw && (qb.style.display === 'none' || !qb.innerHTML.trim())) { qb.dataset.sample = 1; qb.innerHTML = '<b>Quest box</b><div>No quest right now</div><small>• It shows here when you have one</small>'; }
+  if (qb && !on && qb.dataset.sample) { delete qb.dataset.sample; qb.innerHTML = ''; questUi(); }
   if (!on) { saveOpts(); if (window.scene) scene.wasFighting = null; return toast('HUD saved', 1200); }
   if (typeof battleUi === 'function') battleUi(false);   // makes sure the dodge button has its picture (the editor shows it even out of a fight)
   const ed = document.createElement('div'); ed.id = 'hudEd'; document.body.appendChild(ed); let sel = 'use', top = false;
@@ -1333,7 +1336,7 @@ function hudEdit(on) {
       return `<i data-id="${id}" class="hb${id === sel ? ' on' : ''}${h ? ' off' : ''}" style="left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px"><u>${nm}${h ? ' (hidden)' : ''}</u></i>`; }).join('') +
       `<div class="hbar${top ? ' top' : ''}"><b>${name[sel]}</b><label>Size <input type="range" min="50" max="200" step="5" value="${pc}" id="hbS"><span id="hbP">${pc}%</span></label>
         <span class="hrow"><button id="hbH">${c.hide ? 'Show' : 'Hide'}</button><button id="hbR">Reset this</button><button id="hbA">Reset all</button><button id="hbF" aria-label="Move this bar">${top ? '▼' : '▲'}</button><button class="go" id="hbD">Done</button></span>
-        <small>Tap a part to choose it. Drag it where you want it. This layout is for ${hudKey() === 'p' ? 'portrait' : 'landscape'}.</small></div>`;
+        <small>${sel === 'quest' && $('quest').dataset.sample ? 'You have no quest right now, so this is a sample. The box only shows while you have a quest or are in the roots. ' : ''}Tap a part to choose it. Drag it where you want it. This layout is for ${hudKey() === 'p' ? 'portrait' : 'landscape'}.</small></div>`;
     const bar = ed.querySelector('.hbar'); for (const ev of ['pointerdown', 'pointermove', 'pointerup']) bar.addEventListener(ev, e => e.stopPropagation());
     $('hbS').oninput = e => { hudCfg(sel, 1).s = +e.target.value / 100; applyHud(); $('hbP').textContent = e.target.value + '%'; for (const q of ed.querySelectorAll('.hb')) { const r = rect(q.dataset.id); if (r) { q.style.left = r.left + 'px'; q.style.top = r.top + 'px'; q.style.width = r.width + 'px'; q.style.height = r.height + 'px'; } } dodgeBar(); }; $('hbS').onchange = draw;
     $('hbH').onclick = () => { if (sel === 'topR' && !hudCfg(sel).hide) return toast('The journal button has to stay: it is the way back to these settings.', 2600); const k = hudCfg(sel, 1); k.hide = !k.hide; applyHud(); draw(); };
