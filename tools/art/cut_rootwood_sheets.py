@@ -16,16 +16,19 @@ from scipy import ndimage
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC, OUT = os.path.join(ROOT, 'art', 'fablemon', 'source', 'sheets'), os.path.join(ROOT, 'art', 'fablemon')
 N, CELL, FEET, SLATE = 8, 40, 37, (0x3A, 0x3A, 0x50)   # 40 px cells put a creature at about 28 px tall, like the game's other base forms beside the 22 px farmer
-NCOL = { 'cragbadger': 16, 'acorrel': 28, 'brookdart': 24, 'fernhart': 24, 'sootander': 24, 'joltpick': 32, 'timberusk': 28 }
+NCOL = { 'cragbadger': 16, 'acorrel': 28, 'brookdart': 24, 'fernhart': 24, 'sootander': 24, 'joltpick': 32, 'timberusk': 28, 'duskowl': 28 }
 # Where ChatGPT drew a row facing the wrong way: (source row, column) -> (row, column, mirrored) to use instead.
 # Brookdart: its "left attack" row faces right (mirrored here), and its "back attack" row is a side view (the back walk frames stand in).
 # Sootander: the last attack frame of each direction has fire sparks stuck to its mouth (an effect); the open-mouth frame before stands in.
 # Joltpick: the right-facing dive has a bolt stuck fast to its beak; the left-facing dive, mirrored, stands in.
-SWAP = { 'joltpick': { (5, 2): (3, 2, True) },
+# Duskowl: its "left" rows face right and its "right" rows face left, so the two pairs change places.
+SWAP = { 'duskowl': { **{ (r, c): (r + 2, c, False) for r in (2, 3) for c in range(8) }, **{ (r, c): (r - 2, c, False) for r in (4, 5) for c in range(8) },
+                       (1, 2): (1, 1, False), (1, 3): (1, 1, False), (3, 3): (5, 2, False), (5, 3): (3, 2, False) },   # and the frames with a magic orb stuck to the body use the wings-spread frame beside them
+         'joltpick': { (5, 2): (3, 2, True) },
          'sootander': { (1, 3): (1, 1, False), (3, 3): (3, 1, False), (5, 3): (5, 1, False) },
          'brookdart': { **{ (3, c): (3, c, True) for c in range(4) }, **{ (7, c): (6, 4 + c, False) for c in range(4) } } }
 DARK = { 'sootander': 60 }    # how dark a colour must be to become the slate outline (85 as a rule; lower for a creature whose body is itself very dark)
-LOOSE = { 'sootander': (1200, 5), 'joltpick': (1200, 3), 'timberusk': (1200, 4) }  # (size, grow): drop loose bits smaller than this many source pixels before reducing (breath, sparks: effects the game draws itself); a smaller grow also trims thin bolts stuck to the body
+LOOSE = { 'sootander': (1200, 5), 'joltpick': (1200, 3), 'timberusk': (1200, 4), 'duskowl': (1200, 4) }  # (size, grow): drop loose bits smaller than this many source pixels before reducing (breath, sparks: effects the game draws itself); a smaller grow also trims thin bolts stuck to the body
 # Bolts and bursts stuck to the creature in a frame: in these source frames (row, column) bright yellow in the lowest part of the frame's art is rubbed out before reducing.
 BOLT = { 'joltpick': [(1, 2), (3, 2)] }
 CELLS = {}   # a slight creature drawn small in its frame gets a bigger cell, so its face keeps enough pixels (feet line = cell - 3)
@@ -44,7 +47,10 @@ EYE_SRC = { 'brookdart': (9, { 0: [(70, 94), (100, 95)], 1: [(61, 84)], 2: [(120
                                                                                                     (1, 0): { (1, 0): 'W', (2, 0): 'K' }, (2, 0): { (1, 2): 'W', (2, 2): 'K', (1, 0): 'O', (1, 1): 'O', (2, 0): 'O', (2, 1): 'O' } })),
             'timberusk': (8, { 0: [(64, 99), (100, 98)], 1: [(45, 85)], 2: [(115, 80)] }, ('mini', 8, { (0, 0): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): 'K' }, (0, 1): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): 'K' },
                                                                                                    (1, 0): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): 'K' }, (2, 0): { (0, 0): 'K', (0, 1): 'W', (1, 0): 'K', (1, 1): 'K' } }),
-                          { (0, 4): [(65, 100), (104, 100)], (2, 4): [(47, 83)] }) }
+                          { (0, 4): [(65, 100), (104, 100)], (2, 4): [(47, 83)] }),
+            'duskowl': (9, { 0: [(75, 80), (113, 80)], 1: [(125, 65)], 2: [(58, 65)] }, ('mini', 12, { (0, 0): { (1, 0): 'O', (1, 1): 'W', (1, 2): 'O', (2, 0): 'O', (2, 1): 'K', (2, 2): 'O' }, (0, 1): { (1, 0): 'O', (1, 1): 'W', (1, 2): 'O', (2, 0): 'O', (2, 1): 'K', (2, 2): 'O' },
+                                                                                                  (1, 0): { (1, 0): 'O', (1, 1): 'O', (1, 2): 'W', (2, 0): 'O', (2, 1): 'O', (2, 2): 'K' }, (2, 0): { (1, 0): 'W', (1, 1): 'O', (1, 2): 'O', (2, 0): 'K', (2, 1): 'O', (2, 2): 'O' } }),
+                        { (0, 4): [(70, 81), (107, 84)] }) }
 def follow(name):
     import cv2
     R, E, shape = EYE_SRC[name][:3]; more = EYE_SRC[name][3] if len(EYE_SRC[name]) > 3 else {}; im = Image.open(os.path.join(SRC, name + '.png')).convert('RGBA'); bg = Image.new('RGBA', im.size, (83, 166, 93, 255)); bg.alpha_composite(im)
