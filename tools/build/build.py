@@ -1,0 +1,59 @@
+"""Rebuild docs/demo/index.html without the private LimeZu pack.
+
+Takes every picture already built into docs/demo/index.html, adds the valley art (valley_assets.py),
+and puts in the current demo/template.html, demo/game.js and demo/valley.js. Use this when art_private/
+isn't on the machine and only code or the valley art changed; use build_demo.py for a full rebuild.
+"""
+import base64, io, json, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from valley_assets import valley_assets, ROOT
+from rootwood_assets import rootwood_assets
+from bloom_ui import bloom_ui_assets
+
+OUT = os.path.join(ROOT, 'docs', 'index.html')
+built = open(OUT, encoding='utf-8').read()
+i = built.index('<script>const ASSETS = ') + len('<script>const ASSETS = '); j = built.index(';</script>', i)
+A = json.loads(built[i:j])
+
+def uri(im):
+    b = io.BytesIO(); im.save(b, 'PNG', optimize=True); return 'data:image/png;base64,' + base64.b64encode(b.getvalue()).decode()
+A.update(valley_assets(uri))
+A.update(rootwood_assets(uri))   # without art_private this only refreshes the scenery; the enemies already in the build stay
+A.update(bloom_ui_assets(uri, A))   # the green-leather field journal UI kit (art/ui_bloom)
+# the starters' sheets are the repo's own art (art/fablemon), so they refresh here too (recut 4 Dec 2026)
+from PIL import Image as _I
+for n in ('flickit', 'knellum', 'skimble'):
+    sh = _I.open(os.path.join(ROOT, 'art', 'fablemon', n + '_sheet.png')).convert('RGBA'); A['mon_' + n] = uri(sh)
+    c = sh.width // 4; f = sh.crop((c, 0, 2 * c, c)); f = f.crop(f.getbbox()); A['pv_' + n] = uri(f.resize((f.width * 2, f.height * 2), _I.NEAREST))
+# the Rootwood Fablemon whose animation sheets have arrived (cut by tools/art/cut_rootwood_sheets.py), 40 px cells
+for n in ('cragbadger', 'acorrel', 'brookdart', 'fernhart', 'sootander', 'joltpick', 'timberusk', 'duskowl', 'whisperlynx', 'quartzstag'):
+    f = os.path.join(ROOT, 'art', 'fablemon', n + '_sheet.png')
+    if os.path.exists(f): A['mon_' + n] = uri(_I.open(f).convert('RGBA'))
+for k, f in (('bag_anim', 'hollis_bag_sheet.png'), ('o_hbag', 'hollis_bag_map.png')):   # Hollis's bag: the opening animation (4x2 frames of 96px) and the map prop
+    A[k] = uri(_I.open(os.path.join(ROOT, 'art', 'opening', f)).convert('RGBA'))
+for k, f in (('dlg_l', 'chat_l.png'), ('dlg_m', 'chat_m.png'), ('dlg_r', 'chat_r.png'), ('dlg_next', 'chat_next.png'), ('dlg_hollis', 'hollis_faces.png'), ('dlg_bram', 'bram_faces.png')):   # the talk box and Hollis's faces (tools/art/cut_dialogue.py)
+    A[k] = uri(_I.open(os.path.join(ROOT, 'art', 'ui_dialogue', f)).convert('RGBA'))
+A['h_room2'] = uri(_I.open(os.path.join(ROOT, 'art', 'house', 'room.png')).convert('RGBA')); A['ui_room'] = open(os.path.join(ROOT, 'art', 'house', 'room.json')).read()   # the farmhouse room (tools/art/cut_house.py)
+for k in ('i_hoe', 'i_pickaxe', 'i_scythe'): A[k] = uri(_I.open(os.path.join(ROOT, 'art', 'icons', k + '.png')).convert('RGBA'))   # our own tool icons, one matching set (tools/art/draw_tools.py); the hoe used to borrow the shovel's
+from item_pack import item_pack_assets
+A.update(item_pack_assets(uri))   # hoe, axe, pickaxe and scythe from the free 16x16 item pack (kept in art_private), over our own drawings
+pdir = os.path.join(ROOT, 'art', 'fablemon', 'portraits')   # 96px menu portraits (tools/art/cut_portraits.py)
+for f in sorted(os.listdir(pdir)) if os.path.isdir(pdir) else []:
+    if f.endswith('.png'): A['pt_' + f[:-4]] = uri(_I.open(os.path.join(pdir, f)).convert('RGBA'))
+from hollis import hollis_sheet
+hs = hollis_sheet()
+if hs is not None:   # Hollis wears his own hat now, so he has no gear anchors (no leather cap drawn on top)
+    A['npc_guide'] = uri(hs); g = json.loads(A['ui_gear']); g.pop('npc_guide', None); A['ui_gear'] = json.dumps(g)
+
+def b64(p): return base64.b64encode(open(p, 'rb').read()).decode()
+html = open(os.path.join(ROOT, 'src', 'template.html'), encoding='utf-8').read()
+html = html.replace('__PHASER__', open(os.path.join(ROOT, 'src', 'vendor', 'phaser.min.js'), encoding='utf-8').read())
+html = html.replace('__ASSETS__', json.dumps(A)).replace('__GAME__', open(os.path.join(ROOT, 'src', 'game.js'), encoding='utf-8').read() + '\n' + open(os.path.join(ROOT, 'src', 'valley.js'), encoding='utf-8').read() + '\n' + open(os.path.join(ROOT, 'src', 'rooms.js'), encoding='utf-8').read() + '\n' + open(os.path.join(ROOT, 'src', 'expedition.js'), encoding='utf-8').read() + '\n' + open(os.path.join(ROOT, 'src', 'journal.js'), encoding='utf-8').read())
+html = html.replace('__F5__', 'data:font/woff;base64,' + b64(os.path.join(ROOT, 'src', 'ui', 'lora500.woff')))
+html = html.replace('__F7__', 'data:font/woff;base64,' + b64(os.path.join(ROOT, 'src', 'ui', 'lora700.woff')))
+import datetime
+STAMP = datetime.datetime.now(datetime.timezone.utc).strftime('%d %b %H:%M')
+html = html.replace('__BUILD__', STAMP)
+open(os.path.join(os.path.dirname(OUT), 'version.json'), 'w').write(json.dumps({'v': STAMP}))   # shown in Settings so you can tell which version you're playing
+open(OUT, 'w', encoding='utf-8').write(html)
+print('demo rebuilt (lite)', round(len(html) / 1e6, 2), 'MB')
