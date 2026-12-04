@@ -239,8 +239,8 @@ const bl = (n, u = 'var(--u)', cls = '') => BL[n] ? `<img class="bli ${cls}" src
 // the starters (user's designs, 2 Dec 2026). Until their own evolutions are drawn they grow into the old lines' forms.
 Object.assign(SPECIES, {
   flickit: { name: 'Flickit', type: 'Ember', role: 'melee', move: 'Ember Pounce', fx: 'fire_claw', cell: 32, base: 29, stage: 1, evo: ['cinderclaw', 20], blurb: 'a fox cub whose ember tail flicks up just before it pounces.' },
-  knellum: { name: 'Knellum', type: 'Leaf', role: 'ranged', move: 'Root Knock', fx: 'leaf_whirl', cell: 32, base: 29, stage: 1, evo: ['leafskiff', 20], blurb: 'a little elm spirit: it knocks on the ground and roots burst up under its target from afar.' },
-  skimble: { name: 'Skimble', type: 'Tide', role: 'magic', move: 'Skipping Stone', fx: 'water_splash', cell: 32, base: 29, stage: 1, evo: ['sailray', 20], blurb: 'an otter pup that skips stones with its tail; they splash over everything near where they land.' },
+  knellum: { name: 'Knellum', type: 'Leaf', role: 'magic', move: 'Root Knock', fx: 'leaf_whirl', cell: 32, base: 29, stage: 1, evo: ['leafskiff', 20], blurb: 'a little elm spirit: it knocks on the ground and roots burst up under its target and everything near it.' },
+  skimble: { name: 'Skimble', type: 'Tide', role: 'ranged', move: 'Skipping Stone', fx: 'water_splash', cell: 32, base: 29, stage: 1, evo: ['sailray', 20], blurb: 'an otter pup that skips stones with its tail, hitting foes from a long way off.' },
 });
 const STARTERS = ['flickit', 'knellum', 'skimble'];
 const WILD_SP = ['cobbleshell', 'rippletail', 'mossgrunt', 'pipsprout', 'gloamfox'];
@@ -501,7 +501,7 @@ function aimMark(sc) { const h = held(), Wp = h && WEAPONS[h.id], on = !!Wp && W
   g.fillStyle(hot ? 0xF8D239 : 0xFFF6DC, hot ? .95 : .7); g.fillTriangle(cx + ax * r1, cy + ay * r1, cx + ax * (r0 + 1) + px * 3.5, cy + ay * (r0 + 1) + py * 3.5, cx + ax * (r0 + 1) - px * 3.5, cy + ay * (r0 + 1) - py * 3.5); }
 function skTick(dt) { const K = skS(); let any = false; for (const id of Object.keys(K.cd)) { if (K.cd[id] > 0) { K.cd[id] = Math.max(0, K.cd[id] - dt * 1000); any = true; } else delete K.cd[id]; } if (any || !$('ults').dataset.k) skHud(); }
 
-const monSp = () => formAt(S.mon.sp || 'emberkin', S.mon.lv), monRole = () => SPECIES[monSp()].role;
+const monSp = () => formAt(S.mon.sp || 'emberkin', S.mon.lv), monRole = () => SPECIES[['knellum', 'skimble'].includes(S.mon.sp) ? S.mon.sp : monSp()].role;   // Knellum (magic) and Skimble (ranged) keep their own role when they evolve into the older lines
 const addItem = (id, n) => { const left = invAdd(id, n); if (left) toast('Your backpack is full!'); return left; };
 
 // ---------- map ----------

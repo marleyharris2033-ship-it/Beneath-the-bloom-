@@ -218,16 +218,16 @@ const monChain = () => { const out = []; let sp = S.mon.sp || 'emberkin', lv = 1
 const monJob = () => S.mon.job ? 'farm' : 'party';
 const MON_MORE = { pow: 'Each point makes its attacks and spells hit harder.', vit: 'Each point adds 6 to its maximum health.', def: 'Each point makes hits on it do less damage.', spd: 'Each point makes it attack a little more often.' };
 JP.mon = {
-  render(st) { const sp = monSp(), P = SPECIES[sp], R = ROLES[P.role], job = monJob(), named = S.named;
+  render(st) { const sp = monSp(), P = SPECIES[sp], R = ROLES[monRole()], job = monJob(), named = S.named;
     if (!named) return { title: 'Monsters', main: '<p class="jhint">You haven\'t met your partner yet.</p>' };
     const filters = [['all', 'All'], ['party', 'Companions'], ['farm', 'Farm workers'], ['town', 'Defenders'], ['none', 'Unassigned']];
     const card = () => `<button class="jmon" data-a="prof"><span class="mp">${monPic(sp, 56)}</span><b>${S.mon.name}</b><small>Lv ${S.mon.lv} · ${P.name}</small>
-        <span class="badges"><span title="${P.type}">${jIcon(elBadge(P.type))}</span><span title="${R.name}">${jIcon('role_' + P.role)}</span></span>
+        <span class="badges"><span title="${P.type}">${jIcon(elBadge(P.type))}</span><span title="${R.name}">${jIcon('role_' + monRole())}</span></span>
         <small class="job">${job === 'farm' ? JOBS[P.type].name : 'Companion'}</small>${S.mon.down ? '<small class="lack">Fainted</small>' : jMeter('', S.mon.hp, monMax(), 'hp', '')}</button>`;
     if (!st.view && J.tall) { const show = st.f === 'all' || st.f === job;
       return { title: 'Monsters', sub: '1 partner', tabs: filters, chips: true, tab: st.f, main: `<div class="jgrid2 mons">${show ? card() : `<p class="jhint" style="grid-column:1/-1">No monsters here yet.${st.f === 'town' ? ' Town defenders come with the town.' : ''}</p>`}</div><p class="jhint">More partners join as the valley grows.</p>` }; }
     // a monster's profile (and, in landscape, the profile is shown straight away beside the journal's left column)
-    const sum = `<div class="jport sm">${monPic(sp, 60)}</div><div class="jsd"><b>${S.mon.name} · Lv ${S.mon.lv}</b><span class="badges row">${jIcon(elBadge(P.type))}<small>${P.type}</small>${jIcon('role_' + P.role)}<small>${R.name}</small></span>
+    const sum = `<div class="jport sm">${monPic(sp, 60)}</div><div class="jsd"><b>${S.mon.name} · Lv ${S.mon.lv}</b><span class="badges row">${jIcon(elBadge(P.type))}<small>${P.type}</small>${jIcon('role_' + monRole())}<small>${R.name}</small></span>
       ${S.mon.down ? '<small class="lack">Fainted: back on its feet soon</small>' : jMeter('HP', S.mon.hp, monMax(), 'hp')}${jMeter('XP', S.mon.xp, monNext(), 'xp')}<small>Special: <b>${P.move}</b></small></div>`;
     let main = '', foot = '';
     if (st.t === 'grow') { const pts = S.mon.pts || 0, p = st.pend, left = pts - pendSum(p);
@@ -236,7 +236,7 @@ JP.mon = {
       main += `<h3 class="jh3">Evolution</h3>${evo ? `<p class="jp">Stage ${P.stage}. Evolves into <b>${SPECIES[evo[0]].name}</b> at level ${evo[1]}.</p>${jMeter('Lv', S.mon.lv, evo[1], 'xp', `${S.mon.lv}/${evo[1]}`)}` : `<p class="jp">Stage ${P.stage}: its final form.</p>`}
         <h3 class="jh3">Bond</h3><p class="jp">${hearts ? '♥'.repeat(Math.min(5, hearts)) + ' ' : ''}Grows as you spend time together.</p>${jMeter('', bond % 200, 200, 'bond', `${Math.floor((bond % 200) / 2)}%`)}`;
       if (pendSum(p)) foot = `<button class="jbtn" data-a="mundo">Undo</button><button class="jbtn go" data-a="mok">Confirm +${pendSum(p)}</button>`; }
-    if (st.t === 'abil') { const role = P.role, mult = { melee: 1.3, tank: .8, ranged: 1.1, magic: 1.3 }[role] || 1, cd = Math.max(600, (role === 'tank' ? 1300 : 1100) - monStat('spd') * 30) / 1000;
+    if (st.t === 'abil') { const role = monRole(), mult = { melee: 1.3, tank: .8, ranged: 1.1, magic: 1.3 }[role] || 1, cd = Math.max(600, (role === 'tank' ? 1300 : 1100) - monStat('spd') * 30) / 1000;
       main = monChain().map(([s, lv]) => { const Q = SPECIES[s], on = S.mon.lv >= lv, m = { melee: 1.3, tank: .8, ranged: 1.1, magic: 1.3 }[Q.role] || 1;
         return `<div class="jabil${on ? '' : ' off'}"><span class="ji">${on ? jIcon(elBadge(Q.type)) : SVGI.lock}</span><div><b>${Q.move}</b><small>${Q.type} · ${ROLES[Q.role].name} · ${on ? `about ${Math.round(monStat('pow') * monMul() * m)} damage${Q.role === 'magic' ? ' to everything near the target' : ''} · every ${cd.toFixed(1)}s` : `Unlocks at level ${lv} as ${Q.name}`}</small><small class="dim">${ROLES[Q.role].desc}</small></div></div>`; }).join('')
         + '<p class="jhint">Abilities come by themselves as it levels and evolves.</p>'; }
