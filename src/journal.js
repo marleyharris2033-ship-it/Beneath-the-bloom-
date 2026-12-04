@@ -341,10 +341,11 @@ JP.map = {
     if (a === 'go') { const p = st.PL[+el.dataset.i]; st.cam.x = p[1] * P; st.cam.y = p[2] * P; st.cam.z = Math.max(st.cam.z, 2); if (J.tall) { st.open = false; J.draw(); } return J.mapApply(); } },
 };
 // the Rootwood: the rooms you've found so far, in order
+const rwMapKind = (R, d) => { const n = R.graph && (R.path || []).map(id => R.graph.nodes[id]).find(n => n && n.d === d); return n && RW_KIND_NAME[n.kind] ? ' · ' + RW_KIND_NAME[n.kind].replace(/^An? /, '').replace(/^./, c => c.toUpperCase()) : ''; };
 function rwMapRender() { const R = S.run, rows = [];
   for (let d = 1; d <= R.depth; d++) { const r = R.rooms[d] || {}, here = d === R.depth && !(window.scene && scene.roomKey && String(scene.roomKey).endsWith('a')), alc = R.rooms[d + 'a'];
     const tags = [r.cleared ? '<span class="tag ok">Cleared</span>' : '<span class="tag">Not cleared</span>', RW_EXTRACT.includes(d) ? '<span class="tag">Waystone home</span>' : '', d === RW_DEPTHS ? '<span class="tag lack">Guardian</span>' : ''].join('');
-    rows.push(`<div class="jroom${here ? ' here' : ''}${r.cleared ? ' done' : ''}"><span class="dot">${d}</span><div><b>${d === RW_DEPTHS ? 'The Guardian\'s glade' : 'Depth ' + d}${here ? ' · you are here' : ''}</b><div class="tags">${tags}</div></div></div>`);
+    rows.push(`<div class="jroom${here ? ' here' : ''}${r.cleared ? ' done' : ''}"><span class="dot">${d}</span><div><b>${d === RW_DEPTHS ? 'The Guardian\'s glade' : 'Depth ' + d + rwMapKind(R, d)}${here ? ' · you are here' : ''}</b><div class="tags">${tags}</div></div></div>`);
     if (alc) rows.push(`<div class="jroom side${scene.roomKey === d + 'a' ? ' here' : ''}"><span class="dot">·</span><div><b>Side path at depth ${d}${scene.roomKey === d + 'a' ? ' · you are here' : ''}</b><div class="tags"><span class="tag">Shrine</span></div></div></div>`); }
   if (R.depth < RW_DEPTHS) rows.push(`<div class="jroom unk"><span class="dot">?</span><div><b>Unexplored</b><small>Find the way on to see more.</small></div></div>`);
   return { title: 'The Rootwood', sub: `Depth ${R.depth} of ${RW_DEPTHS}`, main: `<div class="jrooms">${rows.reverse().join('')}</div><p class="jhint">Rooms appear here as you find them. Waystones and the light after a guardian take you home.</p>` };

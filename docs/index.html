@@ -764,7 +764,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '04 Dec 14:55';
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '04 Dec 15:08';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -3764,20 +3764,64 @@ const RW_POOL = {
   7: ['en_gob_spear', 'en_orc_archer', 'en_bear', 'en_stag', 'en_wolf', 'en_gob_archer'],
 };
 // the room each depth uses (a pair means either, chosen by the run's seed)
-const RW_PLAN = { 1: ['clearing'], 2: ['logs', 'pond'], 3: ['workshop'], 4: ['crossroads'], 5: ['rocky'], 6: ['ruins'], 7: ['roots'], 8: ['guardian'] };
 const RW_FLAV = { ore: { name: 'Ore', icon: 'i_copper_ore', tip: 'Rocky ground: more ore' }, forage: { name: 'Forage', icon: 'i_wild_mushroom', tip: 'Thick undergrowth: more to forage' },
-  danger: { name: 'Danger', icon: 'i_amber', tip: 'Something big: tougher foes, better loot' } };
+  danger: { name: 'Danger', icon: 'i_amber', tip: 'Something big: tougher foes, better loot' }, wood: { name: 'Timber', icon: 'i_wood', tip: 'Old growth: more wood to cut' } };
 const RW_LORE = [
   "The stone is warm under your hand. Words are cut deep into it, worn almost smooth: <i>Every root drinks from the same deep water.</i>",
   "Names ring the stone, each scratched by a different hand. The newest ones are from the valley: people who came through the Rootgate the night it went dark, and never went home.",
   "Someone has carved a small tree with a door in its trunk, and beside it a great stag with a hollow chest and branches for antlers. Underneath, freshly scratched: <i>It is waking.</i>",
 ];
 
+// ---------- the route (4 Dec 2026): the whole run is planned at the Rootgate ----------
+// One node per main room. Depths 3, 5 and 7 have two rooms to choose between (you pick at the branch before); the other depths have one.
+// Every node has its own room kind, reward theme and seed, and each exit names the node it leads to. See design/Procedural_Expeditions (stage 2).
+const RW_GRAPH_V = 1;
+const RW_KIND_NAME = { clearing: 'A clearing', logs: 'Fallen logs', pond: 'A pond', rocky: 'Rocky ground', ruins: 'Old ruins', workshop: 'A ruined workshop', crossroads: 'A crossroads', roots: 'A root tunnel', guardian: "The Guardian's glade" };
+// which room kinds suit a reward theme, and which kinds can sit where (a crossroads needs two ways on; the root tunnel is too narrow for them)
+const RW_THEME_KINDS = { ore: ['rocky', 'ruins', 'workshop'], forage: ['pond', 'clearing', 'logs'], wood: ['logs', 'roots', 'clearing'], danger: ['ruins', 'roots', 'rocky', 'pond'] };
+const RW_SINGLE_KINDS = ['clearing', 'logs', 'pond', 'rocky', 'ruins', 'crossroads'];
+function rwShuffle(a, rand) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function rwGraphMake(seed, o) {   // o: { tut, rescue } -> { v, start, nodes: { id: { id, d, kind, flav, seed, to: [ids] } } }
+  const rand = mulberry((seed ^ 0x51ED270B) >>> 0), nodes = {}, used = {};
+  const add = (id, d, kind, flav) => { nodes[id] = { id, d, kind, flav: flav || null, seed: Math.floor(rand() * 1e9), to: [] }; used[kind] = (used[kind] || 0) + 1; return nodes[id]; };
+  // the least-used kind that isn't in the room before or beside this one
+  const choose = (cands, avoid) => { const ok = rwShuffle(cands.filter(k => !avoid.includes(k)), rand); const L = ok.length ? ok : rwShuffle(cands, rand); return L.reduce((a, b) => (used[b] || 0) < (used[a] || 0) ? b : a); };
+  if (o && o.tut) { add('1', 1, 'clearing'); add('2', 2, rand() < .5 ? 'logs' : 'pond'); add('3', 3, 'workshop'); nodes['1'].to = ['2']; nodes['2'].to = ['3']; return { v: RW_GRAPH_V, start: '1', nodes }; }
+  let prev = [add('1', 1, 'clearing')];
+  for (let d = 2; d <= RW_DEPTHS; d++) { const before = prev.map(n => n.kind); let cur;
+    if (d === RW_DEPTHS) cur = [add('8', d, 'guardian')];
+    else if (RW_BRANCH.includes(d - 1)) {   // two rooms to choose between, each with its own reward theme
+      const themes = rwShuffle(Object.keys(RW_THEME_KINDS), rand).slice(0, 2), a = [];
+      for (const [i, th] of themes.entries()) { const kind = d === 3 && o && o.rescue ? 'workshop' : choose(RW_THEME_KINDS[th], [...before, ...a.map(n => n.kind)]); a.push(add(d + 'ab'[i], d, kind, th)); }
+      cur = a; }
+    else cur = [add(String(d), d, choose(RW_BRANCH.includes(d) ? RW_SINGLE_KINDS : RW_SINGLE_KINDS.filter(k => k !== 'crossroads'), before))];
+    for (const n of prev) n.to = cur.map(c => c.id); prev = cur; }
+  return { v: RW_GRAPH_V, start: '1', nodes };
+}
+// every way through must be exactly eight rooms and end at the guardian; branches offer two different rooms; nothing leads nowhere
+function rwGraphCheck(G, tut) { const N = G && G.nodes, len = tut ? 3 : RW_DEPTHS; if (!N || !N[G.start]) return 'no start'; let paths = 0;
+  const walk = (id, d) => { const n = N[id]; if (!n) return 'missing ' + id; if (n.d !== d) return 'depth ' + id; if (!RW_KIND_NAME[n.kind]) return 'kind ' + id;
+    if (d === len) { paths++; return n.to.length ? 'end has exits' : (!tut && n.kind !== 'guardian' ? 'no guardian' : ''); }
+    if (!n.to.length || n.to.length > 2) return 'exits ' + id; if (n.to.length === 2 && (N[n.to[0]].kind === N[n.to[1]].kind && !(d === 2 && N[n.to[0]].kind === 'workshop') || N[n.to[0]].flav === N[n.to[1]].flav)) return 'same choice ' + id;
+    if (!tut && n.to.length !== (RW_BRANCH.includes(d) ? 2 : 1)) return 'branch ' + id;
+    for (const t of n.to) { const e = walk(t, d + 1); if (e) return e; } return ''; };
+  return walk(G.start, 1) || (paths ? '' : 'no path'); }
+// a known-good plan (the route the game shipped with) if a generated one ever fails its checks
+function rwGraphSafe(seed) { const kinds = ['clearing', 'logs', 'workshop', 'crossroads', 'rocky', 'ruins', 'roots', 'guardian'], nodes = {};
+  kinds.forEach((kind, i) => { const d = i + 1, ids = RW_BRANCH.includes(d - 1) ? [d + 'a', d + 'b'] : [String(d)]; ids.forEach((id, j) => { nodes[id] = { id, d, kind: j && kind !== 'workshop' ? { rocky: 'pond', roots: 'ruins' }[kind] || 'clearing' : kind, flav: ids.length > 1 ? ['ore', 'forage'][j] : null, seed: (seed + d * 977 + j * 31) >>> 0, to: [] }; }); });
+  for (const n of Object.values(nodes)) n.to = Object.values(nodes).filter(m => m.d === n.d + 1).map(m => m.id); return { v: RW_GRAPH_V, start: '1', nodes }; }
+function rwGraph(seed, o) { for (let t = 0; t < 6; t++) { const G = rwGraphMake(seed + t * 7919, o); if (!rwGraphCheck(G, o && o.tut)) return G; } return o && o.tut ? rwGraphMake(1, o) : rwGraphSafe(seed); }
+// the node you're in. A run saved before routes existed gets a plan made for it from its seed.
+function rwNode(R) { if (!R.graph) { R.graph = rwGraph(R.seed, { tut: R.tut, rescue: !(S.villagers && S.villagers.bram) }); R.node = null; }
+  if (!R.node || !R.graph.nodes[R.node] || R.graph.nodes[R.node].d !== R.depth) { const at = Object.values(R.graph.nodes).filter(n => n.d === R.depth); R.node = (at.find(n => n.flav && n.flav === R.flav[R.depth]) || at[0] || {}).id; R.path = R.path || []; if (!R.path.includes(R.node)) R.path.push(R.node); }
+  return R.graph.nodes[R.node]; }
+
 // ---------- the run ----------
 function rwStart() {
   S.run = { seed: Math.floor(Math.random() * 1e9), depth: 1, flav: {}, rooms: {}, got: {}, gold0: S.gold, xp0: S.hero.xp, lv0: S.hero.lv, kills: 0, shrines: {} };
   // the first trip (new opening, 4 Dec 2026): three gentle rooms straight to Bram, no side paths, home as soon as he's free
   if (S.intro === 'gate' && !(S.villagers && S.villagers.bram)) S.run.tut = 1;
+  S.run.graph = rwGraph(S.run.seed, { tut: S.run.tut, rescue: !(S.villagers && S.villagers.bram) }); S.run.node = S.run.graph.start; S.run.path = [S.run.node];   // new fields: the planned route, where you are in it, and the way you came
   save(); fadeThen(() => { window._rwArrive = 'start'; rwScene(); });
 }
 function rwScene() { if (!game.scene.getScene('rootwood')) game.scene.add('rootwood', Expedition); scene.scene.start('rootwood'); }
@@ -3818,15 +3862,15 @@ function rwHud(on, sc) {
 // ---------- room generation ----------
 // tiles: grid[y][x] = 0 open, 1 forest wall (trees), 2 water, 3 blocked by a prop; ter[y][x] = 1 path, 2 water
 function rwRoom(R, depth, alcove) {
-  const kind = alcove ? 'alcove' : (RW_PLAN[depth][Math.floor(mulberry(R.seed + depth * 131)() * RW_PLAN[depth].length)]);
-  const n = kind === 'guardian' ? 28 : kind === 'alcove' ? 16 : 24, c = n / 2, rand = mulberry(R.seed + depth * 977 + (alcove ? 31 : 0)), pick = a => a[Math.floor(rand() * a.length)];
-  const room = { kind, n, depth, alcove, grid: [], ter: [], props: [], nodes: [], spawns: [], gaps: [], exits: [], flav: R.flav[depth] || null, rand };
+  const N = rwNode(R), kind = alcove ? 'alcove' : N.kind, nz = N.seed % 997;   // nz: this room's own patch of the noise, so its edges and paths differ from run to run
+  const n = kind === 'guardian' ? 28 : kind === 'alcove' ? 16 : 24, c = n / 2, rand = mulberry((N.seed + (alcove ? 31 : 0)) >>> 0), pick = a => a[Math.floor(rand() * a.length)];
+  const room = { kind, n, depth, alcove, node: N.id, grid: [], ter: [], props: [], nodes: [], spawns: [], gaps: [], exits: [], flav: alcove ? null : N.flav, rand };
   for (let y = 0; y < n; y++) { room.grid.push(new Array(n).fill(0)); room.ter.push(new Array(n).fill(0)); }
   const G = room.grid, inb = (x, y) => x >= 0 && y >= 0 && x < n && y < n;
   // the forest wall: three tiles deep, bulging in and out with the noise
   const thick = kind === 'roots' ? 6 : 3;
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const d = Math.min(x, y, n - 1 - x, n - 1 - y), side = kind === 'roots' ? Math.min(x, n - 1 - x) : 99;
-    const bulge = VG.fbm(x / 3.1 + depth * 7, y / 3.1) > .62 ? 1 : 0;
+    const bulge = VG.fbm(x / 3.1 + depth * 7 + nz, y / 3.1 + nz) > .62 ? 1 : 0;
     if (d < 3 + bulge || side < thick + bulge) G[y][x] = 1; }
   // gaps: the way in, the way(s) on, and the side door to a shrine alcove
   const gap = (dir, at, role) => { const g = { dir, at, role, tiles: [] };
@@ -3837,13 +3881,14 @@ function rwRoom(R, depth, alcove) {
   if (alcove) gap('w', c - 2, 'back');
   else {
     gap('s', c - 2, 'in');
-    if (kind !== 'guardian') { if (RW_BRANCH.includes(depth) && !R.tut) { room.exits.push(gap('n', 4, 'out'), gap('n', n - 8, 'out')); const fl = Object.keys(RW_FLAV).sort(() => rand() - .5); room.exits[0].flav = fl[0]; room.exits[1].flav = fl[1]; }
-      else room.exits.push(gap('n', c - 2, 'out')); }
+    if (kind !== 'guardian') { const to = N.to.map(id => R.graph.nodes[id]);   // each way on leads to a named room; a branch shows what kind of place it is
+      if (to.length === 2) { room.exits.push(gap('n', 4, 'out'), gap('n', n - 8, 'out')); room.exits.forEach((g, i) => { g.to = to[i].id; g.flav = to[i].flav; g.kind = to[i].kind; }); }
+      else { const g = gap('n', c - 2, 'out'); g.to = to[0] && to[0].id; room.exits.push(g); } }
     if (RW_SHRINE.includes(depth) && !R.tut) room.side = gap('e', c - 2, 'side');
   }
   // the path from the way in to every way out, wobbling through the clearing
   const path = (x0, y0, x1, y1, w = 1) => { const steps = Math.abs(y1 - y0) + Math.abs(x1 - x0) + 8;
-    for (let i = 0; i <= steps; i++) { const t = i / steps, wob = Math.sin(t * Math.PI) * (VG.fbm(depth * 3 + t * 2.3, 5) - .5) * 10;
+    for (let i = 0; i <= steps; i++) { const t = i / steps, wob = Math.sin(t * Math.PI) * (VG.fbm(depth * 3 + t * 2.3 + nz, 5) - .5) * 10;
       const x = Math.round(x0 + (x1 - x0) * t + (y0 !== y1 ? wob : 0)), y = Math.round(y0 + (y1 - y0) * t + (y0 === y1 ? wob : 0));
       for (let j = -1; j < w; j++) for (let k = -1; k < w; k++) if (inb(x + k, y + j) && G[y + j][x + k] !== 2) room.ter[y + j][x + k] = 1; } };
   const mid = [c - 1, c - 1];
@@ -3907,11 +3952,11 @@ function rwRoom(R, depth, alcove) {
     else if (room.kind === 'pond' && G[y + 1] && (G[y + 1][x] === 2 || (G[y - 1] && G[y - 1][x] === 2) || G[y][x + 1] === 2 || G[y][x - 1] === 2) && r < .6) room.deco.push([pick(['dc_reeds', 'dc_cattail', 'dc_cattail_s']), x, y, 1]);
     else if (edge < 6 && r < .2) room.deco.push(['tuft' + [1, 4, 5, 8, 9, 10, 11][Math.floor(rand() * 7)], x, y]); }
   // resources: three sockets, more on a matching branch; trees for wood, rocks for stone and ore, plants to forage
-  const N0 = kind === 'alcove' ? 0 : kind === 'guardian' ? 2 : 3, extra = room.flav === 'ore' || room.flav === 'forage' ? 3 : 0;
+  const N0 = kind === 'alcove' ? 0 : kind === 'guardian' ? 2 : 3, extra = room.flav === 'ore' || room.flav === 'forage' || room.flav === 'wood' ? 3 : 0;
   const kinds = { clearing: ['tree', 'forage', 'rock', 'forage'], logs: ['stump', 'tree', 'forage', 'forage'], pond: ['forage', 'forage', 'tree', 'rock'], workshop: ['copper', 'rock', 'copper', 'stump'],
     crossroads: ['tree', 'rock', 'forage', 'copper'], rocky: ['copper', 'rock', 'copper', 'iron', 'rock'], ruins: ['crystal', 'copper', 'forage', 'iron'], roots: ['tree', 'stump', 'forage', 'iron'], guardian: ['iron', 'crystal'] }[kind] || [];
   for (let i = 0; i < N0 + extra; i++) { const s = spot(1); if (!s) continue; let k = kinds[i % kinds.length]; if ((k === 'tree') && hides(s[0], s[1])) k = 'stump';
-    if (i >= N0) k = room.flav === 'ore' ? pick(['copper', 'copper', 'iron', 'rock']) : pick(['forage', 'forage', 'berry', 'forage']);
+    if (i >= N0) k = room.flav === 'ore' ? pick(['copper', 'copper', 'iron', 'rock']) : room.flav === 'wood' ? (hides(s[0], s[1]) ? 'stump' : pick(['tree', 'tree', 'stump'])) : pick(['forage', 'forage', 'berry', 'forage']);
     if (k === 'forage' && rand() < .35) k = 'berry';
     room.nodes.push({ k, x: s[0], y: s[1] }); if (k !== 'forage') G[s[1]][s[0]] = 3; }
   // foes: a budget that grows with depth, spread round the room away from the way in
@@ -4043,7 +4088,7 @@ class Expedition extends Farm {
     if (this.portal && Math.hypot(this.portal[0] - (fx * T + 8), this.portal[1] - (fy * T + 8)) < 20) return this.victoryAsk();
     if (this.bram && !this.bram.free && at(room.rescue[0], room.rescue[1])) return this.freeBram();
     const nd = this.nodes.find(q => !q.gone && q.x === fx && q.y === fy); if (nd) return this.harvest(nd);
-    for (const g of room.exits) if (g.flav && fx === g.at + 4 && fy === 3) return toast(RW_FLAV[g.flav].tip, 1600);
+    for (const g of room.exits) if (g.flav && fx === g.at + 4 && fy === 3) return toast(`${g.kind ? RW_KIND_NAME[g.kind] + '. ' : ''}${RW_FLAV[g.flav].tip}`, 2200);
     this.attack();
   }
   attack() { const h = held(); let wp = h && ITEMS[h.id].weapon ? h.id : null;
@@ -4057,7 +4102,7 @@ class Expedition extends Farm {
     if (g.role === 'back') return this.go('side');
   }
   go(arrive) { if (this.going) return; this.going = true; save(); fadeThen(() => { window._rwArrive = arrive; this.going = false; this.scene.restart(); }); }
-  nextDepth(g) { const R = S.run; if (R.tut && R.depth >= 3) return toast(this.bram && !this.bram.free ? 'Someone is calling from the cage!' : 'Time to go home', 1600); if (g.flav) R.flav[R.depth + 1] = g.flav; R.depth++; this.go('next'); }
+  nextDepth(g) { const R = S.run; if (R.tut && R.depth >= 3) return toast(this.bram && !this.bram.free ? 'Someone is calling from the cage!' : 'Time to go home', 1600); const N = rwNode(R), to = (g && g.to && R.graph.nodes[g.to]) ? g.to : N.to[0]; if (g.flav) R.flav[R.depth + 1] = g.flav; R.depth++; if (to) { R.node = to; (R.path = R.path || []).push(to); } save(); this.go('next'); }
   harvest(nd) {
     if (nd.lock) return toast('Deal with the foes first!', 1200);
     const D = RW_NODE[nd.k], anim = D.anim;
@@ -4716,10 +4761,11 @@ JP.map = {
     if (a === 'go') { const p = st.PL[+el.dataset.i]; st.cam.x = p[1] * P; st.cam.y = p[2] * P; st.cam.z = Math.max(st.cam.z, 2); if (J.tall) { st.open = false; J.draw(); } return J.mapApply(); } },
 };
 // the Rootwood: the rooms you've found so far, in order
+const rwMapKind = (R, d) => { const n = R.graph && (R.path || []).map(id => R.graph.nodes[id]).find(n => n && n.d === d); return n && RW_KIND_NAME[n.kind] ? ' · ' + RW_KIND_NAME[n.kind].replace(/^An? /, '').replace(/^./, c => c.toUpperCase()) : ''; };
 function rwMapRender() { const R = S.run, rows = [];
   for (let d = 1; d <= R.depth; d++) { const r = R.rooms[d] || {}, here = d === R.depth && !(window.scene && scene.roomKey && String(scene.roomKey).endsWith('a')), alc = R.rooms[d + 'a'];
     const tags = [r.cleared ? '<span class="tag ok">Cleared</span>' : '<span class="tag">Not cleared</span>', RW_EXTRACT.includes(d) ? '<span class="tag">Waystone home</span>' : '', d === RW_DEPTHS ? '<span class="tag lack">Guardian</span>' : ''].join('');
-    rows.push(`<div class="jroom${here ? ' here' : ''}${r.cleared ? ' done' : ''}"><span class="dot">${d}</span><div><b>${d === RW_DEPTHS ? 'The Guardian\'s glade' : 'Depth ' + d}${here ? ' · you are here' : ''}</b><div class="tags">${tags}</div></div></div>`);
+    rows.push(`<div class="jroom${here ? ' here' : ''}${r.cleared ? ' done' : ''}"><span class="dot">${d}</span><div><b>${d === RW_DEPTHS ? 'The Guardian\'s glade' : 'Depth ' + d + rwMapKind(R, d)}${here ? ' · you are here' : ''}</b><div class="tags">${tags}</div></div></div>`);
     if (alc) rows.push(`<div class="jroom side${scene.roomKey === d + 'a' ? ' here' : ''}"><span class="dot">·</span><div><b>Side path at depth ${d}${scene.roomKey === d + 'a' ? ' · you are here' : ''}</b><div class="tags"><span class="tag">Shrine</span></div></div></div>`); }
   if (R.depth < RW_DEPTHS) rows.push(`<div class="jroom unk"><span class="dot">?</span><div><b>Unexplored</b><small>Find the way on to see more.</small></div></div>`);
   return { title: 'The Rootwood', sub: `Depth ${R.depth} of ${RW_DEPTHS}`, main: `<div class="jrooms">${rows.reverse().join('')}</div><p class="jhint">Rooms appear here as you find them. Waystones and the light after a guardian take you home.</p>` };
