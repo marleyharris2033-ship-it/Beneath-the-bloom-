@@ -326,7 +326,8 @@ CRAFT_TABS.push(['Village', Object.keys(DECOR)]);
 for (const it of Object.values(ITEMS)) if (!it.stack) it.stack = it.tool ? 1 : it.place === 'obj' ? 99 : 999; CRAFT_TABS.find(t => t[0] === 'Animals & machines')[1].push('forge');
 const FX_ROWS = ['sword_slash', null, 'pebble_hit', 'magic_bolt', 'magic_burst', 'fire_claw', 'water_splash', 'leaf_whirl', 'rock_smash', 'wind_gust', 'spark_zap', 'shadow_puff', 'heal_sparkles', 'level_up', 'shield_taunt'];
 const DV = { right: [1, 0], left: [-1, 0], up: [0, -1], down: [0, 1] };
-let actHeld = false, aimPad = null;   // aimPad: a drag on the attack button, as a unit vector
+let actHeld = false, aimPad = null;
+const wpnHeld = () => { const h = held(); return !!(h && ITEMS[h.id] && ITEMS[h.id].weapon); };   // aimPad: a drag on the attack button, as a unit vector
 
 // ---------- save (the older test-farm save carries its Fablemon across) ----------
 const fresh = () => ({ v: 2, mapV: 2, objs: {}, fences: {}, paths: {}, coop: null, barn: null, animals: [], inv: null, sel: 0, day: 1, time: 360, energy: MAX_EN, gold: 500, water: CAN_MAX, rain: false, ship: {}, soil: {}, cleared: {}, extra: [], mon: { name: 'Emberkin', lv: 5, xp: 0, hp: 50, job: null }, named: false, intro: 'wake' });
@@ -896,6 +897,7 @@ class Farm extends Phaser.Scene {
 
   // ---------- actions ----------
   use() {
+    if (!this.p.act && !this.battle && !this.sleeping && !this.picking) { const hw = held(); if (hw && ITEMS[hw.id].weapon) return this.heroAttack(WEAPONS[hw.id]); }
     if (this.p.act || this.p.step || this.battle || this.sleeping || this.picking) return;
     { const [ax, ay] = this.front(this.p); autoTool(ax, ay); }
     { const hw = held(); if (hw && ITEMS[hw.id].weapon) return this.heroAttack(WEAPONS[hw.id]); }
@@ -1070,10 +1072,10 @@ class Farm extends Phaser.Scene {
     const [vx, vy] = this.moveVec();
     this.tickClock(dt);
     {
-      if (!p.act) { const moving = this.walk(dt, vx, vy); this.pspr.play((moving ? 'f_walk_' : 'f_idle_') + p.dir, true); }
-      const useDown = actHeld || this.keys.SPACE.isDown || this.keys.E.isDown;
+      if (!p.act) { const moving = this.walk(dt, vx, vy); if (moving || !(p.shootT > this.time.now)) this.pspr.play((moving ? 'f_walk_' : 'f_idle_') + p.dir, true); }
+      const useDown = actHeld || this.keys.SPACE.isDown || this.keys.E.isDown, armed = wpnHeld();
       if (!useDown) this.useLock = false;
-      else if (!this.useLock && !p.act && !p.step && !modalOpen() && !this.sleeping) { this.use(); if (!p.act) this.useLock = true; }
+      else if (!this.useLock && !p.act && (!p.step || armed) && !modalOpen() && !this.sleeping) { this.use(); if (!p.act && !armed) this.useLock = true; }   // with a weapon you can attack on the move, and holding keeps attacking
       this.updateGhost(); this.fadeTall(dt);
       // breadcrumb trail of where the farmer has walked, one point per pixel travelled
       const last = this.trail[this.trail.length - 1];
@@ -1180,6 +1182,7 @@ function stickVec(sc) {
 // ---------- settings (copied from the main game: controls, auto tool, moving and resizing the controls, saving and backing up) ----------
 const OPTS_KEY = 'fmFarm2_opts';   // settings are shared by all slots
 const opts = Object.assign({ controls: matchMedia('(pointer:coarse)').matches ? 'joystick' : 'joystick', autoTool: false, hud: null }, (() => { try { return JSON.parse(localStorage.getItem(OPTS_KEY)) || {}; } catch (e) { return {}; } })());
+opts.controls = 'joystick';   // Tap and Arrows were removed (4 Dec 2026): the joystick is the one way to move
 const saveOpts = () => { try { localStorage.setItem(OPTS_KEY, JSON.stringify(opts)); } catch (e) {} };
 const hudDef = () => ({ s: 1, sx: null, sy: null, bx: null, by: null });
 function applyHud() {
@@ -1730,13 +1733,13 @@ JR.set = {
   render() { const m = opts.controls, touch = matchMedia('(pointer:coarse)').matches;
     const ib = (k, ic, label, cls = '') => `<button class="sbtn ${cls}" data-k="${k}">${SVGI[ic]}<span>${label}</span></button>`;
     const tog = (k, on, label) => `<button class="stg${on ? ' on' : ''}" data-k="${k}" role="switch" aria-checked="${on}"><span>${label}</span><i></i></button>`;
-    const hint = m === 'tap' ? 'Tap the ground to walk there, and tap things to use what you hold on them.' : m === 'dpad' ? 'Walk with the arrow buttons; press between two for diagonals.' : 'Walk with the joystick and press USE.';
+    const hint = 'Walk with the joystick. Hold the attack button to keep firing, and drag it to aim a bow or staff.';
     return { l: { title: 'Settings', body: `<div class="scard ban"><h4>Your game</h4><small class="ctr">The game saves as you play and each night. This is slot ${SLOT + 1}.</small>
           <div class="sgrid">${ib('save', 'save', 'Save now', 'go')}${ib('backup', 'cloud', 'Back up')}${ib('restore', 'restore', 'Restore')}</div>
           ${tog('free', S.freeMats, 'Unlimited materials (testing)')}
           <div class="sgrid">${ib('help', 'book', 'How to play')}${ib('slots', 'slots', 'Save slots')}${ib('wipe', 'trash', 'Start over')}</div></div>` },
       r: { title: J.tall ? '' : 'Controls', body: `<div class="scard${J.tall ? ' ban' : ''}">${J.tall ? '<h4>Controls</h4>' : ''}
-          <div class="sgrid seg">${[['joystick', 'Joystick'], ['dpad', 'Arrows'], ['tap', 'Tap']].map(([v, l]) => ib('ctl', v, l, m === v ? 'go' : '').replace('data-k="ctl"', `data-k="ctl" data-v="${v}"`)).join('')}</div><small class="ctr">${hint}</small>
+          <small class="ctr">${hint}</small>
           ${tog('auto', opts.autoTool, 'Auto-switch to the right tool')}
           <button class="jbtn wide big go" data-k="hud">${SVGI.frame}<span>Move and resize the controls</span></button>
           ${touch ? '' : `<div class="skeys">${SVGI.keys}<small><b>Keyboard:</b> WASD or arrows to walk, Space to use, J attack, K dodge, 1–0 hotbar, Tab the journal, I the bag, M the map.</small></div>`}</div>
@@ -2226,7 +2229,9 @@ Object.assign(Farm.prototype, {
     this.heroCd = now + Wp.cd * 1000 * Math.max(.5, 1 - heroStat('dex') * .02) * (1 - quick);
     const atk = H.atk; let d = DV[p.dir];
     if (Wp.kind !== 'melee') { d = heroAim(this); p.dir = this.dirOf(d[0], d[1], p.dir); }   // bows and staffs fire any way you aim, not just the four you can face
-    p.act = 'pick'; this.pspr.play('f_' + (Wp.anim || { melee: 'sword', ranged: 'sling', magic: 'staff' }[Wp.kind]) + '_' + p.dir); this.pspr.once('animationcomplete', () => { p.act = null; });
+    const anim = 'f_' + (Wp.anim || { melee: 'sword', ranged: 'sling', magic: 'staff' }[Wp.kind]) + '_' + p.dir;
+    if (Wp.kind === 'melee') { p.act = 'pick'; p.atk = true; this.pspr.play(anim); this.pspr.once('animationcomplete', () => { p.act = null; p.atk = false; }); }
+    else if (!p.step && !stickVec(this).some(Boolean)) { p.shootT = now + 320; this.pspr.play(anim); }   // standing still you see the draw; on the run you keep running and the shot still flies
     if (Wp.kind === 'melee') {
       const cx = p.x + d[0] * 14, cy = p.y - 6 + d[1] * 14, reach = Wp.reach * (1 + sk('melee_reach') / 100);
       const sl = this.fx(cx, cy, 'sword_slash', p.dir === 'left'); if (sl) sl.setAngle(p.dir === 'up' ? -90 : p.dir === 'down' ? 90 : 0);
@@ -2243,7 +2248,9 @@ Object.assign(Farm.prototype, {
     if (b.basic && sk('unerring')) { this.rangedHits = (this.rangedHits || 0) + 1; if (this.rangedHits % 4 === 0 && !b.thru) b.thru = 1; }
   },
   heroDodge() {
-    const p = this.p, now = this.time.now; if (p.act || p.step || (this.dodgeCd || 0) > now || modalOpen()) return;
+    const p = this.p, now = this.time.now; if ((p.act && !p.atk) || (this.dodgeCd || 0) > now || modalOpen() || this.sleeping) return;
+    if (p.atk) { p.act = null; p.atk = false; this.pspr.off('animationcomplete'); }   // a dodge cancels a swing
+    { const v = stickVec(this); if (v[0] || v[1]) p.dir = this.dirOf(v[0], v[1], p.dir); }   // dive the way you're pushing
     this.dodgeLen = Math.max(500, 1200 - heroStat('dex') * 20); this.dodgeCd = now + this.dodgeLen; this.heroInv = now + 400;
     const d = DV[p.dir]; let n = 0; while (n < 2 && this.passable(p.tx + d[0] * (n + 1), p.ty + d[1] * (n + 1))) n++;
     if (n) { p.step = { x0: p.x, y0: p.y, x1: (p.tx + d[0] * n) * T + 8, y1: (p.ty + d[1] * n) * T + 14, t: 0, d: .16 }; p.tx += d[0] * n; p.ty += d[1] * n; }

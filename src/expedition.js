@@ -296,6 +296,7 @@ class Expedition extends Farm {
     this.stone = this.add.image((x + .5) * T, (y + 1) * T, 'site_runestone_small').setOrigin(.5, 1).setDepth((y + 1) * T - 1); this.lights.push([(x + .5) * T, (y + .2) * T, 18, 0x5BC9D2, 1]); }
   // ---- actions ----
   use() {
+    if (this.p.step && !this.p.act && !this.sleeping && wpnHeld()) return this.attack();   // on the move a weapon just attacks
     if (this.p.act || this.p.step || this.sleeping) return;
     const [fx, fy] = this.front(this.p), room = this.room, at = (x, y, w = 1, h = 1) => fx >= x && fx < x + w && fy >= y && fy < y + h;
     if (room.shrine && at(...room.shrine)) return this.shrine();
