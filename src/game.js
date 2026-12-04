@@ -7,7 +7,7 @@
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT];
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '__BUILD__';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -1743,7 +1743,7 @@ JR.set = {
           ${tog('auto', opts.autoTool, 'Auto-switch to the right tool')}
           <button class="jbtn wide big go" data-k="hud">${SVGI.frame}<span>Move and resize the controls</span></button>
           ${touch ? '' : `<div class="skeys">${SVGI.keys}<small><b>Keyboard:</b> WASD or arrows to walk, Space to use, J attack, K dodge, 1–0 hotbar, Tab the journal, I the bag, M the map.</small></div>`}</div>
-        <small class="dim ctr">Farm, character and animal art: Modern Farm by LimeZu (limezu.itch.io).<br>Version __BUILD__</small>` } }; },
+        <small class="dim ctr">Farm, character and animal art: Modern Farm by LimeZu (limezu.itch.io).<br>Version ${BUILD}</small>` } }; },
   click(el) { const k = el.dataset.k;
     if (k === 'ctl') { opts.controls = el.dataset.v; saveOpts(); applyHud(); }
     if (k === 'auto') { opts.autoTool = !opts.autoTool; saveOpts(); }
@@ -2227,14 +2227,13 @@ Object.assign(Farm.prototype, {
     const p = this.p, now = this.time.now; if (p.act || (this.heroCd || 0) > now) return;
     const H = heroHit(Wp), quick = Wp.kind === 'melee' ? 0 : Math.min(40, sk(Wp.kind + '_interval')) / 100;
     this.heroCd = now + Wp.cd * 1000 * Math.max(.5, 1 - heroStat('dex') * .02) * (1 - quick);
-    const atk = H.atk; let d = DV[p.dir];
-    if (Wp.kind !== 'melee') { d = heroAim(this); p.dir = this.dirOf(d[0], d[1], p.dir); }   // bows and staffs fire any way you aim, not just the four you can face
+    // every weapon works on the move and any way you aim: nothing here stops you walking. Standing still you see the swing or draw; running, you keep running.
+    const atk = H.atk, d = heroAim(this); p.dir = this.dirOf(d[0], d[1], p.dir);
     const anim = 'f_' + (Wp.anim || { melee: 'sword', ranged: 'sling', magic: 'staff' }[Wp.kind]) + '_' + p.dir;
-    if (Wp.kind === 'melee') { p.act = 'pick'; p.atk = true; this.pspr.play(anim); this.pspr.once('animationcomplete', () => { p.act = null; p.atk = false; }); }
-    else if (!p.step && !stickVec(this).some(Boolean)) { p.shootT = now + 320; this.pspr.play(anim); }   // standing still you see the draw; on the run you keep running and the shot still flies
+    if (!p.step && !stickVec(this).some(Boolean)) { p.shootT = now + 320; this.pspr.play(anim); }
     if (Wp.kind === 'melee') {
       const cx = p.x + d[0] * 14, cy = p.y - 6 + d[1] * 14, reach = Wp.reach * (1 + sk('melee_reach') / 100);
-      const sl = this.fx(cx, cy, 'sword_slash', p.dir === 'left'); if (sl) sl.setAngle(p.dir === 'up' ? -90 : p.dir === 'down' ? 90 : 0);
+      const sl = this.fx(cx, cy, 'sword_slash', false); if (sl) { sl.setAngle(Math.atan2(d[1], d[0]) * 180 / Math.PI); if (d[0] < -.1) sl.setFlipY(true); }
       for (const w of [...this.wilds]) if (w.hp > 0 && Math.hypot(w.x - cx, w.y - 8 - cy) < reach) { const c = Math.random() < H.crit; this.hitWild(w, dmgCalc(atk * (c ? H.mul : 1), w.def * (1 - H.pen)), p, c); }
     } else this.time.delayedCall(140, () => this.shoot(p.x + d[0] * 8, p.y - 10 + d[1] * 6, d[0], d[1], Wp.kind === 'magic' ? { spd: 110, col: 0x9C7BE0, r: 3, dmg: atk * 1.2, splash: 22 * (1 + sk('magic_area') / 100), from: 'hero', img: 'bolt', fx: Wp.fx || 'magic_burst', H, kind: 'magic' }
       : { spd: 200 * (1 + sk('proj_speed') / 100), col: 0x978072, r: 2, dmg: atk, from: 'hero', img: 'fx_pebble', fx: 'pebble_hit', H, kind: 'ranged', basic: 1, life: 1.4 * (1 + sk('proj_range') / 100) }));
@@ -2622,6 +2621,13 @@ function openCalendar() {   // tap the clock: today and tomorrow (no seasons any
     <p style="font-size:13px;opacity:.8">There are no seasons in the valley: every crop grows all year round.</p>${closeBtn}`, () => { $('mClose').onclick = closeModal; });
 }
 
+// ---------- staying up to date: phones can hold on to an old copy of the game, so check the tiny version file and reload if a newer build is out ----------
+(() => { if (BUILD.startsWith('__') || !/^https?:/.test(location.protocol) || /claude|claudeusercontent/.test(location.host)) return;
+  fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (!j || !j.v || j.v === BUILD) return;
+    let tried = null; try { tried = sessionStorage.getItem('bloomTried'); } catch (e) {} if (tried === j.v) return;
+    try { sessionStorage.setItem('bloomTried', j.v); } catch (e) {}
+    if (document.body.classList.contains('titling')) location.replace(location.pathname + '?v=' + Date.now() + location.hash);
+    else toast('A newer version is ready: close the game and open it again', 4000); }).catch(() => {}); })();
 // ---------- save slots ----------
 function slotInfo(i) { try { const o = JSON.parse(localStorage.getItem(SLOT_KEYS[i])); if (!o) return null;
     return { day: o.day || 1, lv: (o.hero && o.hero.lv) || 1, gold: o.gold || 0, mon: o.named && o.mon ? o.mon.name : '', bram: !!(o.villagers && o.villagers.bram) }; } catch (e) { return null; } }

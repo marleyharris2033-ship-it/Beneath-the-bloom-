@@ -32,6 +32,8 @@ html = html.replace('__ASSETS__', json.dumps(A)).replace('__GAME__', open(os.pat
 html = html.replace('__F5__', 'data:font/woff;base64,' + b64(os.path.join(ROOT, 'src', 'ui', 'lora500.woff')))
 html = html.replace('__F7__', 'data:font/woff;base64,' + b64(os.path.join(ROOT, 'src', 'ui', 'lora700.woff')))
 import datetime
-html = html.replace('__BUILD__', datetime.datetime.now(datetime.timezone.utc).strftime('%d %b %H:%M'))   # shown in Settings so you can tell which version you're playing
+STAMP = datetime.datetime.now(datetime.timezone.utc).strftime('%d %b %H:%M')
+html = html.replace('__BUILD__', STAMP)
+open(os.path.join(os.path.dirname(OUT), 'version.json'), 'w').write(json.dumps({'v': STAMP}))   # shown in Settings so you can tell which version you're playing
 open(OUT, 'w', encoding='utf-8').write(html)
 print('demo rebuilt (lite)', round(len(html) / 1e6, 2), 'MB')
