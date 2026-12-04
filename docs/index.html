@@ -780,7 +780,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '04 Dec 21:17';
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '04 Dec 21:41';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -2303,7 +2303,14 @@ function dialog(html, wire) {
 }
 function modal(html, wire) { if (TALKERS.test(html) && ASSETS.dlg_l) return dialog(html, wire); $('modal').classList.remove('dlgm'); $('modal').classList.toggle('talk', TALKERS.test(html)); $('mbox').innerHTML = html; $('modal').style.display = 'flex'; if (wire) wire(); }
 function closeModal() { $('modal').style.display = 'none'; $('mbox').style.width = ''; }
-function fadeThen(mid, after) { const f = $('fade'); f.classList.add('on'); setTimeout(() => { mid(); setTimeout(() => { f.classList.remove('on'); setTimeout(() => after && after(), 400); }, 150); }, 600); }
+// ---------- smooth scene changes: the dark sheet (#fade) goes up, the change happens behind it, and it only comes down again once the new
+// scene is really on screen (built, not handing on to another scene, and drawn for a few frames), so the bare green canvas never shows ----------
+function whenSettled(cb, t0) { t0 = t0 || performance.now(); const sc = window.scene, g = game;
+  const dream = g && g.scene.isActive('dream'), needDream = S.intro === 'wake' && !S.dreamt && sc && sc.scene.key === 'house' && !sc.dreamDone;
+  const ok = g && sc && sc.sys && sc.sys.isActive() && !sc.redirect && !(S.intro === 'wake' && sc.scene.key === 'farm') && (!needDream || dream);
+  if (ok) { sc._seen = (sc._seen || 0) + 1; if (sc._seen >= 4) return cb(); } if (performance.now() - t0 > 12000) return cb();   /* never leave the screen dark for good */
+  setTimeout(() => whenSettled(cb, t0), 50); }
+function fadeThen(mid, after) { const f = $('fade'); f.classList.add('on'); setTimeout(() => { if (window.scene) scene._seen = 0; mid(); setTimeout(() => whenSettled(() => { f.classList.remove('on'); setTimeout(() => after && after(), 400); }), 120); }, 600); }
 const closeBtn = '<div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Close</button></div>';
 function sleepAsk() {
   modal(`<h2>Go to bed?</h2><p>A new day starts at 6am. Watered crops grow, your energy comes back, and anything in the shipping bin is paid for.</p>
@@ -3529,7 +3536,7 @@ class House extends Farm {
   wakeUp() {
     // first the dream (once), with the room dark behind it; the knock that ends it is the knock at your door
     if (!S.dreamt && !this.dreamed) { this.dreamed = true; this.sleeping = true; this.pspr.setVisible(false); this.cam.setAlpha(0);
-      return this.scene.launch('dream', { done: () => { S.dreamt = 1; save(); this.cam.setAlpha(1); this.wakeUp(); } }); }
+      return this.scene.launch('dream', { done: () => { S.dreamt = 1; this.dreamDone = true; save(); this.cam.setAlpha(1); this.wakeUp(); } }); }
     const bed = S.furn.find(f => f.id === 'f_bed') || { x: 0, y: 2 }, bx = (bed.x + 1) * T, by = (bed.y + .4) * T;
     this.sleeping = true; this.pspr.setVisible(false); this.cam.fadeIn(1200, 0, 0, 0);
     const zz = this.add.text(bx + 6, by, 'z', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '10px', color: '#F4E8CC', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9999);
@@ -3659,7 +3666,8 @@ function openSlots(note) {
 
 // ---------- boot ----------
 let game = null;
-function bootGame() { if (game) return; game = new Phaser.Game({
+function bootGame() { if (game) return; { const f = $('fade'); f.classList.add('on'); setTimeout(() => whenSettled(() => f.classList.remove('on')), 300); }   /* dark until the first scene is really there */
+  game = new Phaser.Game({
   type: Phaser.AUTO, backgroundColor: '#47975a', pixelArt: true, roundPixels: true,
   scale: { mode: Phaser.Scale.NONE, width: Math.round(innerWidth * DPR()), height: Math.round(innerHeight * DPR()), zoom: 1 / DPR() },
   scene: [Farm, House, Dream],
