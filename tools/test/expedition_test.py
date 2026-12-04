@@ -70,7 +70,7 @@ SIDE = """(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)),
 CREATURES = """(() => { const by = {}, depth = {}, bad = []; let fabled = 0, fits = 0;
   for (let s = 1; s <= 3000; s++) { const G = rwGraph(s * 104729 + 7, { tut: 0, rescue: s % 4 === 0 }), c = Object.values(G.nodes).filter(n => n.creature); if (c.length !== 1) { bad.push(s); continue; }
     const n = c[0], q = RW_CREATURES.find(q => q.sp === n.creature.sp); by[q.sp] = (by[q.sp] || 0) + 1; depth[n.d] = (depth[n.d] || 0) + 1; if (n.creature.fabled) fabled++; if (q.kinds.includes(n.kind)) fits++; if (n.d < 6 || n.d > 7 || n.d < q.d0 || n.d > q.d1) bad.push(s); }
-  return { by, depth, fabled, fits, bad, forms: RW_LINES.every(L => L[0].every((nm, i) => { const P = SPECIES[nm.toLowerCase()]; return P && P.stage === i + 1 && JOBS[P.type] && ROLES[P.role] && SPECIES[P.art] && (i === 2 ? !P.evo : SPECIES[P.evo[0]] && P.evo[1] === (i ? 40 : 20)); })) }; })()"""
+  return { by, depth, fabled, fits, bad, forms: RW_LINES.every(L => L[0].every((nm, i) => { const P = SPECIES[nm.toLowerCase()]; return P && P.stage === i + 1 && JOBS[P.type] && ROLES[P.role] && (P.art ? SPECIES[P.art] && P.standin : ASSETS['mon_' + nm.toLowerCase()]) && (i === 2 ? !P.evo : SPECIES[P.evo[0]] && P.evo[1] === (i ? 40 : 20)); })) }; })()"""
 
 # walk to the trapped Fablemon, free it, and check it is given exactly once
 RESCUE = """(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), sc0 = () => game.scene.getScene('rootwood'), N = S.run.graph.nodes, bad = [], out = {};
