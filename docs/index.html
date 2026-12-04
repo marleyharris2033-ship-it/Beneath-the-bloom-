@@ -768,7 +768,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '04 Dec 19:21';
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '04 Dec 19:28';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -3583,14 +3583,14 @@ function titleScreen() {
 }
 // A test save for trying the Rootwood Fablemon: opening the game with #testmons on the end of the address puts a save holding all ten
 // into the first empty slot (or refreshes the test save if there already is one) and starts it. It never touches a real save.
-const testMons = () => { if (!location.hash.includes('testmons')) return;
+const testMons = () => { if (!(location.hash + location.search).includes('testmons')) return;   /* ?testmons as well: a new address makes the phone fetch a fresh copy of the game */
   try {
     const mk = (sp, i) => ({ id: i + 2, sp, name: SPECIES[sp].name, lv: 5, xp: 0, hp: 20 + (MON_BASE.vit + 4) * 6, st: {}, pts: 12, bond: 0 });
     const all = RW_LINES.map(L => L[0][0].toLowerCase()).map(mk), seen = {}; all.forEach(c => { seen[c.sp] = 1; });
     const o = { v: 2, mapV: 2, intro: 'done', named: true, day: 3, time: 600, testMons: true, monSeq: 20, mon: Object.assign(all[0], { job: null }), team: all.slice(1, TEAM_MAX), ranch: all.slice(TEAM_MAX), seen };
     const info = SLOT_KEYS.map(k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } });
     let i = info.findIndex(q => q && q.testMons); if (i < 0) i = info.findIndex(q => !q);
-    history.replaceState(null, '', location.pathname + location.search);
+    history.replaceState(null, '', location.pathname);
     if (i >= 0) { saveOff = true; localStorage.setItem(SLOT_KEYS[i], JSON.stringify(o)); useSlot(i); }
     else setTimeout(() => openSlots('All three slots are in use. Delete one, then open the test link again.'), 600);
   } catch (e) {}
