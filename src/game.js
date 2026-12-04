@@ -1325,7 +1325,7 @@ function useBtn() { const h = held(), ub = $('use'), sc = window.scene, ex = sc 
   ub.innerHTML = hand ? bl('act_interact', 'var(--au,1px)', 'act') : ex ? bl('act_attack', 'var(--au,1px)', 'act') : h ? `<img src="${ASSETS[ITEMS[h.id].icon]}">` : 'USE'; }
 function battleUi(on) { if (!$('dodge').dataset.k) { $('dodge').dataset.k = 1; $('dodge').innerHTML = bl('act_dodge', '1px', 'act') + '<i class="cd"></i>'; } $('battle').style.display = 'none'; for (const id of ['atk', 'run']) $(id).style.display = 'none'; $('dodge').style.display = on ? 'grid' : 'none'; }
 function btnCool() {}
-const modalOpen = () => !!document.getElementById('bagfx') || $('modal').style.display === 'flex' || $('inv').classList.contains('show') || $('km').classList.contains('show') || $('jr').classList.contains('show');
+const modalOpen = () => !!document.getElementById('bagfx') || !!document.getElementById('bagpick') || $('modal').style.display === 'flex' || $('inv').classList.contains('show') || $('km').classList.contains('show') || $('jr').classList.contains('show');
 const TALKERS = /^\s*<h2>(Hollis|Bram Ironwood)<\/h2>/;   // conversations show as a speech box at the bottom
 function modal(html, wire) { $('modal').classList.toggle('talk', TALKERS.test(html)); $('mbox').innerHTML = html; $('modal').style.display = 'flex'; if (wire) wire(); }
 function closeModal() { $('modal').style.display = 'none'; $('mbox').style.width = ''; }
@@ -1678,18 +1678,22 @@ function openBag() {
   window._closeBag = closeBag;
 }
 addEventListener('keydown', e => { if (J && (e.key === 'Escape' || e.key === 'Tab')) { e.preventDefault(); J.close(); } else if (e.key === 'Escape' && bagOpen() && window._closeBag) window._closeBag(); });
+// Choose your partner (4 Dec 2026, from the user's mock-up): the inside of Hollis's open bag. Three pockets with a starter
+// peeking out of each, a card about the chosen one, its name, and Choose. Built from HTML so it fits portrait and landscape.
 function nameMon(done) {
-  const pick = S.mon.sp || 'flickit', card = sp => { const P = SPECIES[sp];
-    return `<button class="mbtn starter${sp === pick ? ' go' : ''}" data-sp="${sp}" style="flex:1;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px"><span style="min-height:50px;display:flex;align-items:flex-end;justify-content:center">${monPortrait(sp, innerHeight < 500 ? 50 : 88) || `<img src="${ASSETS['pv_' + sp]}" style="image-rendering:pixelated;height:60px;width:auto">`}</span><b style="color:inherit">${P.name}</b><small>${P.type} · ${ROLES[P.role].name}</small></button>`; };
-  modal(`<h2>Choose your partner</h2><p>Three little monsters peek out of the bag. Which one do you hold your hand out to?</p>
-    <div class="row" style="gap:6px">${STARTERS.map(card).join('')}</div>
-    <p style="font-size:13px" id="spInfo">${SPECIES[pick].name} is ${SPECIES[pick].blurb} Farm job: ${JOBS[SPECIES[pick].type].name}.</p>
-    <p>What will you call it?</p>
-    <input class="name" id="mName" maxlength="12" value="${S.mon.name}">
-    <div class="row" style="justify-content:flex-end"><button class="mbtn go" id="mGo">Start</button></div>`, () => {
-    for (const b of document.querySelectorAll('[data-sp]')) b.onclick = () => { const was = SPECIES[S.mon.sp || 'emberkin'].name, nm = $('mName').value.trim(); S.mon.sp = b.dataset.sp; if (!nm || nm === was) S.mon.name = SPECIES[S.mon.sp].name; else S.mon.name = nm.slice(0, 12); nameMon(done); };
-    $('mGo').onclick = () => { S.mon.name = ($('mName').value.trim() || SPECIES[monSp()].name).slice(0, 12); S.named = true; const sc = scene; if (sc && sc.mspr) { const sp = monSp(); sc.mspr.setTexture('mon_' + sp, 1).setOrigin(.5, spOY(sp)); sc.mspr.sp = sp; } save(); closeModal(); if (done) done(); else toast(dateStr()); };
-  });
+  const pick = S.mon.sp || 'flickit', P = SPECIES[pick], wide = innerHeight < 500, old = $('bagpick'), o = old || document.createElement('div'); o.id = 'bagpick';
+  const pocket = sp => { const Q = SPECIES[sp]; return `<button class="bpp${sp === pick ? ' on' : ''}" data-sp="${sp}"><span class="pic">${monPortrait(sp, wide ? 50 : 90) || `<img src="${ASSETS['pv_' + sp]}" style="image-rendering:pixelated;height:60px;width:auto">`}</span><span class="pk"><b>${Q.name}</b><small>${Q.type} · ${ROLES[Q.role].name}</small></span></button>`; };
+  o.innerHTML = `<div class="bp"><i class="bpflap"><u></u></i>
+    <h2 class="bpt">Choose your partner</h2>
+    <div class="bpk">${STARTERS.map(pocket).join('')}</div>
+    <div class="bpd"><span class="dp">${monPortrait(pick, 90)}</span><div><b>${P.name}</b><span class="bdg"><em class="el">${jIcon(elBadge(P.type))}${P.type}</em><em>${jIcon('role_' + P.role)}${ROLES[P.role].name}</em></span>
+      <p>${P.name} is ${P.blurb} Farm job: ${JOBS[P.type].name}.</p></div></div>
+    <div class="bpn"><label for="mName">What will you call it?</label><input class="name" id="mName" maxlength="12" value="${S.mon.name}"></div>
+    <button class="bpgo" id="mGo">Choose</button><i class="bpbase"><u></u></i></div>`;
+  if (!old) { document.body.appendChild(o); requestAnimationFrame(() => o.classList.add('show')); }
+  for (const b of o.querySelectorAll('[data-sp]')) b.onclick = () => { const was = SPECIES[S.mon.sp || 'flickit'].name, nm = $('mName').value.trim(); S.mon.sp = b.dataset.sp; if (!nm || nm === was) S.mon.name = SPECIES[S.mon.sp].name; else S.mon.name = nm.slice(0, 12); nameMon(done); };
+  $('mGo').onclick = () => { S.mon.name = ($('mName').value.trim() || SPECIES[monSp()].name).slice(0, 12); S.named = true; const sc = scene; if (sc && sc.mspr) { const sp = monSp(); sc.mspr.setTexture('mon_' + sp, 1).setOrigin(.5, spOY(sp)); sc.mspr.sp = sp; } save();
+    o.classList.remove('show'); setTimeout(() => { o.remove(); if (done) done(); else toast(dateStr()); }, 250); };
 }
 const GUIDE = {
   camp: [73.5, 93.5],

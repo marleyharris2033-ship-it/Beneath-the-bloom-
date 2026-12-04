@@ -585,6 +585,39 @@ body.bagopen #hotbar{z-index:24}
 /* monsters */
 #jb .jmon{border:1px solid var(--edge);border-radius:10px;background:var(--tile);display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 10px 12px;text-align:center;box-shadow:0 2px 0 rgba(58,58,80,.15)}
 #jb .jmon .mp{height:62px;display:grid;place-items:end center}#jb .jmon .mp img{max-height:60px}
+/* ---- Choose your partner: the inside of Hollis's bag (4 Dec 2026) ---- */
+#bagpick{position:fixed;inset:0;z-index:41;display:flex;align-items:center;justify-content:center;background:rgba(24,30,28,.82);opacity:0;transition:opacity .25s;font-family:Fable,Georgia,serif;padding:calc(6px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left))}
+#bagpick.show{opacity:1}#bagpick *{box-sizing:border-box}
+#bagpick .bp{--lea:#8A4B3C;--lea2:#A85F46;--dk:#3E2630;--st:#E0B870;--pa:#F2E6CA;position:relative;width:min(100%,430px);max-height:100%;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:40px 16px 34px;
+  background:var(--dk);border:4px solid #3A3A50;border-radius:26px;box-shadow:inset 0 0 0 7px var(--lea),inset 0 0 0 9px #6B383B,0 6px 0 rgba(0,0,0,.35)}
+#bagpick .bp::before{content:'';position:absolute;inset:11px;border:2px dashed var(--st);border-radius:17px;opacity:.55;pointer-events:none}
+#bagpick .bpflap,#bagpick .bpbase{position:absolute;left:0;right:0;height:26px;pointer-events:none}#bagpick .bpflap{top:0}#bagpick .bpbase{bottom:0}
+#bagpick .bpflap::before{content:'';position:absolute;left:7px;right:7px;top:7px;height:20px;background:var(--lea2);border-bottom:3px solid #6B383B;border-radius:15px 15px 10px 10px}
+#bagpick .bpflap u,#bagpick .bpbase u{position:absolute;left:50%;width:30px;height:24px;margin-left:-15px;background:var(--lea2);border:3px solid #3A3A50;border-radius:6px;box-shadow:inset 0 0 0 3px #F2B22B,inset 0 0 0 5px #6B383B}
+#bagpick .bpflap u{top:4px}#bagpick .bpbase u{bottom:2px}
+#bagpick .bpt,#bagpick .bpd,#bagpick .bpn{position:relative;background:var(--pa);border:3px solid #3A3A50;border-radius:14px;box-shadow:inset 0 0 0 2px var(--pa),0 3px 0 rgba(0,0,0,.3);outline:2px dashed #B5754D;outline-offset:-8px}
+#bagpick .bpt{margin:0 14px;padding:11px 8px;text-align:center;font-size:22px;font-weight:700;color:#354F3D}
+#bagpick .bpk{display:flex;gap:8px;align-items:flex-end}
+#bagpick .bpp{flex:1;min-width:0;padding:0;border:0;background:none;display:flex;flex-direction:column;align-items:center;font:inherit;cursor:pointer;position:relative}
+#bagpick .bpp .pic{height:92px;display:flex;align-items:flex-start;justify-content:center;width:100%;background:#2E1C26;border:3px solid #3A3A50;border-bottom:0;border-radius:14px 14px 0 0;padding-top:4px;overflow:hidden}
+#bagpick .bpp .pk{position:relative;width:100%;margin-top:-6px;padding:14px 2px 9px;display:flex;flex-direction:column;align-items:center;gap:1px;background:var(--lea);border:3px solid #3A3A50;border-radius:10px 10px 14px 14px;box-shadow:inset 0 3px 0 var(--lea2),0 3px 0 rgba(0,0,0,.3);outline:2px dashed var(--st);outline-offset:-7px}
+#bagpick .bpp .pk::before{content:'';position:absolute;top:-3px;left:50%;width:22px;height:14px;margin-left:-11px;background:#E0B870;border:3px solid #3A3A50;border-radius:0 0 9px 9px}
+#bagpick .bpp b{font-size:16px;color:#FBF1DA;text-shadow:0 2px 0 #3A3A50}#bagpick .bpp small{font-size:11.5px;color:#F0D9B0}
+#bagpick .bpp.on .pic{border-color:#F2B22B;background:#4A2C2E}#bagpick .bpp.on .pk{border-color:#F2B22B;outline-color:#F8D239;background:var(--lea2)}#bagpick .bpp.on .pk::before{border-color:#F2B22B}
+#bagpick .bpp.on::after{content:'';position:absolute;top:-11px;right:16%;width:4px;height:11px;background:#F8D239;border-radius:2px;transform:rotate(18deg);box-shadow:-9px 2px 0 #F8D239,9px 5px 0 #F8D239}
+#bagpick .bpd{display:flex;gap:10px;align-items:center;padding:14px 16px}
+#bagpick .bpd .dp{flex:none;display:grid;place-items:center}
+#bagpick .bpd b{display:block;font-size:22px;color:#354F3D;line-height:1.1}
+#bagpick .bdg{display:flex;gap:6px;flex-wrap:wrap;margin:5px 0}#bagpick .bdg em{font-style:normal;display:inline-flex;align-items:center;gap:4px;padding:2px 9px 2px 4px;border-radius:7px;background:#8F7E6C;color:#FBF1DA;font-size:13px;font-weight:700}#bagpick .bdg em.el{background:#A14F44}#bagpick .bdg img{display:block}
+#bagpick .bpd p{margin:0;font-size:14px;line-height:1.35;color:#3A3A50}
+#bagpick .bpn{padding:12px 20px 14px;text-align:center}#bagpick .bpn label{display:block;font-size:16px;font-weight:700;color:#354F3D;margin-bottom:6px}
+#bagpick .bpn input{width:100%;font:700 20px Fable,Georgia,serif;color:#3A3A50;background:#FFF9EA;border:3px solid #3A3A50;border-radius:8px;padding:6px 10px}
+#bagpick .bpgo{align-self:center;min-width:62%;padding:11px 20px;font:700 22px Fable,Georgia,serif;color:#FBF1DA;text-shadow:0 2px 0 #3A3A50;background:var(--lea);border:3px solid #3A3A50;border-radius:14px;box-shadow:inset 0 0 0 3px #F2B22B,inset 0 0 0 5px #6B383B,0 4px 0 rgba(0,0,0,.35);cursor:pointer}
+#bagpick .bpgo:active{transform:translateY(2px)}
+@media (orientation:landscape) and (max-height:500px){#bagpick .bp{width:min(100%,760px);display:grid;grid-template-columns:1fr 1fr;grid-template-areas:'t d' 'k d' 'k n' 'k g';gap:8px 12px;padding:32px 18px 26px;align-items:center}
+  #bagpick .bpt{grid-area:t;font-size:18px;padding:7px;margin:0}#bagpick .bpk{grid-area:k}#bagpick .bpd{grid-area:d;padding:10px 14px}#bagpick .bpd .dp{display:none}#bagpick .bpd b{font-size:18px}#bagpick .bpd p{font-size:13px}
+  #bagpick .bpn{grid-area:n;padding:8px 16px 10px}#bagpick .bpn label{font-size:14px;margin-bottom:3px}#bagpick .bpn input{font-size:17px;padding:4px 8px}#bagpick .bpgo{grid-area:g;justify-self:center;padding:7px 20px;font-size:18px}
+  #bagpick .bpp .pic{height:50px}#bagpick .bpp b{font-size:14px}#bagpick .bpp .pk{padding:12px 2px 6px}}
 /* a tall pop-up scrolls instead of running off a short (landscape) screen */
 @media (orientation:landscape) and (max-height:500px){#mbox{max-height:calc(100dvh - 16px);overflow-y:auto}}
 /* creatures with a 96px menu portrait get room for it (4 Dec 2026) */
@@ -706,7 +739,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '04 Dec 03:26';
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '04 Dec 03:44';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -2024,7 +2057,7 @@ function useBtn() { const h = held(), ub = $('use'), sc = window.scene, ex = sc 
   ub.innerHTML = hand ? bl('act_interact', 'var(--au,1px)', 'act') : ex ? bl('act_attack', 'var(--au,1px)', 'act') : h ? `<img src="${ASSETS[ITEMS[h.id].icon]}">` : 'USE'; }
 function battleUi(on) { if (!$('dodge').dataset.k) { $('dodge').dataset.k = 1; $('dodge').innerHTML = bl('act_dodge', '1px', 'act') + '<i class="cd"></i>'; } $('battle').style.display = 'none'; for (const id of ['atk', 'run']) $(id).style.display = 'none'; $('dodge').style.display = on ? 'grid' : 'none'; }
 function btnCool() {}
-const modalOpen = () => !!document.getElementById('bagfx') || $('modal').style.display === 'flex' || $('inv').classList.contains('show') || $('km').classList.contains('show') || $('jr').classList.contains('show');
+const modalOpen = () => !!document.getElementById('bagfx') || !!document.getElementById('bagpick') || $('modal').style.display === 'flex' || $('inv').classList.contains('show') || $('km').classList.contains('show') || $('jr').classList.contains('show');
 const TALKERS = /^\s*<h2>(Hollis|Bram Ironwood)<\/h2>/;   // conversations show as a speech box at the bottom
 function modal(html, wire) { $('modal').classList.toggle('talk', TALKERS.test(html)); $('mbox').innerHTML = html; $('modal').style.display = 'flex'; if (wire) wire(); }
 function closeModal() { $('modal').style.display = 'none'; $('mbox').style.width = ''; }
@@ -2377,18 +2410,22 @@ function openBag() {
   window._closeBag = closeBag;
 }
 addEventListener('keydown', e => { if (J && (e.key === 'Escape' || e.key === 'Tab')) { e.preventDefault(); J.close(); } else if (e.key === 'Escape' && bagOpen() && window._closeBag) window._closeBag(); });
+// Choose your partner (4 Dec 2026, from the user's mock-up): the inside of Hollis's open bag. Three pockets with a starter
+// peeking out of each, a card about the chosen one, its name, and Choose. Built from HTML so it fits portrait and landscape.
 function nameMon(done) {
-  const pick = S.mon.sp || 'flickit', card = sp => { const P = SPECIES[sp];
-    return `<button class="mbtn starter${sp === pick ? ' go' : ''}" data-sp="${sp}" style="flex:1;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px"><span style="min-height:50px;display:flex;align-items:flex-end;justify-content:center">${monPortrait(sp, innerHeight < 500 ? 50 : 88) || `<img src="${ASSETS['pv_' + sp]}" style="image-rendering:pixelated;height:60px;width:auto">`}</span><b style="color:inherit">${P.name}</b><small>${P.type} · ${ROLES[P.role].name}</small></button>`; };
-  modal(`<h2>Choose your partner</h2><p>Three little monsters peek out of the bag. Which one do you hold your hand out to?</p>
-    <div class="row" style="gap:6px">${STARTERS.map(card).join('')}</div>
-    <p style="font-size:13px" id="spInfo">${SPECIES[pick].name} is ${SPECIES[pick].blurb} Farm job: ${JOBS[SPECIES[pick].type].name}.</p>
-    <p>What will you call it?</p>
-    <input class="name" id="mName" maxlength="12" value="${S.mon.name}">
-    <div class="row" style="justify-content:flex-end"><button class="mbtn go" id="mGo">Start</button></div>`, () => {
-    for (const b of document.querySelectorAll('[data-sp]')) b.onclick = () => { const was = SPECIES[S.mon.sp || 'emberkin'].name, nm = $('mName').value.trim(); S.mon.sp = b.dataset.sp; if (!nm || nm === was) S.mon.name = SPECIES[S.mon.sp].name; else S.mon.name = nm.slice(0, 12); nameMon(done); };
-    $('mGo').onclick = () => { S.mon.name = ($('mName').value.trim() || SPECIES[monSp()].name).slice(0, 12); S.named = true; const sc = scene; if (sc && sc.mspr) { const sp = monSp(); sc.mspr.setTexture('mon_' + sp, 1).setOrigin(.5, spOY(sp)); sc.mspr.sp = sp; } save(); closeModal(); if (done) done(); else toast(dateStr()); };
-  });
+  const pick = S.mon.sp || 'flickit', P = SPECIES[pick], wide = innerHeight < 500, old = $('bagpick'), o = old || document.createElement('div'); o.id = 'bagpick';
+  const pocket = sp => { const Q = SPECIES[sp]; return `<button class="bpp${sp === pick ? ' on' : ''}" data-sp="${sp}"><span class="pic">${monPortrait(sp, wide ? 50 : 90) || `<img src="${ASSETS['pv_' + sp]}" style="image-rendering:pixelated;height:60px;width:auto">`}</span><span class="pk"><b>${Q.name}</b><small>${Q.type} · ${ROLES[Q.role].name}</small></span></button>`; };
+  o.innerHTML = `<div class="bp"><i class="bpflap"><u></u></i>
+    <h2 class="bpt">Choose your partner</h2>
+    <div class="bpk">${STARTERS.map(pocket).join('')}</div>
+    <div class="bpd"><span class="dp">${monPortrait(pick, 90)}</span><div><b>${P.name}</b><span class="bdg"><em class="el">${jIcon(elBadge(P.type))}${P.type}</em><em>${jIcon('role_' + P.role)}${ROLES[P.role].name}</em></span>
+      <p>${P.name} is ${P.blurb} Farm job: ${JOBS[P.type].name}.</p></div></div>
+    <div class="bpn"><label for="mName">What will you call it?</label><input class="name" id="mName" maxlength="12" value="${S.mon.name}"></div>
+    <button class="bpgo" id="mGo">Choose</button><i class="bpbase"><u></u></i></div>`;
+  if (!old) { document.body.appendChild(o); requestAnimationFrame(() => o.classList.add('show')); }
+  for (const b of o.querySelectorAll('[data-sp]')) b.onclick = () => { const was = SPECIES[S.mon.sp || 'flickit'].name, nm = $('mName').value.trim(); S.mon.sp = b.dataset.sp; if (!nm || nm === was) S.mon.name = SPECIES[S.mon.sp].name; else S.mon.name = nm.slice(0, 12); nameMon(done); };
+  $('mGo').onclick = () => { S.mon.name = ($('mName').value.trim() || SPECIES[monSp()].name).slice(0, 12); S.named = true; const sc = scene; if (sc && sc.mspr) { const sp = monSp(); sc.mspr.setTexture('mon_' + sp, 1).setOrigin(.5, spOY(sp)); sc.mspr.sp = sp; } save();
+    o.classList.remove('show'); setTimeout(() => { o.remove(); if (done) done(); else toast(dateStr()); }, 250); };
 }
 const GUIDE = {
   camp: [73.5, 93.5],
