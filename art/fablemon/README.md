@@ -18,10 +18,10 @@ Each sheet here has passed the Art Bible checks (section 7) and is the master th
 | `mossgrunt_sheet.png` | Mossgrunt (Wild, tank, wild) | 48×48 cells (long charge), same rows. Feet on y = 44. |
 | `pipsprout_sheet.png` | Pipsprout (Leaf, ranged, wild) | 40×40 cells, same rows. Feet on y = 36. |
 | `gloamfox_sheet.png` | Gloamfox (Shade, melee, wild) | 40×40 cells, same rows. Feet on y = 36. Kept its own purples (the project palette has none dark enough). |
-| `flickit_sheet.png` | Flickit (Ember starter, melee) — the user's design, 2 Dec 2026 | 40×40 cells, same rows. Feet on y = 37. Stands 27 px. |
-| `knellum_sheet.png` | Knellum (Leaf starter, ranged) | 40×40 cells, same rows. Feet on y = 37. Stands 27 px. |
-| `skimble_sheet.png` | Skimble (Tide starter, magic) | 40×40 cells, same rows. Feet on y = 37. Stands 26 px. |
+| `flickit_sheet.png` | Flickit (Ember starter, melee) — the user's design | 32×32 cells, same rows. Feet on y = 29. Stands 20 px. Recut 4 Dec 2026. |
+| `knellum_sheet.png` | Knellum (Leaf starter, ranged) | 32×32 cells, same rows. Feet on y = 29. Stands 21 px. Recut 4 Dec 2026. |
+| `skimble_sheet.png` | Skimble (Tide starter, magic) | 32×32 cells, same rows. Feet on y = 29. Stands 20 px. Recut 4 Dec 2026. |
 
-The three new starters come from `source/new_starters/` (walk + battle sheets) through `tools/art/cut_new_starters.py`: magenta keyed, each block averaged onto the creature's colours (pulled to the project palette where close), dark edges set to the slate outline, eyes stamped back as single dark pixels (or their glow colour) so faces read at game size, then packed with one feet line. Walk is step, stand, step, stand. Until their own evolutions are drawn they grow into Cinderclaw, Leafskiff and Sailray.
+**Recut 4 Dec 2026** with `tools/art/cut_starters_v2.py` (smaller than the 22px farmer, each material on a short clean ramp, eyes put back as whole pixels; Knellum's are amber so its face is no longer a black hole). The first cut, described next, is replaced: the three new starters came from `source/new_starters/` (walk + battle sheets) through `cut_new_starters.py`: magenta keyed, each block averaged onto the creature's colours (pulled to the project palette where close), dark edges set to the slate outline, eyes stamped back as single dark pixels (or their glow colour) so faces read at game size, then packed with one feet line. Walk is step, stand, step, stand. Until their own evolutions are drawn they grow into Cinderclaw, Leafskiff and Sailray.
 
 Made from ChatGPT sheets, rebuilt on the true pixel grid and the project palette with `tools/art/pixel_snap.py`, and repacked to exact cells with `tools/art/pack_frames.py`.

@@ -238,9 +238,9 @@ const BL = JSON.parse(ASSETS.ui_bl || '{}');
 const bl = (n, u = 'var(--u)', cls = '') => BL[n] ? `<img class="bli ${cls}" src="${ASSETS['bl_' + n]}" style="width:calc(${BL[n][0]}*${u});height:calc(${BL[n][1]}*${u})" alt="">` : '';
 // the starters (user's designs, 2 Dec 2026). Until their own evolutions are drawn they grow into the old lines' forms.
 Object.assign(SPECIES, {
-  flickit: { name: 'Flickit', type: 'Ember', role: 'melee', move: 'Ember Pounce', fx: 'fire_claw', cell: 40, base: 37, stage: 1, evo: ['cinderclaw', 20], blurb: 'a fox cub whose ember tail flicks up just before it pounces.' },
-  knellum: { name: 'Knellum', type: 'Leaf', role: 'ranged', move: 'Root Knock', fx: 'leaf_whirl', cell: 40, base: 37, stage: 1, evo: ['leafskiff', 20], blurb: 'a little elm spirit: it knocks on the ground and roots burst up under its target from afar.' },
-  skimble: { name: 'Skimble', type: 'Tide', role: 'magic', move: 'Skipping Stone', fx: 'water_splash', cell: 40, base: 37, stage: 1, evo: ['sailray', 20], blurb: 'an otter pup that skips stones with its tail; they splash over everything near where they land.' },
+  flickit: { name: 'Flickit', type: 'Ember', role: 'melee', move: 'Ember Pounce', fx: 'fire_claw', cell: 32, base: 29, stage: 1, evo: ['cinderclaw', 20], blurb: 'a fox cub whose ember tail flicks up just before it pounces.' },
+  knellum: { name: 'Knellum', type: 'Leaf', role: 'ranged', move: 'Root Knock', fx: 'leaf_whirl', cell: 32, base: 29, stage: 1, evo: ['leafskiff', 20], blurb: 'a little elm spirit: it knocks on the ground and roots burst up under its target from afar.' },
+  skimble: { name: 'Skimble', type: 'Tide', role: 'magic', move: 'Skipping Stone', fx: 'water_splash', cell: 32, base: 29, stage: 1, evo: ['sailray', 20], blurb: 'an otter pup that skips stones with its tail; they splash over everything near where they land.' },
 });
 const STARTERS = ['flickit', 'knellum', 'skimble'];
 const WILD_SP = ['cobbleshell', 'rippletail', 'mossgrunt', 'pipsprout', 'gloamfox'];
@@ -1645,7 +1645,7 @@ function openBag() {
 addEventListener('keydown', e => { if (J && (e.key === 'Escape' || e.key === 'Tab')) { e.preventDefault(); J.close(); } else if (e.key === 'Escape' && bagOpen() && window._closeBag) window._closeBag(); });
 function nameMon(done) {
   const pick = S.mon.sp || 'flickit', card = sp => { const P = SPECIES[sp];
-    return `<button class="mbtn starter${sp === pick ? ' go' : ''}" data-sp="${sp}" style="flex:1;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px"><span style="height:64px;display:flex;align-items:flex-end"><img src="${ASSETS['pv_' + sp]}" style="image-rendering:pixelated;width:auto;height:auto;max-height:64px"></span><b>${P.name}</b><small>${P.type} · ${ROLES[P.role].name}</small></button>`; };
+    return `<button class="mbtn starter${sp === pick ? ' go' : ''}" data-sp="${sp}" style="flex:1;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px"><span style="height:64px;display:flex;align-items:flex-end"><img src="${ASSETS['pv_' + sp]}" style="image-rendering:pixelated;height:60px;width:auto"></span><b style="color:inherit">${P.name}</b><small>${P.type} · ${ROLES[P.role].name}</small></button>`; };
   modal(`<h2>Choose your partner</h2><p>Three young Fablemon peek out from behind Hollis. Which one comes home with you?</p>
     <div class="row" style="gap:6px">${STARTERS.map(card).join('')}</div>
     <p style="font-size:13px" id="spInfo">${SPECIES[pick].name} is ${SPECIES[pick].blurb} Farm job: ${JOBS[SPECIES[pick].type].name}.</p>

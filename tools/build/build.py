@@ -20,6 +20,11 @@ def uri(im):
 A.update(valley_assets(uri))
 A.update(rootwood_assets(uri))   # without art_private this only refreshes the scenery; the enemies already in the build stay
 A.update(bloom_ui_assets(uri, A))   # the green-leather field journal UI kit (art/ui_bloom)
+# the starters' sheets are the repo's own art (art/fablemon), so they refresh here too (recut 4 Dec 2026)
+from PIL import Image as _I
+for n in ('flickit', 'knellum', 'skimble'):
+    sh = _I.open(os.path.join(ROOT, 'art', 'fablemon', n + '_sheet.png')).convert('RGBA'); A['mon_' + n] = uri(sh)
+    c = sh.width // 4; f = sh.crop((c, 0, 2 * c, c)); f = f.crop(f.getbbox()); A['pv_' + n] = uri(f.resize((f.width * 2, f.height * 2), _I.NEAREST))
 from hollis import hollis_sheet
 hs = hollis_sheet()
 if hs is not None:   # Hollis wears his own hat now, so he has no gear anchors (no leather cap drawn on top)
