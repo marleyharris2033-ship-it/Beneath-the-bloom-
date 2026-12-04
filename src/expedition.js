@@ -45,7 +45,7 @@ const RW_LORE = [
 // ---------- the route (4 Dec 2026): the whole run is planned at the Rootgate ----------
 // One node per main room. Depths 3, 5 and 7 have two rooms to choose between (you pick at the branch before); the other depths have one.
 // Every node has its own room kind, reward theme and seed, and each exit names the node it leads to. See design/Procedural_Expeditions (stage 2).
-const RW_GRAPH_V = 1;
+const RW_GRAPH_V = 2;   // 2: nodes name a room template (src/rooms.js)
 const RW_KIND_NAME = { clearing: 'A clearing', logs: 'Fallen logs', pond: 'A pond', rocky: 'Rocky ground', ruins: 'Old ruins', workshop: 'A ruined workshop', crossroads: 'A crossroads', roots: 'A root tunnel', guardian: "The Guardian's glade" };
 // which room kinds suit a reward theme, and which kinds can sit where (a crossroads needs two ways on; the root tunnel is too narrow for them)
 const RW_THEME_KINDS = { ore: ['rocky', 'ruins', 'workshop'], forage: ['pond', 'clearing', 'logs'], wood: ['logs', 'roots', 'clearing'], danger: ['ruins', 'roots', 'rocky', 'pond'] };
@@ -53,7 +53,10 @@ const RW_SINGLE_KINDS = ['clearing', 'logs', 'pond', 'rocky', 'ruins', 'crossroa
 function rwShuffle(a, rand) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function rwGraphMake(seed, o) {   // o: { tut, rescue } -> { v, start, nodes: { id: { id, d, kind, flav, seed, to: [ids] } } }
   const rand = mulberry((seed ^ 0x51ED270B) >>> 0), nodes = {}, used = {};
-  const add = (id, d, kind, flav) => { nodes[id] = { id, d, kind, flav: flav || null, seed: Math.floor(rand() * 1e9), to: [] }; used[kind] = (used[kind] || 0) + 1; return nodes[id]; };
+  const usedT = {};   // a template that fits this kind, depth and number of ways on; the least used first, so layouts don't repeat in a run
+  const tplFor = (kind, d) => { if (o && o.tut) return null; const two = RW_BRANCH.includes(d), L = rwShuffle(Object.values(RW_TPL).filter(t => t.kind === kind && !(t.single && two) && d >= (t.d0 || 1) && d <= (t.d1 || 9)), rand); if (!L.length) return null;
+    const t = L.reduce((a, b) => (usedT[b.id] || 0) < (usedT[a.id] || 0) ? b : a); usedT[t.id] = (usedT[t.id] || 0) + 1; return t.classic ? null : t.id; };
+  const add = (id, d, kind, flav) => { nodes[id] = { id, d, kind, flav: flav || null, seed: Math.floor(rand() * 1e9), to: [], tpl: tplFor(kind, d) }; used[kind] = (used[kind] || 0) + 1; return nodes[id]; };
   // the least-used kind that isn't in the room before or beside this one
   const choose = (cands, avoid) => { const ok = rwShuffle(cands.filter(k => !avoid.includes(k)), rand); const L = ok.length ? ok : rwShuffle(cands, rand); return L.reduce((a, b) => (used[b] || 0) < (used[a] || 0) ? b : a); };
   if (o && o.tut) { add('1', 1, 'clearing'); add('2', 2, rand() < .5 ? 'logs' : 'pond'); add('3', 3, 'workshop'); nodes['1'].to = ['2']; nodes['2'].to = ['3']; return { v: RW_GRAPH_V, start: '1', nodes }; }
@@ -70,7 +73,7 @@ function rwGraphMake(seed, o) {   // o: { tut, rescue } -> { v, start, nodes: { 
 }
 // every way through must be exactly eight rooms and end at the guardian; branches offer two different rooms; nothing leads nowhere
 function rwGraphCheck(G, tut) { const N = G && G.nodes, len = tut ? 3 : RW_DEPTHS; if (!N || !N[G.start]) return 'no start'; let paths = 0;
-  const walk = (id, d) => { const n = N[id]; if (!n) return 'missing ' + id; if (n.d !== d) return 'depth ' + id; if (!RW_KIND_NAME[n.kind]) return 'kind ' + id;
+  const walk = (id, d) => { const n = N[id]; if (!n) return 'missing ' + id; if (n.d !== d) return 'depth ' + id; if (!RW_KIND_NAME[n.kind]) return 'kind ' + id; if (n.tpl && (!RW_TPL[n.tpl] || RW_TPL[n.tpl].kind !== n.kind || (RW_TPL[n.tpl].single && RW_BRANCH.includes(d) && !tut))) return 'template ' + id;
     if (d === len) { paths++; return n.to.length ? 'end has exits' : (!tut && n.kind !== 'guardian' ? 'no guardian' : ''); }
     if (!n.to.length || n.to.length > 2) return 'exits ' + id; if (n.to.length === 2 && (N[n.to[0]].kind === N[n.to[1]].kind && !(d === 2 && N[n.to[0]].kind === 'workshop') || N[n.to[0]].flav === N[n.to[1]].flav)) return 'same choice ' + id;
     if (!tut && n.to.length !== (RW_BRANCH.includes(d) ? 2 : 1)) return 'branch ' + id;
@@ -131,101 +134,151 @@ function rwHud(on, sc) {
 
 // ---------- room generation ----------
 // tiles: grid[y][x] = 0 open, 1 forest wall (trees), 2 water, 3 blocked by a prop; ter[y][x] = 1 path, 2 water
-function rwRoom(R, depth, alcove) {
-  const N = rwNode(R), kind = alcove ? 'alcove' : N.kind, nz = N.seed % 997;   // nz: this room's own patch of the noise, so its edges and paths differ from run to run
-  const n = kind === 'guardian' ? 28 : kind === 'alcove' ? 16 : 24, c = n / 2, rand = mulberry((N.seed + (alcove ? 31 : 0)) >>> 0), pick = a => a[Math.floor(rand() * a.length)];
-  const room = { kind, n, depth, alcove, node: N.id, grid: [], ter: [], props: [], nodes: [], spawns: [], gaps: [], exits: [], flav: alcove ? null : N.flav, rand };
-  for (let y = 0; y < n; y++) { room.grid.push(new Array(n).fill(0)); room.ter.push(new Array(n).fill(0)); }
-  const G = room.grid, inb = (x, y) => x >= 0 && y >= 0 && x < n && y < n;
+// A room is built from its route node. If the node names a template (src/rooms.js) the room takes its shape, landmarks and sockets from that data;
+// the result is checked (rwValid) and, after a few tries, falls back to the classic generator for that kind of room, which is known to be good.
+function rwRoom(R, depth, alcove) { const N = rwNode(R), tpl = !alcove && N.tpl && RW_TPL[N.tpl] ? RW_TPL[N.tpl] : null;
+  if (tpl) for (let t = 0; t < 4; t++) { const room = rwBuild(R, depth, alcove, tpl, t), bad = rwValid(room); if (!bad) return room; (window._rwBad = window._rwBad || []).push([N.seed, tpl.id, t, bad]); }
+  return rwBuild(R, depth, alcove, null, 0); }
+// can you walk from the way in to every way out, foe, resource, waystone and cage? is there room to fight?
+function rwValid(room) { const w = room.w, h = room.h, G = room.grid, seen = new Set(), q = [], inG = room.gaps.find(g => g.role === 'in' || g.role === 'back'); if (!inG) return 'no way in';
+  for (const [x, y] of inG.tiles) if (!G[y][x]) { q.push([x, y]); seen.add(x + ',' + y); }
+  while (q.length) { const [x, y] = q.pop(); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = x + i, b = y + j, k = a + ',' + b; if (a < 0 || b < 0 || a >= w || b >= h || seen.has(k) || G[b][a]) continue; seen.add(k); q.push([a, b]); } }
+  const near = (x, y) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => seen.has((Math.round(x) + i) + ',' + (Math.round(y) + j)));
+  for (const g of room.gaps) if (!g.tiles.some(([x, y]) => seen.has(x + ',' + y))) return 'way ' + g.role + ' cut off';
+  for (const s of room.spawns) if (!seen.has(Math.round(s.x) + ',' + Math.round(s.y)) && !near(s.x, s.y)) return 'foe cut off';
+  for (const nd of room.nodes) if (!near(nd.x, nd.y)) return 'resource cut off';
+  for (const k of ['extract', 'rescue']) if (room[k] && !near(room[k][0], room[k][1])) return k + ' cut off';
+  if (room.kind !== 'alcove' && seen.size < 110) return 'too small (' + seen.size + ')';
+  // room to dodge: most of the floor must have open floor on at least three sides
+  let roomy = 0; for (const k of seen) { const [x, y] = k.split(',').map(Number); if ([[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([i, j]) => seen.has((x + i) + ',' + (y + j))).length >= 3) roomy++; }
+  return roomy < seen.size * .6 ? 'too cramped' : ''; }
+function rwBuild(R, depth, alcove, tpl, salt) {
+  const N = rwNode(R), kind = alcove ? 'alcove' : N.kind, nz = (N.seed + salt * 131) % 997;   // nz: this room's own patch of the noise, so its edges and paths differ from run to run
+  const n = kind === 'guardian' ? 28 : kind === 'alcove' ? 16 : 24, w = tpl ? tpl.w : n, h = tpl ? tpl.h : n, c = w / 2, rand = mulberry((N.seed + (alcove ? 31 : 0) + salt * 7717) >>> 0), pick = a => a[Math.floor(rand() * a.length)];
+  const room = { kind, w, h, depth, alcove, node: N.id, tpl: tpl ? tpl.id : null, grid: [], ter: [], props: [], nodes: [], spawns: [], gaps: [], exits: [], flav: alcove ? null : N.flav, rand };
+  for (let y = 0; y < h; y++) { room.grid.push(new Array(w).fill(0)); room.ter.push(new Array(w).fill(0)); }
+  const G = room.grid, inb = (x, y) => x >= 0 && y >= 0 && x < w && y < h, K = tpl ? 'tpl' : kind;
+  // a template may be mirrored left to right: mx() for a single tile, mw() for the left edge of something `len` tiles wide
+  const flip = !!tpl && !tpl.noflip && rand() < .5, mx = x => flip ? w - 1 - x : x, mw = (x, len) => flip ? w - x - len : x;
+  const inside = (shapes, x, y) => (shapes || []).some(q => q[0] === 'e' ? ((x - q[1]) / q[3]) ** 2 + ((y - q[2]) / q[4]) ** 2 + (VG.fbm(x / 2.3 + nz, y / 2.3 + nz) - .5) * .5 < 1 : x >= q[1] && x < q[1] + q[3] && y >= q[2] && y < q[2] + q[4]);
+  const cage = tpl && tpl.cage ? [mx(tpl.cage[0]), tpl.cage[1]] : [c, 7], stone = tpl && tpl.stone ? [mx(tpl.stone[0]), tpl.stone[1]] : [c + 3, 4];
   // the forest wall: three tiles deep, bulging in and out with the noise
   const thick = kind === 'roots' ? 6 : 3;
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const d = Math.min(x, y, n - 1 - x, n - 1 - y), side = kind === 'roots' ? Math.min(x, n - 1 - x) : 99;
+  if (tpl) { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const d = Math.min(x, y, w - 1 - x, h - 1 - y), X = mx(x);
+      G[y][x] = d < 3 || !inside(tpl.floor, X, y) || inside(tpl.wall, X, y) ? 1 : 0;
+      if (!G[y][x] && inside(tpl.water, X, y)) { G[y][x] = 2; room.ter[y][x] = 2; room.pond = [x, y]; } }
+    for (const [x0, y0] of [...(kind === 'workshop' ? [cage] : []), ...(RW_EXTRACT.includes(depth) ? [stone] : [])]) for (let j = -1; j <= 2; j++) for (let i = -1; i <= 1; i++) { const x = x0 + i, y = y0 + j; if (inb(x, y) && Math.min(x, y, w - 1 - x, h - 1 - y) >= 3) { G[y][x] = 0; room.ter[y][x] = 0; } } }
+  else for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const d = Math.min(x, y, w - 1 - x, h - 1 - y), side = kind === 'roots' ? Math.min(x, w - 1 - x) : 99;
     const bulge = VG.fbm(x / 3.1 + depth * 7 + nz, y / 3.1 + nz) > .62 ? 1 : 0;
     if (d < 3 + bulge || side < thick + bulge) G[y][x] = 1; }
   // gaps: the way in, the way(s) on, and the side door to a shrine alcove
   const gap = (dir, at, role) => { const g = { dir, at, role, tiles: [] };
     for (let i = 0; i < 4; i++) for (let k = 0; k < (kind === 'roots' && (dir === 'e' || dir === 'w') ? 7 : 4); k++) {
-      const x = dir === 'n' || dir === 's' ? at + i : dir === 'e' ? n - 1 - k : k, y = dir === 'e' || dir === 'w' ? at + i : dir === 'n' ? k : n - 1 - k;
+      const x = dir === 'n' || dir === 's' ? at + i : dir === 'e' ? w - 1 - k : k, y = dir === 'e' || dir === 'w' ? at + i : dir === 'n' ? k : h - 1 - k;
       G[y][x] = 0; g.tiles.push([x, y]); }
     room.gaps.push(g); return g; };
+  // where the ways in and out sit: a template can move them (and they mirror with it)
+  const T0 = tpl || {}, gIn = T0.in != null ? mw(T0.in, 4) : c - 2, gOut = T0.out != null ? mw(T0.out, 4) : c - 2, gOuts = (T0.outs || [4, w - 8]).map(a => mw(a, 4)).sort((a, b) => a - b), gSide = T0.side != null ? T0.side : h / 2 - 2;
   if (alcove) gap('w', c - 2, 'back');
   else {
-    gap('s', c - 2, 'in');
+    gap('s', gIn, 'in');
     if (kind !== 'guardian') { const to = N.to.map(id => R.graph.nodes[id]);   // each way on leads to a named room; a branch shows what kind of place it is
-      if (to.length === 2) { room.exits.push(gap('n', 4, 'out'), gap('n', n - 8, 'out')); room.exits.forEach((g, i) => { g.to = to[i].id; g.flav = to[i].flav; g.kind = to[i].kind; }); }
-      else { const g = gap('n', c - 2, 'out'); g.to = to[0] && to[0].id; room.exits.push(g); } }
-    if (RW_SHRINE.includes(depth) && !R.tut) room.side = gap('e', c - 2, 'side');
+      if (to.length === 2) { room.exits.push(gap('n', gOuts[0], 'out'), gap('n', gOuts[1], 'out')); room.exits.forEach((g, i) => { g.to = to[i].id; g.flav = to[i].flav; g.kind = to[i].kind; }); }
+      else { const g = gap('n', gOut, 'out'); g.to = to[0] && to[0].id; room.exits.push(g); } }
+    if (RW_SHRINE.includes(depth) && !R.tut) room.side = gap('e', gSide, 'side');
   }
   // the path from the way in to every way out, wobbling through the clearing
-  const path = (x0, y0, x1, y1, w = 1) => { const steps = Math.abs(y1 - y0) + Math.abs(x1 - x0) + 8;
-    for (let i = 0; i <= steps; i++) { const t = i / steps, wob = Math.sin(t * Math.PI) * (VG.fbm(depth * 3 + t * 2.3 + nz, 5) - .5) * 10;
+  // In a template room the path also cuts through whatever is in its way (trees, or water as a causeway), so every way out can always be walked to.
+  const path = (x0, y0, x1, y1, pw = 1) => { const steps = Math.abs(y1 - y0) + Math.abs(x1 - x0) + 8, amp = tpl ? Math.min(10, (Math.min(w, h) - 10) * .7) : 10;
+    for (let i = 0; i <= steps; i++) { const t = i / steps, wob = Math.sin(t * Math.PI) * (VG.fbm(depth * 3 + t * 2.3 + nz, 5) - .5) * amp;
       const x = Math.round(x0 + (x1 - x0) * t + (y0 !== y1 ? wob : 0)), y = Math.round(y0 + (y1 - y0) * t + (y0 === y1 ? wob : 0));
-      for (let j = -1; j < w; j++) for (let k = -1; k < w; k++) if (inb(x + k, y + j) && G[y + j][x + k] !== 2) room.ter[y + j][x + k] = 1; } };
-  const mid = [c - 1, c - 1];
-  for (const g of room.gaps) { const [gx, gy] = g.dir === 'n' ? [g.at + 1, 0] : g.dir === 's' ? [g.at + 1, n - 1] : g.dir === 'e' ? [n - 1, g.at + 1] : [0, g.at + 1]; path(gx, gy, mid[0], mid[1]); }
+      if (tpl) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) { const a = x + k, b = y + j; if (inb(a, b) && Math.min(a, b, w - 1 - a, h - 1 - b) >= 3 && G[b][a]) { if (G[b][a] === 2) room.ter[b][a] = 1; G[b][a] = 0; } }
+      for (let j = -1; j < pw; j++) for (let k = -1; k < pw; k++) if (inb(x + k, y + j) && G[y + j][x + k] !== 2) room.ter[y + j][x + k] = 1; } };
+  const mid = tpl && tpl.hub ? [mx(tpl.hub[0]), tpl.hub[1]] : [c - 1, h / 2 - 1], vias = (T0.via || []).map(([x, y]) => [mx(x), y]);
+  for (const g of room.gaps) { const [gx, gy] = g.dir === 'n' ? [g.at + 1, 0] : g.dir === 's' ? [g.at + 1, h - 1] : g.dir === 'e' ? [w - 1, g.at + 1] : [0, g.at + 1];
+    // a winding room names points the path goes through; each door joins the nearest one, and they join up in order to the hub
+    const v = vias.length ? vias.reduce((a, b) => Math.hypot(b[0] - gx, b[1] - gy) < Math.hypot(a[0] - gx, a[1] - gy) ? b : a) : null;
+    if (v && Math.hypot(v[0] - gx, v[1] - gy) < Math.hypot(mid[0] - gx, mid[1] - gy)) path(gx, gy, v[0], v[1]); else path(gx, gy, mid[0], mid[1]); }
+  for (const v of vias) path(v[0], v[1], mid[0], mid[1]);
   // keep doorways, paths and the arrival pocket free of props
   const keep = new Set(); const nearGap = (x, y, r) => room.gaps.some(g => g.tiles.some(([a, b]) => Math.abs(a - x) <= r && Math.abs(b - y) <= r));
   const free = (x, y, r = 0) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const a = x + i, b = y + j; if (!inb(a, b) || G[b][a] || room.ter[b][a] || keep.has(a + ',' + b)) return false; } return !nearGap(x, y, 3); };
   const reserve = (x0, y0, r) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) keep.add((x0 + i) + ',' + (y0 + j)); };
-  if (kind === 'workshop') reserve(c, 7, 2); if (RW_EXTRACT.includes(depth) && !alcove) reserve(c + 3, 4, 1); reserve(c - 1, n - 4, 2);
-  const block = (x, y, w = 1, h = 1) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (inb(x + i, y - j)) G[y - j][x + i] = 3; };
+  if (kind === 'workshop') reserve(cage[0], cage[1], 2); if (RW_EXTRACT.includes(depth) && !alcove) reserve(stone[0], stone[1], 1); reserve(gIn + 1, h - 4, 2);
+  const block = (x, y, bw = 1, bh = 1) => { for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) if (inb(x + i, y - j)) G[y - j][x + i] = 3; };
   const prop = (k, x, y, o = {}) => { room.props.push({ k, x, y, ...o }); };   // x, y in pixels (bottom centre)
-  const spot = (r = 0, tries = 80) => { for (let t = 0; t < tries; t++) { const x = 4 + Math.floor(rand() * (n - 8)), y = 4 + Math.floor(rand() * (n - 8)); if (free(x, y, r)) return [x, y]; } return null; };
-  // ---- template features ----
-  if (kind === 'pond') { const px = c + (rand() < .5 ? -4 : 3), py = c - 2;
+  const spot = (r = 0, tries = 80) => { for (let t = 0; t < tries; t++) { const x = 4 + Math.floor(rand() * (w - 8)), y = 4 + Math.floor(rand() * (h - 8)); if (free(x, y, r)) return [x, y]; } return null; };
+  // ---- a template's own landmarks: [what, x, y, length]. Anything that would sit on a path or a doorway is left out. ----
+  if (tpl) { const clear = (x, y, len, tall = 1) => { for (let j = 0; j < tall; j++) for (let i = 0; i < len; i++) if (!free(x + i, y - j)) return false; return true; };
+    for (const [what, x0, y, L0] of tpl.feat || []) { const len = { log: L0 || 3, boulder: 2, wall: 4, forge: 2, anvil: 2 }[what] || 1, x = mw(x0, len);
+      if (what === 'stones') { if (free(x, y)) prop(pick(['rw_stones_a', 'rw_stones_b', 'rw_stones_c', 'site_rocks', 'site_pebbles']), (x + .5) * T, (y + 1) * T - 2, { flat: 1 }); continue; }
+      if (!clear(x, y, len, what === 'forge' ? 2 : 1)) continue;
+      if (what === 'log') { block(x, y, len); prop('rw_log' + { 3: 0, 4: 1, 2: 2 }[len], (x + len / 2) * T + 1, (y + 1) * T - 1); if (rand() < .6) prop('dc_mush_big', (x + .3) * T, (y + 1) * T - 12, { d: 1 }); }
+      else if (what === 'boulder') { block(x, y, 2); prop(pick(['rw_boulder_a', 'rw_boulder_b', 'rw_boulder_g', 'rw_boulder_h', 'rw_rock_e', 'rw_rock_f']), (x + 1) * T, (y + 1) * T); }
+      else if (what === 'wall') { block(x, y, 4); prop('site_wall_l', x * T - 5, (y + 1) * T, { ox: 0 }); prop('site_wall_r', x * T + 32, (y + 1) * T, { ox: 0 }); if (rand() < .7) prop(rand() < .5 ? 'site_vine' : 'site_vine_flower', x * T + 2 + Math.floor(rand() * 40), (y + 1) * T + 6, { ox: 0, d: 1 }); }
+      else if (what === 'lantern') { block(x, y); prop(rand() < .5 ? 'site_lantern_l' : 'site_lantern_r', (x + .5) * T, (y + 1) * T, { glow: [0xFFC878, 26, -21] }); }
+      else if (what === 'forge') { block(x, y, 2, 2); prop('o_forge', (x + 1) * T, (y + 1) * T); }
+      else if (what === 'anvil') { block(x, y, 2); prop('o_anvil', (x + 1) * T, (y + 1) * T); }
+      else if (what === 'sign') { block(x, y); prop('o_signpost', (x + .5) * T, (y + 1) * T); }
+      else if (what === 'crystal') { block(x, y); prop(pick(['rw_crystal_a', 'rw_crystal_b', 'rw_crystal_c']), (x + .5) * T, (y + 1) * T, { glow: [0x5BC9D2, 16, -10] }); }
+      else if (what === 'rune') { block(x, y); prop('site_runestone_small', (x + .5) * T, (y + 1) * T, { glow: [0xB07BE0, 14, -12] }); } } }
+  // ---- the classic layouts (rooms without a template) ----
+  if (K === 'pond') { const px = c + (rand() < .5 ? -4 : 3), py = c - 2;
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (((x - px) / 3.6) ** 2 + ((y - py) / 2.7) ** 2 + (VG.fbm(x / 2, y / 2) - .5) * .5 < 1 && !G[y][x]) { G[y][x] = 2; room.ter[y][x] = 2; }
     room.pond = [px, py]; }
-  if (kind === 'logs') for (let i = 0; i < 4; i++) { const L = [3, 4, 2][i % 3], s = spot(1); if (!s || !free(s[0] + L - 1, s[1], 1)) continue; block(s[0], s[1], L);
+  if (K === 'logs') for (let i = 0; i < 4; i++) { const L = [3, 4, 2][i % 3], s = spot(1); if (!s || !free(s[0] + L - 1, s[1], 1)) continue; block(s[0], s[1], L);
     prop('rw_log' + [0, 1, 2][i % 3], (s[0] + L / 2) * T + 1, (s[1] + 1) * T - 1); if (rand() < .6) prop('dc_mush_big', (s[0] + .3) * T, (s[1] + 1) * T - 12, { d: 1 }); }
-  if (kind === 'rocky') for (let i = 0; i < 6; i++) { const s = spot(1); if (!s) continue; block(s[0], s[1], 2, 1); prop(pick(['rw_boulder_a', 'rw_boulder_b', 'rw_boulder_g', 'rw_boulder_h', 'rw_rock_e', 'rw_rock_f']), (s[0] + 1) * T, (s[1] + 1) * T); }
-  if (kind === 'workshop' || kind === 'ruins' || kind === 'guardian') {   // broken walls of an old building
-    const walls = kind === 'guardian' ? [[c - 8, 5], [c + 3, 5], [c - 8, n - 9], [c + 3, n - 9]] : kind === 'workshop' ? [[c - 7, 6], [c + 2, 6], [c - 7, 14]] : [[5, 7], [n - 10, 7], [c - 2, 15]];
+  if (K === 'rocky') for (let i = 0; i < 6; i++) { const s = spot(1); if (!s) continue; block(s[0], s[1], 2, 1); prop(pick(['rw_boulder_a', 'rw_boulder_b', 'rw_boulder_g', 'rw_boulder_h', 'rw_rock_e', 'rw_rock_f']), (s[0] + 1) * T, (s[1] + 1) * T); }
+  if (K === 'workshop' || K === 'ruins' || K === 'guardian') {   // broken walls of an old building
+    const walls = K === 'guardian' ? [[c - 8, 5], [c + 3, 5], [c - 8, n - 9], [c + 3, n - 9]] : K === 'workshop' ? [[c - 7, 6], [c + 2, 6], [c - 7, 14]] : [[5, 7], [n - 10, 7], [c - 2, 15]];
     for (const [x, y] of walls) { if (!free(x, y) && !free(x + 3, y)) continue; block(x, y, 4); prop('site_wall_l', x * T - 5, (y + 1) * T, { ox: 0 }); prop('site_wall_r', x * T + 32, (y + 1) * T, { ox: 0 });
       if (rand() < .7) prop(rand() < .5 ? 'site_vine' : 'site_vine_flower', x * T + 2 + Math.floor(rand() * 40), (y + 1) * T + 6, { ox: 0, d: 1 }); }
     for (let i = 0; i < (kind === 'ruins' ? 4 : 2); i++) { const s = spot(1); if (!s) continue; block(s[0], s[1]); prop(rand() < .5 ? 'site_lantern_l' : 'site_lantern_r', (s[0] + .5) * T, (s[1] + 1) * T, { glow: [0xFFC878, 26, -21] }); }
     for (let i = 0; i < 5; i++) { const s = spot(); if (s) prop(pick(['rw_stones_a', 'rw_stones_b', 'rw_stones_c', 'site_rocks', 'site_pebbles']), (s[0] + .5) * T, (s[1] + 1) * T - 2, { flat: 1 }); }
   }
-  if (kind === 'workshop') { const s = [c + 5, 9]; if (inb(s[0], s[1])) { block(s[0], s[1], 2); prop('o_anvil', (s[0] + 1) * T, (s[1] + 1) * T); }
+  if (K === 'workshop') { const s = [c + 5, 9]; if (inb(s[0], s[1])) { block(s[0], s[1], 2); prop('o_anvil', (s[0] + 1) * T, (s[1] + 1) * T); }
     const f = [c - 6, 10]; block(f[0], f[1], 2, 2); prop('o_forge', (f[0] + 1) * T, (f[1] + 1) * T); }
-  if (kind === 'crossroads') { block(c + 2, c - 3); prop('o_signpost', (c + 2.5) * T, (c - 2) * T); }
-  if (kind === 'alcove') { block(c - 1, c - 1, 2, 2); prop('site_runestone_big', c * T, c * T, { glow: [0x9BE8E0, 30, -16], shrine: 1 });
+  if (K === 'crossroads') { block(c + 2, c - 3); prop('o_signpost', (c + 2.5) * T, (c - 2) * T); }
+  if (K === 'alcove') { block(c - 1, c - 1, 2, 2); prop('site_runestone_big', c * T, c * T, { glow: [0x9BE8E0, 30, -16], shrine: 1 });
     room.shrine = [c - 1, c - 1, 2, 2];
     for (const [x, y] of [[c - 4, c - 3], [c + 3, c - 3]]) { block(x, y); prop(x < c ? 'site_lantern_l' : 'site_lantern_r', (x + .5) * T, (y + 1) * T, { glow: [0xFFC878, 26, -21] }); }
     for (const [k, x, y] of [['rw_crystal_a', c - 5, c + 2], ['rw_crystal_b', c + 4, c + 3], ['rw_crystal_c', c - 3, c + 4]]) { block(x, y); prop(k, (x + .5) * T, (y + 1) * T, { glow: [0x5BC9D2, 16, -10] }); }
     for (const [k, x, y] of [['site_flowers_pink', c - 2, c + 2], ['site_flowers_white', c + 1, c + 2], ['site_bush_pink', c - 6, c - 1], ['site_bush_white', c + 5, c - 1], ['site_flowers_pink_big', c + 2, c - 4], ['site_fern', c - 3, c - 5]]) prop(k, (x + .5) * T, (y + 1) * T - 1);
     for (let i = 0; i < 12; i++) prop(rand() < .5 ? 'site_petals' : 'site_petals_b', (c - 4 + rand() * 8) * T, (c - 2 + rand() * 6) * T, { flat: 1, flip: rand() < .5 }); }
-  if (kind === 'guardian') { for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, x = Math.round(c + Math.cos(a) * 9), y = Math.round(c + Math.sin(a) * 8); if (free(x, y)) { block(x, y); prop(i % 2 ? 'site_runestone_small' : 'rw_crystal_b', (x + .5) * T, (y + 1) * T, { glow: [i % 2 ? 0xB07BE0 : 0x5BC9D2, 14, -12] }); } } }
+  if (K === 'guardian') { for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, x = Math.round(c + Math.cos(a) * 9), y = Math.round(c + Math.sin(a) * 8); if (free(x, y)) { block(x, y); prop(i % 2 ? 'site_runestone_small' : 'rw_crystal_b', (x + .5) * T, (y + 1) * T, { glow: [i % 2 ? 0xB07BE0 : 0x5BC9D2, 14, -12] }); } } }
   // inner trees and undergrowth: the forest's edge isn't a straight line
-  for (let y = 3; y < n - 3; y++) for (let x = 3; x < n - 3; x++) { if (!free(x, y)) continue; const nearWall = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => G[y + j][x + i] === 1);
+  for (let y = 3; y < h - 3; y++) for (let x = 3; x < w - 3; x++) { if (!free(x, y)) continue; const nearWall = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => G[y + j][x + i] === 1);
     if (nearWall && rand() < (kind === 'alcove' ? .5 : .32)) { block(x, y); prop(pick(['rw_bush_g0', 'rw_bush_g1', 'rw_bush_g3', 'rw_bush_g4', 'rw_bush_l0', 'rw_bush_l1', 'rw_bush_g2', ...(depth > 4 ? ['rw_bush_o0', 'rw_bush_o1'] : [])]), (x + .5) * T, (y + 1) * T + 1, { bush: 1 }); } }
   const trees = kind === 'guardian' ? ['rw_oak_dead', 'rw_tall_dead', 'rw_pine_dead', 'rw_oak_dead_s', 'rw_pine_dark'] : depth >= 6 ? ['rw_pine_dark', 'rw_tall_g', 'rw_oak_g', 'rw_pine', 'rw_oak_o', 'rw_tall_b', 'rw_oak_dead_s', 'rw_pine_dark_s']
     : ['rw_oak_g', 'rw_oak_g', 'rw_oak_g_s', 'rw_pine', 'rw_pine_s', 'rw_tall_g', 'rw_oak_y', 'rw_oak_y_s', 'rw_pine_b', 'rw_pine_c', ...(depth >= 3 ? ['rw_oak_o_s', 'rw_tall_y'] : [])];
-  const vip = [...(kind === 'workshop' ? [[c, 7]] : []), ...(RW_EXTRACT.includes(depth) && !alcove ? [[c + 3, 4]] : [])];
+  const vip = [...(kind === 'workshop' ? [cage] : []), ...(RW_EXTRACT.includes(depth) && !alcove ? [stone] : [])];
   const hides = (x, y) => vip.some(([a, b]) => Math.abs(x - a) <= 3 && y > b && y - b <= 6);
   if (kind !== 'alcove' && kind !== 'guardian') for (let i = 0; i < 3; i++) { const s = spot(2); if (!s || hides(s[0], s[1])) continue; block(s[0], s[1]); prop(pick(['rw_oak_g_s', 'rw_pine_s', 'rw_oak_y_s']), (s[0] + .5) * T, (s[1] + 1) * T + 2, { tall: 1 }); }
   // the wall of trees: candidate spots on the forest tiles (rwDress picks trees that won't hide the clearing)
   room.treeKinds = trees; room.wallSpots = [];
-  for (let y = -3; y < n + 3; y++) for (let x = -3; x < n + 3; x++) {
+  for (let y = -3; y < h + 3; y++) for (let x = -3; x < w + 3; x++) {
     if (inb(x, y) && G[y][x] !== 1) continue;
     let dIn = 9; for (let r = 1; r < 6 && dIn === 9; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (inb(x + i, y + j) && G[y + j][x + i] !== 1 && Math.max(Math.abs(i), Math.abs(j)) === r) dIn = Math.min(dIn, r);
     if (dIn <= 5) room.wallSpots.push([x, y, dIn, rand()]); }
   room.wallSpots.sort((p, q) => p[2] - q[2] || p[3] - q[3]);
   // ground dressing: ferns, flowers, mushrooms, fallen leaves, twigs and stones
   room.deco = [];
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { if (G[y][x] || keep.has(x + ',' + y)) continue; const r = rand(), edge = Math.min(x, y, n - 1 - x, n - 1 - y), pathT = room.ter[y][x] === 1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (G[y][x] || keep.has(x + ',' + y)) continue; const r = rand(), edge = Math.min(x, y, w - 1 - x, h - 1 - y), pathT = room.ter[y][x] === 1;
     const near = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]].some(([i, j]) => inb(x + i, y + j) && G[y + j][x + i] === 1);
     if (pathT) { if (r < .05) room.deco.push(['dc_pebble_' + 'abcd'[Math.floor(rand() * 4)], x, y]); else if (r < .07) room.deco.push([pick(['rw_branch_a', 'rw_branch_b', 'rw_twig_d']), x, y]); continue; }
     if (near && r < .42) room.deco.push([pick(['dc_fern_a', 'dc_fern_b', 'dc_fern_c', 'dc_fern_d', 'dc_mush_red', 'dc_mush_big', 'dc_foxglove', 'rw_twig_a', 'rw_twig_b', 'dc_fern_a']), x, y, 1]);
     else if (r < .06) room.deco.push([pick(DECO_KIND.flower), x, y, 1]);
     else if (r < .085 && near) room.deco.push(['rw_leaves_' + 'abcd'[Math.floor(rand() * 4)], x, y]);
     else if (r < .13) room.deco.push([pick(['dc_sprout_a', 'dc_sprout_b', 'dc_sprout_c', 'rw_branch_a', 'rw_branch_b', 'rw_branch_c', 'dc_pebble_a', 'dc_mush_blue']), x, y, 1]);
-    else if (room.kind === 'pond' && G[y + 1] && (G[y + 1][x] === 2 || (G[y - 1] && G[y - 1][x] === 2) || G[y][x + 1] === 2 || G[y][x - 1] === 2) && r < .6) room.deco.push([pick(['dc_reeds', 'dc_cattail', 'dc_cattail_s']), x, y, 1]);
+    else if (room.pond && G[y + 1] && (G[y + 1][x] === 2 || (G[y - 1] && G[y - 1][x] === 2) || G[y][x + 1] === 2 || G[y][x - 1] === 2) && r < .6) room.deco.push([pick(['dc_reeds', 'dc_cattail', 'dc_cattail_s']), x, y, 1]);
     else if (edge < 6 && r < .2) room.deco.push(['tuft' + [1, 4, 5, 8, 9, 10, 11][Math.floor(rand() * 7)], x, y]); }
   // resources: three sockets, more on a matching branch; trees for wood, rocks for stone and ore, plants to forage
   const N0 = kind === 'alcove' ? 0 : kind === 'guardian' ? 2 : 3, extra = room.flav === 'ore' || room.flav === 'forage' || room.flav === 'wood' ? 3 : 0;
   const kinds = { clearing: ['tree', 'forage', 'rock', 'forage'], logs: ['stump', 'tree', 'forage', 'forage'], pond: ['forage', 'forage', 'tree', 'rock'], workshop: ['copper', 'rock', 'copper', 'stump'],
     crossroads: ['tree', 'rock', 'forage', 'copper'], rocky: ['copper', 'rock', 'copper', 'iron', 'rock'], ruins: ['crystal', 'copper', 'forage', 'iron'], roots: ['tree', 'stump', 'forage', 'iron'], guardian: ['iron', 'crystal'] }[kind] || [];
-  for (let i = 0; i < N0 + extra; i++) { const s = spot(1); if (!s) continue; let k = kinds[i % kinds.length]; if ((k === 'tree') && hides(s[0], s[1])) k = 'stump';
+  const socks = L => rwShuffle((L || []).map(([x, y]) => [mx(x), y]), rand), nodeS = socks(T0.nodes), foeS = socks(T0.spawns);
+  const sock = (L, r) => { while (L.length) { const q = L.pop(); if (free(q[0], q[1], r)) return q; } return null; };
+  for (let i = 0; i < N0 + extra; i++) { const s = sock(nodeS, 0) || spot(1); if (!s) continue; let k = kinds[i % kinds.length]; if ((k === 'tree') && hides(s[0], s[1])) k = 'stump';
     if (i >= N0) k = room.flav === 'ore' ? pick(['copper', 'copper', 'iron', 'rock']) : room.flav === 'wood' ? (hides(s[0], s[1]) ? 'stump' : pick(['tree', 'tree', 'stump'])) : pick(['forage', 'forage', 'berry', 'forage']);
     if (k === 'forage' && rand() < .35) k = 'berry';
     room.nodes.push({ k, x: s[0], y: s[1] }); if (k !== 'forage') G[s[1]][s[0]] = 3; }
@@ -236,13 +289,13 @@ function rwRoom(R, depth, alcove) {
     else if (kind === 'guardian') list.push('en_orc_chief', 'en_gob_spear', 'en_gob_archer', 'en_gob_spear');
     else { if (room.flav === 'danger' || (depth >= 6 && rand() < (depth === 6 ? .5 : .35))) { list.push('en_orc_grunt'); budget -= 5; }
       while ((budget > 0 && list.length < 10) || list.length < 4) { const k = pick(pool); list.push(k); budget -= EN[k].w; } }
-    for (const k of list) { let s = null; for (let t = 0; t < 60 && !s; t++) { const q = spot(0, 1); if (q && q[1] < n - 7 && !room.spawns.some(o => Math.abs(o.x - q[0]) + Math.abs(o.y - q[1]) < 2)) s = q; }
-      if (!s) s = [c + Math.floor(rand() * 6) - 3, 5 + Math.floor(rand() * 4)];
+    for (const k of list) { let s = null; for (let t = 0; t < 60 && !s; t++) { const q = (t < 12 && sock(foeS, 0)) || spot(0, 1); if (q && q[1] < h - 7 && !room.spawns.some(o => Math.abs(o.x - q[0]) + Math.abs(o.y - q[1]) < 2)) s = q; }
+      if (!s) s = tpl ? [mid[0] + Math.floor(rand() * 3) - 1, mid[1] + Math.floor(rand() * 3) - 1] : [c + Math.floor(rand() * 6) - 3, 5 + Math.floor(rand() * 4)];
       room.spawns.push({ k, x: k === 'en_orc_chief' ? c - .5 : s[0], y: k === 'en_orc_chief' ? 7 : s[1] }); }
   }
   // events
-  if (kind === 'workshop' && !(S.villagers && S.villagers.bram) && ASSETS.npc_bram) { room.rescue = [c, 7]; G[7][c] = 3; }
-  if (RW_EXTRACT.includes(depth) && !alcove && !R.tut) room.extract = [c + 3, 4];
+  if (kind === 'workshop' && !(S.villagers && S.villagers.bram) && ASSETS.npc_bram) { room.rescue = cage; G[cage[1]][cage[0]] = 3; }
+  if (RW_EXTRACT.includes(depth) && !alcove && !R.tut) room.extract = stone;
   return room;
 }
 
@@ -257,7 +310,7 @@ class Expedition extends Farm {
     if (!this.anims.exists('f_idle_down')) this.makeAnims();
     rwAnims(this);
     const R = S.run, arrive = window._rwArrive || 'start'; window._rwArrive = null;
-    const alcove = arrive === 'alcove', room = this.room = rwRoom(R, R.depth, alcove), n = room.n, key = R.depth + (alcove ? 'a' : '');
+    const alcove = arrive === 'alcove', room = this.room = rwRoom(R, R.depth, alcove), RW = room.w, RH = room.h, key = R.depth + (alcove ? 'a' : '');
     const st = R.rooms[key] = R.rooms[key] || { taken: [] }; this.roomKey = key; this.cleared = !!st.cleared || room.kind === 'alcove';
     this.cameras.main.setBackgroundColor('#0e2a22');
     rwGround(this, room); rwDress(this, room);
@@ -265,7 +318,7 @@ class Expedition extends Farm {
     // you arrive at the way in (or back at the side door from the alcove)
     this.p = { dir: 'up', act: null, step: null, turnT: 0, idleT: 1 };
     const g = alcove ? room.gaps[0] : arrive === 'side' ? room.side : room.gaps.find(q => q.role === 'in');
-    if (alcove) { this.setTile(1, g.at + 1); this.p.dir = 'right'; } else if (arrive === 'side') { this.setTile(n - 2, g.at + 1); this.p.dir = 'left'; } else this.setTile(g.at + 1, n - 2);
+    if (alcove) { this.setTile(1, g.at + 1); this.p.dir = 'right'; } else if (arrive === 'side') { this.setTile(RW - 2, g.at + 1); this.p.dir = 'left'; } else this.setTile(g.at + 1, RH - 2);
     this.pspr = this.add.sprite(0, 0, 'farmer', 0).setOrigin(.5, 1); this.makeGear(); this.trail = Array.from({ length: 20 }, () => [this.p.x, this.p.y]);
     this.mon = { x: this.p.x, y: this.p.y + 10, dir: this.p.dir, act: null, inv: 0, t: 0 };
     this.mspr = this.monSprite(); if (S.mon.job || !S.named) this.mspr.setVisible(false); if (S.mon.down) this.mspr.setAlpha(.5);
@@ -273,7 +326,7 @@ class Expedition extends Farm {
     if (!this.cleared) for (const s of room.spawns) this.addFoe(s.k, s.x, s.y);
     this.night = this.add.rectangle(0, 0, 10, 10, 0x0a1a2a).setOrigin(0).setScrollFactor(0).setDepth(9000).setAlpha(0);
     this.rainG = this.add.graphics().setScrollFactor(0).setDepth(9001); this.drops = [];
-    this.cam = this.cameras.main; this.cam.setBounds(-3 * T, -3 * T, (n + 6) * T, (n + 6) * T); this.cam.setRoundPixels(true); this.wireTap();
+    this.cam = this.cameras.main; this.cam.setBounds(-3 * T, -3 * T, (RW + 6) * T, (RH + 6) * T); this.cam.setRoundPixels(true); this.wireTap();
     this.applyZoom(); this.cam.startFollow(this.pspr, true, .2, .2);
     this.keys = this.input.keyboard.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D,SPACE,E');
     this.input.keyboard.on('keydown', ev => { if (modalOpen()) return; const k = '1234567890-='.indexOf(ev.key); if (k >= 0) select(k);
@@ -299,7 +352,7 @@ class Expedition extends Farm {
     this.wilds.push(w); return w;
   }
   // ---- collision on the room's own grid ----
-  solidAt(tx, ty) { const n = this.room.n; return tx < 0 || ty < 0 || tx >= n || ty >= n || this.room.grid[ty][tx] !== 0 || this.dyn.has(tx + ',' + ty); }
+  solidAt(tx, ty) { return tx < 0 || ty < 0 || tx >= this.room.w || ty >= this.room.h || this.room.grid[ty][tx] !== 0 || this.dyn.has(tx + ',' + ty); }
   passable(x, y) { return !this.solidAt(x, y); }
   free(px, py) { for (const [dx, dy] of [[-5, -5], [5, -5], [-5, -1], [5, -1]]) if (this.solidAt(Math.floor((px + dx) / T), Math.floor((py + dy) / T))) return false; return true; }
   spawnWild() {} tickClock() {} drawRain() {} updateGhost() {} makeGhost() {}
@@ -318,7 +371,7 @@ class Expedition extends Farm {
   // ---- gaps: thorny roots grow across a closed way ----
   closeGap(g, instant) {
     g.open = false; g.spr = g.spr || [];
-    const rowTiles = g.tiles.filter(([x, y]) => g.dir === 'n' ? y === 3 : g.dir === 's' ? y === this.room.n - 4 : g.dir === 'e' ? x === this.room.n - 4 : x === 3);
+    const rowTiles = g.tiles.filter(([x, y]) => g.dir === 'n' ? y === 3 : g.dir === 's' ? y === this.room.h - 4 : g.dir === 'e' ? x === this.room.w - 4 : x === 3);
     for (const [x, y] of g.tiles) this.dyn.add(x + ',' + y);
     for (const [x, y] of rowTiles) for (const k of ['rw_twig_a', 'rw_twig_c', 'rw_branch_b']) { const im = this.add.image(x * T + 8 + rnd(-5, 5), (y + 1) * T + rnd(-2, 2), k).setOrigin(.5, 1).setDepth((y + 1) * T).setTint(0x8A6A5A);
       g.spr.push(im); if (!instant) { const y0 = im.y; im.setAlpha(0).setY(y0 + 10); this.tweens.add({ targets: im, alpha: 1, y: y0, duration: 380, delay: rnd(0, 160), ease: 'Back.out' }); } }
@@ -365,7 +418,7 @@ class Expedition extends Farm {
     if (!wp) { const i = S.inv.findIndex((q, k) => k < HOT && q && ITEMS[q.id].weapon); if (i >= 0 && this.wilds.some(w => w.aggro && w.hp > 0)) { S.sel = i; ui(); wp = S.inv[i].id; } }
     if (wp) this.heroAttack(WEAPONS[wp]); }
   bump(x, y) {
-    const n = this.room.n, g = this.room.gaps.find(q => q.open && q.tiles.some(([a, b]) => (q.dir === 'n' && b === 0 && a === x && y < 0) || (q.dir === 'e' && a === n - 1 && b === y && x >= n) || (q.dir === 'w' && a === 0 && b === y && x < 0)));
+    const n = this.room.w, g = this.room.gaps.find(q => q.open && q.tiles.some(([a, b]) => (q.dir === 'n' && b === 0 && a === x && y < 0) || (q.dir === 'e' && a === n - 1 && b === y && x >= n) || (q.dir === 'w' && a === 0 && b === y && x < 0)));
     if (!g || this.going) return;
     if (g.role === 'out') return this.nextDepth(g);
     if (g.role === 'side') return this.go('alcove');
@@ -432,11 +485,11 @@ class Expedition extends Farm {
   }
   checkClear() { if (this.sealed && !this.wilds.some(w => w.hp > 0 && w.en)) this.afterClear(); rwHud(true, this); }
   victory() { this.won = true; for (const w of this.wilds) if (w.hp > 0) { w.hp = 0; this.defeat(w); } this.afterClear();
-    const n = this.room.n; this.portal = [n / 2 * T, 7 * T]; this.cam.flash(500, 230, 255, 240); this.fx(this.portal[0], this.portal[1] - 10, 'level_up');
+    const n = this.room.w; this.portal = [n / 2 * T, 7 * T]; this.cam.flash(500, 230, 255, 240); this.fx(this.portal[0], this.portal[1] - 10, 'level_up');
     toast('The Rootgate\'s light opens where the Chief fell. Step into it to go home.', 3200); rwHud(true, this); save(); }
   update(t, ms) {
     if (this.redirect) return;
-    const dt = Math.min(.05, ms / 1000), p = this.p, n = this.room.n;
+    const dt = Math.min(.05, ms / 1000), p = this.p, n = this.room.h;
     Farm.prototype.update.call(this, t, ms);
     // the room seals once you're past the arrival pocket
     if (!this.cleared && !this.sealed && p.ty < n - 4 && this.wilds.some(w => w.hp > 0)) this.seal();
@@ -482,13 +535,13 @@ const RW_NODE = {
 
 // ---------- drawing a room ----------
 function rwGround(sc, room) {
-  const n = room.n, key = 'rwg', tt = sc.textures; if (tt.exists(key)) tt.remove(key);
-  const cv = tt.createCanvas(key, n * T, n * T), g = cv.context; g.imageSmoothingEnabled = false;
+  const w = room.w, h = room.h, key = 'rwg', tt = sc.textures; if (tt.exists(key)) tt.remove(key);
+  const cv = tt.createCanvas(key, w * T, h * T), g = cv.context; g.imageSmoothingEnabled = false;
   const img = tt.get('terrain').getSourceImage(), SETS = { 1: [0, 0], 2: [16, 0] };
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const tile = (tx, ty) => g.drawImage(img, tx * T, ty * T, T, T, x * T, y * T, T, T); tile(3, 2);
     const v = room.ter[y][x]; if (!v) continue;
-    const same = (i, j) => i < 0 || j < 0 || i >= n || j >= n || room.ter[j][i] === v;
+    const same = (i, j) => i < 0 || j < 0 || i >= w || j >= h || room.ter[j][i] === v;
     const N = same(x, y - 1), S2 = same(x, y + 1), E = same(x + 1, y), Wt = same(x - 1, y); const [ox, oy] = SETS[v]; let px = 1, py = 1;
     if (!N && !Wt) [px, py] = [0, 0]; else if (!N && !E) [px, py] = [2, 0]; else if (!S2 && !Wt) [px, py] = [0, 2]; else if (!S2 && !E) [px, py] = [2, 2];
     else if (!N) [px, py] = [1, 0]; else if (!S2) [px, py] = [1, 2]; else if (!Wt) [px, py] = [0, 1]; else if (!E) [px, py] = [2, 1];
@@ -496,31 +549,31 @@ function rwGround(sc, room) {
     tile(ox + px, oy + py);
   }
   // the forest floor: deeper greens than the valley, moss, leaf litter, and shade under the trees
-  const W2 = n * T, id = g.getImageData(0, 0, W2, W2), d = id.data, { fbm, vn, hash, L2 } = VG;
+  const W2 = w * T, H2 = h * T, id = g.getImageData(0, 0, W2, H2), d = id.data, { fbm, vn, hash, L2 } = VG;
   const F = [[26, 82, 73], [23, 112, 75], [38, 139, 73], [55, 133, 78], [71, 151, 87]], LEAF = [[202, 136, 84], [171, 74, 54], [232, 187, 91], [181, 117, 77]];
   const DIRT = [[123, 91, 58], [158, 132, 84], [170, 143, 90], [182, 156, 113]];
-  const shadeAt = (px, py) => { const tx = px >> 4, ty = py >> 4; let m = 9; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const a = tx + i, b = ty + j; if (a < 0 || b < 0 || a >= n || b >= n || room.grid[b][a] === 1) m = Math.min(m, Math.hypot(i, j)); } return m; };
-  const shadeT = []; for (let y = 0; y < n; y++) { shadeT.push([]); for (let x = 0; x < n; x++) shadeT[y].push(shadeAt(x * T + 8, y * T + 8)); }
+  const shadeAt = (px, py) => { const tx = px >> 4, ty = py >> 4; let m = 9; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const a = tx + i, b = ty + j; if (a < 0 || b < 0 || a >= w || b >= h || room.grid[b][a] === 1) m = Math.min(m, Math.hypot(i, j)); } return m; };
+  const shadeT = []; for (let y = 0; y < h; y++) { shadeT.push([]); for (let x = 0; x < w; x++) shadeT[y].push(shadeAt(x * T + 8, y * T + 8)); }
   const tone = room.kind === 'guardian' ? -1 : 0;
-  for (let py = 0; py < W2; py++) for (let px = 0; px < W2; px++) {
+  for (let py = 0; py < H2; py++) for (let px = 0; px < W2; px++) {
     const i = (py * W2 + px) * 4, grass = d[i] === 71 && d[i + 1] === 151 && d[i + 2] === 87, dirt = d[i] === 170 && d[i + 1] === 143 && d[i + 2] === 90; if (!grass && !dirt) continue;
     const tx = px >> 4, ty = py >> 4, sh = shadeT[ty][tx] + ((px & 15) - 8) / 40 + (hash(px, py) - .5) * .5;
     const nz = fbm(px / 11 + room.depth * 5, py / 11) + (hash(px, py) - .5) * .1, big = vn(L2, px / 60 + room.depth, py / 60);
     let c;
     if (grass) { let k = nz < .38 ? 2 : nz > .63 ? 4 : 3; if (big > .62 && nz > .5) k = 4; if (sh < 2.2) k -= 1; if (sh < 1.3) k -= 1; k = Math.max(0, Math.min(4, k + tone)); c = F[k];
-      const h = hash(px * 3, py * 7); if (h > .996) c = [100, 182, 59]; else if (h > .9925 && sh < 3.5) c = LEAF[Math.floor(hash(px, py * 3) * 4)]; else if (h < .004) c = [155, 194, 70]; }
-    else { const h = hash(px * 5, py * 3), e = hash(px >> 1, py >> 1); c = nz < .3 && e < .6 ? DIRT[1] : nz > .7 && e > .5 ? DIRT[3] : DIRT[2]; if (h > .992) c = LEAF[Math.floor(hash(px, py) * 4)]; else if (h < .012) c = DIRT[0]; else if (h < .02) c = [92, 74, 68]; }
+      const hh = hash(px * 3, py * 7); if (hh > .996) c = [100, 182, 59]; else if (hh > .9925 && sh < 3.5) c = LEAF[Math.floor(hash(px, py * 3) * 4)]; else if (hh < .004) c = [155, 194, 70]; }
+    else { const hh = hash(px * 5, py * 3), e = hash(px >> 1, py >> 1); c = nz < .3 && e < .6 ? DIRT[1] : nz > .7 && e > .5 ? DIRT[3] : DIRT[2]; if (hh > .992) c = LEAF[Math.floor(hash(px, py) * 4)]; else if (hh < .012) c = DIRT[0]; else if (hh < .02) c = [92, 74, 68]; }
     d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2];
   }
   g.putImageData(id, 0, 0); cv.refresh();
   sc.add.image(0, 0, key).setOrigin(0).setDepth(-10);
   // the dark beyond the trees
-  const out = sc.add.graphics().setDepth(-11); out.fillStyle(0x0e2a22, 1).fillRect(-200, -200, n * T + 400, n * T + 400);
+  const out = sc.add.graphics().setDepth(-11); out.fillStyle(0x0e2a22, 1).fillRect(-200, -200, w * T + 400, h * T + 400);
 }
 function rwDress(sc, room) {
-  const n = room.n, R = room.rand; sc.tallProps = []; sc.lights = []; sc.nodes = []; sc.rwdeco = [];
+  const n = room.w, nh = room.h, R = room.rand; sc.tallProps = []; sc.lights = []; sc.nodes = []; sc.rwdeco = [];
   const flats = sc.add.graphics().setDepth(-4);
-  if (room.pond) for (let y = 1; y < n - 1; y++) for (let x = 1; x < n - 1; x++) { if (room.ter[y][x] !== 2 || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => room.ter[y + j][x + i] !== 2) || R() > .18) continue;
+  if (room.pond) for (let y = 1; y < nh - 1; y++) for (let x = 1; x < n - 1; x++) { if (room.ter[y][x] !== 2 || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => room.ter[y + j][x + i] !== 2) || R() > .18) continue;
     const cx = x * T + 4 + R() * 8, cy = y * T + 4 + R() * 8; flats.fillStyle(0x17704B, 1).fillEllipse(cx, cy + 1, 11, 6); flats.fillStyle(0x49A92F, 1).fillEllipse(cx, cy, 10, 5); flats.fillStyle(0x3A93B0, 1).fillRect(cx, cy - 1, 4, 1);
     if (R() < .4) { flats.fillStyle(0xEBE4F2, 1).fillRect(cx - 2, cy - 2, 3, 2); flats.fillStyle(0xF2B22B, 1).fillRect(cx - 1, cy - 2, 1, 1); } }
   for (const [k, x, y, sway] of room.deco) { if (!sc.textures.exists(k)) continue; const flat = k.startsWith('rw_leaves') || k.startsWith('tuft') || k.startsWith('dc_pebble') || k.startsWith('rw_branch');
@@ -529,7 +582,7 @@ function rwDress(sc, room) {
   for (const pr of room.props) { if (!sc.textures.exists(pr.k)) continue; const im = sc.add.image(pr.x, pr.y, pr.k).setOrigin(pr.ox ?? .5, 1).setDepth(pr.flat ? -4.5 : pr.y - 1 + (pr.d || 0)); if (pr.flip) im.setFlipX(true);
     if (pr.glow) sc.lights.push([pr.x, pr.y + pr.glow[2], pr.glow[1], pr.glow[0], 1]); if (pr.tall || im.height > 40) sc.tallProps.push(im); if (pr.bush) sc.rwdeco.push({ im, bx: im.x, ph: R() * 6, a: .25 }); }
   // trees on the forest tiles: the biggest that fits without its crown hiding more than a sliver of the clearing; undergrowth right at the edge
-  const open = (x, y) => x >= 0 && y >= 0 && x < n && y < n && room.grid[y][x] !== 1;
+  const open = (x, y) => x >= 0 && y >= 0 && x < n && y < nh && room.grid[y][x] !== 1;
   const covers = (k, x, y) => { const f = sc.textures.get(k).getSourceImage(), hw = f.width / 2 / T, ht = f.height / T; let c = 0;
     for (let j = Math.floor(y - ht + 1.5); j <= y; j++) for (let i = Math.ceil(x - hw + .8); i <= Math.floor(x + hw - .8); i++) if (open(i, j)) c++; return c; };
   const kinds = room.treeKinds.filter(k => sc.textures.exists(k)), small = ['rw_bush_g2', 'rw_bush_g5', 'rw_bush_l2', 'rw_bush_l3', 'rw_bush_g1', 'rw_bush_g4', 'rw_pine_dark_s'].filter(k => sc.textures.exists(k));
@@ -567,10 +620,10 @@ function rwDress(sc, room) {
   sc.rwhud = sc.add.graphics().setScrollFactor(0).setDepth(9700);
   sc.grade = sc.add.rectangle(0, 0, 10, 10, room.kind === 'guardian' ? 0xB8A8D8 : room.kind === 'alcove' ? 0xC8E0E8 : 0xCFE3C8).setOrigin(0).setScrollFactor(0).setDepth(8999).setBlendMode(Phaser.BlendModes.MULTIPLY).setAlpha(room.kind === 'guardian' ? .9 : .7);
   sc.shafts = Array.from({ length: room.kind === 'guardian' ? 2 : 5 }, () => ({ x: (2 + R() * (n - 4)) * T, w: 14 + R() * 26, ph: R() * 6, a: .5 + R() * .5 }));
-  sc.shade = Array.from({ length: 10 }, () => ({ x: R() * n * T, y: R() * n * T, r: 26 + R() * 44, v: 3 + R() * 5 }));
-  sc.mist = Array.from({ length: 8 }, () => ({ x: R() * n * T, y: (R() < .5 ? 2 + R() * 3 : n - 5 + R() * 3) * T, r: 40 + R() * 50, v: 2 + R() * 4 }));
-  sc.rwp = []; sc.flies = Array.from({ length: room.kind === 'alcove' || room.kind === 'guardian' || room.kind === 'ruins' ? 22 : 8 }, () => ({ x: (3 + R() * (n - 6)) * T, y: (3 + R() * (n - 6)) * T, vx: 0, vy: 0, ph: R() * 6, sp: .6 + R() * .8 }));
-  sc.bugs = room.kind === 'guardian' ? [] : Array.from({ length: 3 }, () => ({ x: (4 + R() * (n - 8)) * T, y: (4 + R() * (n - 8)) * T, tx: 0, ty: 0, t: R() * 5, next: 0, c: [0xF2B22B, 0xEBE4F2, 0x5BC9D2][Math.floor(R() * 3)] }));
+  sc.shade = Array.from({ length: 10 }, () => ({ x: R() * n * T, y: R() * nh * T, r: 26 + R() * 44, v: 3 + R() * 5 }));
+  sc.mist = Array.from({ length: 8 }, () => ({ x: R() * n * T, y: (R() < .5 ? 2 + R() * 3 : nh - 5 + R() * 3) * T, r: 40 + R() * 50, v: 2 + R() * 4 }));
+  sc.rwp = []; sc.flies = Array.from({ length: room.kind === 'alcove' || room.kind === 'guardian' || room.kind === 'ruins' ? 22 : 8 }, () => ({ x: (3 + R() * (n - 6)) * T, y: (3 + R() * (nh - 6)) * T, vx: 0, vy: 0, ph: R() * 6, sp: .6 + R() * .8 }));
+  sc.bugs = room.kind === 'guardian' ? [] : Array.from({ length: 3 }, () => ({ x: (4 + R() * (n - 8)) * T, y: (4 + R() * (nh - 8)) * T, tx: 0, ty: 0, t: R() * 5, next: 0, c: [0xF2B22B, 0xEBE4F2, 0x5BC9D2][Math.floor(R() * 3)] }));
   sc.rwT = 0; sc.wl = [];
 }
 function rwAnims(sc) {
@@ -584,16 +637,16 @@ function rwAnims(sc) {
     A.create({ key: k + '_hit', ...fr('hit', 10, 0) }); A.create({ key: k + '_faint', ...fr('die', 8, 0) }); }
 }
 // harmless deer and rabbits come out once a room is quiet
-function rwWildlife(sc) { if (!sc.scene.isActive()) return; const n = sc.room.n, R = Math.random;
+function rwWildlife(sc) { if (!sc.scene.isActive()) return; const n = sc.room.w, nh = sc.room.h, R = Math.random;
   for (const k of R() < .5 ? ['wl_deer'] : ['wl_bunny', 'wl_bunny']) { if (!sc.textures.exists(k)) continue; let x = 0, y = 0;
-    for (let t = 0; t < 30; t++) { x = 4 + Math.floor(R() * (n - 8)); y = 4 + Math.floor(R() * (n - 8)); if (!sc.solidAt(x, y)) break; }
+    for (let t = 0; t < 30; t++) { x = 4 + Math.floor(R() * (n - 8)); y = 4 + Math.floor(R() * (nh - 8)); if (!sc.solidAt(x, y)) break; }
     const a = { k, x: x * T + 8, y: y * T + 12, t: 0, goal: null, face: 'right' }; a.spr = sc.add.sprite(a.x, a.y, k, 0).setOrigin(.5, RWM.base / RWM.cell).setAlpha(0); a.spr.play(k + '_idle_right');
     sc.tweens.add({ targets: a.spr, alpha: 1, duration: 800 }); sc.wl.push(a); } }
 
 // ---------- every frame: the forest's light and life, the way-on markers and arrows to foes off screen ----------
 function rwTick(sc, dt) {
   if (!sc.rwfx) return;
-  sc.rwT += dt; const T0 = sc.rwT, cam = sc.cam.worldView, g = sc.rwfx, gl = sc.rwglow, n = sc.room.n, P = sc.rwp, wind = Math.sin(T0 * .3) * .6 + .4;
+  sc.rwT += dt; const T0 = sc.rwT, cam = sc.cam.worldView, g = sc.rwfx, gl = sc.rwglow, n = sc.room.w, nh = sc.room.h, P = sc.rwp, wind = Math.sin(T0 * .3) * .6 + .4;
   const L = cam.x - 40, Rt = cam.right + 40, Tp = cam.y - 60, B = cam.bottom + 60, inView = (x, y) => x > L && x < Rt && y > Tp && y < B;
   const emit = p => { if (P.length < 400) P.push(p); };
   sc.grade.setSize(sc.scale.width, sc.scale.height);
@@ -602,7 +655,7 @@ function rwTick(sc, dt) {
   if (Math.random() < dt * 5) { const tr = sc.tallProps[Math.floor(Math.random() * sc.tallProps.length)]; if (tr && inView(tr.x, tr.y)) emit({ k: 1, x: tr.x + rnd(-20, 20), y: tr.y - rnd(0, 10), z: rnd(30, 80), vx: rnd(3, 10), vy: rnd(8, 14), life: rnd(4, 7), t: 0, ph: rnd(0, 6),
     c: sc.room.kind === 'guardian' ? [0x6B5052, 0x978072, 0x5C4A44][Math.floor(Math.random() * 3)] : [0x64B63B, 0x9BC246, 0x479757, 0xE8BB5B, 0xCA8854][Math.floor(Math.random() * 5)] }); }
   if (Math.random() < dt * 4) emit({ k: 2, x: rnd(cam.x, cam.right), y: rnd(cam.y, cam.bottom), vx: rnd(2, 6), vy: rnd(-3, 1), life: rnd(3, 6), t: 0, ph: rnd(0, 6) });
-  for (const s of sc.shafts) if (Math.random() < dt * 1.5) emit({ k: 5, x: s.x + rnd(0, s.w) + 20, y: rnd(3 * T, (n - 3) * T), vx: rnd(-2, 2), vy: rnd(-4, 4), life: rnd(2, 4), t: 0, c: 0xFCE7A8 });
+  for (const s of sc.shafts) if (Math.random() < dt * 1.5) emit({ k: 5, x: s.x + rnd(0, s.w) + 20, y: rnd(3 * T, (nh - 3) * T), vx: rnd(-2, 2), vy: rnd(-4, 4), life: rnd(2, 4), t: 0, c: 0xFCE7A8 });
   if (sc.p.step && Math.random() < dt * 8) emit({ k: 3, x: sc.p.x + rnd(-3, 3), y: sc.p.y - 2, vx: rnd(-5, 5), vy: rnd(-6, -2), life: .5, t: 0 });
   if (sc.room.pond && Math.random() < dt * 6) { const x = rnd(cam.x, cam.right), y = rnd(cam.y, cam.bottom), tx = Math.floor(x / T), ty = Math.floor(y / T); if (sc.room.ter[ty] && sc.room.ter[ty][tx] === 2) emit({ k: Math.random() < .2 ? 6 : 4, x, y, life: Math.random() < .2 ? 1.6 : rnd(.3, .7), t: 0 }); }
   for (const nd of sc.nodes) { if (nd.gone || !nd.mark) continue; const on = !nd.lock, y = nd.markY + (on ? Math.round(Math.sin(T0 * 4 + nd.x) * 2) : 0); nd.mark.setAlpha(on ? 1 : .85).setY(y); nd.pin.setAlpha(on ? 1 : .85).setY(y).setStrokeStyle(1.5, on ? 0xF8D239 : 0x3A3A50); nd.ring.setAlpha(on ? .55 + Math.sin(T0 * 4 + nd.x) * .35 : .45); }
@@ -613,8 +666,8 @@ function rwTick(sc, dt) {
     if (p.k === 1) { p.ph += dt * 3; p.vx += (wind * 12 - p.vx) * dt * .5; p.x += (p.vx + Math.sin(p.ph) * 10) * dt; p.z = Math.max(0, p.z - p.vy * dt); if (!p.z && p.life - p.t > 2.5) p.life = p.t + 2.5; }
     else if (p.k === 2) { p.ph += dt; p.x += (p.vx + wind * 3) * dt; p.y += (p.vy + Math.sin(p.ph * 2) * 3) * dt; }
     else if (p.k === 3 || p.k === 5) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy *= .98; } }
-  for (const f of sc.flies) { f.vx = (f.vx + rnd(-30, 30) * dt) * .96; f.vy = (f.vy + rnd(-30, 30) * dt) * .96; f.x = Math.max(2 * T, Math.min((n - 2) * T, f.x + f.vx * dt)); f.y = Math.max(2 * T, Math.min((n - 2) * T, f.y + f.vy * dt)); f.ph += dt * f.sp * 3; }
-  for (const b of sc.bugs) { b.t += dt; if (b.t > b.next) { b.tx = Math.max(3 * T, Math.min((n - 3) * T, b.x + rnd(-60, 60))); b.ty = Math.max(3 * T, Math.min((n - 3) * T, b.y + rnd(-40, 40))); b.next = b.t + rnd(1.5, 4); }
+  for (const f of sc.flies) { f.vx = (f.vx + rnd(-30, 30) * dt) * .96; f.vy = (f.vy + rnd(-30, 30) * dt) * .96; f.x = Math.max(2 * T, Math.min((n - 2) * T, f.x + f.vx * dt)); f.y = Math.max(2 * T, Math.min((nh - 2) * T, f.y + f.vy * dt)); f.ph += dt * f.sp * 3; }
+  for (const b of sc.bugs) { b.t += dt; if (b.t > b.next) { b.tx = Math.max(3 * T, Math.min((n - 3) * T, b.x + rnd(-60, 60))); b.ty = Math.max(3 * T, Math.min((nh - 3) * T, b.y + rnd(-40, 40))); b.next = b.t + rnd(1.5, 4); }
     b.x += (b.tx - b.x) * dt * .8 + Math.sin(b.t * 7) * .3; b.y += (b.ty - b.y) * dt * .8 + Math.cos(b.t * 9) * .3; }
   for (const s of sc.shade) { s.x += s.v * dt * (.6 + wind * .4); if (s.x - s.r > n * T) s.x = -s.r; }
   for (const m of sc.mist) { m.x += m.v * dt; if (m.x - m.r > n * T + 40) m.x = -m.r - 40; }
@@ -640,7 +693,7 @@ function rwTick(sc, dt) {
   for (const b of sc.bugs) { const open = Math.sin(b.t * 18) > 0, x = Math.round(b.x), y = Math.round(b.y - 10 - Math.sin(b.t * 3) * 3);
     g.fillStyle(b.c, 1); if (open) { g.fillRect(x - 2, y, 2, 2); g.fillRect(x + 1, y, 2, 2); } else { g.fillRect(x - 1, y - 1, 1, 2); g.fillRect(x + 1, y - 1, 1, 2); } g.fillStyle(0x3A3A50, 1).fillRect(x, y, 1, 2); }
   // light: sun shafts through the canopy, pools where they land, lanterns, crystals, the shrine, fireflies
-  const top = -3 * T, bot = n * T;
+  const top = -3 * T, bot = nh * T;
   for (const s of sc.shafts) { const a = (.035 + Math.sin(T0 * .5 + s.ph) * .015) * s.a, sl = (bot - top) * .35;
     for (let k = 0; k < 3; k++) { const w = s.w * (1 - k * .3); gl.fillStyle(0xFCE7A8, a); gl.beginPath(); gl.moveTo(s.x + (s.w - w) / 2, top); gl.lineTo(s.x + (s.w + w) / 2, top); gl.lineTo(s.x + (s.w + w) / 2 + sl, bot); gl.lineTo(s.x + (s.w - w) / 2 + sl, bot); gl.closePath(); gl.fillPath(); } }
   for (const [x, y, r, c] of sc.lights) { if (!inView(x, y)) continue; const fl = 1 + Math.sin(T0 * 2.1 + x) * .08; for (let k = 6; k >= 1; k--) { gl.fillStyle(c, .05); gl.fillCircle(x, y, r * fl * k / 6); } }
