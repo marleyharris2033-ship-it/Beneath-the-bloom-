@@ -27,14 +27,64 @@ def main():
             px, py = round(c * S + S / 2 - cx * k), round(r * S + BASE * BIG - (bot + 1) * k); arr = np.asarray(im).astype(float); h, w = arr.shape[:2]
             ty0, tx0 = max(py, r * S), max(px, c * S); ty1, tx1 = min(py + h, (r + 1) * S), min(px + w, (c + 1) * S)
             big[ty0:ty1, tx0:tx1] = arr[ty0 - py:ty1 - py, tx0 - px:tx1 - px]
+    # every frame is slid (up to 3 game pixels each way) to where its lower body best matches the open, empty bag's (frame MASTER),
+    # because the drawings differ a little in height and the strap hangs lower in some: lining up on the bottom edge alone left a jump.
+    gray = lambda t: (t[..., :3].sum(2) * (t[..., 3] >= 128))[::2, ::2]; cellof = lambda f_: (slice((f_ // N) * S, (f_ // N + 1) * S), slice((f_ % N) * S, (f_ % N + 1) * S))
+    ref = gray(big[cellof(MASTER)]); band = slice(STEADY * BIG // 2, (BASE - 3) * BIG // 2); R = 3 * BIG // 2
+    for f_ in range(N * N):
+        if f_ == MASTER or not big[cellof(f_)][..., 3].any(): continue
+        g_ = gray(big[cellof(f_)]); best = None
+        for dy in range(-R, R + 1):
+            for dx in range(-R, R + 1):
+                d = np.abs(np.roll(g_, (dy, dx), (0, 1))[band, R:-R] - ref[band, R:-R]).mean()
+                if best is None or d < best[0]: best = (d, dy, dx)
+        print(f_, best[1] / R * 3, best[2] / R * 3, end=' | ') if os.environ.get('BAGDBG') else None
+        if best[1] or best[2]: big[cellof(f_)] = np.roll(big[cellof(f_)], (best[1] * 2, best[2] * 2), (0, 1))
+    # the thrown-back flap is drawn at four different heights over the open frames (its top at row 4, 7, 8 or 9); the part of each of
+    # those frames above the rim is stretched or squeezed a few percent, here at four times the size, so every flap tops out on row TOP
+    for f_ in range(OPEN, LAST + 1):
+        cs = cellof(f_); t = big[cs]; rows = np.where((t[..., 3] >= 128).any(1))[0]
+        if not len(rows): continue
+        y0, A, T_ = int(rows.min()), ANCHOR * BIG, TOP * BIG
+        if abs(y0 - T_) < 2 or y0 >= A: continue
+        part = Image.fromarray(t[y0:A].astype(np.uint8), 'RGBA').resize((S, A - T_), Image.BICUBIC); t[:A] = 0; t[T_:A] = np.asarray(part); big[cs] = t
     o = big[..., 3] >= 128; box = lambda arr: np.asarray(Image.fromarray(arr.astype(np.uint8)).resize((N * CELL, N * CELL), Image.BOX)).astype(float)
     pm, ma = box(big[..., :3] * o[..., None]), box(o * 255) / 255
     col = np.where(ma[..., None] > 0, pm / np.maximum(ma[..., None], 1e-3), 0).clip(0, 255).astype(np.uint8); solid = ma >= .5
     qa = np.asarray(Image.fromarray(col).quantize(NCOL, method=Image.Quantize.MEDIANCUT, kmeans=4, dither=Image.Dither.NONE).convert('RGB')).copy()
     qa[qa.max(2) < 80] = SLATE
     out = np.dstack([qa * solid[..., None], solid * 255]).astype(np.uint8)
+    steady(out)
     if os.path.exists(LOOK): print('Skimble redrawn in', skimble(out), 'frames')
     Image.fromarray(out, 'RGBA').save(OUT); print('bag sheet', N * CELL, 'px,', N * N, 'frames')
+
+# Holding the bag still (the developer: "all the edges of the bag need to line up as it's opening"). ChatGPT redraws the bag a little
+# differently in every frame, so besides the sliding and stretching done at full size above, after reducing:
+#  - below row STEADY every frame gets the very same body, the master's (the open, empty bag: frame MASTER);
+#  - the closed frames (1 to CLOSED) take frame 0's pixel wherever theirs is nearly the same colour, so the leather doesn't shimmer;
+#  - over the open frames with the creatures in (OPEN to LAST), each pixel has a usual colour (the one most of those frames agree on).
+#    Where a frame disagrees only in a thin line or a speck, that is the bag's edge wobbling and it takes the usual colour; where it
+#    disagrees in a patch (a fox cheering, an eye blinking, a sparkle), that is the animation and it is left alone.
+MASTER, STEADY, CLOSED, OPEN, LAST, TOP, ANCHOR = 15, 74, 7, 16, 47, 7, 62
+def steady(out):
+    fr = lambda f_: out[(f_ // N) * CELL:(f_ // N + 1) * CELL, (f_ % N) * CELL:(f_ % N + 1) * CELL]
+    m = fr(MASTER).copy(); first = fr(0).copy()
+    for f_ in range(N * N):
+        c = fr(f_); v = c.astype(int)
+        if not v[..., 3].any(): continue
+        if f_ != MASTER: c[STEADY:] = m[STEADY:]
+        if 0 < f_ <= CLOSED: same = (np.abs(v[..., :3] - first[..., :3].astype(int)).sum(2) < 110) & (v[..., 3] > 0) & (first[..., 3] > 0); same[STEADY:] = False; c[same] = first[same]
+    fs = list(range(OPEN, LAST + 1)); st = np.stack([fr(f_).astype(int) for f_ in fs]); key = (st[..., 0] << 24) | (st[..., 1] << 16) | (st[..., 2] << 8) | st[..., 3]
+    usual = np.zeros(key.shape[1:], np.int64); share = np.zeros(key.shape[1:])
+    for y in range(CELL):
+        for x in range(CELL):
+            vals, n = np.unique(key[:, y, x], return_counts=True); usual[y, x] = vals[n.argmax()]; share[y, x] = n.max() / len(fs)
+    ur = np.dstack([(usual >> 24) & 255, (usual >> 16) & 255, (usual >> 8) & 255, usual & 255]).astype(np.uint8)
+    for i, f_ in enumerate(fs):
+        if f_ < OPEN + 3: continue   # the three frames where they are still popping up are all movement
+        c = fr(f_); off = (key[i] != usual) & (share >= .75) & ~ndimage.binary_dilation(share < .6, iterations=2)   # not where the creatures move
+        thick = ndimage.binary_dilation(ndimage.binary_erosion(off, np.ones((2, 2))), np.ones((3, 3)))
+        thin = off & ~thick; c[thin] = ur[thin]
 
 # Skimble in the bag came out as a blue blob with smudged eyes (the developer: "he looks cursed"). His head is taken from the developer's
 # picture of how he should look (LOOK), reduced the same way to the size of the blob's head, and set over it in every frame, following
