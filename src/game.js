@@ -2826,7 +2826,7 @@ const testMons = () => { if (!(location.hash + location.search).includes('testmo
   try {
     const mk = (sp, i) => ({ id: i + 2, sp, name: SPECIES[sp].name, lv: 5, xp: 0, hp: 20 + (MON_BASE.vit + 4) * 6, st: {}, pts: 12, bond: 0 });
     const all = RW_LINES.map(L => L[0][0].toLowerCase()).map(mk), seen = {}; all.forEach(c => { seen[c.sp] = 1; });
-    const o = { v: 2, mapV: 2, intro: 'done', named: true, day: 3, time: 600, testMons: true, monSeq: 20, mon: Object.assign(all[0], { job: null }), team: all.slice(1, TEAM_MAX), ranch: all.slice(TEAM_MAX), seen };
+    const o = { v: 2, mapV: 2, intro: 'done', named: true, day: 3, time: 600, testMons: true, freeMats: true, gold: 999999, monSeq: 20, mon: Object.assign(all[0], { job: null }), team: all.slice(1, TEAM_MAX), ranch: all.slice(TEAM_MAX), seen };
     const info = SLOT_KEYS.map(k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } });
     let i = info.findIndex(q => q && q.testMons); if (i < 0) i = info.findIndex(q => !q);
     history.replaceState(null, '', location.pathname);
