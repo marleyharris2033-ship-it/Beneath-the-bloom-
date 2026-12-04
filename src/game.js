@@ -663,12 +663,15 @@ class Farm extends Phaser.Scene {
     const v = ter[y][x]; if (!v) return;
     const same = (i, j) => i < 0 || j < 0 || i >= W || j >= H || ter[j][i] === v;
     const n = same(x, y - 1), s = same(x, y + 1), e = same(x + 1, y), w = same(x - 1, y);
-    const [ox, oy] = SETS[v]; let px = 1, py = 1;
-    if (!n && !w) [px, py] = [0, 0]; else if (!n && !e) [px, py] = [2, 0]; else if (!s && !w) [px, py] = [0, 2]; else if (!s && !e) [px, py] = [2, 2];
-    else if (!n) [px, py] = [1, 0]; else if (!s) [px, py] = [1, 2]; else if (!w) [px, py] = [0, 1]; else if (!e) [px, py] = [2, 1];
-    else if (!same(x + 1, y + 1)) [px, py] = [3, 0]; else if (!same(x - 1, y + 1)) [px, py] = [4, 0];
-    else if (!same(x + 1, y - 1)) [px, py] = [3, 1]; else if (!same(x - 1, y - 1)) [px, py] = [4, 1];
-    tile(ox + px, oy + py);
+    // each quarter of the tile picks its own piece from the set, so a single tile or a one-wide track gets all its edges (a whole-tile pick left half-moons)
+    // The set's grass rim is about 5px deep, which leaves a one-tile-wide path as a thin line and a single tile as a half-moon. So a tile that is thin in a direction
+    // takes its rim 3px further out (a 2px rim), and thin pieces get square corners made from the two edge pieces instead of the big round one.
+    const [ox, oy] = SETS[v], tV = !n && !s ? 3 : 0, tH = !w && !e ? 3 : 0;
+    const q = (tx, ty, qx, qy, sx = 0, sy = 0, cw = 8) => g.drawImage(img, (ox + tx) * T + qx * 8 + (qx ? -sx : sx) + (qx ? 8 - cw : 0), (oy + ty) * T + qy * 8 + (qy ? -sy : sy), cw, 8, x * T + qx * 8 + (qx ? 8 - cw : 0), y * T + qy * 8, cw, 8);
+    for (const [qx, qy, V, Hn, dg, inner] of [[0, 0, n, w, same(x - 1, y - 1), [4, 1]], [1, 0, n, e, same(x + 1, y - 1), [3, 1]], [0, 1, s, w, same(x - 1, y + 1), [4, 0]], [1, 1, s, e, same(x + 1, y + 1), [3, 0]]]) {
+      const cx = qx * 2, cy = qy * 2;
+      if (!V && !Hn && (tV || tH)) { q(1, cy, qx, qy, 0, tV); q(cx, 1, qx, qy, tH, 0, 5 - tH); }
+      else if (!V && !Hn) q(cx, cy, qx, qy); else if (!V) q(1, cy, qx, qy, 0, tV); else if (!Hn) q(cx, 1, qx, qy, tH, 0); else if (!dg) q(inner[0], inner[1], qx, qy); else q(1, 1, qx, qy); }
   }
   repaint(x, y) { const cv = this.textures.get('ground'); for (let j = y - 1; j <= y + 1; j++) for (let i = x - 1; i <= x + 1; i++) if (i >= 0 && j >= 0 && i < W && j < H) this.paintTile(cv.context, i, j); if (this.scene.key === 'farm') valleyGround(cv.context, x - 1, y - 1, x + 2, y + 2); cv.refresh(); }
   makeProps() {
