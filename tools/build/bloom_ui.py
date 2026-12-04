@@ -49,5 +49,26 @@ def bloom_ui_assets(uri, have=None):
     for sfx, col in SL.items():
         im = clean_slot(col, (255, 248, 230) if sfx == '_sel' else (242, 230, 202)); A['jk_slot' + sfx] = uri(im)
     A['jk_slot_lock'] = uri(clean_slot((108, 110, 133), (198, 189, 170), (178, 170, 152)))
+    # gold-trimmed pieces for the journal pages (4 Dec 2026): drawn on the pixel grid from the palette, each a nine-slice
+    INK, GOLD, GLIT, GDK = (58, 58, 80), (230, 174, 85), (248, 210, 57), (181, 117, 77)
+    def plate(w, h, layers, cham=2):
+        d = np.zeros((h, w, 4), np.uint8)
+        for i, col in enumerate(layers):
+            c = max(0, cham - i)
+            for y in range(i, h - i):
+                for x in range(i, w - i):
+                    if (x - i) + (y - i) < c or (w - 1 - i - x) + (y - i) < c or (x - i) + (h - 1 - i - y) < c or (w - 1 - i - x) + (h - 1 - i - y) < c: continue
+                    d[y, x] = col + (255,)
+        return d
+    f = plate(24, 24, [INK, GOLD, (246, 236, 210)]); f[2, 3:-3, :3] = GLIT; f[3:-3, 2, :3] = GLIT      # card: indigo, gold line, parchment
+    for cy, cx, sy, sx in ((2, 2, 1, 1), (2, 21, 1, -1), (21, 2, -1, 1), (21, 21, -1, -1)):          # a small gold corner piece in each corner
+        for a_ in range(4):
+            for b_ in range(4 - a_): f[cy + sy * a_, cx + sx * b_] = (GOLD if a_ + b_ < 3 else GDK) + (255,)
+        f[cy + sy, cx + sx] = GLIT + (255,)
+    extra('g_frame', Image.fromarray(f, 'RGBA'))
+    b = plate(22, 14, [INK, GOLD, (46, 75, 56), (53, 79, 61)]); b[2, 3:-3, :3] = GLIT; b[3, 3:-3, :3] = (79, 122, 92); extra('g_banner', Image.fromarray(b, 'RGBA'))
+    b2 = plate(22, 14, [INK, GDK, (40, 62, 48), (46, 68, 52)]); extra('g_banner_dn', Image.fromarray(b2, 'RGBA'))
+    t = plate(18, 18, [(138, 116, 88), (255, 248, 230), (242, 230, 202)]); t[-2, 2:-2, :3] = (220, 201, 164); extra('g_tile', Image.fromarray(t, 'RGBA'))
+    t = plate(18, 18, [INK, GLIT, (240, 190, 90)]); t[-2, 2:-2, :3] = GOLD; t[2, 2:-2, :3] = (252, 226, 150); extra('g_tile_on', Image.fromarray(t, 'RGBA'))
     A['ui_bl'] = json.dumps(meta)
     return A

@@ -607,7 +607,15 @@ class Farm extends Phaser.Scene {
     this.makeProps();
     for (const [x, y, k0] of S.extra) if (occ[y][x] < 0 || DEB[occ[y][x]].gone) { const k = k0 || 'weeds'; occ[y][x] = DEB.length; DEB.push({ k, x, y, hp: DEBRIS[k].hp, v: (x + y) % 4, extra: 1 }); }
     for (const d of DEB) { d.spr = null; if (!d.gone) this.drawDeb(d); }
-    this.soilSpr = {}; for (const k of Object.keys(S.soil)) this.drawSoil(k);
+    // dug soil joins up: one picture for each mix of neighbours (up, right, down, left), built from the single soil patch so beds have no grass showing between tiles
+    if (!this.textures.exists('soil_d_0')) { const src = tt.getSourceImage();
+      for (const [v, fy] of [['d', 140], ['w', 204]]) for (let m = 0; m < 16; m++) { const cv = this.textures.createCanvas(`soil_${v}_${m}`, 26, 25), g = cv.getContext(), put = (sx, sy, w, h, dx, dy) => g.drawImage(src, 331 + sx, fy + sy, w, h, dx, dy, w, h);
+        for (const qx of [0, 1]) for (const qy of [0, 1]) { const H = !!(m & (qx ? 2 : 8)), V = !!(m & (qy ? 4 : 1)), ex = qx ? 13 : 0, ey = qy ? 13 : 0, eh = qy ? 12 : 13, tx = 5 + 8 * qx, ty = 5 + 8 * qy;
+          if (!H && !V) { put(ex, ey, 13, eh, ex, ey); continue; }
+          if (V) put(9, ty, 8, 8, tx, ty); else put(9, ey, 8, eh, tx, ey);
+          if (!H) put(qx ? 21 : 0, 9, 5, 8, qx ? 21 : 0, ty); }
+        cv.refresh(); } }
+    this.soilSpr = {}; for (const k of Object.keys(S.soil)) this.drawSoil1(k);
     this.objSpr = {}; this.glows = []; for (const k of Object.keys(S.objs)) this.drawObj(k);
     this.fenceSpr = []; this.drawFences(); this.drawSites(); this.makeAnimals();
     this.p = { dir: 'down', act: null, step: null, turnT: 0, idleT: 1 }; this.setTile(DOOR.x, DOOR.y + 1);
@@ -711,11 +719,13 @@ class Farm extends Phaser.Scene {
     if (d.spr) d.spr.destroy();
     d.spr = this.add.image(d.x * T + 8, (d.y + 1) * T - (d.k === 'weeds' && !key.startsWith('dc_') ? 3 : 1), key).setOrigin(.5, 1).setDepth((d.y + 1) * T - 2);
   }
-  drawSoil(k) {
+  drawSoil(k) { const [x, y] = k.split(',').map(Number); this.drawSoil1(k); for (const n of [[x, y - 1], [x + 1, y], [x, y + 1], [x - 1, y]]) { const nk = n[0] + ',' + n[1], o = this.soilSpr[nk]; if (o && S.soil[nk]) o.soil.setTexture(this.soilTex(n[0], n[1])); } }
+  soilTex(x, y) { const has = (a, b) => S.soil[a + ',' + b] ? 1 : 0; return `soil_${S.soil[x + ',' + y].w ? 'w' : 'd'}_${has(x, y - 1) | has(x + 1, y) << 1 | has(x, y + 1) << 2 | has(x - 1, y) << 3}`; }
+  drawSoil1(k) {
     const [x, y] = k.split(',').map(Number), s = S.soil[k]; let o = this.soilSpr[k];
     if (!s) { if (o) { o.soil.destroy(); if (o.crop) o.crop.destroy(); if (o.heat) o.heat.destroy(); delete this.soilSpr[k]; } return; }
-    if (!o) o = this.soilSpr[k] = { soil: this.add.image(x * T + 8, y * T + 8, 'terrain', 'soil_d').setDepth(-4) };
-    o.soil.setFrame(s.w ? 'soil_w' : 'soil_d');
+    if (!o) o = this.soilSpr[k] = { soil: this.add.image(x * T - 5, y * T - 5, this.soilTex(x, y)).setOrigin(0).setDepth(-4) };
+    o.soil.setTexture(this.soilTex(x, y));
     if (s.c) { if (!o.crop) o.crop = this.add.sprite(x * T + 8, y * T + 15, 'crops', 0).setOrigin(.5, 1); o.crop.setFrame(CROPS[s.c.t].row * 7 + (CROPS[s.c.t].sf || STAGE_FRAME)[cropStage(s.c)]).setDepth(y * T + 12); }
     else if (o.crop) { o.crop.destroy(); o.crop = null; }
     if (s.heat && s.c && !o.heat) o.heat = this.add.ellipse(x * T + 8, y * T + 12, 12, 5, 0xF2B22B, .35).setDepth(-3);
@@ -1516,7 +1526,7 @@ function openJournal(tab = 'you', o = {}) {
   const page = (side, P, n) => `<div class="jp ${side}"><i class="fern ${side}"></i><div class="jh"><h3>${P.title}</h3><div class="jrule"></div></div><div class="jbody">${P.body}</div><div class="jn">${n}</div></div>`;
   J.pages = () => { const P = JR[J.tab].render(), i = JTABS.findIndex(t => t[0] === J.tab);
     return J.tall ? `<div class="jp one"><div class="jh"><h3>${P.l.title}</h3><div class="jrule"></div></div><div class="jscroll scr"><div class="jbody">${P.l.body}</div>
-      ${P.r ? `<div class="jh sub"><h3>${P.r.title}</h3><div class="jrule"></div></div><div class="jbody">${P.r.body}</div>` : ''}</div><div class="jn"><i></i><b>${i + 1}</b><i class="r"></i></div></div>`
+      ${P.r ? `${P.r.title ? (P.r.banner ? `<div class="jban"><span>${P.r.title}</span></div>` : `<div class="jh sub"><h3>${P.r.title}</h3><div class="jrule"></div></div>`) : ''}<div class="jbody">${P.r.body}</div>` : ''}</div><div class="jn"><i></i><b>${i + 1}</b><i class="r"></i></div></div>`
       : page('l', P.l, i * 2 + 1) + '<div class="jsp"></div>' + page('r', P.r, i * 2 + 2); };
   J.ribs = () => `<button class="rib" data-tab="close" title="Close" style="--r:${cssUrl('jk_rib_close')}"><img src="${ASSETS.jk_ic_close}"></button>` + (J.tab === 'bag' ? [] : JTABS.filter(([t]) => t !== 'bag')).map(([t, nm]) => `<button class="rib${t === J.tab ? ' on' : ''}" data-tab="${t}" title="${nm}" aria-label="${nm}" style="--r:${cssUrl('jk_rib_' + t + (t === J.tab ? '_on' : ''))}">${t === J.tab ? bl('nav_' + JNAV[t] + '_sel') : bl('nav_' + JNAV[t], 'var(--u)', 'up') + bl('nav_' + JNAV[t] + '_dn', 'var(--u)', 'dn')}</button>`).join('');
   J.draw = () => { const keep = [...bk.querySelectorAll('.scr')].map(s => [s.scrollLeft, s.scrollTop]);
@@ -1548,6 +1558,13 @@ function openJournal(tab = 'you', o = {}) {
 }
 // ---- the pages ----
 const JR = {};
+const SVGI = (() => { const w = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`; return {
+  save: w('<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>'), cloud: w('<path d="M7 18a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1.3A4 4 0 0 1 17 18"/><path d="M12 19v-7m-3 3 3-3 3 3"/>'),
+  restore: w('<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>'), book: w('<path d="M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.500 2-1.500 5-2 8-1.500v-13c-3-.5-6 0-8 1.500zM12 6v13"/>'),
+  slots: w('<path d="m12 3 9 4.500-9 4.500-9-4.500zM3 12l9 4.500 9-4.500M3 16.500 12 21l9-4.500"/>'), trash: w('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>'),
+  joystick: w('<circle cx="12" cy="6" r="3"/><path d="M12 9v7M5 20v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2z"/>'), dpad: w('<rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="12" width="6" height="6" rx="1"/><rect x="16" y="12" width="6" height="6" rx="1"/>'),
+  tap: w('<path d="M9 11V5a2 2 0 0 1 4 0v6l4 1a2 2 0 0 1 1.500 2.400L17.500 20h-7L7 14.500a1.700 1.700 0 0 1 2-2.500"/>'), frame: w('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'),
+  keys: w('<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h1M10 10h1M14 10h1M18 10h0M7 14h10"/>'), target: w('<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>') }; })();
 // the skill trees: a view inside the Character ribbon. Left page is the tree, right page (or the lower half in portrait) is the skill you tapped.
 function skPage(st) { const K = skS(), tree = st.tree || 'warrior', D = SK_TREES[tree], free = skFree(), ROW = 60, Hh = ROW * 6 + 4, nodes = Object.values(SKILLS).filter(n => n.tree === tree);
   const pos = n => [(n.x + .5) / 4 * 100, (n.tier - 1) * ROW + 26];
@@ -1593,10 +1610,10 @@ JR.you = {
     else { const id = S.equip[pick], cand = [...new Set(S.inv.filter(s => s && ITEMS[s.id].armour === pick).map(s => s.id))];
       info = `${id ? `<div class="row2"><small style="flex:1"><b>${itemName(id)}</b>: defence +${ARMOUR[id].def}. ${ARMOUR[id].desc || ''}</small><button class="jbtn" data-k="off">Take off</button></div>` : `<small>Nothing on. ${cand.length ? 'Tap one to wear it:' : 'Make some with Crafting.'}</small>`}<div class="row2">${cand.map(c => jSlot(c, `data-k="on" data-id="${c}" title="${itemName(c)}"`)).join('')}</div>`; }
     return { l: { title: 'Character', body: `<div class="jbox pic" style="height:calc(${J.tall ? 84 : 58}*var(--u))"><div class="gr"></div>${heroPic(J.tall ? 3 : 2)}</div>
-        <div class="row2 sb"><b>Level ${H.lv}</b><small>Defence ${heroDef()}</small></div>${jBar('xp', H.xp, heroNext(), `${H.xp} / ${heroNext()} XP`)}${jBar('hp', S.hero.hp, heroMax(), `Health ${S.hero.hp} / ${heroMax()}`)}
+        <div class="jpills"><span>${bl('st_level')}Level ${H.lv}</span><i></i><span>${bl('st_defence')}Defence ${heroDef()}</span></div>${jBar('xp', H.xp, heroNext(), `${H.xp} / ${heroNext()} XP`)}${jBar('hp', S.hero.hp, heroMax(), `Health ${S.hero.hp} / ${heroMax()}`)}
         ${H.pts ? `<small class="pts">${H.pts} attribute point${H.pts > 1 ? 's' : ''} to spend</small>` : ''}
-        <div class="row2"><button class="jbtn${skFree() ? ' go' : ''}" data-k="skills">Skill trees${skFree() ? ` (${skFree()})` : ''}</button></div>` },
-      r: { title: 'Equipment', body: `<div class="jgrid" style="--c:3">${['head', 'body', 'feet'].map(eqs).join('')}${eqs('hand')}${eqs('charm')}${weap}</div><div class="jbox txt">${info}</div><div class="jstats">${Object.keys(HERO_STATS).map(stat).join('')}</div>` } }; },
+        <button class="jbtn go big ctrb" data-k="skills">Skill trees${skFree() ? ` (${skFree()})` : ''}</button>` },
+      r: { title: 'Equipment', body: `<div class="jgrid" style="--c:3">${['head', 'body', 'feet'].map(eqs).join('')}${eqs('hand')}${eqs('charm')}${weap}</div><div class="jhint">${info}</div><div class="jh sub in"><h3>Attributes</h3><div class="jrule"></div></div><div class="jstats">${Object.keys(HERO_STATS).map(stat).join('')}</div>` } }; },
   click(el) { const H = S.hero, st = J.st.you, k = el.dataset.k; if (skClick(el, st)) return;
     if (k === 'eq') st.pick = st.pick === el.dataset.sl ? null : el.dataset.sl;
     if (k === 'pt') { const s = el.dataset.st; if (!H.pts) return; H.pts--; H.st[s] = (H.st[s] || 0) + 1; if (s === 'vit') H.hp += 8; save(); ui(); }
@@ -1608,9 +1625,9 @@ JR.mon = {
     const stat = k => { const v = monStat(k); return `<div class="jst"><span class="ico">${bl('st_' + MSK[k]) || `<img src="${ASSETS['sk_' + MSK[k]]}">`}</span><span class="nm">${MON_STATS[k][0]}</span><span class="v">${v}</span>${pts ? `<span class="up">» ${v + 1}</span><button class="jplus" data-k="pt" data-ms="${k}" title="Add a point">+</button>` : ''}</div>`; };
     return { l: { title: S.mon.name, body: `<div class="jbox pic" style="height:calc(60*var(--u))"><div class="gr"></div><div class="pod"></div><div style="position:relative;z-index:1;margin-bottom:calc(7*var(--u))">${monPic(sp, 46)}</div></div>
         <div class="badges"><span>${bl('el_' + EL_BADGE[P.type])}${P.type}</span><small class="ctr" style="flex:1"><b>${P.name}</b>${bond ? '<br>Bond ' + '♥'.repeat(bond) : ''}</small><span>${bl('role_' + P.role)}${R.name}</span></div>
-        <div class="row2 sb"><b>Level ${S.mon.lv}</b><small>${P.move}</small></div>${jBar('xp', S.mon.xp, monNext(), `${S.mon.xp} / ${monNext()} XP`)}${jBar('hp', S.mon.hp, monMax(), S.mon.down ? 'Fainted' : `Health ${S.mon.hp} / ${monMax()}`)}` },
-      r: { title: 'Growth', body: `${pts ? `<small class="pts">${pts} point${pts > 1 ? 's' : ''} to spend</small>` : ''}<div class="jstats">${Object.keys(MON_STATS).map(stat).join('')}</div>
-        <div class="jbox txt"><div class="row2 sb"><b>Job: ${JOBS[P.type].name}</b>${kStars(jobLv(), 5)}</div><small class="scr" style="max-height:calc(26*var(--u));display:block">${JOBS[P.type].desc} Works a ${jobSize()}×${jobSize()} patch.${j ? " It's working, so it won't fight." : ''}</small>
+        <div class="jpills"><span>${bl('st_level')}Level ${S.mon.lv}</span><i></i><span>${P.move}</span></div>${jBar('xp', S.mon.xp, monNext(), `${S.mon.xp} / ${monNext()} XP`)}${jBar('hp', S.mon.hp, monMax(), S.mon.down ? 'Fainted' : `Health ${S.mon.hp} / ${monMax()}`)}` },
+      r: { title: 'Growth', banner: 1, body: `${pts ? `<small class="pts">${pts} point${pts > 1 ? 's' : ''} to spend</small>` : ''}<div class="jstats">${Object.keys(MON_STATS).map(stat).join('')}</div>
+        <div class="scard"><div class="row2 sb"><b>Job: ${JOBS[P.type].name}</b>${kStars(jobLv(), 5)}</div><small class="scr" style="max-height:calc(26*var(--u));display:block">${JOBS[P.type].desc} Works a ${jobSize()}×${jobSize()} patch.${j ? " It's working, so it won't fight." : ''}</small>
         <div class="row2 end">${j ? '<button class="jbtn" data-k="area">Move patch</button>' : ''}<button class="jbtn${j ? '' : ' go'}" data-k="job">${j ? 'Come with me' : 'Work here'}</button></div></div>` } }; },
   click(el) { const k = el.dataset.k;
     if (k === 'pt') { const s = el.dataset.ms; if (!S.mon.pts) return; S.mon.pts--; S.mon.st[s] = (S.mon.st[s] || 0) + 1; if (s === 'vit') S.mon.hp += 6; save(); ui(); }
@@ -1618,30 +1635,27 @@ JR.mon = {
     if (k === 'job' || k === 'area') { J.noRedraw = true; J.close(); setTimeout(chooseWorkArea, 240); } },
 };
 JR.craft = {
-  // portrait: one page, the recipe you tap opens underneath its own row. Landscape: list on the left, the recipe on the right.
   render() { const st = J.st.craft, have = id => freeMat(id) ? 999 : (S.bag[id] || 0), can = r => Object.entries(r.need).every(([id, n]) => have(id) >= n);
     const inCat = c => RECIPES.map((r, i) => [r, i]).filter(([r]) => CRAFT_TABS[c][1].includes(r.out));
-    const L = inCat(st.cat); if (!L.some(([, i]) => i === st.pick)) st.pick = J.tall ? -1 : L.length ? L[0][1] : -1;
-    const cats = CRAFT_TABS.map(([nm, ids], i) => { const id = ids.find(x => ITEMS[x]), n = inCat(i).filter(([r]) => can(r)).length;
-      return `<button class="cchip${i === st.cat ? ' on' : ''}" data-k="cat" data-i="${i}">${id ? `<img src="${ASSETS[itemIcon(id)]}">` : ''}<span>${nm}</span>${n ? `<b>${n}</b>` : ''}</button>`; }).join('');
-    const needs = r => Object.entries(r.need).map(([id, n]) => `<span class="cneed ${have(id) >= n ? 'ok' : 'lack'}"><img src="${ASSETS[itemIcon(id)]}">${Math.min(have(id), 999)}/${n}</span>`).join('');
+    const L = inCat(st.cat); if (!L.some(([, i]) => i === st.pick)) st.pick = L.length ? L[0][1] : -1;
+    const seen = new Set(), short = CRAFT_TABS.map(([nm]) => { const [a, b] = nm.split(' & '); let l = a; if (seen.has(l) && b) l = b[0].toUpperCase() + b.slice(1); if (seen.has(l)) l = nm; seen.add(l); return l; });
+    const cats = CRAFT_TABS.map(([nm, ids], i) => { const id = ids.find(x => ITEMS[x]); return `<button class="ctab${i === st.cat ? ' on' : ''}" data-k="cat" data-i="${i}" title="${nm}">${id ? `<img src="${ASSETS[itemIcon(id)]}">` : ''}<span>${short[i]}</span></button>`; }).join('');
+    const needs = r => Object.entries(r.need).map(([id, n]) => `<span class="cneed ${have(id) >= n ? 'ok' : 'lack'}">${n} ${itemName(id).toLowerCase()}</span>`).join('<span class="cneed">, </span>');
     const lack = r => Object.entries(r.need).filter(([id, n]) => have(id) < n).map(([id, n]) => `${n - have(id)} ${itemName(id).toLowerCase()}`).join(', ');
-    const det = r => { const it = ITEMS[r.out], own = S.bag[r.out] || 0; return `<div class="cdet"><small>${it.desc || ''}</small>
-      <div class="cmat">${Object.entries(r.need).map(([id, n]) => `<div class="${have(id) >= n ? 'ok' : 'lack'}"><img src="${ASSETS[itemIcon(id)]}"><span>${itemName(id)}</span><b>${Math.min(have(id), 999)} / ${n}</b></div>`).join('')}</div>
-      ${own ? `<small class="dim">You have ${own}.</small>` : ''}
-      <button class="jbtn wide ${can(r) ? 'go' : 'off'}" data-k="make">${can(r) ? `Make ${it.name}${r.n > 1 ? ' ×' + r.n : ''}` : 'You still need ' + lack(r)}</button></div>`; };
-    const rows = L.map(([r, i]) => `<div class="crow${i === st.pick ? ' on' : ''}${can(r) ? ' can' : ''}"><div class="chead" data-k="r" data-i="${i}"><span class="cico"><img src="${ASSETS[itemIcon(r.out)]}"></span>
-        <span class="cnm"><b>${itemName(r.out)}${r.n > 1 ? ' ×' + r.n : ''}</b><span class="cneeds">${needs(r)}</span></span>${can(r) ? '<i class="cready">Ready</i>' : ''}</div>${J.tall && i === st.pick ? det(r) : ''}</div>`).join('') || '<small>Nothing to make here yet.</small>';
-    const ready = L.filter(([r]) => can(r)).length, cur = CRAFT_TABS[st.cat][1].find(x => ITEMS[x]);
-    const head = `<button class="ccur${st.open ? ' open' : ''}" data-k="cats">${cur ? `<img src="${ASSETS[itemIcon(cur)]}">` : ''}<span><b>${CRAFT_TABS[st.cat][0]}</b><small>${ready ? `${ready} of ${L.length} ready to make` : `${L.length} things to make`}</small></span><i>${st.open ? 'Close' : 'Change'}</i></button>${st.open ? `<div class="cchips">${cats}</div>` : ''}`;
-    if (J.tall) return { l: { title: 'Crafting', body: `${head}<div class="clist">${rows}</div>` }, r: null };
-    const r = RECIPES[st.pick];
-    return { l: { title: 'Crafting', body: `${head}<div class="scr clist" style="flex:1">${rows}</div>` },
-      r: { title: r ? ITEMS[r.out].name : 'Recipe', body: r ? `<div class="row2 nw"><div class="jbig"><img src="${ASSETS[itemIcon(r.out)]}"></div>${det(r)}</div>` : '<small>Tap something on the left to see what it needs.</small>' } }; },
+    const rows = L.map(([r, i]) => `<div class="crow${i === st.pick ? ' on' : ''}" data-k="r" data-i="${i}"><span class="cico"><img src="${ASSETS[itemIcon(r.out)]}"></span>
+        <span class="cnm"><b>${itemName(r.out)}${r.n > 1 ? ' ×' + r.n : ''}</b><span class="cneeds">${needs(r)}</span></span>${can(r) ? '<i class="cready">Ready</i>' : ''}</div>`).join('') || '<small>Nothing to make here yet.</small>';
+    const r = RECIPES[st.pick], it = r && ITEMS[r.out], own = r ? S.bag[r.out] || 0 : 0;
+    const det = r ? `<div class="row2 nw"><div class="jbox pic cpic"><div class="gr"></div><img src="${ASSETS[itemIcon(r.out)]}"></div><div class="cinfo"><b>${it.name}${r.n > 1 ? ' ×' + r.n : ''}</b><small><i>${it.desc || ''}</i></small>${own ? `<small class="dim">You have ${own}.</small>` : ''}</div></div>
+      <div class="cmat">${Object.entries(r.need).map(([id, n]) => `<div class="${have(id) >= n ? 'ok' : 'lack'}"><span class="mi"><img src="${ASSETS[itemIcon(id)]}"></span><span>${itemName(id)}</span><b>${Math.min(have(id), 999)}/${n}</b></div>`).join('')}</div>
+      <button class="jbtn wide big ${can(r) ? 'go' : 'off'}" data-k="make">${can(r) ? `Make ${it.name}${r.n > 1 ? ' ×' + r.n : ''}` : 'You still need ' + lack(r)}</button>` : '<small>Nothing to make here yet.</small>';
+    return { l: { title: 'Crafting', body: `<div class="scr ctabs">${cats}</div><div class="jh sub in"><h3>${CRAFT_TABS[st.cat][0]}</h3><div class="jrule"></div></div>
+        <div class="cframe"${J.tall ? '' : ' style="flex:1"'}><div class="scr clist" style="${J.tall ? 'height:calc(128*var(--u))' : 'height:100%'}">${rows}</div></div>` },
+      r: { title: 'Recipe', body: det } }; },
+  after() { const t = $('jbook').querySelector('.ctab.on'), b = t && t.parentElement; if (b) { const a = t.getBoundingClientRect(), c = b.getBoundingClientRect(); if (a.left < c.left) b.scrollLeft -= c.left - a.left + 8; else if (a.right > c.right) b.scrollLeft += a.right - c.right + 8; }
+    const r = $('jbook').querySelector('.crow.on'), l = r && r.parentElement; if (l) { const a = r.getBoundingClientRect(), b = l.getBoundingClientRect(); if (a.top < b.top) l.scrollTop -= b.top - a.top + 4; else if (a.bottom > b.bottom) l.scrollTop += a.bottom - b.bottom + 4; } },
   click(el) { const st = J.st.craft, k = el.dataset.k;
-    if (k === 'cats') st.open = !st.open;
-    if (k === 'cat') { st.cat = craftTab = +el.dataset.i; st.pick = -1; st.open = false; }
-    if (k === 'r') st.pick = J.tall && st.pick === +el.dataset.i ? -1 : +el.dataset.i;
+    if (k === 'cat') { st.cat = craftTab = +el.dataset.i; st.pick = -1; }
+    if (k === 'r') st.pick = +el.dataset.i;
     if (k === 'make') { const r = RECIPES[st.pick], can = Object.entries(r.need).every(([id, n]) => freeMat(id) || (S.bag[id] || 0) >= n); if (!can) return toast('Not enough materials'); if (!invRoom(r.out, r.n)) return toast('Your backpack is full!');
       for (const [id, n] of Object.entries(r.need)) invRemove(id, n); addItem(r.out, r.n); save(); ui(); toast('Made ' + itemName(r.out).toLowerCase() + (r.n > 1 ? ' ×' + r.n : '')); questEv('craft', r.out); } },
 };
@@ -1688,7 +1702,7 @@ JR.map = {
     const PL = mapPlaces(); J.st.map.places = PL;
     return { l: { title: 'The valley', body: `<div class="mapv scr" style="height:calc(${J.tall ? 150 : 90}*var(--u))"><div class="mapz" style="width:${W * P * z}px;height:${H * P * z}px"><div class="mapin" style="transform:scale(${z})"><img src="${img}" style="width:${W * P}px;height:${H * P}px">${pin(me, 'me')}${mon ? pin(mon, 'mon') : ''}</div>
         ${PL.map(([n, x, y, c]) => `<span class="mlab ${c || ''}" style="left:${x * P * z}px;top:${y * P * z}px">${n}</span>`).join('')}</div></div>
-        <div class="row2 end"><button class="jbtn" data-k="z" data-z="-1">−</button><button class="jbtn" data-k="z" data-z="1">+</button><button class="jbtn go" data-k="me">Find me</button></div>` },
+        <div class="row2 end"><button class="jbtn" data-k="z" data-z="-1">−</button><button class="jbtn" data-k="z" data-z="1">+</button><button class="jbtn go" data-k="me">${SVGI.target}<span>Find me</span></button></div>` },
       r: { title: 'Places', body: `<div class="jlist scr" style="height:calc(${J.tall ? 120 : 104}*var(--u))">${PL.map(([n, x, y], i) => `<div class="jrow" data-k="go" data-i="${i}"><i class="dia"></i><span>${n}</span></div>`).join('')}</div><small>${inside ? "You're indoors: the red dot is the farmhouse door." : 'The red dot is you, the blue one your partner. Gold dashes mark the town ground.'}</small>` } }; },
   click(el) { const k = el.dataset.k, v = $('jbook').querySelector('.mapv');
     if (k === 'z') { const old = mapZoom, cx = (v.scrollLeft + v.clientWidth / 2) / old, cy = (v.scrollTop + v.clientHeight / 2) / old; mapZoom = Math.max(1, Math.min(4, mapZoom + +el.dataset.z)); J.draw(); const v2 = $('jbook').querySelector('.mapv'); v2.scrollLeft = cx * mapZoom - v2.clientWidth / 2; v2.scrollTop = cy * mapZoom - v2.clientHeight / 2; J.noRedraw = true; }
@@ -1704,21 +1718,19 @@ const mapPlaces = () => [['Your farm', HOUSE.x + 4, HOUSE.y - 1], ['The Rootgate
   ['Trader and Hollis', STAND.x + 1.5, STAND.y + 3.5], ...WILDS.map(z => [`${z.name} · Lv ${z.lv[0]}–${z.lv[1]}`, (z.x0 + z.x1) / 2, (z.y0 + z.y1) / 2, 'mwild'])];
 JR.set = {
   render() { const m = opts.controls, touch = matchMedia('(pointer:coarse)').matches;
-    const row = (title, sub, ctl) => `<div class="srow"><span><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span>${ctl}</div>`;
-    const tog = (k, on) => `<button class="stog${on ? ' on' : ''}" data-k="${k}" role="switch" aria-checked="${on}"><i></i></button>`;
-    const hint = m === 'tap' ? 'Tap the ground to walk there, and tap things to use what you hold on them.' : m === 'dpad' ? 'Walk with the arrow buttons; press between two for diagonals.' : 'Walk with the joystick and press the round button to use what you hold.';
-    return { l: { title: 'Settings', body: `<div class="scard"><h4>Saving</h4>
-          ${row(`Slot ${SLOT + 1}`, 'Saves by itself as you play and every night.', '<button class="jbtn go" data-k="save">Save now</button>')}
-          ${row('Save slots', 'Three separate games on this device.', '<button class="jbtn" data-k="slots">Open</button>')}
-          ${row('Keep a copy', 'Back up to a file, or bring one back.', '<span class="row2 nw"><button class="jbtn" data-k="backup">Back up</button><button class="jbtn" data-k="restore">Restore</button></span>')}</div>
-        <div class="scard"><h4>Help</h4>${row('How to play', 'The basics, any time you need them.', '<button class="jbtn" data-k="help">Open</button>')}
-          ${touch ? '' : '<small>Keyboard: WASD or arrows to walk, Space to use, J attack, K dodge, 1–0 hotbar, Tab the journal, I the bag, M the map.</small>'}</div>` },
-      r: { title: 'Controls', body: `<div class="scard"><h4>Moving</h4><div class="sseg">${[['joystick', 'Joystick'], ['dpad', 'Arrows'], ['tap', 'Tap']].map(([v, l]) => `<button class="${m === v ? 'on' : ''}" data-k="ctl" data-v="${v}">${l}</button>`).join('')}</div><small>${hint}</small>
-          ${row('Pick the right tool for me', 'Switches to the axe at a tree, the hoe at soil, and so on.', tog('auto', opts.autoTool))}
-          ${row('Button layout', 'Drag and resize the joystick and buttons.', '<button class="jbtn" data-k="hud">Change</button>')}</div>
-        <div class="scard"><h4>Testing</h4>${row('Unlimited materials', 'Endless wood, stone, fibre and money, and every skill point.', tog('free', S.freeMats))}</div>
-        <div class="scard danger">${row('Start over', `Wipes slot ${SLOT + 1} for good. Your other slots are untouched.`, '<button class="jbtn" data-k="wipe">Start over</button>')}</div>
-        <small class="dim">Farm, character and animal art: Modern Farm by LimeZu (limezu.itch.io).</small>` } }; },
+    const ib = (k, ic, label, cls = '') => `<button class="sbtn ${cls}" data-k="${k}">${SVGI[ic]}<span>${label}</span></button>`;
+    const tog = (k, on, label) => `<button class="stg${on ? ' on' : ''}" data-k="${k}" role="switch" aria-checked="${on}"><span>${label}</span><i></i></button>`;
+    const hint = m === 'tap' ? 'Tap the ground to walk there, and tap things to use what you hold on them.' : m === 'dpad' ? 'Walk with the arrow buttons; press between two for diagonals.' : 'Walk with the joystick and press USE.';
+    return { l: { title: 'Settings', body: `<div class="scard ban"><h4>Your game</h4><small class="ctr">The game saves as you play and each night. This is slot ${SLOT + 1}.</small>
+          <div class="sgrid">${ib('save', 'save', 'Save now', 'go')}${ib('backup', 'cloud', 'Back up')}${ib('restore', 'restore', 'Restore')}</div>
+          ${tog('free', S.freeMats, 'Unlimited materials (testing)')}
+          <div class="sgrid">${ib('help', 'book', 'How to play')}${ib('slots', 'slots', 'Save slots')}${ib('wipe', 'trash', 'Start over')}</div></div>` },
+      r: { title: J.tall ? '' : 'Controls', body: `<div class="scard${J.tall ? ' ban' : ''}">${J.tall ? '<h4>Controls</h4>' : ''}
+          <div class="sgrid seg">${[['joystick', 'Joystick'], ['dpad', 'Arrows'], ['tap', 'Tap']].map(([v, l]) => ib('ctl', v, l, m === v ? 'go' : '').replace('data-k="ctl"', `data-k="ctl" data-v="${v}"`)).join('')}</div><small class="ctr">${hint}</small>
+          ${tog('auto', opts.autoTool, 'Auto-switch to the right tool')}
+          <button class="jbtn wide big go" data-k="hud">${SVGI.frame}<span>Move and resize the controls</span></button>
+          ${touch ? '' : `<div class="skeys">${SVGI.keys}<small><b>Keyboard:</b> WASD or arrows to walk, Space to use, J attack, K dodge, 1–0 hotbar, Tab the journal, I the bag, M the map.</small></div>`}</div>
+        <small class="dim ctr">Farm, character and animal art: Modern Farm by LimeZu (limezu.itch.io).</small>` } }; },
   click(el) { const k = el.dataset.k;
     if (k === 'ctl') { opts.controls = el.dataset.v; saveOpts(); applyHud(); }
     if (k === 'auto') { opts.autoTool = !opts.autoTool; saveOpts(); }
@@ -1727,7 +1739,7 @@ JR.set = {
     const later = f => { J.noRedraw = true; J.close(); setTimeout(f, 240); };
     if (k === 'hud') return later(() => hudEdit(true)); if (k === 'backup') return later(backupSave); if (k === 'restore') return later(restoreSave); if (k === 'help') return later(info);
     if (k === 'slots') { J.noRedraw = true; return openSlots(); }
-    if (k === 'wipe') { if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = 'Tap again to wipe'; J.noRedraw = true; return; } saveOff = true; localStorage.removeItem(SAVE); location.reload(); } },
+    if (k === 'wipe') { if (!el.dataset.sure) { el.dataset.sure = 1; el.querySelector('span').textContent = 'Tap again'; J.noRedraw = true; return; } saveOff = true; localStorage.removeItem(SAVE); location.reload(); } },
 };
 // the old menu calls all open the journal now
 function heroMenu() { openJournal('you'); }
