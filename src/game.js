@@ -82,7 +82,7 @@ const ITEMS = {
 for (const [k, c] of Object.entries(CROPS)) { ITEMS[k] = { name: c.name, sell: c.sell, icon: 'i_' + k, desc: `Sells for ${c.sell}g.` };
   ITEMS['seed_' + k] = { name: c.name + ' Seeds', icon: 'i_s_' + k, seed: k, desc: `Plant on dug soil. Ready in ${c.days} days.` }; }
 Object.assign(ITEMS, {
-  hoe: { name: 'Hoe', icon: 'i_shovel', tool: 1, desc: 'Digs grass into soil for planting.' },
+  hoe: { name: 'Hoe', icon: ASSETS.i_hoe ? 'i_hoe' : 'i_shovel', tool: 1, desc: 'Digs grass into soil for planting.' },
   can: { name: 'Watering Can', icon: 'i_can', tool: 1, desc: 'Waters dug soil. Holds 40; fill it at the pond or the well.' },
   axe: { name: 'Axe', icon: 'i_axe', tool: 1, desc: 'Chops trees, stumps and bushes for wood. Picks up things you have placed.' },
   pickaxe: { name: 'Pickaxe', icon: 'i_pickaxe', tool: 1, desc: 'Breaks rocks for stone, and breaks up soil and paths.' },
