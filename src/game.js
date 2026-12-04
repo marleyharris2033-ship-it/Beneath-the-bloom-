@@ -785,14 +785,17 @@ class Farm extends Phaser.Scene {
     if ((S.intro === 'weapon' || S.intro === 'loop') && !S.quest) S.quest = { i: 0, n: {} };
     const gate = [ROOTGATE.door[0] + 2.5, ROOTGATE.door[1] + 3];
     const back = S.intro === 'loop' && S.quest.i === 0 && !S.quest.shown;   // just home from the first trip: he waited for you at the gate
-    const at = S.intro === 'start' ? [DOOR.x + .5, DOOR.y + 3.5] : S.intro === 'weapon' ? [this.p.tx + 2.5, this.p.ty + 1.5] : (S.intro === 'gate' && S.gateTold) || back ? gate : S.intro === 'gate' ? [this.p.tx + 2.5, this.p.ty + 1.5] : GUIDE.camp;
+    const at = S.intro === 'start' ? [DOOR.x + .5, DOOR.y + 3.5] : S.intro === 'fight' ? [DOOR.x + .5, DOOR.y + 3] : S.intro === 'weapon' ? [this.p.tx + 2.5, this.p.ty + 1.5] : (S.intro === 'gate' && S.gateTold) || back ? gate : S.intro === 'gate' ? [this.p.tx + 2.5, this.p.ty + 1.5] : GUIDE.camp;
     const g = this.guide = { x: at[0] * T, y: at[1] * T, dir: S.intro === 'done' || S.intro === 'loop' ? 'down' : 'up', path: [], wait: false, then: null };
     g.spr = this.add.sprite(g.x, g.y, 'npc_guide', 75).setOrigin(.5, 1);
     g.tag = this.add.text(g.x, g.y - 34, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '13px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9999).setVisible(false);
     // the opening (4 Dec 2026): Hollis hammers on your door for help, puts his bag down, and you find your partner hiding in it
+    // then your partner drives off the wolf that chased him (a short real-time lesson with pauses), and he tells you about the tree
     if (S.intro === 'start') { this.mspr.setVisible(false);
-      if (S.bagDown) { g.x = (DOOR.x + .5) * T; g.y = (DOOR.y + 3) * T; g.spr.setPosition(g.x, g.y); this.placeBag(); }
-      else this.guideWalk([[DOOR.x + .5, DOOR.y + 3]], () => this.guideTalk(GUIDE.hello, () => { S.bagDown = 1; save(); this.placeBag(true); questUi(); toast("Look in Hollis's bag: face it and press the button", 3200); })); }
+      if (S.bagDown) { g.x = (DOOR.x + .5) * T; g.y = (DOOR.y + 3) * T; g.spr.setPosition(g.x, g.y); this.placeBag(); this.tutFoe(DOOR.x, DOOR.y + 4); }
+      else { g.x = (DOOR.x + .5) * T; g.y = (DOOR.y + 9) * T; g.spr.setPosition(g.x, g.y); this.tutFoe(DOOR.x, DOOR.y + 11); toast('Someone is running up the path!', 2200);
+        this.guideWalk([[DOOR.x + .5, DOOR.y + 3.6]], () => this.guideTalk(GUIDE.hello, () => { S.bagDown = 1; save(); this.placeBag(true); questUi(); toast("Look in Hollis's bag: face it and press the button", 3200); })); } }
+    else if (S.intro === 'fight') { this.tutFoe(DOOR.x, DOOR.y + 5); this.time.delayedCall(700, () => this.tutFight()); }
     else if (S.intro === 'weapon' || S.intro === 'loop') { const go = () => modalOpen() ? this.time.delayedCall(400, go) : this.beginStep();
       if (!S.quest.shown) this.time.delayedCall(700, go); else this.time.delayedCall(700, () => questEv('check')); }
     else if (S.intro === 'gate') { g.dir = 'down'; if (!S.gateTold) this.time.delayedCall(600, () => this.guideTalk([["The Rootgate's awake, and someone is calling from inside it. Come with me."]], () => this.guideToGate())); }
@@ -806,9 +809,34 @@ class Farm extends Phaser.Scene {
   atBag(fx, fy) { return !!this.bagT && Math.abs(fx - this.bagT[0]) + Math.abs(fy - this.bagT[1]) === 0; }
   openBagScene() { if (this.bagBusy) return; this.bagBusy = true;
     bagAnim(() => nameMon(() => { this.bagBusy = false; if (this.bagWig) this.bagWig.remove(); if (this.bagSpr) this.bagSpr.destroy(); this.bagT = null; S.bagDown = 0;
-      this.mspr.setVisible(true); this.mon.x = this.p.x + 16; this.mon.y = this.p.y;
-      S.intro = 'weapon'; S.quest = { i: 0, n: {} }; save();
-      this.guideTalk(GUIDE.picked(), () => this.beginStep()); })); }
+      this.mspr.setVisible(true); this.mon.x = this.p.x + 16; this.mon.y = this.p.y; S.mon.hp = monMax(); S.mon.down = false;
+      S.intro = 'fight'; save(); questUi(); this.tutFight(); })); }
+  // ---- the opening fight: one weak Briar Wolf. It snaps at Hollis (scripted) until you have a partner, then it's a real fight ----
+  tutFoe(tx, ty) { if (this.tutW || typeof rwAnims !== 'function' || !this.textures.exists('en_wolf')) return; rwAnims(this);
+    const E = EN.en_wolf, RL = WILD_ROLE[E.role], x = tx * T + 8, y = ty * T + 12;
+    const w = this.tutW = { sp: 'en_wolf', en: E, x, y, dir: 'up', t: 1, lv: 1, cool: 1e9, act: null, aggro: false, ...foeStats(1, RL, E), home: [x, y], zone: { x0: tx - 1, y0: ty - 1, x1: tx + 1, y1: ty + 1 }, script: true, tut: true, bite: 0 };
+    w.max = 58; w.hp = w.max; w.atk *= .45;   // a gentle first foe: your partner wins comfortably
+    w.spr = this.add.sprite(x, y, 'en_wolf', 0).setOrigin(.5, RWM.base / RWM.cell); w.spr.sp = 'en_wolf'; w.spr.en = true; w.spr.play('en_wolf_idle_up'); this.wilds.push(w); }
+  tutUpdate(dt) { const w = this.tutW, g = this.guide; if (!w || !g || w.hp <= 0) return;
+    if (w.script) {   // chase Hollis and snap at his heels
+      const tx = g.x - 6, ty = g.y + 20, dx = tx - w.x, dy = ty - w.y, d = Math.hypot(dx, dy);
+      if (w.act === 'bite') return;
+      if (d > 5) { w.dir = this.dirOf(dx, dy, w.dir); w.x += dx / d * Math.min(d, 62 * dt); w.y += dy / d * Math.min(d, 62 * dt); w.spr.play('en_wolf_walk_' + w.dir, true); }
+      else { w.dir = 'up'; w.bite -= dt; if (w.bite > 0 || modalOpen()) { w.spr.play('en_wolf_idle_up', true); return; }
+        w.bite = 1.5; w.act = 'bite'; w.spr.play('en_wolf_atk_up'); w.spr.once('animationcomplete', () => { w.act = null; });
+        this.time.delayedCall(150, () => { if (!g.spr.active) return; g.spr.setTint(0xff9a9a); this.time.delayedCall(160, () => g.spr.active && g.spr.clearTint()); this.tweens.add({ targets: g.spr, x: g.x + 2, duration: 40, yoyo: true, repeat: 2, onComplete: () => g.spr.setX(g.x) });
+          const t = this.add.text(g.x, g.y - 36, ['Ow!', 'Help!', 'Get off!'][Math.floor(Math.random() * 3)], { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '9px', color: '#FCE7A8', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9999);
+          this.tweens.add({ targets: t, y: t.y - 10, alpha: 0, delay: 500, duration: 400, onComplete: () => t.destroy() }); }); }
+      return; }
+    if (!this.tutC2 && w.hp <= w.max * .65) { this.tutC2 = 1; w.target = 'hero';
+      this.tutCard('Watch for the !', [`A foe shows a <b>!</b> just before it strikes. Tap the <b>dodge</b> button (it has appeared above your action button) to roll clear: nothing can hurt you for a moment.`, `It's coming for you now. Let ${S.mon.name} finish it off.`]); } }
+  tutCard(title, lines, then) { this.tutHold = true;
+    modal(`<h2>${title}</h2>${lines.map(t => `<p>${t}</p>`).join('')}<div class="row" style="justify-content:flex-end"><button class="mbtn go" id="mNext">OK</button></div>`, () => { $('mNext').onclick = () => { closeModal(); this.tutHold = false; if (this.mon.act !== 'faint') this.mon.act = null; if (then) then(); }; }); }
+  tutFight() { const w = this.tutW; if (!w) return this.tutWon(); questUi();
+    this.tutCard('Your partner fights', [`<b>${S.mon.name}</b> attacks on its own whenever a foe is close. Stay near it and keep out of the way.`, 'Your health is the red bar, top left. Your partner has its own, on its page in your journal.'],
+      () => { w.script = false; w.act = null; w.aggro = true; w.target = 'mon'; w.cool = 0; w.t = 1.2; }); }
+  tutWon() { this.tutW = null; S.mon.hp = monMax(); S.hero.hp = heroMax(); ui();
+    this.time.delayedCall(1300, () => this.guideTalk(GUIDE.saved(), () => { S.intro = 'weapon'; S.quest = { i: 0, n: {} }; save(); this.beginStep(); })); }
   // a step of the opening quests: the speaker explains, hands over anything it needs, and its goals show on screen
   beginStep() { const Q = QUESTS[S.intro], L = Q && Q[S.quest.i]; if (!L) return this.endQuest(); questUi();
     this.guideTalk(L.talk, () => { S.quest.shown = 1; save();
@@ -953,7 +981,7 @@ class Farm extends Phaser.Scene {
     if (fx === ROOTGATE.door[0] && fy === ROOTGATE.door[1]) return openRootgate();
     if (this.atBag && this.atBag(fx, fy)) return this.openBagScene();
     if (typeof rwUse === 'function' && rwUse(this, fx, fy)) return;
-    if (this.guide && S.intro !== 'start' && Math.hypot(this.guide.x - (fx * T + 8), this.guide.y - (fy * T + 14)) < 18) {
+    if (this.guide && S.intro !== 'start' && S.intro !== 'fight' && Math.hypot(this.guide.x - (fx * T + 8), this.guide.y - (fy * T + 14)) < 18) {
       if (S.intro === 'weapon') return this.guideTalk(QUESTS.weapon[S.quest.i].talk);
       if (S.intro === 'gate') return this.guideTalk([["Go on: through the hollow at the tree's foot. I'll keep the way open behind you."]]);
       return askHollis(this); }
@@ -1131,9 +1159,10 @@ class Farm extends Phaser.Scene {
       // breadcrumb trail of where the farmer has walked, one point per pixel travelled
       const last = this.trail[this.trail.length - 1];
       if (!last || Math.hypot(p.x - last[0], p.y - last[1]) >= 1) { this.trail.push([p.x, p.y]); if (this.trail.length > 120) this.trail.shift(); }
+      if (this.tutW) this.tutUpdate(dt);
       if (S.mon.job) this.workMon(dt);
-      else if (!S.named) {} else if (!this.monFight(dt)) this.followMon(dt);
-      this.combat(dt);
+      else if (!S.named) {} else if (this.tutHold) {} else if (!this.monFight(dt)) this.followMon(dt);
+      if (!this.tutHold) this.combat(dt);
     }
     for (const a of this.animals) this.animalWander(a, dt);
     this.rainG.clear(); if (S.rain || S.weather === 'snow') this.drawRain(dt);
@@ -1511,6 +1540,7 @@ function questEv(k, v) {
 function questUi() {
   const q = $('quest'); if (!q || q.dataset.rw) return; const Q = QUESTS[S.intro], L = Q && S.quest && Q[S.quest.i];
   if (S.intro === 'start' && S.bagDown) { q.style.display = 'block'; q.innerHTML = `<b>A knock at the door</b><div>Hollis's bag</div><small>• Look inside: face the bag and press the button</small>`; return; }
+  if (S.intro === 'fight') { q.style.display = 'block'; q.innerHTML = `<b>A knock at the door</b><div>Drive off the wolf!</div><small>• Stay near ${S.mon.name} while it fights</small><small>• Tap dodge when a foe shows a !</small>`; return; }
   if (S.intro === 'gate') { q.style.display = 'block'; q.innerHTML = `<b>Into the roots</b><div>The Rootgate is awake</div><small>• Step into the hollow at its foot</small>`; return; }
   if (!L) { q.style.display = 'none'; return; }
   q.style.display = 'block';
@@ -1698,14 +1728,14 @@ function nameMon(done) {
 const GUIDE = {
   camp: [73.5, 93.5],
   hello: [
-    ["Thank goodness, someone's home! I'm Hollis. I keep the Rootgate, the great tree at the top of this valley.",
-     "It went dark years ago, and everyone out in the other lands was lost with it. Last night it woke up. And things came through. They chased me half way down the road!"],
-    ["That's not the half of it. Three little monsters have got into my bag. They won't come out, and they won't listen to a word I say.",
-     "Maybe one of them will listen to you. Go on, have a look."],
+    ["Help! HELP! Get it off me!", "It came out of the Rootgate last night and it's been at my heels all the way down the hill!"],
+    ["My bag! There are three little monsters hiding in it. They won't listen to a word I say, but one of them might fight for you. Quick!"],
   ],
-  picked: () => [
-    [`Well, I never. ${S.mon.name} wouldn't so much as look at me. It's yours now, I'd say, and you're its. The other two can stay with me.`,
-     "Listen. There's someone alive inside that tree: I heard them calling, and I couldn't get near. With a partner beside you, you could."],
+  saved: () => [
+    [`Phew. Thank you. And well done, ${S.mon.name}! It wouldn't so much as look at me. It's yours now, I'd say, and you're its. The other two can stay with me.`,
+     "I'm Hollis. I keep the Rootgate, the great tree at the top of this valley."],
+    ["It went dark years ago, and everyone who was out in the other lands was lost with it. Last night it woke up, and that wolf isn't the only thing that came through.",
+     "There's someone alive in there, too. I heard them calling and I couldn't get near. With a partner beside you, you could."],
   ],
   gate: [
     ["Feel that? The roots are humming. That hollow at the tree's foot is the way through, and on the other side is the Rootwood."],
@@ -1835,7 +1865,7 @@ Object.assign(Farm.prototype, {
     if (fy === BIN.y && fx >= BIN.x && fx <= BIN.x + 1) return true;
     if (fx === ROOTGATE.door[0] && fy === ROOTGATE.door[1]) return true;
     if (this.atBag(fx, fy)) return true;
-    if (near(this.bramV, 2, 18) || (S.intro !== 'start' && near(this.guide, 2, 18))) return true;
+    if (near(this.bramV, 2, 18) || (S.intro !== 'start' && S.intro !== 'fight' && near(this.guide, 2, 18))) return true;
     if (objAt(k)[1]) return true;
     for (const [id, st] of Object.entries(SITES)) { const b = S[id] && S[id].built;
       if ((!b && fx === st.sign[0] && fy === st.sign[1]) || (b && (inR(fx, fy, st.solid) || (fy === st.manger[1] && (fx === st.manger[0] || fx === st.manger[0] + 1))))) return true; }
@@ -2138,7 +2168,7 @@ Object.assign(Farm.prototype, {
   floatNum(x, y, v, col) { const t = this.add.text(x, y, (typeof v === 'number' ? '-' : '') + v, { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '11px', color: col, stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setDepth(9999).setResolution(4);
     this.tweens.add({ targets: t, y: y - 12, alpha: 0, duration: 750, onComplete: () => t.destroy() }); },
   defeat(w) {
-    questEv('beat');
+    questEv('beat'); if (w.tut && this.tutWon) this.tutWon();
     w.act = 'faint'; w.spr.play(w.spr.sp + '_faint');
     w.spr.once('animationcomplete', () => this.tweens.add({ targets: w.spr, alpha: 0, duration: 400, onComplete: () => { w.spr.destroy(); this.wilds.splice(this.wilds.indexOf(w), 1); this.time.delayedCall(20000, () => this.spawnWild()); } }));
     const xp = foeXP(w.lv, S.hero.lv), gold = Math.round(w.lv * 5 * (S.run ? 1 + sk('gold_pct') / 100 : 1)); S.gold += gold; let msg = `+${xp} XP, +${gold}g`;
@@ -2152,6 +2182,7 @@ Object.assign(Farm.prototype, {
   hurtHero(dmg, from) {
     if ((this.heroInv || 0) > this.time.now || this.sleeping) return; this.heroInv = this.time.now + 500; dmg = heroTaken(dmg);
     S.hero.hp = Math.max(0, S.hero.hp - dmg); this.floatNum(this.p.x, this.p.y - 34, dmg, '#ff8a8a'); this.cam.shake(80, .004); this.pspr.setTint(0xff9a9a); this.time.delayedCall(150, () => this.pspr.clearTint()); ui();
+    if (S.hero.hp <= 0 && this.tutW) S.hero.hp = 1;   // nobody is knocked out in the opening fight
     if (S.hero.hp <= 0) { for (const w of this.wilds) { w.aggro = false; w.cool = 4; } this.sleeping = true;
       fadeThen(() => { S.hero.hp = Math.round(heroMax() / 2); S.mon.hp = Math.max(S.mon.hp, Math.round(monMax() / 2)); S.mon.down = false; window._spawn = 'bed'; save(); this.scene.start('house'); }, () => toast('You were knocked out and woke up at home.', 2800)); }
   },
@@ -2159,6 +2190,7 @@ Object.assign(Farm.prototype, {
     const m = this.mon; if ((m.inv || 0) > this.time.now || S.mon.down) return; m.inv = this.time.now + 500;
     dmg = Math.max(1, Math.round(dmg * (1 - sk('mon_taken') / 100))); S.mon.hp = Math.max(0, S.mon.hp - Math.max(1, dmg - Math.round(monStat('def') * .5))); this.floatNum(m.x, m.y - 30, dmg, '#ffb08a');
     m.act = 'hit'; this.mspr.play(this.mspr.sp + '_hit'); this.mspr.once('animationcomplete', () => { if (m.act === 'hit') m.act = null; }); ui();
+    if (S.mon.hp <= 0 && this.tutW) S.mon.hp = 1;
     if (S.mon.hp <= 0) { S.mon.down = true; m.act = 'faint'; this.mspr.play(this.mspr.sp + '_faint'); toast(`${S.mon.name} fainted. It'll be back on its feet in a minute.`, 2400);
       this.mspr.once('animationcomplete', () => { this.mspr.setAlpha(.5); m.act = null; });
       this.time.delayedCall(60000, () => { if (S.mon.down) { S.mon.down = false; S.mon.hp = Math.round(monMax() * .3); this.mspr.setAlpha(1); ui(); } }); }
@@ -2190,7 +2222,7 @@ Object.assign(Farm.prototype, {
   combat(dt) {
     const p = this.p, m = this.mon, now = this.time.now;
     for (const w of [...this.wilds]) {
-      if (w.hp <= 0 || w.act === 'faint') continue; if (w.cool > 0) w.cool -= dt;
+      if (w.hp <= 0 || w.act === 'faint' || w.script) continue; if (w.cool > 0) w.cool -= dt;
       const dp = Math.hypot(w.x - p.x, w.y - p.y);
       if (!w.aggro && w.cool <= 0 && dp < 56 && !this.sleeping) { w.aggro = true; w.target = 'hero'; }
       if (w.aggro && !w.en && (Math.hypot(w.x - w.home[0], w.y - w.home[1]) > 200 || dp > 220)) { w.aggro = false; w.hp = w.max; }
