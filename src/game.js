@@ -376,6 +376,11 @@ if (!S.hero.hp) S.hero.hp = 40 + (HERO_BASE.vit + (S.hero.st.vit || 0)) * 8;
 S.weather = S.weather || (S.rain ? 'rain' : 'sun'); S.tomorrow = S.tomorrow || rollWeather(S.day + 1);
 const held = () => S.inv[S.sel];
 let saveOff = false;   // set while switching or deleting a slot, so a stray tick can't write the save back
+// XP from everyday work (4 Dec 2026): small amounts for harvesting, crafting, building, smelting, cooking and selling; fighting stays the main source
+function gainXP(n, quiet) { if (!n || !S.hero) return; const lv0 = S.hero.lv; S.hero.xp += n;
+  while (S.hero.xp >= heroNext() && S.hero.lv < 100) { S.hero.xp -= heroNext(); S.hero.lv++; S.hero.pts += PTS_PER_LV; S.hero.hp = heroMax(); }
+  if (S.hero.lv > lv0) { const sc = window.scene; if (sc && sc.fx && sc.p) sc.fx(sc.p.x, sc.p.y - 16, 'level_up'); const sk = Math.floor(S.hero.lv / 2) - Math.floor(lv0 / 2);
+    setTimeout(() => toast(`Level ${S.hero.lv}! +${PTS_PER_LV * (S.hero.lv - lv0)} attribute points${sk ? `, +${sk} skill point${sk > 1 ? 's' : ''}` : ''}`, 2400), quiet ? 2500 : 0); } }
 const save = () => { if (saveOff) return; S.savedAt = Date.now(); if (S.freeMats && S.gold < 999999) S.gold = 999999; try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} };
 const monNext = () => S.mon.lv * 20, heroNext = () => S.hero.lv * 25;
 const monStat = k => MON_BASE[k] + ((S.mon.st || {})[k] || 0) + S.mon.lv - 1;
@@ -765,32 +770,48 @@ class Farm extends Phaser.Scene {
   startGuide() {
     if (!S.intro) S.intro = S.named ? 'done' : 'start';
     if (S.intro === 'wake') S.intro = 'start';
-    const at = S.intro === 'done' ? GUIDE.camp : S.intro === 'start' ? [DOOR.x + .5, DOOR.y + 3.5] : S.intro === 'lessons' ? [this.p.tx + 2.5, this.p.ty + 1.5] : S.intro === 'tree' ? [this.p.tx + 1.5, this.p.ty + 1.5] : [ROOTGATE.door[0] + .5, PLAZA.y + PLAZA.h + .5];
-    const g = this.guide = { x: at[0] * T, y: at[1] * T, dir: S.intro === 'done' ? 'down' : 'up', path: [], wait: false, then: null };
+    // saves from before the new opening (4 Dec 2026): mid-lessons or mid-tour, you pick up at the weapon or the Rootgate
+    if (S.intro === 'lessons' || S.intro === 'tree' || S.intro === 'town') { S.intro = S.inv.some(q => q && ITEMS[q.id] && ITEMS[q.id].weapon) ? 'gate' : 'weapon'; S.quest = { i: 0, n: {} }; }
+    if (S.intro === 'gate' && S.villagers && S.villagers.bram) { S.intro = 'loop'; S.quest = null; }
+    if ((S.intro === 'weapon' || S.intro === 'loop') && !S.quest) S.quest = { i: 0, n: {} };
+    const gate = [ROOTGATE.door[0] + 2.5, ROOTGATE.door[1] + 3];
+    const back = S.intro === 'loop' && S.quest.i === 0 && !S.quest.shown;   // just home from the first trip: he waited for you at the gate
+    const at = S.intro === 'start' ? [DOOR.x + .5, DOOR.y + 3.5] : S.intro === 'weapon' ? [this.p.tx + 2.5, this.p.ty + 1.5] : (S.intro === 'gate' && S.gateTold) || back ? gate : S.intro === 'gate' ? [this.p.tx + 2.5, this.p.ty + 1.5] : GUIDE.camp;
+    const g = this.guide = { x: at[0] * T, y: at[1] * T, dir: S.intro === 'done' || S.intro === 'loop' ? 'down' : 'up', path: [], wait: false, then: null };
     g.spr = this.add.sprite(g.x, g.y, 'npc_guide', 75).setOrigin(.5, 1);
     g.tag = this.add.text(g.x, g.y - 34, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '13px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9999).setVisible(false);
-    if (S.intro === 'start') this.guideWalk([[DOOR.x + .5, DOOR.y + 3]], () => this.guideTalk(GUIDE.hello, () => nameMon(() => { this.mspr.setVisible(true); this.mon.x = this.p.x + 16; this.mon.y = this.p.y; this.offerLessons(); })));
-    else if (S.intro === 'tree') this.guideToTree(); else if (S.intro === 'town') this.guideToTown();
-    else if (S.intro === 'lessons') { S.tut = S.tut || { i: 0, n: {} }; const L = LESSONS[S.tut.i]; if (L && L.wild && !L.goals.every(tutGoalDone)) this.tutWild(); }
+    if (S.intro === 'start') this.guideWalk([[DOOR.x + .5, DOOR.y + 3]], () => this.guideTalk(GUIDE.hello, () => nameMon(() => { this.mspr.setVisible(true); this.mon.x = this.p.x + 16; this.mon.y = this.p.y;
+      S.intro = 'weapon'; S.quest = { i: 0, n: {} }; save(); this.beginStep(); })));
+    else if (S.intro === 'weapon' || S.intro === 'loop') { const go = () => modalOpen() ? this.time.delayedCall(400, go) : this.beginStep();
+      if (!S.quest.shown) this.time.delayedCall(700, go); else this.time.delayedCall(700, () => questEv('check')); }
+    else if (S.intro === 'gate') { g.dir = 'down'; if (!S.gateTold) this.time.delayedCall(600, () => this.guideTalk([["The Rootgate's awake, and someone is calling from inside it. Come with me."]], () => this.guideToGate())); }
     questUi();
   }
-  offerLessons() { modal(`<h2>Hollis</h2><p>"Right then. Shall I show you how things work round here? I'll stay with you while you get the hang of it."</p><div class="row" style="justify-content:flex-end"><button class="mbtn" id="mNo">I'll manage</button><button class="mbtn go" id="mYes">Show me</button></div>`, () => {
-    $('mYes').onclick = () => { closeModal(); this.startLessons(); }; $('mNo').onclick = () => { closeModal(); this.guideTalk([["Suit yourself. You can ask me anything later: I'll be at my camp down the road. Now, come with me. There's something you need to see."]], () => this.guideToTree()); }; }); }
-  guideToTree() { S.intro = 'tree'; questUi(); save(); toast('Follow Hollis to the Rootgate', 2400);
-    this.guideWalk([[DOOR.x + .5, O.y + 19], [72, O.y + 19], [72, PLAZA.y + PLAZA.h + 1], [ROOTGATE.door[0] + .5, ROOTGATE.door[1] + 3]], () => this.guideTalk(GUIDE.tree, () => this.guideToTown()), true); }
-  guideToTown() { S.intro = 'town'; save(); toast('Follow Hollis to the town ground', 2400);
-    this.guideWalk([[72, PLAZA.y + PLAZA.h + 1], [72, 61], [90, 61], [97, 56]], () => this.guideTalk(GUIDE.town, () => { S.intro = 'done'; save(); toast('Hollis heads back to his camp'); this.guideWalk([[90, 61], [72, 61], GUIDE.camp], null); }), true); }
+  // a step of the opening quests: the speaker explains, hands over anything it needs, and its goals show on screen
+  beginStep() { const Q = QUESTS[S.intro], L = Q && Q[S.quest.i]; if (!L) return this.endQuest(); questUi();
+    this.guideTalk(L.talk, () => { S.quest.shown = 1; save();
+      if (L.gift && !S.quest.gift) { S.quest.gift = 1; for (const [id, n] of Object.entries(L.gift)) addItem(id, n); toast(Object.entries(L.gift).map(([id, n]) => `+${n} ${itemName(id)}`).join('  '), 2200); ui(); save(); }
+      questEv('check');
+      if (S.intro === 'loop' && S.quest.i === 0 && this.guide && Math.hypot(this.guide.x - GUIDE.camp[0] * T, this.guide.y - GUIDE.camp[1] * T) > 3 * T) this.guideWalk([[72, PLAZA.y + PLAZA.h + 1], [72, O.y + 19], GUIDE.camp], null); }, L.who); }
+  nextStep() { if (modalOpen()) return setTimeout(() => this.nextStep(), 400); const Q = QUESTS[S.intro]; S.quest = { i: S.quest.i + 1, n: {} }; save(); questUi();
+    if (!Q[S.quest.i]) return this.endQuest();
+    this.beginStep(); }
+  endQuest() { questUi();
+    if (S.intro === 'weapon') return this.guideTalk([["That'll do. Keep your partner close and your weapon in your hand. Come on: to the Rootgate."]], () => this.guideToGate());
+    if (S.intro === 'loop') { S.intro = 'done'; S.quest = null; save(); questUi(); this.guideTalk(GUIDE.free); } }
+  guideToGate() { S.intro = 'gate'; S.gateTold = 0; questUi(); save(); toast('Follow Hollis to the Rootgate', 2400);
+    this.guideWalk([[DOOR.x + .5, O.y + 19], [72, O.y + 19], [72, PLAZA.y + PLAZA.h + 1], [ROOTGATE.door[0] + 2.5, ROOTGATE.door[1] + 3]], () => this.guideTalk(GUIDE.gate, () => { S.gateTold = 1; save(); toast('Step into the hollow at the foot of the Rootgate', 2800); }), true); }
   // walk along points (tile units); when follow is set, wait whenever you fall behind, and only talk once you've caught up
   guideWalk(pts, then, follow) { const g = this.guide; g.path = pts.map(([x, y]) => [x * T, y * T]); g.then = then; g.follow = !!follow; }
-  guideTalk(lines, done) { const g = this.guide; g.dir = this.dirOf(this.p.x - g.x, this.p.y - g.y, g.dir);
-    let i = 0; const show = () => modal(`<h2>Hollis</h2>${lines[i].map(t => `<p>${t}</p>`).join('')}<div class="row" style="justify-content:flex-end"><button class="mbtn go" id="mNext">${i < lines.length - 1 ? 'Next' : 'OK'}</button></div>`, () => {
+  guideTalk(lines, done, who = 'Hollis') { const g = this.guide; if (g && who === 'Hollis') g.dir = this.dirOf(this.p.x - g.x, this.p.y - g.y, g.dir);
+    let i = 0; const show = () => modal(`<h2>${who === 'Bram' ? 'Bram Ironwood' : who}</h2>${lines[i].map(t => `<p>${t}</p>`).join('')}<div class="row" style="justify-content:flex-end"><button class="mbtn go" id="mNext">${i < lines.length - 1 ? 'Next' : 'OK'}</button></div>`, () => {
       $('mNext').onclick = () => { if (i >= lines.length) return; i++; if (i < lines.length) show(); else { closeModal(); $('mbox').innerHTML = ''; if (done) done(); } }; });
     show(); }
   guideUpdate(dt) {
     const g = this.guide; if (!g) return; const p = this.p, far = Math.hypot(p.x - g.x, p.y - g.y);
-    if (S.intro === 'lessons') { const h = held(); if (h && ITEMS[h.id].weapon) questEv('hold_weapon'); }
-    g.tag.setVisible(S.intro !== 'done' && S.intro !== 'lessons' && (!g.path.length || g.wait)).setPosition(g.x, g.y - 34 + Math.sin(this.time.now / 200) * 2);
-    if (S.intro === 'lessons' && !g.path.length && !g.then) { if (!modalOpen()) this.guideFollow(dt); }
+    if (S.intro === 'weapon') { const h = held(); if (h && ITEMS[h.id].weapon) questEv('hold_weapon'); }
+    g.tag.setVisible((S.intro === 'gate' || S.intro === 'start') && (!g.path.length || g.wait)).setPosition(g.x, g.y - 34 + Math.sin(this.time.now / 200) * 2);
+    if (S.intro === 'weapon' && !g.path.length && !g.then) { if (!modalOpen()) this.guideFollow(dt); }
     else if (g.path.length && !modalOpen()) {
       g.wait = g.follow && far > 6 * T;
       if (!g.wait) { const [tx, ty] = g.path[0], dx = tx - g.x, dy = ty - g.y, d = Math.hypot(dx, dy), st = Math.min(d, 84 * dt);
@@ -907,10 +928,13 @@ class Farm extends Phaser.Scene {
     if (fy === BIN.y && fx >= BIN.x && fx <= BIN.x + 1) return openBin();
     if (fx === ROOTGATE.door[0] && fy === ROOTGATE.door[1]) return openRootgate();
     if (typeof rwUse === 'function' && rwUse(this, fx, fy)) return;
-    if (this.guide && (S.intro === 'done' || S.intro === 'lessons') && Math.hypot(this.guide.x - (fx * T + 8), this.guide.y - (fy * T + 14)) < 14) return S.intro === 'lessons' ? this.guideTalk(LESSONS[S.tut.i].talk) : askHollis(this);
+    if (this.guide && S.intro !== 'start' && Math.hypot(this.guide.x - (fx * T + 8), this.guide.y - (fy * T + 14)) < 14) {
+      if (S.intro === 'weapon') return this.guideTalk(QUESTS.weapon[S.quest.i].talk);
+      if (S.intro === 'gate') return this.guideTalk([["Go on: through the hollow at the tree's foot. I'll keep the way open behind you."]]);
+      return askHollis(this); }
     if (this.useFarm(fx, fy, tool)) return;
     if (S.mon.job && Math.hypot(this.mon.x - (fx * T + 8), this.mon.y - (fy * T + 10)) < 12) return monMenu();
-    if (s && s.c && cropRipe(s.c)) { if (!invRoom(s.c.t)) return toast('Your backpack is full!'); return this.act('pick', 0, () => { addItem(s.c.t, 1); this.pop(fx, fy, { [s.c.t]: 1 }); toast('+1 ' + CROPS[s.c.t].name); s.c = null; s.heat = 0; this.drawSoil(k); ui(); save(); }); }
+    if (s && s.c && cropRipe(s.c)) { if (!invRoom(s.c.t)) return toast('Your backpack is full!'); return this.act('pick', 0, () => { addItem(s.c.t, 1); gainXP(2); this.pop(fx, fy, { [s.c.t]: 1 }); toast('+1 ' + CROPS[s.c.t].name); s.c = null; s.heat = 0; this.drawSoil(k); ui(); save(); }); }
     const d = debAt(fx, fy);
     const atWater = (ter[fy] && ter[fy][fx] === 2) || (fy === WELL.y + 1 && fx >= WELL.x && fx <= WELL.x + 2);
     if (tool === 'can' && atWater) {
@@ -965,7 +989,7 @@ class Farm extends Phaser.Scene {
     ui(); save();
   }
   newDay(passedOut) {
-    let paid = 0; for (const [id, n] of Object.entries(S.ship)) paid += itemSell(id) * n; S.ship = {}; S.gold += paid;
+    let paid = 0; for (const [id, n] of Object.entries(S.ship)) paid += itemSell(id) * n; S.ship = {}; S.gold += paid; if (paid) gainXP(Math.min(25, Math.ceil(paid / 50)), true);
     S.day++; S.time = 360; S.energy = passedOut ? Math.round(MAX_EN * .75) : MAX_EN; S.mon.hp = monMax(); S.hero.hp = heroMax(); S.mon.down = false;
     const newSeason = false; let died = 0;
     for (const s of Object.values(S.soil)) {
@@ -1395,53 +1419,51 @@ function drawValley() {
   for (let y = TOWN.y0 * P; y < TOWN.y1 * P; y += 6) { g.fillRect(TOWN.x0 * P, y, 1, 3); g.fillRect(TOWN.x1 * P, y, 1, 3); }
   return c.toDataURL();
 }
-// ---------- Hollis's lessons: a starting quest; he stays by you and walks you through each part of the game ----------
-const LESSONS = [
-  { name: 'Clear the weeds', goals: [['clear_scythe', 3, 'Cut 3 weeds with the scythe']],
-    talk: [["First things first: this place is overrun. Take your scythe, stand facing a clump of weeds and press USE. Weeds give you fibre, and the scythe costs you no energy."]] },
-  { name: 'Wood and stone', goals: [['clear_axe', 1, 'Chop a tree, stump or bush with the axe'], ['clear_pickaxe', 1, 'Break a rock with the pickaxe']],
-    talk: [["Good. You'll want wood and stone for just about everything you build. The axe fells trees, stumps and bushes. The pickaxe breaks rocks. Each swing uses a bit of energy, so watch the bar on the right."]] },
-  { name: 'Grow something', goals: [['dig', 1, 'Dig soil with the hoe'], ['plant', 1, 'Plant a seed in it'], ['water', 1, 'Water it with the can']],
-    talk: [["Now the farm part. Dig a patch of grass with your hoe, hold your seeds and plant them in it, then water it with the can. Watered crops grow a day each night. You can fill the can at the pond or the well."]] },
-  { name: 'Make a weapon', goals: [['craft_weapon', 1, 'Craft a weapon (journal, Crafting ribbon)'], ['hold_weapon', 1, 'Hold it: pick it on your hotbar']], gift: { wood: 20 },
-    talk: [["Beyond the Rootgate things turn nasty, so you'll want something to swing. Here's some wood. Open your journal, top right, and turn to the Crafting ribbon to make yourself a wooden sword. Then pick it on your hotbar to hold it."]] },
-  { name: 'Practise your swing', goals: [['swing', 3, 'Swing your weapon 3 times (hold it and press USE)']],
-    talk: [["The valley's peaceful. The fighting's beyond the Rootgate, and when raiders come for the town. Get the feel of your weapon here first: hold it and press USE a few times. Out there you can attack while you run, and DODGE dives you out of the way."]] },
-  { name: 'A job for your partner', goals: [['job', 1, 'Give your Fablemon a job: journal, Fablemon ribbon, Work here']],
-    talk: [["Your Fablemon can help on the farm too. Open your journal to its page, choose Work here, and pick the patch you want it to look after. It works every morning while it's there."]] },
-  { name: 'Selling', goals: [['ship', 1, 'Put something in the shipping bin by your house']],
-    talk: [["Last thing. Anything you can sell goes in the shipping bin by your door, and you're paid the next morning. Try it with something."]] },
-];
-const tutGoalDone = ([k, n]) => (S.tut.n[k] || 0) >= n;
+// ---------- the opening quests: Hollis (and later Bram) walk you through your first trip and your first loop ----------
+// the opening quests (4 Dec 2026): 'weapon' before your first trip through the Rootgate, 'loop' once you're home with Bram,
+// until you've rescued, built, smelted and crafted: the whole first loop. Progress lives in S.quest {i, n, shown, gift}.
+const QUESTS = {
+  weapon: [{ name: 'Something to swing', who: 'Hollis', gift: { wood: 11 }, goals: [['clear_axe', 1, 'Chop a tree or stump with your axe'], ['craft_weapon', 1, 'Make a weapon: journal (top right), Crafting'], ['hold_weapon', 1, 'Hold it: tap it on your hotbar']],
+    talk: [["You're not going through that tree empty-handed. Get some wood with your axe first: any tree or stump will do. Here's a bit to start you off.",
+      "Then open your journal (the book, top right), go to Crafting and make yourself a weapon. A wooden sword will do for now. Hold it, and come with me."]] }],
+  loop: [
+    { name: 'Meet Bram', who: 'Hollis', goals: [['talk_bram', 1, "Talk to Bram at Hollis's camp, down the road"]],
+      talk: [["You found someone! That's Bram Ironwood, the old blacksmith. I'd have known that beard anywhere. He's waiting at my camp down the road. Go and say hello."]] },
+    { name: "Bram's forge", who: 'Bram', gift: { forge: 1, copper_ore: 3 }, goals: [['place_forge', 1, 'Place the forge: hold it and press the button on open ground']],
+      talk: [["You got me out of there, so here's the start of my thanks: my old forge. I dragged it out of the workshop. Put it down anywhere on open ground. Near your house is handy.",
+        "And take this copper ore. Three ore makes a bar."]] },
+    { name: 'Smelt copper', who: 'Bram', goals: [['smelt', 1, 'Load the copper ore: face the forge and press the button']],
+      talk: [["Now feed it. Face the forge and press the button with the ore in your bag. It takes a couple of hours to come out as a bar."]] },
+    { name: 'Food for the road', who: 'Hollis', goals: [['dig', 1, 'Dig soil with the hoe'], ['plant', 1, 'Plant seeds in it'], ['water', 1, 'Water them with the can']],
+      talk: [["While that heats up: you'll need food out there. Eating heals you, and whatever you don't eat you can sell in the bin by your house.",
+        "Dig a patch with your hoe, plant your seeds and water them. They grow a day each night."]] },
+    { name: 'Real gear', who: 'Bram', goals: [['bar', 1, 'Take the copper bar out of the forge'], ['craft_copper', 1, 'Make something with it: a dagger or a spear (journal, Crafting)']],
+      talk: [["Your bar should be about ready. Take it out of the forge, then make something proper with it. A dagger's quick, a spear has reach. Both want a bit of wood for the handle."]] },
+  ] };
+const QUEST_TITLE = { weapon: 'Before the Rootgate', loop: 'Home with Bram' };
+const questDone = ([k, n]) => ((S.quest && S.quest.n[k]) || 0) >= n;
 function questEv(k, v) {
-  if (S.intro !== 'lessons' || !S.tut) return; const L = LESSONS[S.tut.i]; if (!L) return;
-  const key = k === 'clear' ? 'clear_' + v : k === 'craft' ? (WEAPONS[v] ? 'craft_weapon' : null) : k;
-  const g = L.goals.find(x => x[0] === key); if (!g || tutGoalDone(g)) return;
-  S.tut.n[key] = (S.tut.n[key] || 0) + 1; save(); questUi();
-  if (tutGoalDone(g)) toast('✓ ' + g[2]);
-  if (L.goals.every(tutGoalDone) && scene && scene.guide) setTimeout(() => scene.nextLesson && scene.nextLesson(), 700);
+  const Q = QUESTS[S.intro]; if (!Q || !S.quest) return; const L = Q[S.quest.i]; if (!L) return;
+  // 'check' (when a step begins): goals you've already done some other way count straight away, so doing things out of order never leaves you stuck
+  if (k === 'check') { const has = f => S.inv.some(q => q && ITEMS[q.id] && f(q.id)), forges = Object.values(S.objs || {}).filter(o => o && o.t === 'forge');
+    const copperMade = id => RECIPES.some(r => r.out === id && r.need.copper_bar);
+    const pre = { craft_weapon: has(id => WEAPONS[id]), place_forge: forges.length > 0, smelt: forges.some(o => o.out) || has(id => id === 'copper_bar' || copperMade(id)), bar: has(id => id === 'copper_bar' || copperMade(id)), craft_copper: has(copperMade) };
+    for (const g of L.goals) if (pre[g[0]] && !questDone(g)) S.quest.n[g[0]] = g[1]; }
+  const keys = k === 'check' ? [] : k === 'clear' ? ['clear_' + v] : k === 'craft' ? [WEAPONS[v] ? 'craft_weapon' : null, RECIPES.some(r => r.out === v && r.need.copper_bar) ? 'craft_copper' : null]
+    : k === 'place' ? [v === 'forge' ? 'place_forge' : null] : k === 'load' ? [v === 'forge' ? 'smelt' : null] : k === 'collect' ? [v === 'copper_bar' ? 'bar' : null] : [k];
+  for (const key of keys) { const g = key && L.goals.find(x => x[0] === key); if (!g || questDone(g)) continue;
+    S.quest.n[key] = (S.quest.n[key] || 0) + 1; save(); if (questDone(g)) toast('✓ ' + g[2]); }
+  questUi();
+  if (S.quest.shown && L.goals.every(questDone) && !S.quest.next && window.scene && scene.nextStep) { S.quest.next = 1; setTimeout(() => { if (S.quest) S.quest.next = 0; scene.nextStep && scene.nextStep(); }, 700); }
 }
 function questUi() {
-  const q = $('quest'); if (!q) return;
-  if (S.intro !== 'lessons' || !S.tut || !LESSONS[S.tut.i]) { q.style.display = 'none'; return; }
-  const L = LESSONS[S.tut.i]; q.style.display = 'block';
-  q.innerHTML = `<b>Hollis's lessons ${S.tut.i + 1}/${LESSONS.length}</b><div>${L.name}</div>${L.goals.map(g => `<small class="${tutGoalDone(g) ? 'ok' : ''}">${tutGoalDone(g) ? '✓' : '•'} ${g[2]}${g[1] > 1 ? ` (${Math.min(S.tut.n[g[0]] || 0, g[1])}/${g[1]})` : ''}</small>`).join('')}`;
+  const q = $('quest'); if (!q || q.dataset.rw) return; const Q = QUESTS[S.intro], L = Q && S.quest && Q[S.quest.i];
+  if (S.intro === 'gate') { q.style.display = 'block'; q.innerHTML = `<b>Into the roots</b><div>The Rootgate is awake</div><small>• Step into the hollow at its foot</small>`; return; }
+  if (!L) { q.style.display = 'none'; return; }
+  q.style.display = 'block';
+  q.innerHTML = `<b>${QUEST_TITLE[S.intro]}${Q.length > 1 ? ` ${S.quest.i + 1}/${Q.length}` : ''}</b><div>${L.name}</div>${L.goals.map(g => `<small class="${questDone(g) ? 'ok' : ''}">${questDone(g) ? '✓' : '•'} ${g[2]}${g[1] > 1 ? ` (${Math.min(S.quest.n[g[0]] || 0, g[1])}/${g[1]})` : ''}</small>`).join('')}`;
 }
 Object.assign(Farm.prototype, {
-  startLessons() { S.intro = 'lessons'; S.tut = S.tut || { i: 0, n: {} }; save(); this.beginLesson(); },
-  beginLesson() { const L = LESSONS[S.tut.i]; if (!L) return this.endLessons(); questUi();
-    this.guideTalk(L.talk, () => {
-      if (L.gift) { for (const [id, n] of Object.entries(L.gift)) addItem(id, n); toast(Object.entries(L.gift).map(([id, n]) => `+${n} ${itemName(id)}`).join('  ')); ui(); }
-      if (L.wild) this.tutWild(); }); },
-  nextLesson() { if (modalOpen()) return setTimeout(() => this.nextLesson(), 400); S.tut.i++; S.tut.n = {}; save(); questUi();
-    if (!LESSONS[S.tut.i]) return this.endLessons();
-    this.guideTalk([[['Nicely done.', 'That\'s it.', 'Good work.', 'There you go.'][S.tut.i % 4]]], () => this.beginLesson()); },
-  endLessons() { questUi(); this.guideTalk([["That's the farm. You'll pick the rest up as you go. Now come with me: there's something you need to see at the top of the valley."]], () => this.guideToTree()); },
-  tutWild() { // a young one wanders down close to the farm
-    let at = null; for (let r = 0; r < 8 && !at; r++) for (let dy = -r; dy <= r && !at; dy++) for (let dx = -r; dx <= r && !at; dx++) { const x = DOOR.x + 9 + dx, y = DOOR.y + 4 + dy; if (!blocked(x, y) && !ter[y][x]) at = [x, y]; }
-    if (!at) at = [this.p.tx + 4, this.p.ty]; const [tx, ty] = at, sp = 'pipsprout', RL = WILD_ROLE[SPECIES[sp].role], lv = 2;
-    const w = { sp, zone: { x0: tx - 3, y0: ty - 3, x1: tx + 3, y1: ty + 3 }, x: tx * T + 8, y: ty * T + 12, dir: 'down', t: 0, lv, max: Math.round((20 + lv * 6) * RL.hp * .8), atk: (3 + lv * 1.5) * RL.atk * .6, def: 0, cool: 0, act: null, aggro: false, home: [tx * T + 8, ty * T + 12], tut: true };
-    w.hp = w.max; w.spr = this.add.sprite(w.x, w.y, 'mon_' + sp, 1).setOrigin(.5, spOY(sp)); w.spr.sp = sp; this.wilds.push(w); this.cam.flash(120, 255, 255, 255); },
   // Hollis stays close while he teaches you
   guideFollow(dt) { const g = this.guide, p = this.p, d = Math.hypot(p.x - g.x, p.y - g.y);
     if (d > 2.6 * T) { const tx = p.x - (p.x - g.x) / d * 2 * T, ty = p.y - (p.y - g.y) / d * 2 * T, dx = tx - g.x, dy = ty - g.y, dd = Math.hypot(dx, dy), st = Math.min(dd, (d > 8 * T ? 150 : 90) * dt);
@@ -1619,23 +1641,32 @@ function nameMon(done) {
 const GUIDE = {
   camp: [73.5, 93.5],
   hello: [
-    ["There you are! I'm Hollis. I was the keeper of the Rootgate, the great tree at the top of this valley. These days there's not much left to keep."],
-    ["This valley used to be full of life. Folk travelled through the Rootgate to lands far away: fire mountains, drowned ruins, wild jungle. They came home with all sorts.",
-     "Then one night the tree went dark. Everyone who was out there never came back, and the rest of the town drifted away. Their Fablemon went with them, or wandered off into the wild."],
-    ["Last week the old tree started glowing again. The same week this farm got a new owner. I don't believe in coincidences.",
-     "You'll not manage out there on your own, though. Three little ones were left behind when their families went through the gate, and I've been minding them."],
+    ["There you are! I'm Hollis. I kept the Rootgate, the great tree at the top of this valley, back when this was a busy town.",
+     "Years ago the tree went dark, and everyone who was out in the other lands was lost with it. The town emptied after that."],
+    ["Last night it woke up. And there's someone calling from inside it. Someone alive.",
+     "You'll not go in alone. Three little ones were left behind when their families went through the gate, and I've been minding them. Pick one."],
+  ],
+  gate: [
+    ["Feel that? The roots are humming. That hollow at the tree's foot is the way through, and on the other side is the Rootwood."],
+    ["Listen... there. Someone's shouting for help, deep in there. Go and find them. I'll keep the way open behind you.",
+     "Out there you can attack while you run: hold the attack button. When a fight starts, the dodge button gets you out of trouble. Your partner fights beside you."],
+  ],
+  free: [
+    ["That's the way of it now: through the Rootgate, back with whatever you find, and Bram turns it into gear. Plant, cook and sell to keep yourself going in between."],
+    ["The Rootwood goes eight deep, and something big waits at the bottom. The town ground east of your farm is where everyone you bring home will live and work.",
+     "I'll be at my camp if you need me. The valley's yours."],
   ],
   basics: [
     ["Good pick. They'll fight beside you, and back home they can work your farm: give them a job from their page in your journal, top right. Fablemon only work the farm, mind. The shops will need people."],
     ["The farm keeps you going. Dig soil with the hoe, plant seeds, water them, and they grow overnight. Put anything you want to sell in the bin by your house and you're paid in the morning. Talk to me at my camp down the road for seeds and animals."],
     ["Clear the land for wood, stone and fibre, and make what you need from the Crafting pages of your journal: tools, fences, machines, weapons and armour.",
      "Fight with whatever's in your hand. You and your Fablemon both get stronger as you level up: spend your points in your journal. Everything you carry is in your satchel, and you can put armour on from there."],
-    ["Get to bed before 2am, or you'll keel over wherever you're stood. Right. Come with me, there's something you need to see."],
+    ["Get to bed before 2am, or you'll keel over wherever you're stood."],
   ],
   tree: [
-    ["This is the Rootgate. Its roots run under the whole world, and that hollow at its foot is the way through to the other lands."],
-    ["Every trip takes you somewhere different, and once you're in, it's never the same twice: new rooms every time. You'll find loot and materials out there, and Fablemon and people who never made it home. Bring them back."],
-    ["It's still waking up, though. It's not steady enough to cross yet. Use the time: get some gear, stock up on food, and grow strong with your partner. One more thing to show you."],
+    ["The Rootgate's roots run under the whole world. Step into the hollow at its foot and you're in the Rootwood."],
+    ["Every trip is somewhere new: new rooms every time. Shrines and waystones can bring you home with everything you've found. Get knocked out and you keep half.",
+     "You'll find loot and materials out there, and Fablemon and people who never made it home. Bring them back."],
   ],
   town: [
     ["This is where the town stood. It's all grass and stones now, but there's room for everything here."],
@@ -1649,7 +1680,7 @@ function askHollis(sc) {
   modal(`<h2>Hollis</h2><p>"Need something? I keep a few seeds and can send for animals and feed, until the town has proper shops."</p><div class="row" style="flex-wrap:wrap;gap:6px"><button class="mbtn go" id="hSeeds">Buy seeds</button><button class="mbtn go" id="hAnimals">Animals and feed</button></div><div class="row" style="flex-wrap:wrap;gap:6px"><button class="mbtn" data-h="basics">The farm and fighting</button><button class="mbtn" data-h="tree">The Rootgate</button><button class="mbtn" data-h="town">The town</button></div>${closeBtn}`, () => {
     $('mClose').onclick = closeModal; $('hSeeds').onclick = () => openShop(); $('hAnimals').onclick = () => openAnimalStall(); for (const b of document.querySelectorAll('[data-h]')) b.onclick = () => sc.guideTalk(GUIDE[b.dataset.h].slice(b.dataset.h === 'basics' ? 1 : 0, b.dataset.h === 'basics' ? 3 : undefined)); });
 }
-window.skipIntro = () => { S.named = true; S.intro = 'done'; closeModal(); questUi(); if (scene && scene.scene.key === 'house') { save(); scene.sleeping = false; return scene.scene.start('farm'); } if (scene && scene.guide) { scene.guide.path = []; scene.guide.then = null; scene.guide.x = GUIDE.camp[0] * T; scene.guide.y = GUIDE.camp[1] * T; } if (scene && scene.mspr) scene.mspr.setVisible(true); save(); };
+window.skipIntro = () => { S.named = true; S.intro = 'done'; S.quest = null; closeModal(); questUi(); if (scene && scene.scene.key === 'house') { save(); scene.sleeping = false; return scene.scene.start('farm'); } if (scene && scene.guide) { scene.guide.path = []; scene.guide.then = null; scene.guide.x = GUIDE.camp[0] * T; scene.guide.y = GUIDE.camp[1] * T; } if (scene && scene.mspr) scene.mspr.setVisible(true); save(); };
 function openRootgate() {
   if (typeof rwGateMenu === 'function' && ASSETS.ui_rw) return rwGateMenu();
   modal(`<h2>The Rootgate</h2><p>The oldest tree in the valley. Its roots run under the whole world, and through the hollow at its foot you can feel cool air from somewhere far away.</p>
@@ -1801,7 +1832,7 @@ Object.assign(Farm.prototype, {
         // paths are laid two tiles wide, like the path from the house: one piece also covers the tile beside it (to the right when you face up or down, below when you face sideways)
         const side = this.p.dir === 'up' || this.p.dir === 'down' ? [[1, 0], [-1, 0]] : [[0, 1], [0, -1]], sd = side.find(([i, j]) => this.canPlace(fx + i, fy + j, it));
         if (sd) { const x2 = fx + sd[0], y2 = fy + sd[1], k2 = x2 + ',' + y2; S.paths[k2] = it.ter; ter[y2][x2] = it.ter; S.pathPair = S.pathPair || {}; S.pathPair[k] = k2; S.pathPair[k2] = k; this.repaint(x2, y2); } }
-      else { S.objs[k] = { t: id, day: S.day, last: S.day }; for (let i = 1; i < objW(id); i++) S.objs[(fx + i) + ',' + fy] = { part: k }; this.drawObj(k); }
+      else { S.objs[k] = { t: id, day: S.day, last: S.day }; for (let i = 1; i < objW(id); i++) S.objs[(fx + i) + ',' + fy] = { part: k }; this.drawObj(k); gainXP(3); questEv('place', id); }
       ui(); save(); });
   },
   useMachine(k, o, fx, fy) {
@@ -1810,10 +1841,10 @@ Object.assign(Farm.prototype, {
       if (o.out.id[0] === '@') { const kind = o.out.id.slice(1); if (myAnimals('coop').length >= siteCap('coop')) return toast(`The egg is ready to hatch, but your coop is full${S.coop ? '' : ' (you need a coop)'}.`);
         return nameNewAnimal(kind, true, () => { o.out = null; this.drawObj(k); save(); }); }
       if (!invRoom(o.out.id, o.out.n)) return toast('Your backpack is full!');
-      addItem(o.out.id, o.out.n); this.pop(fx, fy, { [o.out.id]: o.out.n }); toast(`+${o.out.n} ${itemName(o.out.id)}`); o.out = null; this.drawObj(k); ui(); save(); return; }
+      addItem(o.out.id, o.out.n); this.pop(fx, fy, { [o.out.id]: o.out.n }); toast(`+${o.out.n} ${itemName(o.out.id)}`); gainXP(2); questEv('collect', o.out.id); o.out = null; this.drawObj(k); ui(); save(); return; }
     if (o.out) return toast(`${M.name}: ${machOutName(o)} in about ${machLeft(o)}.`);
     const start = id => { const r = M.ins[id], need = r[3] || 1; if ((S.bag[id] || 0) < need) return toast(`That needs ${need} ${itemName(id)}.`);
-      invRemove(id, need); o.out = { id: r[0], n: r[1] }; o.done = nowMin() + r[2]; this.drawObj(k); ui(); save(); closeModal(); toast(`${M.verb}: ${machOutName(o)} ready in about ${machLeft(o)}.`); };
+      invRemove(id, need); o.out = { id: r[0], n: r[1] }; o.done = nowMin() + r[2]; this.drawObj(k); ui(); save(); closeModal(); questEv('load', o.t); toast(`${M.verb}: ${machOutName(o)} ready in about ${machLeft(o)}.`); };
     if (h && M.ins[h.id]) return start(h.id);
     const have = Object.keys(M.ins).filter(id => (S.bag[id] || 0) >= (M.ins[id][3] || 1));
     modal(`<h2>${M.name}</h2><p>${M.desc}</p>${have.length ? have.map(id => `<div class="row shop"><img src="${ASSETS[itemIcon(id)]}"><span>${itemName(id)}${(M.ins[id][3] || 1) > 1 ? ' ×' + M.ins[id][3] : ''}<br><small>You have ${S.bag[id]}</small></span><button class="mbtn" data-m="${id}">${M.verb}</button></div>`).join('')
@@ -1960,7 +1991,7 @@ function openCooking() {
     const it = ITEMS[r.out]; return `<div class="row shop"><img src="${ASSETS[it.icon]}"><span>${it.name}<br><small>⚡ +${it.eat} energy · ${Object.entries(need(r)).map(([id, n]) => n + ' ' + itemName(id).toLowerCase()).join(', ')}</small></span><button class="mbtn" data-cook="${i}" ${can(r) ? '' : 'disabled'}>Cook</button></div>`; }).join('')}${closeBtn}`, () => {
     $('mClose').onclick = closeModal;
     for (const b of document.querySelectorAll('[data-cook]')) b.onclick = () => { const r = COOKING[+b.dataset.cook]; if (!can(r)) return; if (!invRoom(r.out)) return toast('Your backpack is full!');
-      for (const [id, n] of Object.entries(need(r))) invRemove(id, n); addItem(r.out, 1); save(); ui(); toast('Cooked ' + itemName(r.out)); openCooking(); };
+      for (const [id, n] of Object.entries(need(r))) invRemove(id, n); addItem(r.out, 1); gainXP(3); save(); ui(); toast('Cooked ' + itemName(r.out)); openCooking(); };
   });
 }
 function eatHeld(slot = S.sel) {

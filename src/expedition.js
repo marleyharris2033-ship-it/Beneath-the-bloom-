@@ -46,6 +46,8 @@ const RW_LORE = [
 // ---------- the run ----------
 function rwStart() {
   S.run = { seed: Math.floor(Math.random() * 1e9), depth: 1, flav: {}, rooms: {}, got: {}, gold0: S.gold, xp0: S.hero.xp, lv0: S.hero.lv, kills: 0, shrines: {} };
+  // the first trip (new opening, 4 Dec 2026): three gentle rooms straight to Bram, no side paths, home as soon as he's free
+  if (S.intro === 'gate' && !(S.villagers && S.villagers.bram)) S.run.tut = 1;
   save(); fadeThen(() => { window._rwArrive = 'start'; rwScene(); });
 }
 function rwScene() { if (!game.scene.getScene('rootwood')) game.scene.add('rootwood', Expedition); scene.scene.start('rootwood'); }
@@ -53,7 +55,7 @@ function rwGain(id, n) { if (!ITEMS[id] || n <= 0) return 0; const left = addIte
 function rwSummary(kind) {
   const R = S.run, got = Object.entries(R.got).filter(([, n]) => n > 0), gold = Math.max(0, S.gold - R.gold0);
   const head = { victory: 'Rootwood cleared!', extract: 'Back in the valley', defeat: 'Knocked out in Rootwood' }[kind];
-  const lead = { victory: `You beat ${EN.en_orc_chief.name} and came home through the Rootgate.`, extract: `You came home from depth ${R.depth} of ${RW_DEPTHS}.`, defeat: `You woke up at home. You kept half of what you'd gathered (rounded up), plus your gear, XP and gold.` }[kind];
+  const lead = R.tut && R.rescued ? { extract: 'You came home through the Rootgate, and Bram came with you.' }[kind] || '' : { victory: `You beat ${EN.en_orc_chief.name} and came home through the Rootgate.`, extract: `You came home from depth ${R.depth} of ${RW_DEPTHS}.`, defeat: `You woke up at home. You kept half of what you'd gathered (rounded up), plus your gear, XP and gold.${R.tut ? ' Step into the Rootgate again when you\'re ready.' : ''}` }[kind];
   const list = got.length ? got.map(([id, n]) => `<span class="rwi"><img src="${ASSETS[itemIcon(id)]}">${n} ${itemName(id)}</span>`).join('') : '<i>Nothing gathered this time.</i>';
   return `<h2>${head}</h2><p>${lead}</p><p style="font-size:13px">Foes beaten: <b>${R.kills}</b> · Gold: <b>+${gold}g</b>${R.rescued ? ' · Rescued: <b>Bram</b>' : ''}</p><div class="rwlist">${list}</div>`;
 }
@@ -77,6 +79,9 @@ function rwHud(on, sc) {
   const R = S.run, room = sc.room, left = sc.wilds.filter(w => w.hp > 0 && w.en && !w.en.ambient).length;
   const goal = room.kind === 'alcove' ? 'A quiet shrine' : room.kind === 'guardian' ? (sc.won ? 'Step into the light to go home' : `Defeat ${EN.en_orc_chief.name}`) : sc.cleared ? 'Find the way on' : sc.sealed ? 'Defeat every foe' : 'Explore the forest';
   q.dataset.rw = 1; q.style.display = 'block';
+  if (R.tut) { const tip = sc.cleared ? (room.rescue ? (sc.bram && sc.bram.free ? 'Bram is free!' : 'Free the prisoner: walk to the cage and press the button') : 'Go on through the gap to the north')
+      : ['Hold the attack button to swing, even while you run', 'Tap the dodge button to roll out of the way', 'Goblins! Someone is shouting behind them'][Math.min(2, R.depth - 1)];
+    q.innerHTML = `<b>Into the roots · ${R.depth} of 3</b><div>${sc.cleared ? (room.rescue ? 'The voice is coming from the cage' : 'Room clear') : 'Defeat every foe'}</div>${left && !sc.cleared ? `<small>• Foes left: ${left}</small>` : ''}<small>• ${tip}</small>`; return; }
   q.innerHTML = `<b>Rootwood · depth ${R.depth} of ${RW_DEPTHS}</b><div>${goal}</div>${left && !sc.cleared ? `<small>• Foes left: ${left}</small>` : ''}${sc.cleared && room.extract ? '<small class="ok">• An extraction stone can take you home</small>' : ''}`;
 }
 
@@ -102,9 +107,9 @@ function rwRoom(R, depth, alcove) {
   if (alcove) gap('w', c - 2, 'back');
   else {
     gap('s', c - 2, 'in');
-    if (kind !== 'guardian') { if (RW_BRANCH.includes(depth)) { room.exits.push(gap('n', 4, 'out'), gap('n', n - 8, 'out')); const fl = Object.keys(RW_FLAV).sort(() => rand() - .5); room.exits[0].flav = fl[0]; room.exits[1].flav = fl[1]; }
+    if (kind !== 'guardian') { if (RW_BRANCH.includes(depth) && !R.tut) { room.exits.push(gap('n', 4, 'out'), gap('n', n - 8, 'out')); const fl = Object.keys(RW_FLAV).sort(() => rand() - .5); room.exits[0].flav = fl[0]; room.exits[1].flav = fl[1]; }
       else room.exits.push(gap('n', c - 2, 'out')); }
-    if (RW_SHRINE.includes(depth)) room.side = gap('e', c - 2, 'side');
+    if (RW_SHRINE.includes(depth) && !R.tut) room.side = gap('e', c - 2, 'side');
   }
   // the path from the way in to every way out, wobbling through the clearing
   const path = (x0, y0, x1, y1, w = 1) => { const steps = Math.abs(y1 - y0) + Math.abs(x1 - x0) + 8;
@@ -182,7 +187,8 @@ function rwRoom(R, depth, alcove) {
   // foes: a budget that grows with depth, spread round the room away from the way in
   if (kind !== 'alcove') {
     const pool = RW_POOL[Math.min(7, depth)] || RW_POOL[1]; let budget = 4 + depth * 1.6 + (room.flav === 'danger' ? 3 : 0); const list = [];
-    if (kind === 'guardian') list.push('en_orc_chief', 'en_gob_spear', 'en_gob_archer', 'en_gob_spear');
+    if (R.tut) list.push(...[['en_slime', 'en_slime'], ['en_slime', 'en_wolf', 'en_slime'], ['en_gob_thief', 'en_gob_mace', 'en_gob_thief']][Math.min(2, depth - 1)]);
+    else if (kind === 'guardian') list.push('en_orc_chief', 'en_gob_spear', 'en_gob_archer', 'en_gob_spear');
     else { if (room.flav === 'danger' || (depth >= 6 && rand() < (depth === 6 ? .5 : .35))) { list.push('en_orc_grunt'); budget -= 5; }
       while ((budget > 0 && list.length < 10) || list.length < 4) { const k = pick(pool); list.push(k); budget -= EN[k].w; } }
     for (const k of list) { let s = null; for (let t = 0; t < 60 && !s; t++) { const q = spot(0, 1); if (q && q[1] < n - 7 && !room.spawns.some(o => Math.abs(o.x - q[0]) + Math.abs(o.y - q[1]) < 2)) s = q; }
@@ -191,7 +197,7 @@ function rwRoom(R, depth, alcove) {
   }
   // events
   if (kind === 'workshop' && !(S.villagers && S.villagers.bram) && ASSETS.npc_bram) { room.rescue = [c, 7]; G[7][c] = 3; }
-  if (RW_EXTRACT.includes(depth) && !alcove) room.extract = [c + 3, 4];
+  if (RW_EXTRACT.includes(depth) && !alcove && !R.tut) room.extract = [c + 3, 4];
   return room;
 }
 
@@ -236,7 +242,7 @@ class Expedition extends Farm {
     save();
   }
   addFoe(k, tx, ty) {
-    const E = EN[k], depth = S.run.depth, lv = E.boss ? 12 : 2 + depth + (E.elite ? 2 : 0), RL = WILD_ROLE[E.role];
+    const E = EN[k], depth = S.run.depth, lv = E.boss ? 12 : S.run.tut ? depth : 2 + depth + (E.elite ? 2 : 0), RL = WILD_ROLE[E.role];
     const w = { sp: k, en: E, x: tx * T + 8, y: ty * T + 12, dir: 'down', face: Math.random() < .5 ? 'left' : 'right', t: Math.random(), lv, cool: 1e9, act: null, aggro: false,
       max: Math.round((20 + lv * 6) * RL.hp * E.hp), atk: (3 + lv * 1.5) * RL.atk * E.atk, def: Math.round(lv * RL.def * E.def), home: [tx * T + 8, ty * T + 12],
       zone: { x0: tx - 1, y0: ty - 1, x1: tx + 1, y1: ty + 1 }, slam: 4 };
@@ -318,7 +324,7 @@ class Expedition extends Farm {
     if (g.role === 'back') return this.go('side');
   }
   go(arrive) { if (this.going) return; this.going = true; save(); fadeThen(() => { window._rwArrive = arrive; this.going = false; this.scene.restart(); }); }
-  nextDepth(g) { const R = S.run; if (g.flav) R.flav[R.depth + 1] = g.flav; R.depth++; this.go('next'); }
+  nextDepth(g) { const R = S.run; if (R.tut && R.depth >= 3) return toast(this.bram && !this.bram.free ? 'Someone is calling from the cage!' : 'Time to go home', 1600); if (g.flav) R.flav[R.depth + 1] = g.flav; R.depth++; this.go('next'); }
   harvest(nd) {
     if (nd.lock) return toast('Deal with the foes first!', 1200);
     const D = RW_NODE[nd.k], anim = D.anim;
@@ -352,10 +358,11 @@ class Expedition extends Farm {
     if (!this.cleared) return toast('Deal with the goblins first!', 1200);
     const b = this.bram; b.free = true;
     modal(`<h2>Bram Ironwood</h2><p>"Ha! Took you long enough... I'm joking, I'm joking. Bram Ironwood, blacksmith. Those goblins caught me trying to light my old forge."</p>
-      <p>"You came through the Rootgate? Then it's really awake. I'll head back to the valley and wait by Hollis's camp. Once there's a town, I'll build a forge and make you something better than that."</p>${closeBtn}`, () => {
+      <p>"You came through the Rootgate? Then it's really awake. Come on, let's get out of here before more of them turn up. I saved my old forge from this place, and I'll put it to work for you."</p>${closeBtn}`, () => {
       $('mClose').onclick = () => { closeModal(); S.villagers = S.villagers || {}; S.villagers.bram = 1; S.run.rescued = 1; save(); for (const c of b.cage) this.tweens.add({ targets: c, alpha: 0, y: c.y + 6, duration: 400, onComplete: () => c.destroy() });
         this.room.grid[this.room.rescue[1]][this.room.rescue[0]] = 0; this.fx(b.spr.x, b.spr.y - 20, 'level_up'); toast('Bram is safe! He heads back to the valley.', 2400);
-        b.spr.play('b_walk_up'); this.tweens.add({ targets: b.spr, y: b.spr.y - 40, alpha: 0, duration: 1600, delay: 500, onComplete: () => b.spr.destroy() }); rwHud(true, this); }; });
+        b.spr.play('b_walk_up'); this.tweens.add({ targets: b.spr, y: b.spr.y - 40, alpha: 0, duration: 1600, delay: 500, onComplete: () => b.spr.destroy() }); rwHud(true, this);
+        if (S.run.tut) { S.intro = 'loop'; S.quest = { i: 0, n: {} }; save(); this.time.delayedCall(2200, () => { toast('The Rootgate pulls you both home', 2000); this.time.delayedCall(900, () => rwGoHome('extract')); }); } }; });
   }
   // ---- fighting: the run's own settlement on a knock-out, drops, and the room clearing ----
   hurtHero(dmg, from) {
@@ -613,14 +620,20 @@ function rwValley(sc) {
 }
 function rwUse(sc, fx, fy) {
   if (sc.bramV && Math.hypot(sc.bramV.x - (fx * T + 8), sc.bramV.y - (fy * T + 14)) < 14) {
-    const lines = ["Morning! Well, whatever time it is. I'm still getting used to the light here.", "Once there's a town, I'll build a forge. Bring me copper ore and I'll show you what a real sword looks like.", "Those goblins weren't the worst of it. Something bigger sits at the bottom of Rootwood. Be careful."];
+    const L = S.intro === 'loop' && S.quest && QUESTS.loop[S.quest.i];
+    if (L && L.goals.some(g => g[0] === 'talk_bram')) { S.quest.shown = 1; questEv('talk_bram'); return true; }
+    if (L && L.who === 'Bram') { sc.guideTalk(L.talk, null, 'Bram'); return true; }
+    const lines = ["Morning! Well, whatever time it is. I'm still getting used to the light here.", "Bring me copper ore and coal from the Rootwood and that forge will turn out better gear than anything those goblins carry.", "Those goblins weren't the worst of it. Something bigger sits at the bottom of Rootwood. Be careful."];
     modal(`<h2>Bram Ironwood</h2><p>"${lines[Math.floor(Math.random() * lines.length)]}"</p>${closeBtn}`, () => { $('mClose').onclick = closeModal; }); return true; }
   return false;
 }
 function rwGateMenu() {
-  const done = S.intro === 'done';
-  if (!done) return modal(`<h2>The Rootgate</h2><p>The oldest tree in the valley. Its roots run under the whole world, and through the hollow at its foot you can feel cool air from somewhere far away.</p><p>Hollis wants to show you something first.</p>${closeBtn}`, () => { $('mClose').onclick = closeModal; });
-  const weapon = S.inv.some(q => q && ITEMS[q.id].weapon);
+  const weapon = S.inv.some(q => q && ITEMS[q.id] && ITEMS[q.id].weapon);
+  if (S.intro === 'start' || S.intro === 'weapon') return modal(`<h2>The Rootgate</h2><p>The oldest tree in the valley. Light moves in the hollow at its foot, and from somewhere deep inside it a voice is calling for help.</p><p>${S.intro === 'weapon' ? `Hollis is right: you're not going in there empty-handed. ${weapon ? 'Hold your weapon and talk to him.' : 'Make a weapon first (journal, Crafting).'}` : 'Hollis wants a word first.'}</p>${closeBtn}`, () => { $('mClose').onclick = closeModal; });
+  if (S.intro === 'gate') return modal(`<h2>The Rootgate</h2><p>Light moves in the hollow at the tree's foot, and the voice is louder now. Beyond the light is a deep green forest that isn't in the valley: <b>the Rootwood</b>.</p>
+    <p style="font-size:13px">Your partner comes with you. If you're knocked out you wake up at home and can try again.</p>
+    ${weapon ? '' : '<p style="font-size:13px;color:#943C3F"><b>You have no weapon.</b> Make one in your journal first.</p>'}
+    <div class="row" style="justify-content:flex-end;gap:6px"><button class="mbtn" id="mClose">Not yet</button>${weapon ? '<button class="mbtn go" id="mGo">Step through</button>' : ''}</div>`, () => { $('mClose').onclick = closeModal; if ($('mGo')) $('mGo').onclick = () => { closeModal(); rwStart(); }; });
   modal(`<h2>The Rootgate</h2><p>Light moves in the hollow at the tree's foot. Beyond it you can see trees: a deep green forest that isn't in the valley. <b>Rootwood</b>.</p>
     <p style="font-size:13px">Eight depths down to whatever guards it. Every visit is a new forest. Shrines and extraction stones can bring you home with everything you've found; if you're knocked out you keep half. Time in the valley stands still while you're away.</p>
     ${weapon ? '' : '<p style="font-size:13px;color:#943C3F"><b>You have no weapon.</b> Craft a wooden sword in your journal first.</p>'}
