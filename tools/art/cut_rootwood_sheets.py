@@ -16,7 +16,7 @@ from scipy import ndimage
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC, OUT = os.path.join(ROOT, 'art', 'fablemon', 'source', 'sheets'), os.path.join(ROOT, 'art', 'fablemon')
 N, CELL, FEET, SLATE = 8, 40, 37, (0x3A, 0x3A, 0x50)   # 40 px cells put a creature at about 28 px tall, like the game's other base forms beside the 22 px farmer
-NCOL = { 'cragbadger': 16, 'acorrel': 28, 'brookdart': 24, 'fernhart': 24, 'sootander': 24, 'joltpick': 32, 'timberusk': 28, 'duskowl': 28, 'whisperlynx': 28, 'quartzstag': 32 }
+NCOL = { 'cragbadger': 16, 'acorrel': 28, 'brookdart': 24, 'fernhart': 24, 'sootander': 24, 'joltpick': 32, 'timberusk': 28, 'duskowl': 28, 'whisperlynx': 28, 'quartzstag': 32, 'flickit': 24 }
 # A creature that is nearly all one hue (Quartzstag's purples) loses its one different colour (its peach face) in the plain palette cut;
 # a few rounds of refining the palette keep it.
 KMEANS = { 'quartzstag': 4 }
@@ -39,7 +39,7 @@ DARK = { 'sootander': 60 }    # how dark a colour must be to become the slate ou
 LOOSE = { 'sootander': (1200, 5), 'joltpick': (1200, 3), 'timberusk': (1200, 4), 'duskowl': (1200, 4), 'whisperlynx': (1200, 4), 'quartzstag': (1200, 4) }  # (size, grow): drop loose bits smaller than this many source pixels before reducing (breath, sparks: effects the game draws itself); a smaller grow also trims thin bolts stuck to the body
 # Bolts and bursts stuck to the creature in a frame: in these source frames (row, column) bright yellow in the lowest part of the frame's art is rubbed out before reducing.
 BOLT = { 'joltpick': [(1, 2), (3, 2)] }
-CELLS = {}   # a slight creature drawn small in its frame gets a bigger cell, so its face keeps enough pixels (feet line = cell - 3)
+CELLS = { 'flickit': 32 }   # Flickit fills its frames, so a 32 px cell brings it to about 27 px tall, beside the Rootwood ten   # a slight creature drawn small in its frame gets a bigger cell, so its face keeps enough pixels (feet line = cell - 3)
 EYES = {}   # name: (front, side) eyes showing, where the automatic finder should look for other than the usual (2, 1)
 # Eyes followed by sight. Where the automatic finder puts eyes in the wrong place (slanted eyes under a brow, green eyes, small soft
 # pictures), give each eye's spot once: its middle in the FIRST frame of that direction's idle row, in source pixels from the frame's
@@ -62,7 +62,9 @@ EYE_SRC = { 'brookdart': (9, { 0: [(70, 94), (100, 95)], 1: [(61, 84)], 2: [(120
                         { (0, 4): [(70, 81), (107, 84)] }),
             'whisperlynx': (8, { 0: [(68, 86), (102, 86)], 1: [(134, 65)], 2: [(34, 65)] }, ('mini', 12, { (0, 0): { (1, 0): LYNX_GREEN, (1, 1): 'W', (1, 2): LYNX_GREEN, (2, 0): LYNX_GREEN, (2, 1): 'K', (2, 2): LYNX_GREEN }, (0, 1): { (1, 0): LYNX_GREEN, (1, 1): 'W', (1, 2): LYNX_GREEN, (2, 0): LYNX_GREEN, (2, 1): 'K', (2, 2): LYNX_GREEN },
                                                                                                      (1, 0): { (1, 0): LYNX_GREEN, (1, 1): LYNX_GREEN, (1, 2): 'W', (2, 0): LYNX_GREEN, (2, 1): LYNX_GREEN, (2, 2): 'K' }, (2, 0): { (1, 0): 'W', (1, 1): LYNX_GREEN, (1, 2): LYNX_GREEN, (2, 0): 'K', (2, 1): LYNX_GREEN, (2, 2): LYNX_GREEN } })),
-            'quartzstag': (7, { 0: [(97, 111), (126, 110)], 1: [(68, 123)], 2: [(153, 103)] }, 'dot') }
+            'quartzstag': (7, { 0: [(97, 111), (126, 110)], 1: [(68, 123)], 2: [(153, 103)] }, 'dot'),
+            # Flickit (the starter, redrawn on the same kind of sheet, 4 Dec 2026): happy shut eyes, each an arch three pixels wide
+            'flickit': (10, { 0: [(61, 86), (97, 86)], 1: [(38, 69)], 2: [(121, 61)] }, ('mini', 16, { (0, 0): { (1, 1): 'K', (2, 0): 'K', (2, 2): 'K', (1, 0): 'O', (1, 2): 'O', (2, 1): 'O' }, (0, 1): { (1, 1): 'K', (2, 0): 'K', (2, 2): 'K', (1, 0): 'O', (1, 2): 'O', (2, 1): 'O' }, (1, 0): { (1, 1): 'K', (2, 0): 'K', (2, 2): 'K', (1, 0): 'O', (1, 2): 'O', (2, 1): 'O' }, (2, 0): { (1, 1): 'K', (2, 0): 'K', (2, 2): 'K', (1, 0): 'O', (1, 2): 'O', (2, 1): 'O' } })) }
 def follow(name):
     import cv2
     R, E, shape = EYE_SRC[name][:3]; more = EYE_SRC[name][3] if len(EYE_SRC[name]) > 3 else {}; im = Image.open(os.path.join(SRC, name + '.png')).convert('RGBA'); bg = Image.new('RGBA', im.size, (83, 166, 93, 255)); bg.alpha_composite(im)

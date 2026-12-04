@@ -247,7 +247,7 @@ const BL = JSON.parse(ASSETS.ui_bl || '{}');
 const bl = (n, u = 'var(--u)', cls = '') => BL[n] ? `<img class="bli ${cls}" src="${ASSETS['bl_' + n]}" style="width:calc(${BL[n][0]}*${u});height:calc(${BL[n][1]}*${u})" alt="">` : '';
 // the starters (user's designs, 2 Dec 2026). Until their own evolutions are drawn they grow into the old lines' forms.
 Object.assign(SPECIES, {
-  flickit: { name: 'Flickit', type: 'Ember', role: 'melee', move: 'Ember Pounce', fx: 'fire_claw', cell: 32, base: 29, stage: 1, evo: ['cinderclaw', 20], blurb: 'a fox cub whose ember tail flicks up just before it pounces.' },
+  flickit: { name: 'Flickit', type: 'Ember', role: 'melee', move: 'Ember Pounce', fx: 'fire_claw', cell: 32, base: 29, idle: 10, glow: { color: 0xFFB030, r: 11, at: { down: [0, -25], left: [9, -21], right: [-9, -21], up: [0, -17] } }, stage: 1, evo: ['cinderclaw', 20], blurb: 'a fox cub whose ember tail flicks up just before it pounces.' },
   knellum: { name: 'Knellum', type: 'Leaf', role: 'magic', move: 'Root Knock', fx: 'leaf_whirl', cell: 32, base: 29, stage: 1, evo: ['leafskiff', 20], blurb: 'a little elm spirit: it knocks on the ground and roots burst up under its target and everything near it.' },
   skimble: { name: 'Skimble', type: 'Tide', role: 'ranged', move: 'Skipping Stone', fx: 'water_splash', cell: 32, base: 29, stage: 1, evo: ['sailray', 20], blurb: 'an otter pup that skips stones with its tail, hitting foes from a long way off.' },
 });
@@ -967,6 +967,16 @@ class Farm extends Phaser.Scene {
     if (!g.cap) g.cap = this.add.image(0, 0, 'hg_leather_cap_down').setOrigin(0);
     if (a) g.cap.setTexture('hg_leather_cap_' + a[2]).setPosition(g.spr.x - 24 + a[0] - 16, g.spr.y - 64 + a[1] - 14).setDepth(g.y + .04).setVisible(true); else g.cap.setVisible(false);
   }
+  // A Fablemon with a light of its own (glow in its species record: Flickit's ember tail): a soft warm light over that spot that breathes,
+  // with the odd spark drifting up from it. The light sits where the tail is for the way it is facing.
+  monGlow(m) { const sp = this.mspr, G = SPECIES[sp.sp] && SPECIES[sp.sp].glow, t = this.time.now;
+    if (!G || !sp.visible || S.mon.down || m.act === 'faint') { if (this.mglow && this.mglow.scene) this.mglow.setVisible(false); return; }
+    if (!this.textures.exists('soft_glow')) { const cv = this.textures.createCanvas('soft_glow', 32, 32), c = cv.getContext(), g = c.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(.35, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 32, 32); cv.refresh(); }
+    if (!this.mglow || !this.mglow.scene) this.mglow = this.add.image(0, 0, 'soft_glow').setBlendMode(Phaser.BlendModes.ADD);
+    const at = G.at[m.dir] || G.at.down, x = sp.x + at[0], y = sp.y + at[1];
+    this.mglow.setVisible(true).setTint(G.color).setPosition(x, y).setDepth(m.y + .5).setScale(G.r / 16 * (1 + .09 * Math.sin(t / 170))).setAlpha(sp.alpha * (.5 + .18 * Math.sin(t / 290)));
+    if (t > (this.glowT || 0)) { this.glowT = t + 320 + Math.random() * 380; const e = this.add.rectangle(x + (Math.random() * 8 - 4), y + 2, 1, 1, 0xFFE27A).setDepth(m.y + .6);
+      this.tweens.add({ targets: e, y: e.y - 9 - Math.random() * 6, x: e.x + (Math.random() * 6 - 3), alpha: 0, duration: 700, onComplete: () => e.destroy() }); } }
   monSprite() { const sp = monSp(), o = this.add.sprite(0, 0, monTex(sp), 1).setOrigin(.5, spOY(sp)); o.sp = sp; return o; }
   // play a 4-frame combat effect from the effects sheet
   fx(x, y, name, flip) { if (!this.anims.exists('fx_' + name)) return; this._fxn = this._fxn || 0; if (this._fxn > 36) return; this._fxn++;   // at most 36 sparks at once
@@ -1318,7 +1328,7 @@ class Farm extends Phaser.Scene {
   placeAll() {
     const p = this.p, m = this.mon;
     this.pspr.setPosition(Math.round(p.x), Math.round(p.y) + 1).setDepth(p.y);
-    this.mspr.setPosition(Math.round(m.x), Math.round(m.y)).setDepth(m.y);
+    this.mspr.setPosition(Math.round(m.x), Math.round(m.y)).setDepth(m.y); this.monGlow(m);
     for (const w of this.wilds) w.spr.setPosition(Math.round(w.x), Math.round(w.y)).setDepth(w.y);
     for (const a of this.animals) { a.spr.setPosition(Math.round(a.x), Math.round(a.y)).setDepth(a.y); if (a.bub) a.bub.setPosition(Math.round(a.x), Math.round(a.y) - a.h - 4).setDepth(9980); }
     if (this.rings && this.battle) { const f = this.battle.foe; this.rings[0].setPosition(Math.round(m.x), Math.round(m.y) - 2).setDepth(m.y - 1); this.rings[1].setPosition(Math.round(f.x), Math.round(f.y) - 2).setDepth(f.y - 1).setVisible(f.hp > 0); }
