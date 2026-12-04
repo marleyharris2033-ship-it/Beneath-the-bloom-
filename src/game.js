@@ -1297,6 +1297,7 @@ const hudDef = () => ({ s: 1, sx: null, sy: null, bx: null, by: null });
 // the part has been moved from its usual place, as fractions of the screen, so a layout survives a different screen size.
 const HUD_PARTS = [['stick', 'Joystick'], ['use', 'Action button'], ['dodge', 'Dodge button'], ['ults', 'Skill buttons'], ['hotbar', 'Hotbar'], ['clock', 'Clock and health'], ['quest', 'Quest box'], ['topR', 'Journal and bag']];
 const HUD_ORIGIN = { stick: 'left bottom', use: 'right bottom', dodge: 'right bottom', ults: 'right bottom', hotbar: 'center bottom', clock: 'left top', quest: 'left top', topR: 'right top' };
+const HUD_ZOOM = { clock: 1, quest: 1, topR: 1 };
 const hudKey = () => innerWidth > innerHeight ? 'l' : 'p';
 const hudCfg = (id, make) => { if (make) { opts.hud2 = opts.hud2 || {}; const o = opts.hud2[hudKey()] = opts.hud2[hudKey()] || {}; return o[id] = o[id] || {}; } return ((opts.hud2 || {})[hudKey()] || {})[id] || {}; };
 function applyHud() {
@@ -1304,18 +1305,21 @@ function applyHud() {
   if ($('quest')) $('quest').classList.toggle('min', !!opts.qmin);
   if (opts.hud && !opts.hud2) { const sz = Math.max(.85, opts.hud.s || 1); if (sz !== 1) { const one = () => ({ stick: { s: sz }, use: { s: sz }, dodge: { s: sz } }); opts.hud2 = { p: one(), l: one() }; } }   // the old single control size carries over
   b.style.setProperty('--ctl', 1); for (const id of ['stick', 'dpad', 'btns']) { const el = $(id); if (el) { el.style.left = el.style.top = el.style.right = el.style.bottom = ''; el.classList.remove('moved'); } }
-  // each part grows and shrinks from the screen edge it sits against (the quest box from its top left corner, the action button from the bottom right),
-  // and is then nudged back on screen if its new size pushes it over an edge
-  const clock = $('clock'), ck = hudCfg('clock');
-  for (const [id] of HUD_PARTS) { const el = $(id); if (!el) continue; const c = hudCfg(id); let sc = c.s && c.s !== 1 ? c.s : 1; if (el.offsetWidth && el.offsetHeight) sc = Math.min(sc, innerWidth / el.offsetWidth, innerHeight / el.offsetHeight);   // never wider or taller than the screen
-    el.style.transformOrigin = HUD_ORIGIN[id] || 'center';
-    let tx = Math.round((c.x || 0) * innerWidth), ty = Math.round((c.y || 0) * innerHeight);
-    if (id === 'quest' && clock && !ck.hide && ck.s && ck.s !== 1) ty += Math.round(clock.offsetHeight * (ck.s - 1));   // a bigger clock pushes the quest box down, not under it
-    el.style.scale = sc !== 1 ? sc : ''; el.style.translate = tx || ty ? `${tx}px ${ty}px` : ''; el.classList.toggle('hudHide', !!c.hide);
+  // The clock, quest box and journal buttons are text panels: they grow with `zoom`, which lays them out again at the new size
+  // (iPhone Safari stopped drawing the quest box when it was stretched with `scale`, and a bigger clock now pushes the quest box down by itself).
+  // Buttons and the hotbar still use `scale`, from the screen edge they sit against. Every part is then nudged back on screen.
+  for (const [id] of HUD_PARTS) { const el = $(id); if (!el) continue; const c = hudCfg(id), zm = HUD_ZOOM[id];
+    el.style.scale = ''; el.style.zoom = ''; el.style.translate = ''; el.style.transformOrigin = HUD_ORIGIN[id] || 'center'; el.classList.toggle('hudHide', !!c.hide);
+    const r0 = el.getBoundingClientRect(); let sc = c.s && c.s !== 1 ? c.s : 1;
+    if (r0.width && r0.height) sc = Math.min(sc, innerWidth / r0.width, innerHeight / r0.height);   // never wider or taller than the screen
+    if (sc !== 1) { if (zm) el.style.zoom = sc; else el.style.scale = sc; }
+    let f = 1; if (zm && sc !== 1) { const a = el.getBoundingClientRect(); el.style.translate = '100px 0px'; const b = el.getBoundingClientRect(); f = Math.abs(b.left - a.left) / 100 || 1; el.style.translate = ''; }   // some browsers zoom the move too
+    const put = (x, y) => { el.style.translate = Math.round(x) || Math.round(y) ? `${Math.round(x / f)}px ${Math.round(y / f)}px` : ''; };
+    const tx = (c.x || 0) * innerWidth, ty = (c.y || 0) * innerHeight; put(tx, ty);
     const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue; let nx = tx, ny = ty;
     if (r.right > innerWidth) nx -= r.right - innerWidth; if (r.left + (nx - tx) < 0) nx -= r.left + (nx - tx);
     if (r.bottom > innerHeight) ny -= r.bottom - innerHeight; if (r.top + (ny - ty) < 0) ny -= r.top + (ny - ty);
-    if (nx !== tx || ny !== ty) el.style.translate = `${Math.round(nx)}px ${Math.round(ny)}px`; }
+    if (nx !== tx || ny !== ty) put(nx, ny); }
 }
 addEventListener('resize', () => { applyHud(); if (window._hudDraw) window._hudDraw(); });
 function hudEdit(on) {
@@ -1324,18 +1328,24 @@ function hudEdit(on) {
   if (typeof battleUi === 'function') battleUi(false);   // makes sure the dodge button has its picture (the editor shows it even out of a fight)
   const ed = document.createElement('div'); ed.id = 'hudEd'; document.body.appendChild(ed); let sel = 'use', top = false;
   const rect = id => { const el = $(id); return el ? el.getBoundingClientRect() : null; };
-  const draw = () => { const name = Object.fromEntries(HUD_PARTS), c = hudCfg(sel), pc = Math.round((c.s || 1) * 100);
+  let draw = () => { const name = Object.fromEntries(HUD_PARTS), c = hudCfg(sel), pc = Math.round((c.s || 1) * 100);
     ed.innerHTML = HUD_PARTS.map(([id, nm]) => { const r = rect(id); if (!r || !r.width) return ''; const h = hudCfg(id).hide;
       return `<i data-id="${id}" class="hb${id === sel ? ' on' : ''}${h ? ' off' : ''}" style="left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px"><u>${nm}${h ? ' (hidden)' : ''}</u></i>`; }).join('') +
       `<div class="hbar${top ? ' top' : ''}"><b>${name[sel]}</b><label>Size <input type="range" min="50" max="200" step="5" value="${pc}" id="hbS"><span id="hbP">${pc}%</span></label>
         <span class="hrow"><button id="hbH">${c.hide ? 'Show' : 'Hide'}</button><button id="hbR">Reset this</button><button id="hbA">Reset all</button><button id="hbF" aria-label="Move this bar">${top ? '▼' : '▲'}</button><button class="go" id="hbD">Done</button></span>
         <small>Tap a part to choose it. Drag it where you want it. This layout is for ${hudKey() === 'p' ? 'portrait' : 'landscape'}.</small></div>`;
     const bar = ed.querySelector('.hbar'); for (const ev of ['pointerdown', 'pointermove', 'pointerup']) bar.addEventListener(ev, e => e.stopPropagation());
-    $('hbS').oninput = e => { hudCfg(sel, 1).s = +e.target.value / 100; applyHud(); $('hbP').textContent = e.target.value + '%'; for (const q of ed.querySelectorAll('.hb')) { const r = rect(q.dataset.id); if (r) { q.style.left = r.left + 'px'; q.style.top = r.top + 'px'; q.style.width = r.width + 'px'; q.style.height = r.height + 'px'; } } }; $('hbS').onchange = draw;
+    $('hbS').oninput = e => { hudCfg(sel, 1).s = +e.target.value / 100; applyHud(); $('hbP').textContent = e.target.value + '%'; for (const q of ed.querySelectorAll('.hb')) { const r = rect(q.dataset.id); if (r) { q.style.left = r.left + 'px'; q.style.top = r.top + 'px'; q.style.width = r.width + 'px'; q.style.height = r.height + 'px'; } } dodgeBar(); }; $('hbS').onchange = draw;
     $('hbH').onclick = () => { if (sel === 'topR' && !hudCfg(sel).hide) return toast('The journal button has to stay: it is the way back to these settings.', 2600); const k = hudCfg(sel, 1); k.hide = !k.hide; applyHud(); draw(); };
     $('hbR').onclick = () => { const o = (opts.hud2 || {})[hudKey()]; if (o) delete o[sel]; applyHud(); draw(); };
     $('hbA').onclick = () => { if (opts.hud2) delete opts.hud2[hudKey()]; applyHud(); draw(); };
     $('hbF').onclick = () => { top = !top; draw(); }; $('hbD').onclick = () => hudEdit(false); };
+  const dodgeBar = () => { const bar = ed.querySelector('.hbar'), r = rect(sel); if (!bar || !r || !r.width) return; let best = null;
+    for (const k of top ? ['top', '', 'low'] : ['', 'low', 'top']) { bar.classList.remove('top', 'low'); if (k) bar.classList.add(k); const b = bar.getBoundingClientRect();
+      const ov = Math.max(0, Math.min(b.right, r.right) - Math.max(b.left, r.left)) * Math.max(0, Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top));
+      if (!best || ov < best[1]) best = [k, ov]; if (!ov) break; }
+    bar.classList.remove('top', 'low'); if (best[0]) bar.classList.add(best[0]); };   // the settings bar never sits on top of the part you're resizing
+  const draw0 = draw; draw = () => { draw0(); dodgeBar(); };
   window._hudDraw = draw;
   let drag = null;
   ed.addEventListener('pointerdown', e => { const hits = HUD_PARTS.map(([id]) => [id, rect(id)]).filter(([, r]) => r && r.width && e.clientX >= r.left - 6 && e.clientX <= r.right + 6 && e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6).sort((a, b) => a[1].width * a[1].height - b[1].width * b[1].height);
