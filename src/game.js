@@ -732,7 +732,7 @@ class Farm extends Phaser.Scene {
     for (const k of Object.keys(S.objs)) this.drawObj(k);
     this.fenceSpr = []; this.drawFences(); this.drawSites(); this.makeAnimals();
     this.p = { dir: 'down', act: null, step: null, turnT: 0, idleT: 1 }; this.setTile(DOOR.x, DOOR.y + 1);
-    this.pspr = this.add.sprite(0, 0, 'farmer', 0).setOrigin(.5, 1); this.makeGear(); this.trail = Array.from({ length: 20 }, (_, i) => [this.p.x, this.p.y + 19 - i]);
+    this.pspr = this.add.sprite(0, 0, 'farmer', 0).setOrigin(.5, 1); this.makeGear(); this.trail = Array.from({ length: 30 }, (_, i) => [this.p.x, this.p.y + 29 - i]);
     this.mon = { x: this.p.x, y: this.p.y + 18, dir: 'down', act: null, inv: 0, t: 0 };
     if (S.mon.job) { this.mon.x = S.mon.job.x * T + 8; this.mon.y = S.mon.job.y * T + 12; }
     this.mspr = this.monSprite();
@@ -1265,12 +1265,12 @@ class Farm extends Phaser.Scene {
     this.guideUpdate(dt); this.placeAll(); valleyTick(this, dt);
   }
   followMon(dt) {
-    // walk the farmer's own path and stay about 22px behind it, so it never lands on top of the farmer
+    // walk the farmer's own path and stay about 32px behind it (the developer asked for 10px more room, 4 Dec 2026), so it never lands on top of the farmer
     const m = this.mon, p = this.p, tr = this.trail; let tx = m.x, ty = m.y;
     if (Math.hypot(p.x - m.x, p.y - m.y) > 110) { m.x = p.x; m.y = p.y + 14; tx = m.x; ty = m.y; }
     let acc = 0;
-    for (let i = tr.length - 1; i > 0; i--) { acc += Math.hypot(tr[i][0] - tr[i - 1][0], tr[i][1] - tr[i - 1][1]); if (acc >= 22) { tx = tr[i - 1][0]; ty = tr[i - 1][1]; break; } }
-    if (acc < 22) { tx = m.x; ty = m.y; }
+    for (let i = tr.length - 1; i > 0; i--) { acc += Math.hypot(tr[i][0] - tr[i - 1][0], tr[i][1] - tr[i - 1][1]); if (acc >= 32) { tx = tr[i - 1][0]; ty = tr[i - 1][1]; break; } }
+    if (acc < 32) { tx = m.x; ty = m.y; }
     const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy);
     if (d > .6) { const st = Math.min(d, (d > 8 ? 125 : 96) * dt); m.x += dx / d * st; m.y += dy / d * st;
       if (d > 1.5) m.dir = this.dirMon(dx, dy, m.dir); this.mspr.play(this.mspr.sp + '_walk_' + m.dir, true); }
