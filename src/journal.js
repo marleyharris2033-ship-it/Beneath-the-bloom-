@@ -367,7 +367,7 @@ JP.set = {
       main = `<h3 class="jh3">Movement</h3>${jRow('', 'Joystick', 'Walk with the joystick. Hold attack to keep attacking; drag it to aim.', '')}
       ${jRow('', 'Pick the right tool for me', 'Switches to the axe at a tree, the hoe at soil, and so on.', jTog('auto', opts.autoTool))}
       <h3 class="jh3">Touch controls</h3>
-      <div class="jslide"><span>Size</span><input type="range" min="70" max="140" step="5" value="${Math.round((h.s || 1) * 100)}" data-in="csize" aria-label="Control size"><b>${Math.round((h.s || 1) * 100)}%</b></div>
+      <div class="jslide"><span>Size</span><input type="range" min="85" max="140" step="5" value="${Math.round((h.s || 1) * 100)}" data-in="csize" aria-label="Control size"><b>${Math.round((h.s || 1) * 100)}%</b></div>
       <div class="jslide"><span>Opacity</span><input type="range" min="35" max="100" step="5" value="${Math.round((opts.ctlOp || 1) * 100)}" data-in="cop" aria-label="Control opacity"><b>${Math.round((opts.ctlOp || 1) * 100)}%</b></div>
       ${jRow(SVGI.frame, 'Move the controls', 'Drag the joystick and buttons where you like.', btn('hud', 'Move'))}
       ${jRow(SVGI.reset, 'Reset layout', 'Put the controls back where they started.', btn('hudreset', 'Reset'))}

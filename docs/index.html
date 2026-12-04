@@ -373,7 +373,12 @@ body.exped #use{background:var(--hp)}body.exped #use.hand{background:var(--moss)
 #modal.talk .panel.kit h2{position:absolute;left:14px;top:-17px;margin:0;padding:4px 14px;font-size:16px;color:#F2E6CA;background:var(--leather);border:3px solid var(--ink);border-radius:9px;box-shadow:inset 0 0 0 1px var(--brass)}
 #modal.talk .panel.kit p{font-size:16px;margin:4px 0}#modal.talk .row{margin:8px 0 0}
 .cell{border:2px solid var(--ink);border-radius:0;background:var(--parch)}.cell.on{background:#DDE8C8;box-shadow:inset 0 0 0 2px var(--moss)}
-#quest{border-width:32px;border-image:var(--bl-panel-leather) 16 fill;padding:0;margin:-2px 0 0 -3px;max-width:min(70vw,270px);image-rendering:pixelated}#quest>*{margin-left:-14px;margin-right:-14px}#quest>:first-child{margin-top:-15px}#quest>:last-child{margin-bottom:-15px}#quest b{white-space:nowrap}
+#quest{border-width:24px;border-image:var(--bl-panel-leather) 16 fill;padding:0;margin:-2px 0 0 -3px;max-width:min(56vw,215px);image-rendering:pixelated;font-size:11px;line-height:1.25}#quest>*{margin-left:-10px;margin-right:-10px}#quest>:first-child{margin-top:-11px}#quest>:last-child{margin-bottom:-11px}#quest b{white-space:nowrap;font-size:11px}#quest div{font-size:12px}
+/* tap the quest box to shrink it to its title (4 Dec 2026) */
+#quest.min>:not(b){display:none}#quest.min>b{margin-bottom:-11px}#quest.min>b::after{content:' ▾';opacity:.7}
+/* a bigger action button (4 Dec 2026) */
+#use{min-width:96px;height:96px;--au:1.75px}#use img:not(.act){width:56px;height:56px}
+@media (orientation:landscape) and (max-height:500px){#use{min-width:80px;height:80px;--au:1.45px}#use img:not(.act){width:46px;height:46px}}
 #hudBar,#pick{border-width:32px;border-image-source:var(--bl-panel-leather);image-rendering:pixelated}
 /* the guardian's banner */
 #boss{position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);width:242px;height:60px;background:var(--bl-banner) 0 0/100% 100%;z-index:5;display:none;pointer-events:none}
@@ -679,7 +684,7 @@ body.bagopen #hotbar{z-index:24}
 <div id="stick"><div id="knob"></div></div><div id="dpad"><i class="u">▲</i><i class="l">◀</i><i class="r">▶</i><i class="d">▼</i></div>
 <div id="btns"><div id="ults"></div><div id="run" class="btn" style="display:none">RUN</div><div id="dodge" class="btn" style="display:none">DODGE</div><div id="atk" class="btn" style="display:none">ATTACK</div><div id="use" class="btn">USE</div></div>
 <div id="toast"></div><div id="quest"></div>
-<div id="hudBar"><span>Drag the controls where you want them.</span><label>Size <input type="range" id="hudSize" min=".7" max="1.4" step=".05"></label><button id="hudReset">Reset</button><button class="go" id="hudDone">Done</button></div>
+<div id="hudBar"><span>Drag the controls where you want them.</span><label>Size <input type="range" id="hudSize" min=".85" max="1.4" step=".05"></label><button id="hudReset">Reset</button><button class="go" id="hudDone">Done</button></div>
 <div id="pick"><span id="pickT"></span><button id="pickNo">Cancel</button><button class="go" id="pickGo">Place here</button></div>
 <div id="inv"><img id="satch" class="px" alt=""><div id="ipan"></div></div>
 <div id="km"><div id="kpan"></div></div><div id="jr"><div id="jbook"></div></div>
@@ -697,7 +702,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '04 Dec 01:59';
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '04 Dec 02:14';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -1609,16 +1614,18 @@ class Farm extends Phaser.Scene {
 
   // ---------- actions ----------
   use() {
-    if (!this.p.act && !this.battle && !this.sleeping && !this.picking) { const hw = held(); if (hw && ITEMS[hw.id].weapon) return this.heroAttack(WEAPONS[hw.id]); }
+    // a weapon in your hand still talks, opens and picks up: it only swings when there's nothing in front of you to use
+    const wp = () => { const hw = held(); return hw && ITEMS[hw.id].weapon ? WEAPONS[hw.id] : null; };
+    if (!this.p.act && !this.battle && !this.sleeping && !this.picking && wp() && !this.facingThing()) return this.heroAttack(wp());
     if (this.p.act || this.p.step || this.battle || this.sleeping || this.picking) return;
-    { const [ax, ay] = this.front(this.p); autoTool(ax, ay); }
-    { const hw = held(); if (hw && ITEMS[hw.id].weapon) return this.heroAttack(WEAPONS[hw.id]); }
+    if (!wp()) { const [ax, ay] = this.front(this.p); autoTool(ax, ay); }
+    if (wp() && !this.facingThing()) return this.heroAttack(wp());
     const [fx, fy] = this.front(this.p), k = fx + ',' + fy, s = S.soil[k], h = held(), tool = !h ? 'hand' : ITEMS[h.id].tool ? h.id : ITEMS[h.id].seed ? 'seeds' : 'item';
     if (fy === DOOR.y && fx >= DOOR.x - 1 && fx <= DOOR.x) return this.enterHouse();
     if (fy === BIN.y && fx >= BIN.x && fx <= BIN.x + 1) return openBin();
     if (fx === ROOTGATE.door[0] && fy === ROOTGATE.door[1]) return openRootgate();
     if (typeof rwUse === 'function' && rwUse(this, fx, fy)) return;
-    if (this.guide && S.intro !== 'start' && Math.hypot(this.guide.x - (fx * T + 8), this.guide.y - (fy * T + 14)) < 14) {
+    if (this.guide && S.intro !== 'start' && Math.hypot(this.guide.x - (fx * T + 8), this.guide.y - (fy * T + 14)) < 18) {
       if (S.intro === 'weapon') return this.guideTalk(QUESTS.weapon[S.quest.i].talk);
       if (S.intro === 'gate') return this.guideTalk([["Go on: through the hollow at the tree's foot. I'll keep the way open behind you."]]);
       return askHollis(this); }
@@ -1786,6 +1793,7 @@ class Farm extends Phaser.Scene {
     const dt = Math.min(.05, ms / 1000), p = this.p, m = this.mon, b = this.battle;
     const [vx, vy] = this.moveVec();
     this.tickClock(dt);
+    if (this.scene.key === 'farm') { const hw = held(), f = !!(hw && ITEMS[hw.id] && ITEMS[hw.id].weapon && !p.act && this.facingThing()); if (f !== !!this.facing) { this.facing = f; useBtn(); } }
     {
       if (!p.act) { const moving = this.walk(dt, vx, vy); if (!(p.shootT > this.time.now)) this.pspr.play((moving ? 'f_walk_' : 'f_idle_') + p.dir, true); }
       const useDown = actHeld || this.keys.SPACE.isDown || this.keys.E.isDown, armed = wpnHeld();
@@ -1886,7 +1894,7 @@ const stick = { x: 0, y: 0, id: null };
   for (const k of Object.keys(ASSETS)) if (k.startsWith('mk_') || (k.startsWith('ui_') && !k.startsWith('ui_title')) || k.startsWith('jk_')) document.documentElement.style.setProperty('--' + k.replace('_', '-'), `url(${ASSETS[k]})`);
   for (const k of Object.keys(ASSETS)) if (k.startsWith('bl_')) document.documentElement.style.setProperty('--' + k.replace(/_/g, '-'), `url(${ASSETS[k]})`);
   $('bJournal').innerHTML = bl('nav_journal', '2px', 'up') + bl('nav_journal_dn', '2px', 'dn');
-  $('bJournal').addEventListener('click', () => { if (J && J.tab === 'bag') { J.close(); return setTimeout(() => openJournal('you'), 260); } openJournal(J ? J.tab : 'you'); }); $('top').appendChild($('quest')); $('quest').onclick = () => { if (scene && scene.guide && S.intro === 'lessons' && !modalOpen()) scene.guideTalk(LESSONS[S.tut.i].talk); }; $('bBag').innerHTML = `<img src="${ASSETS.ui_bag0}" alt="Bag">`; $('bBag').addEventListener('click', openBag);  $('clock').style.cursor = 'pointer'; $('clock').addEventListener('click', () => { if (!modalOpen()) openCalendar(); });   
+  $('bJournal').addEventListener('click', () => { if (J && J.tab === 'bag') { J.close(); return setTimeout(() => openJournal('you'), 260); } openJournal(J ? J.tab : 'you'); }); $('top').appendChild($('quest')); $('quest').onclick = () => { opts.qmin = !opts.qmin; saveOpts(); $('quest').classList.toggle('min', !!opts.qmin); }; $('bBag').innerHTML = `<img src="${ASSETS.ui_bag0}" alt="Bag">`; $('bBag').addEventListener('click', openBag);  $('clock').style.cursor = 'pointer'; $('clock').addEventListener('click', () => { if (!modalOpen()) openCalendar(); });   
 })();
 function stickVec(sc) {
   let x = stick.x, y = stick.y; const k = sc.keys;
@@ -1902,12 +1910,18 @@ const saveOpts = () => { try { localStorage.setItem(OPTS_KEY, JSON.stringify(opt
 const hudDef = () => ({ s: 1, sx: null, sy: null, bx: null, by: null });
 function applyHud() {
   const h = opts.hud || hudDef(), b = document.body; b.classList.toggle('dpad', opts.controls === 'dpad'); b.classList.toggle('tapmode', opts.controls === 'tap');
-  b.style.setProperty('--ctl', h.s || 1);
+  if (h.s && h.s < .85) h.s = .85; if ($('quest')) $('quest').classList.toggle('min', !!opts.qmin);   // the smallest size was raised to 85% (4 Dec 2026)
+  b.style.setProperty('--ctl', h.s || 1); setTimeout(() => typeof ctlClear === 'function' && ctlClear(), 50);
   for (const [id, x, y] of [['stick', h.sx, h.sy], ['dpad', h.sx, h.sy], ['btns', h.bx, h.by]]) { const el = $(id); if (!el) continue;
     if (x == null) { el.style.left = el.style.top = el.style.right = el.style.bottom = ''; el.classList.remove('moved'); }
     else { el.classList.add('moved'); el.style.left = x * innerWidth + 'px'; el.style.top = y * innerHeight + 'px'; el.style.right = el.style.bottom = 'auto'; } }
 }
 addEventListener('resize', () => applyHud());
+// the joystick and the buttons never sit on top of the hotbar: lift them clear of it if they would
+function ctlClear() { const hb = $('hotbar'); if (!hb || document.body.classList.contains('bagopen')) return; const H = hb.getBoundingClientRect(); if (!H.height) return;
+  for (const id of ['btns', 'stick']) { const el = $(id); if (!el) continue; el.style.translate = ''; const r = el.getBoundingClientRect();
+    if (r.height && r.right > H.left && r.left < H.right && r.bottom > H.top - 10) el.style.translate = `0 ${-Math.ceil(r.bottom - H.top + 10)}px`; } }
+setTimeout(ctlClear, 600);
 function hudEdit(on) {
   document.body.classList.toggle('hudEdit', on); $('hudBar').style.display = on ? 'flex' : 'none';
   if (on) { opts.hud = opts.hud || hudDef(); $('hudSize').value = opts.hud.s || 1; } else { saveOpts(); toast('Controls saved', 1200); }
@@ -1978,9 +1992,9 @@ $('hotbar').addEventListener('pointerdown', e => {
   const el = e.target.closest('.slot'); if (el) select(+el.dataset.i);
 });
 // the main button: what you hold on the farm; on an expedition, attack, or a hand when you face something to use
-function useBtn() { const h = held(), ub = $('use'), ex = window.scene && scene.scene && scene.scene.key === 'rootwood', hand = ex && scene.facing;
-  const key = ex ? (hand ? 'hand' : 'atk') : h ? h.id : ''; if (ub.dataset.k === key) return; ub.dataset.k = key; ub.classList.toggle('hand', !!hand);
-  ub.innerHTML = ex ? bl(hand ? 'act_interact' : 'act_attack', '1px', 'act') : h ? `<img src="${ASSETS[ITEMS[h.id].icon]}">` : 'USE'; }
+function useBtn() { const h = held(), ub = $('use'), sc = window.scene, ex = sc && sc.scene && sc.scene.key === 'rootwood', wpn = h && ITEMS[h.id] && ITEMS[h.id].weapon, hand = !!(sc && sc.facing && (ex || wpn));
+  const key = hand ? 'hand' : ex ? 'atk' : h ? h.id : ''; if (ub.dataset.k === key) return; ub.dataset.k = key; ub.classList.toggle('hand', hand);
+  ub.innerHTML = hand ? bl('act_interact', 'var(--au,1px)', 'act') : ex ? bl('act_attack', 'var(--au,1px)', 'act') : h ? `<img src="${ASSETS[ITEMS[h.id].icon]}">` : 'USE'; }
 function battleUi(on) { if (!$('dodge').dataset.k) { $('dodge').dataset.k = 1; $('dodge').innerHTML = bl('act_dodge', '1px', 'act') + '<i class="cd"></i>'; } $('battle').style.display = 'none'; for (const id of ['atk', 'run']) $(id).style.display = 'none'; $('dodge').style.display = on ? 'grid' : 'none'; }
 function btnCool() {}
 const modalOpen = () => $('modal').style.display === 'flex' || $('inv').classList.contains('show') || $('km').classList.contains('show') || $('jr').classList.contains('show');
@@ -2458,6 +2472,19 @@ Object.assign(Farm.prototype, {
     b.spr.play(tex + '_idle_' + b.dir, true);
   },
   // everything on the farm that USE can do before the plain tool actions; true when handled
+  // is there something in front of you that the button would use (a door, a person, a machine, an animal, a ripe crop)?
+  facingThing() { const [fx, fy] = this.front(this.p), k = fx + ',' + fy, px = fx * T + 8, py = fy * T + 12, near = (o, dy, r = 14) => o && Math.hypot(o.x - px, o.y - (py + dy)) < r;
+    if (fy === DOOR.y && fx >= DOOR.x - 1 && fx <= DOOR.x) return true;
+    if (fy === BIN.y && fx >= BIN.x && fx <= BIN.x + 1) return true;
+    if (fx === ROOTGATE.door[0] && fy === ROOTGATE.door[1]) return true;
+    if (near(this.bramV, 2, 18) || (S.intro !== 'start' && near(this.guide, 2, 18))) return true;
+    if (objAt(k)[1]) return true;
+    for (const [id, st] of Object.entries(SITES)) { const b = S[id] && S[id].built;
+      if ((!b && fx === st.sign[0] && fy === st.sign[1]) || (b && (inR(fx, fy, st.solid) || (fy === st.manger[1] && (fx === st.manger[0] || fx === st.manger[0] + 1))))) return true; }
+    if (this.animals && this.animals.some(b => near(b, 0, 13))) return true;
+    if (S.mon.job && near(this.mon, -2, 12)) return true;
+    const s = S.soil[k], d = debAt(fx, fy); if ((s && s.c && cropRipe(s.c)) || (d && DEBRIS[d.k].forage)) return true;
+    return false; },
   useFarm(fx, fy, tool) {
     const [k, o] = objAt(fx + ',' + fy), fk = fx + ',' + fy;
     for (const [id, st] of Object.entries(SITES)) {
@@ -3444,8 +3471,8 @@ function rwHud(on, sc) {
   const R = S.run, room = sc.room, left = sc.wilds.filter(w => w.hp > 0 && w.en && !w.en.ambient).length;
   const goal = room.kind === 'alcove' ? 'A quiet shrine' : room.kind === 'guardian' ? (sc.won ? 'Step into the light to go home' : `Defeat ${EN.en_orc_chief.name}`) : sc.cleared ? 'Find the way on' : sc.sealed ? 'Defeat every foe' : 'Explore the forest';
   q.dataset.rw = 1; q.style.display = 'block';
-  if (R.tut) { const tip = sc.cleared ? (room.rescue ? (sc.bram && sc.bram.free ? 'Bram is free!' : 'Free the prisoner: walk to the cage and press the button') : 'Go on through the gap to the north')
-      : ['Hold the attack button to swing, even while you run', 'Tap the dodge button to roll out of the way', 'Goblins! Someone is shouting behind them'][Math.min(2, R.depth - 1)];
+  if (R.tut) { const tip = sc.cleared ? (room.rescue ? (sc.bram && sc.bram.free ? 'Bram is free!' : 'Face the cage and press the button') : 'Go on through the gap to the north')
+      : ['Hold attack to swing as you run', 'Tap dodge to roll clear', "Goblins! Someone's shouting"][Math.min(2, R.depth - 1)];
     q.innerHTML = `<b>Into the roots · ${R.depth} of 3</b><div>${sc.cleared ? (room.rescue ? 'The voice is coming from the cage' : 'Room clear') : 'Defeat every foe'}</div>${left && !sc.cleared ? `<small>• Foes left: ${left}</small>` : ''}<small>• ${tip}</small>`; return; }
   q.innerHTML = `<b>Rootwood · depth ${R.depth} of ${RW_DEPTHS}</b><div>${goal}</div>${left && !sc.cleared ? `<small>• Foes left: ${left}</small>` : ''}${sc.cleared && room.extract ? '<small class="ok">• An extraction stone can take you home</small>' : ''}`;
 }
@@ -3984,7 +4011,7 @@ function rwValley(sc) {
     sc.bramV = sc.add.sprite(x, y, 'npc_bram', 75).setOrigin(.5, 1).setDepth(y); if (sc.anims.exists('b_idle_down')) sc.bramV.play('b_idle_down'); }
 }
 function rwUse(sc, fx, fy) {
-  if (sc.bramV && Math.hypot(sc.bramV.x - (fx * T + 8), sc.bramV.y - (fy * T + 14)) < 14) {
+  if (sc.bramV && Math.hypot(sc.bramV.x - (fx * T + 8), sc.bramV.y - (fy * T + 14)) < 18) {
     const L = S.intro === 'loop' && S.quest && QUESTS.loop[S.quest.i];
     if (L && L.goals.some(g => g[0] === 'talk_bram')) { S.quest.shown = 1; questEv('talk_bram'); return true; }
     if (L && L.who === 'Bram') { sc.guideTalk(L.talk, null, 'Bram'); return true; }
@@ -4374,7 +4401,7 @@ JP.set = {
       main = `<h3 class="jh3">Movement</h3>${jRow('', 'Joystick', 'Walk with the joystick. Hold attack to keep attacking; drag it to aim.', '')}
       ${jRow('', 'Pick the right tool for me', 'Switches to the axe at a tree, the hoe at soil, and so on.', jTog('auto', opts.autoTool))}
       <h3 class="jh3">Touch controls</h3>
-      <div class="jslide"><span>Size</span><input type="range" min="70" max="140" step="5" value="${Math.round((h.s || 1) * 100)}" data-in="csize" aria-label="Control size"><b>${Math.round((h.s || 1) * 100)}%</b></div>
+      <div class="jslide"><span>Size</span><input type="range" min="85" max="140" step="5" value="${Math.round((h.s || 1) * 100)}" data-in="csize" aria-label="Control size"><b>${Math.round((h.s || 1) * 100)}%</b></div>
       <div class="jslide"><span>Opacity</span><input type="range" min="35" max="100" step="5" value="${Math.round((opts.ctlOp || 1) * 100)}" data-in="cop" aria-label="Control opacity"><b>${Math.round((opts.ctlOp || 1) * 100)}%</b></div>
       ${jRow(SVGI.frame, 'Move the controls', 'Drag the joystick and buttons where you like.', btn('hud', 'Move'))}
       ${jRow(SVGI.reset, 'Reset layout', 'Put the controls back where they started.', btn('hudreset', 'Reset'))}

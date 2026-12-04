@@ -79,8 +79,8 @@ function rwHud(on, sc) {
   const R = S.run, room = sc.room, left = sc.wilds.filter(w => w.hp > 0 && w.en && !w.en.ambient).length;
   const goal = room.kind === 'alcove' ? 'A quiet shrine' : room.kind === 'guardian' ? (sc.won ? 'Step into the light to go home' : `Defeat ${EN.en_orc_chief.name}`) : sc.cleared ? 'Find the way on' : sc.sealed ? 'Defeat every foe' : 'Explore the forest';
   q.dataset.rw = 1; q.style.display = 'block';
-  if (R.tut) { const tip = sc.cleared ? (room.rescue ? (sc.bram && sc.bram.free ? 'Bram is free!' : 'Free the prisoner: walk to the cage and press the button') : 'Go on through the gap to the north')
-      : ['Hold the attack button to swing, even while you run', 'Tap the dodge button to roll out of the way', 'Goblins! Someone is shouting behind them'][Math.min(2, R.depth - 1)];
+  if (R.tut) { const tip = sc.cleared ? (room.rescue ? (sc.bram && sc.bram.free ? 'Bram is free!' : 'Face the cage and press the button') : 'Go on through the gap to the north')
+      : ['Hold attack to swing as you run', 'Tap dodge to roll clear', "Goblins! Someone's shouting"][Math.min(2, R.depth - 1)];
     q.innerHTML = `<b>Into the roots · ${R.depth} of 3</b><div>${sc.cleared ? (room.rescue ? 'The voice is coming from the cage' : 'Room clear') : 'Defeat every foe'}</div>${left && !sc.cleared ? `<small>• Foes left: ${left}</small>` : ''}<small>• ${tip}</small>`; return; }
   q.innerHTML = `<b>Rootwood · depth ${R.depth} of ${RW_DEPTHS}</b><div>${goal}</div>${left && !sc.cleared ? `<small>• Foes left: ${left}</small>` : ''}${sc.cleared && room.extract ? '<small class="ok">• An extraction stone can take you home</small>' : ''}`;
 }
@@ -619,7 +619,7 @@ function rwValley(sc) {
     sc.bramV = sc.add.sprite(x, y, 'npc_bram', 75).setOrigin(.5, 1).setDepth(y); if (sc.anims.exists('b_idle_down')) sc.bramV.play('b_idle_down'); }
 }
 function rwUse(sc, fx, fy) {
-  if (sc.bramV && Math.hypot(sc.bramV.x - (fx * T + 8), sc.bramV.y - (fy * T + 14)) < 14) {
+  if (sc.bramV && Math.hypot(sc.bramV.x - (fx * T + 8), sc.bramV.y - (fy * T + 14)) < 18) {
     const L = S.intro === 'loop' && S.quest && QUESTS.loop[S.quest.i];
     if (L && L.goals.some(g => g[0] === 'talk_bram')) { S.quest.shown = 1; questEv('talk_bram'); return true; }
     if (L && L.who === 'Bram') { sc.guideTalk(L.talk, null, 'Bram'); return true; }

@@ -373,7 +373,12 @@ body.exped #use{background:var(--hp)}body.exped #use.hand{background:var(--moss)
 #modal.talk .panel.kit h2{position:absolute;left:14px;top:-17px;margin:0;padding:4px 14px;font-size:16px;color:#F2E6CA;background:var(--leather);border:3px solid var(--ink);border-radius:9px;box-shadow:inset 0 0 0 1px var(--brass)}
 #modal.talk .panel.kit p{font-size:16px;margin:4px 0}#modal.talk .row{margin:8px 0 0}
 .cell{border:2px solid var(--ink);border-radius:0;background:var(--parch)}.cell.on{background:#DDE8C8;box-shadow:inset 0 0 0 2px var(--moss)}
-#quest{border-width:32px;border-image:var(--bl-panel-leather) 16 fill;padding:0;margin:-2px 0 0 -3px;max-width:min(70vw,270px);image-rendering:pixelated}#quest>*{margin-left:-14px;margin-right:-14px}#quest>:first-child{margin-top:-15px}#quest>:last-child{margin-bottom:-15px}#quest b{white-space:nowrap}
+#quest{border-width:24px;border-image:var(--bl-panel-leather) 16 fill;padding:0;margin:-2px 0 0 -3px;max-width:min(56vw,215px);image-rendering:pixelated;font-size:11px;line-height:1.25}#quest>*{margin-left:-10px;margin-right:-10px}#quest>:first-child{margin-top:-11px}#quest>:last-child{margin-bottom:-11px}#quest b{white-space:nowrap;font-size:11px}#quest div{font-size:12px}
+/* tap the quest box to shrink it to its title (4 Dec 2026) */
+#quest.min>:not(b){display:none}#quest.min>b{margin-bottom:-11px}#quest.min>b::after{content:' ▾';opacity:.7}
+/* a bigger action button (4 Dec 2026) */
+#use{min-width:96px;height:96px;--au:1.75px}#use img:not(.act){width:56px;height:56px}
+@media (orientation:landscape) and (max-height:500px){#use{min-width:80px;height:80px;--au:1.45px}#use img:not(.act){width:46px;height:46px}}
 #hudBar,#pick{border-width:32px;border-image-source:var(--bl-panel-leather);image-rendering:pixelated}
 /* the guardian's banner */
 #boss{position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);width:242px;height:60px;background:var(--bl-banner) 0 0/100% 100%;z-index:5;display:none;pointer-events:none}
@@ -679,7 +684,7 @@ body.bagopen #hotbar{z-index:24}
 <div id="stick"><div id="knob"></div></div><div id="dpad"><i class="u">▲</i><i class="l">◀</i><i class="r">▶</i><i class="d">▼</i></div>
 <div id="btns"><div id="ults"></div><div id="run" class="btn" style="display:none">RUN</div><div id="dodge" class="btn" style="display:none">DODGE</div><div id="atk" class="btn" style="display:none">ATTACK</div><div id="use" class="btn">USE</div></div>
 <div id="toast"></div><div id="quest"></div>
-<div id="hudBar"><span>Drag the controls where you want them.</span><label>Size <input type="range" id="hudSize" min=".7" max="1.4" step=".05"></label><button id="hudReset">Reset</button><button class="go" id="hudDone">Done</button></div>
+<div id="hudBar"><span>Drag the controls where you want them.</span><label>Size <input type="range" id="hudSize" min=".85" max="1.4" step=".05"></label><button id="hudReset">Reset</button><button class="go" id="hudDone">Done</button></div>
 <div id="pick"><span id="pickT"></span><button id="pickNo">Cancel</button><button class="go" id="pickGo">Place here</button></div>
 <div id="inv"><img id="satch" class="px" alt=""><div id="ipan"></div></div>
 <div id="km"><div id="kpan"></div></div><div id="jr"><div id="jbook"></div></div>

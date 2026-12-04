@@ -919,16 +919,18 @@ class Farm extends Phaser.Scene {
 
   // ---------- actions ----------
   use() {
-    if (!this.p.act && !this.battle && !this.sleeping && !this.picking) { const hw = held(); if (hw && ITEMS[hw.id].weapon) return this.heroAttack(WEAPONS[hw.id]); }
+    // a weapon in your hand still talks, opens and picks up: it only swings when there's nothing in front of you to use
+    const wp = () => { const hw = held(); return hw && ITEMS[hw.id].weapon ? WEAPONS[hw.id] : null; };
+    if (!this.p.act && !this.battle && !this.sleeping && !this.picking && wp() && !this.facingThing()) return this.heroAttack(wp());
     if (this.p.act || this.p.step || this.battle || this.sleeping || this.picking) return;
-    { const [ax, ay] = this.front(this.p); autoTool(ax, ay); }
-    { const hw = held(); if (hw && ITEMS[hw.id].weapon) return this.heroAttack(WEAPONS[hw.id]); }
+    if (!wp()) { const [ax, ay] = this.front(this.p); autoTool(ax, ay); }
+    if (wp() && !this.facingThing()) return this.heroAttack(wp());
     const [fx, fy] = this.front(this.p), k = fx + ',' + fy, s = S.soil[k], h = held(), tool = !h ? 'hand' : ITEMS[h.id].tool ? h.id : ITEMS[h.id].seed ? 'seeds' : 'item';
     if (fy === DOOR.y && fx >= DOOR.x - 1 && fx <= DOOR.x) return this.enterHouse();
     if (fy === BIN.y && fx >= BIN.x && fx <= BIN.x + 1) return openBin();
     if (fx === ROOTGATE.door[0] && fy === ROOTGATE.door[1]) return openRootgate();
     if (typeof rwUse === 'function' && rwUse(this, fx, fy)) return;
-    if (this.guide && S.intro !== 'start' && Math.hypot(this.guide.x - (fx * T + 8), this.guide.y - (fy * T + 14)) < 14) {
+    if (this.guide && S.intro !== 'start' && Math.hypot(this.guide.x - (fx * T + 8), this.guide.y - (fy * T + 14)) < 18) {
       if (S.intro === 'weapon') return this.guideTalk(QUESTS.weapon[S.quest.i].talk);
       if (S.intro === 'gate') return this.guideTalk([["Go on: through the hollow at the tree's foot. I'll keep the way open behind you."]]);
       return askHollis(this); }
@@ -1096,6 +1098,7 @@ class Farm extends Phaser.Scene {
     const dt = Math.min(.05, ms / 1000), p = this.p, m = this.mon, b = this.battle;
     const [vx, vy] = this.moveVec();
     this.tickClock(dt);
+    if (this.scene.key === 'farm') { const hw = held(), f = !!(hw && ITEMS[hw.id] && ITEMS[hw.id].weapon && !p.act && this.facingThing()); if (f !== !!this.facing) { this.facing = f; useBtn(); } }
     {
       if (!p.act) { const moving = this.walk(dt, vx, vy); if (!(p.shootT > this.time.now)) this.pspr.play((moving ? 'f_walk_' : 'f_idle_') + p.dir, true); }
       const useDown = actHeld || this.keys.SPACE.isDown || this.keys.E.isDown, armed = wpnHeld();
@@ -1196,7 +1199,7 @@ const stick = { x: 0, y: 0, id: null };
   for (const k of Object.keys(ASSETS)) if (k.startsWith('mk_') || (k.startsWith('ui_') && !k.startsWith('ui_title')) || k.startsWith('jk_')) document.documentElement.style.setProperty('--' + k.replace('_', '-'), `url(${ASSETS[k]})`);
   for (const k of Object.keys(ASSETS)) if (k.startsWith('bl_')) document.documentElement.style.setProperty('--' + k.replace(/_/g, '-'), `url(${ASSETS[k]})`);
   $('bJournal').innerHTML = bl('nav_journal', '2px', 'up') + bl('nav_journal_dn', '2px', 'dn');
-  $('bJournal').addEventListener('click', () => { if (J && J.tab === 'bag') { J.close(); return setTimeout(() => openJournal('you'), 260); } openJournal(J ? J.tab : 'you'); }); $('top').appendChild($('quest')); $('quest').onclick = () => { if (scene && scene.guide && S.intro === 'lessons' && !modalOpen()) scene.guideTalk(LESSONS[S.tut.i].talk); }; $('bBag').innerHTML = `<img src="${ASSETS.ui_bag0}" alt="Bag">`; $('bBag').addEventListener('click', openBag);  $('clock').style.cursor = 'pointer'; $('clock').addEventListener('click', () => { if (!modalOpen()) openCalendar(); });   
+  $('bJournal').addEventListener('click', () => { if (J && J.tab === 'bag') { J.close(); return setTimeout(() => openJournal('you'), 260); } openJournal(J ? J.tab : 'you'); }); $('top').appendChild($('quest')); $('quest').onclick = () => { opts.qmin = !opts.qmin; saveOpts(); $('quest').classList.toggle('min', !!opts.qmin); }; $('bBag').innerHTML = `<img src="${ASSETS.ui_bag0}" alt="Bag">`; $('bBag').addEventListener('click', openBag);  $('clock').style.cursor = 'pointer'; $('clock').addEventListener('click', () => { if (!modalOpen()) openCalendar(); });   
 })();
 function stickVec(sc) {
   let x = stick.x, y = stick.y; const k = sc.keys;
@@ -1212,12 +1215,18 @@ const saveOpts = () => { try { localStorage.setItem(OPTS_KEY, JSON.stringify(opt
 const hudDef = () => ({ s: 1, sx: null, sy: null, bx: null, by: null });
 function applyHud() {
   const h = opts.hud || hudDef(), b = document.body; b.classList.toggle('dpad', opts.controls === 'dpad'); b.classList.toggle('tapmode', opts.controls === 'tap');
-  b.style.setProperty('--ctl', h.s || 1);
+  if (h.s && h.s < .85) h.s = .85; if ($('quest')) $('quest').classList.toggle('min', !!opts.qmin);   // the smallest size was raised to 85% (4 Dec 2026)
+  b.style.setProperty('--ctl', h.s || 1); setTimeout(() => typeof ctlClear === 'function' && ctlClear(), 50);
   for (const [id, x, y] of [['stick', h.sx, h.sy], ['dpad', h.sx, h.sy], ['btns', h.bx, h.by]]) { const el = $(id); if (!el) continue;
     if (x == null) { el.style.left = el.style.top = el.style.right = el.style.bottom = ''; el.classList.remove('moved'); }
     else { el.classList.add('moved'); el.style.left = x * innerWidth + 'px'; el.style.top = y * innerHeight + 'px'; el.style.right = el.style.bottom = 'auto'; } }
 }
 addEventListener('resize', () => applyHud());
+// the joystick and the buttons never sit on top of the hotbar: lift them clear of it if they would
+function ctlClear() { const hb = $('hotbar'); if (!hb || document.body.classList.contains('bagopen')) return; const H = hb.getBoundingClientRect(); if (!H.height) return;
+  for (const id of ['btns', 'stick']) { const el = $(id); if (!el) continue; el.style.translate = ''; const r = el.getBoundingClientRect();
+    if (r.height && r.right > H.left && r.left < H.right && r.bottom > H.top - 10) el.style.translate = `0 ${-Math.ceil(r.bottom - H.top + 10)}px`; } }
+setTimeout(ctlClear, 600);
 function hudEdit(on) {
   document.body.classList.toggle('hudEdit', on); $('hudBar').style.display = on ? 'flex' : 'none';
   if (on) { opts.hud = opts.hud || hudDef(); $('hudSize').value = opts.hud.s || 1; } else { saveOpts(); toast('Controls saved', 1200); }
@@ -1288,9 +1297,9 @@ $('hotbar').addEventListener('pointerdown', e => {
   const el = e.target.closest('.slot'); if (el) select(+el.dataset.i);
 });
 // the main button: what you hold on the farm; on an expedition, attack, or a hand when you face something to use
-function useBtn() { const h = held(), ub = $('use'), ex = window.scene && scene.scene && scene.scene.key === 'rootwood', hand = ex && scene.facing;
-  const key = ex ? (hand ? 'hand' : 'atk') : h ? h.id : ''; if (ub.dataset.k === key) return; ub.dataset.k = key; ub.classList.toggle('hand', !!hand);
-  ub.innerHTML = ex ? bl(hand ? 'act_interact' : 'act_attack', '1px', 'act') : h ? `<img src="${ASSETS[ITEMS[h.id].icon]}">` : 'USE'; }
+function useBtn() { const h = held(), ub = $('use'), sc = window.scene, ex = sc && sc.scene && sc.scene.key === 'rootwood', wpn = h && ITEMS[h.id] && ITEMS[h.id].weapon, hand = !!(sc && sc.facing && (ex || wpn));
+  const key = hand ? 'hand' : ex ? 'atk' : h ? h.id : ''; if (ub.dataset.k === key) return; ub.dataset.k = key; ub.classList.toggle('hand', hand);
+  ub.innerHTML = hand ? bl('act_interact', 'var(--au,1px)', 'act') : ex ? bl('act_attack', 'var(--au,1px)', 'act') : h ? `<img src="${ASSETS[ITEMS[h.id].icon]}">` : 'USE'; }
 function battleUi(on) { if (!$('dodge').dataset.k) { $('dodge').dataset.k = 1; $('dodge').innerHTML = bl('act_dodge', '1px', 'act') + '<i class="cd"></i>'; } $('battle').style.display = 'none'; for (const id of ['atk', 'run']) $(id).style.display = 'none'; $('dodge').style.display = on ? 'grid' : 'none'; }
 function btnCool() {}
 const modalOpen = () => $('modal').style.display === 'flex' || $('inv').classList.contains('show') || $('km').classList.contains('show') || $('jr').classList.contains('show');
@@ -1768,6 +1777,19 @@ Object.assign(Farm.prototype, {
     b.spr.play(tex + '_idle_' + b.dir, true);
   },
   // everything on the farm that USE can do before the plain tool actions; true when handled
+  // is there something in front of you that the button would use (a door, a person, a machine, an animal, a ripe crop)?
+  facingThing() { const [fx, fy] = this.front(this.p), k = fx + ',' + fy, px = fx * T + 8, py = fy * T + 12, near = (o, dy, r = 14) => o && Math.hypot(o.x - px, o.y - (py + dy)) < r;
+    if (fy === DOOR.y && fx >= DOOR.x - 1 && fx <= DOOR.x) return true;
+    if (fy === BIN.y && fx >= BIN.x && fx <= BIN.x + 1) return true;
+    if (fx === ROOTGATE.door[0] && fy === ROOTGATE.door[1]) return true;
+    if (near(this.bramV, 2, 18) || (S.intro !== 'start' && near(this.guide, 2, 18))) return true;
+    if (objAt(k)[1]) return true;
+    for (const [id, st] of Object.entries(SITES)) { const b = S[id] && S[id].built;
+      if ((!b && fx === st.sign[0] && fy === st.sign[1]) || (b && (inR(fx, fy, st.solid) || (fy === st.manger[1] && (fx === st.manger[0] || fx === st.manger[0] + 1))))) return true; }
+    if (this.animals && this.animals.some(b => near(b, 0, 13))) return true;
+    if (S.mon.job && near(this.mon, -2, 12)) return true;
+    const s = S.soil[k], d = debAt(fx, fy); if ((s && s.c && cropRipe(s.c)) || (d && DEBRIS[d.k].forage)) return true;
+    return false; },
   useFarm(fx, fy, tool) {
     const [k, o] = objAt(fx + ',' + fy), fk = fx + ',' + fy;
     for (const [id, st] of Object.entries(SITES)) {
