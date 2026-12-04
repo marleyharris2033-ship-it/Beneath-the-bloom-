@@ -267,7 +267,7 @@ const RW_LINES = [
 ];
 // A base form whose sheet has been cut from the user's ChatGPT animation sheet (tools/art/cut_rootwood_sheets.py) uses it: 40 px cells,
 // feet on y = 37, with idle rows. Its grown forms borrow that sheet until they are drawn; the rest still use a stand-in (standin).
-const RW_CELL = { fernhart: 48, joltpick: 48 };   // sheets cut at a bigger cell than the usual 40 (CELLS in tools/art/cut_rootwood_sheets.py)
+const RW_CELL = { fernhart: 48 };   // sheets cut at a bigger cell than the usual 40 (CELLS in tools/art/cut_rootwood_sheets.py)
 for (const [names, type, role, moves, fx, art, blurb] of RW_LINES) names.forEach((name, i) => { const id = name.toLowerCase(), own = !!ASSETS['mon_' + names[0].toLowerCase()], A = SPECIES[art];
   SPECIES[id] = { name, type, role, move: moves[i], fx, ...(own ? { cell: RW_CELL[names[0].toLowerCase()] || 40, base: (RW_CELL[names[0].toLowerCase()] || 40) - 3, idle: 10 } : { cell: A.cell, ...(A.base ? { base: A.base } : {}) }), stage: i + 1, ...(i < 2 ? { evo: [names[i + 1].toLowerCase(), i ? 40 : 20] } : {}),
     ...(own ? (i ? { art: names[0].toLowerCase(), standin: true } : {}) : { art, standin: true }), line: names[0].toLowerCase(), blurb: i ? `${blurb.replace(/^an? /, 'the grown form of the ').replace(/\.$/, '')}.` : blurb }; });
