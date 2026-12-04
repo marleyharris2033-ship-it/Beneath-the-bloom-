@@ -1387,7 +1387,11 @@ function heroPic(scl = 3) {   // the farmer facing you, wearing what you wear
   return kPic(g => { fd(g, 'farmer', fr, 8, 8); if (S.equip.feet) fd(g, `ar_${S.equip.feet}_farmer`, fr, 8, 8); if (S.equip.body) fd(g, `ar_${S.equip.body}_farmer`, fr, 8, 8);
     if (a) { const [ax, ay, d] = a, so = [6, 18, 25, 26]; if (S.equip.hand) fd(g, `hg_${S.equip.hand}_${d}`, '__BASE', 8 + ax + so[0] - so[2], 8 + ay + so[1] - so[3]); fd(g, `hg_${S.equip.head || 'hair'}_${d}`, '__BASE', 8 + ax - 16, 8 + ay - 14); } }, 64, 80, scl);
 }
-function monPic(sp, maxH) {   // the Fablemon's front-facing walk frame
+// a menu portrait (art/fablemon/portraits, 96px) if the creature has one, at a whole number of screen pixels per art pixel
+function monPortrait(sp, cssH) { const src = ASSETS['pt_' + sp]; if (!src) return ''; const dpr = window.devicePixelRatio || 1, k = Math.max(1, Math.floor(cssH * 1.12 * dpr / 96)), h = 96 * k / dpr;
+  return `<img class="mport" src="${src}" alt="" style="image-rendering:pixelated;width:${h}px;height:${h}px;max-width:none">`; }
+function monPic(sp, maxH) {   // the Fablemon's portrait, or its front-facing walk frame
+  if (ASSETS['pt_' + sp]) return monPortrait(sp, 92);
   const sc = scene, k = 'mon_' + sp; if (!sc || !sc.textures.exists(k)) return ''; const c = SPECIES[sp].cell, src = sc.textures.get(k).getSourceImage();
   let html = kPic(g => g.drawImage(src, c, 0, c, c, 0, 0, c, c), c, c, 1); const m = html.match(/height:calc\((\d+)\*/); const h = m ? +m[1] : c, s = Math.max(1, Math.min(3, Math.floor(maxH / h)));
   return html.replace(/calc\((\d+)\*var\(--u\)\)/g, (_, n) => `calc(${n * s}*var(--u))`);
@@ -1645,7 +1649,7 @@ function openBag() {
 addEventListener('keydown', e => { if (J && (e.key === 'Escape' || e.key === 'Tab')) { e.preventDefault(); J.close(); } else if (e.key === 'Escape' && bagOpen() && window._closeBag) window._closeBag(); });
 function nameMon(done) {
   const pick = S.mon.sp || 'flickit', card = sp => { const P = SPECIES[sp];
-    return `<button class="mbtn starter${sp === pick ? ' go' : ''}" data-sp="${sp}" style="flex:1;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px"><span style="height:64px;display:flex;align-items:flex-end"><img src="${ASSETS['pv_' + sp]}" style="image-rendering:pixelated;height:60px;width:auto"></span><b style="color:inherit">${P.name}</b><small>${P.type} · ${ROLES[P.role].name}</small></button>`; };
+    return `<button class="mbtn starter${sp === pick ? ' go' : ''}" data-sp="${sp}" style="flex:1;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px"><span style="min-height:50px;display:flex;align-items:flex-end;justify-content:center">${monPortrait(sp, innerHeight < 500 ? 50 : 88) || `<img src="${ASSETS['pv_' + sp]}" style="image-rendering:pixelated;height:60px;width:auto">`}</span><b style="color:inherit">${P.name}</b><small>${P.type} · ${ROLES[P.role].name}</small></button>`; };
   modal(`<h2>Choose your partner</h2><p>Three young Fablemon peek out from behind Hollis. Which one comes home with you?</p>
     <div class="row" style="gap:6px">${STARTERS.map(card).join('')}</div>
     <p style="font-size:13px" id="spInfo">${SPECIES[pick].name} is ${SPECIES[pick].blurb} Farm job: ${JOBS[SPECIES[pick].type].name}.</p>

@@ -585,6 +585,10 @@ body.bagopen #hotbar{z-index:24}
 /* monsters */
 #jb .jmon{border:1px solid var(--edge);border-radius:10px;background:var(--tile);display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 10px 12px;text-align:center;box-shadow:0 2px 0 rgba(58,58,80,.15)}
 #jb .jmon .mp{height:62px;display:grid;place-items:end center}#jb .jmon .mp img{max-height:60px}
+/* a tall pop-up scrolls instead of running off a short (landscape) screen */
+@media (orientation:landscape) and (max-height:500px){#mbox{max-height:calc(100dvh - 16px);overflow-y:auto}}
+/* creatures with a 96px menu portrait get room for it (4 Dec 2026) */
+#jb .jport .mport,#jb .jmon .mp .mport{max-width:none;max-height:none}#jb .jport:has(.mport){width:104px;height:104px}#jb .jmon .mp:has(.mport){height:100px}
 #jb .jmon b{font-size:15px;color:var(--green)}#jb .jmon small{font-size:12px;color:#786B50}#jb .jmon .job{font-weight:700;color:var(--moss)}#jb .jmon .jm{width:100%}
 #jb .badges{display:flex;gap:6px;align-items:center;justify-content:center}#jb .badges img{max-height:28px}
 #jb .badges.row{justify-content:flex-start;gap:4px}#jb .badges.row small{margin-right:6px;font-weight:700;color:var(--green)}

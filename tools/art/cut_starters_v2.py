@@ -56,7 +56,7 @@ def classify(a, cfg):
         if len(ramp) == 1 or not m.any(): idx[m] = len(cols)
         else:
             # steps by brightness against the material's usual (median) brightness, so most of it is one flat mid tone
-            lum = (rgb * [.3, .59, .11]).sum(2); med = np.median(lum[m]); qs = [med * .86] if len(ramp) == 2 else [med * .84, med * 1.13]
+            lum = (rgb * [.3, .59, .11]).sum(2); med = np.median(lum[m]); qs = {2: [.86], 3: [.84, 1.13], 4: [.8, .97, 1.14], 5: [.72, .88, 1.04, 1.2]}[len(ramp)]; qs = [med * q for q in qs]
             idx[m] = len(cols) + np.searchsorted(qs, lum[m])
         cols += [hx(c) for c in ramp]
     return idx, cols
@@ -95,7 +95,7 @@ def snap(im, b, cfg):
             sl = (slice(int(j * by), int((j + 1) * by)), slice(int(i * bx), int((i + 1) * bx)))
             if op[sl].mean() < .5: continue
             o = idx[sl][op[sl]]; body = o[o > 0]
-            if len(body) < len(o) * .42: k = 0
+            if len(body) < len(o) * cfg.get('linecut', .42): k = 0
             else: v, cn = np.unique(body, return_counts=True); k = v[cn.argmax()]
             kind[j, i] = k
     m = kind >= 0; edge = m & ~ndimage.binary_erosion(ndimage.binary_fill_holes(m), np.ones((3, 3)))
