@@ -1633,36 +1633,33 @@ function heroPic(scl = 3) {   // the farmer facing you, wearing what you wear
 // Hollis's bag opens (art/opening/hollis_bag_sheet.png: 4x2 frames of 96px), shown large at a whole number of screen
 // pixels per art pixel: it wriggles, eyes look out, the flap opens and the three starters pop up. Tap to skip.
 function bagAnim(done) {
-  /* drawn on a 96 px canvas in whole art pixels: the bag wriggles and hops, eyes look out, the flap opens, then the three starters
-     (their own map sprites, idling) hop up one by one behind the front of the bag. Tap to skip. */
+  /* art/opening/hollis_bag_sheet.png: 8x8 frames of 96 px, cut from the developer's sheet by tools/art/cut_bag_sheet.py. Drawn on a 96 px
+     canvas in whole art pixels: the closed bag shakes and hops, then the sheet plays: the flap lifts, eyes look out, it opens and the
+     three pop up and cheer. (The sheet's last two rows close the bag again; they aren't used here.) Tap to skip. */
   const dpr = window.devicePixelRatio || 1, k = Math.max(2, Math.floor(Math.min(innerWidth * .9, innerHeight * .62) * dpr / 96)), px = 96 * k / dpr;
   const o = document.createElement('div'); o.id = 'bagfx';
   o.style.cssText = 'position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(24,30,28,.82);opacity:0;transition:opacity .3s';
   o.innerHTML = `<canvas width="96" height="96" style="width:${px}px;height:${px}px;image-rendering:pixelated"></canvas><div id="bagfxT" style="font:700 17px/1.3 Fable,Georgia,serif;color:#FCE7A8;text-shadow:0 2px 0 #3A3A50;min-height:24px;text-align:center;padding:0 16px"></div>`;
   document.body.appendChild(o); requestAnimationFrame(() => o.style.opacity = 1);
-  const cv = o.firstChild, c = cv.getContext('2d'), Tx = o.lastChild; c.imageSmoothingEnabled = false;
-  const pic = src => { const im = new Image(); im.src = src; return im; }, bag = pic(ASSETS.bag_anim);
-  const mons = STARTERS.map((sp, n) => ({ im: pic(ASSETS['mon_' + sp]), c: SPECIES[sp].cell, b: SPECIES[sp].base, x: [28, 48, 68][n] || 48, at: [5450, 5000, 5900][n] || 5450, lift: n === 1 ? 4 : 0 }));
-  const order = [1, 0, 2].filter(n => mons[n]);   /* the middle one is drawn first, so it sits behind */
-  const RIM = 55, DEEP = 4, RISE = 30;   /* the front of the bag starts at row 55; they stand 4 px down inside it */
-  const back = t => { const s = 1.9; t -= 1; return t * t * ((s + 1) * t + s) + 1; };
-  const say = [[0, 'The bag is moving...'], [3100, 'Something is looking at you.'], [4300, ''], [6300, 'Three little monsters!']], END = 8200;
-  /* [from, to, frame or frames flipped every 150 ms, sideways shake, hop height] */
-  const beats = [[0, 800, 0], [800, 1400, [1, 2], 1], [1400, 1900, 0], [1900, 2500, [1, 2], 1, 3], [2500, 3100, 0], [3100, 4300, 3], [4300, END + 999, 4, 0, 3]];
-  let t0 = 0, over = false, raf = 0, said = -1;
+  const cv = o.firstChild, c = cv.getContext('2d'), Tx = o.lastChild, bag = new Image(); c.imageSmoothingEnabled = false; bag.src = ASSETS.bag_anim;
+  /* the timeline: [frame, how long, words, shake, hop] */
+  const tl = [[0, 700, 'The bag is moving...'], [0, 450, , 1], [0, 400], [0, 520, , 1, 3], [0, 350]];
+  for (let f = 1; f <= 8; f++) tl.push([f, 90]);
+  tl.push([9, 420, 'Something is looking at you.'], [10, 420], [11, 420], [12, 110, ''], [13, 100], [14, 100], [15, 260]);
+  for (let f = 16; f <= 23; f++) tl.push([f, 110, f === 18 ? 'Three little monsters!' : undefined, 0, f === 16 ? 3 : 0]);
+  for (let f = 24; f <= 39; f++) tl.push([f, 120]);
+  tl.push([39, 800]);
+  let acc = 0; for (const s of tl) { s.at = acc; acc += s[1]; } const END = acc;
+  let t0 = 0, over = false, raf = 0, said = -1, i = 0;
   const end = () => { if (over) return; over = true; cancelAnimationFrame(raf); o.style.opacity = 0; setTimeout(() => { o.remove(); done(); }, 300); };
   const draw = now => { if (over) return; if (!t0) t0 = now; const t = now - t0; if (t >= END) return end();
-    for (let n = say.length - 1; n > said; n--) if (t >= say[n][0]) { said = n; Tx.textContent = say[n][1]; break; }
-    const B = beats.find(b => t < b[1]) || beats[beats.length - 1], u = t - B[0], f = Array.isArray(B[2]) ? B[2][Math.floor(u / 150) % 2] : B[2];
-    const ox = B[3] ? (Math.floor(u / 75) % 2 ? 1 : -1) : 0, oy = B[4] && u < 260 ? -Math.round(Math.sin(u / 260 * Math.PI) * B[4]) : 0;
-    c.clearRect(0, 0, 96, 96); c.drawImage(bag, (f % 4) * 96, Math.floor(f / 4) * 96, 96, 96, ox, oy, 96, 96);
-    if (f === 4) { c.save(); c.beginPath(); c.rect(0, 0, 96, RIM + oy); c.clip();
-      for (const n of order) { const m = mons[n], a = t - m.at; if (a < 0) continue; const up = a < 420 ? back(a / 420) : 1, fr = a < 420 ? 0 : Math.floor((a - 420) / 170) % 4;
-        c.drawImage(m.im, fr * m.c, 0, m.c, m.c, Math.round(m.x - m.c / 2), Math.round(RIM + DEEP - m.lift + (1 - up) * RISE - m.b + oy), m.c, m.c); }
-      c.restore(); c.drawImage(bag, 0, 96 + RIM, 96, 96 - RIM, ox, oy + RIM, 96, 96 - RIM); }
+    while (i < tl.length - 1 && t >= tl[i + 1].at) i++;
+    for (let n = said + 1; n <= i; n++) if (tl[n][2] !== undefined) Tx.textContent = tl[n][2]; said = i;
+    const s = tl[i], u = t - s.at, f = s[0], ox = s[3] ? (Math.floor(u / 75) % 2 ? 1 : -1) : 0, oy = s[4] && u < 240 ? -Math.round(Math.sin(u / 240 * Math.PI) * s[4]) : 0;
+    c.clearRect(0, 0, 96, 96); c.drawImage(bag, (f % 8) * 96, Math.floor(f / 8) * 96, 96, 96, ox, oy, 96, 96);
     raf = requestAnimationFrame(draw); };
   o.addEventListener('pointerdown', e => { e.preventDefault(); if (t0 && performance.now() - t0 > 900) end(); });
-  Promise.all([bag, ...mons.map(m => m.im)].map(im => im.decode ? im.decode().catch(() => {}) : 0)).then(() => { raf = requestAnimationFrame(draw); });
+  (bag.decode ? bag.decode().catch(() => {}) : Promise.resolve()).then(() => { raf = requestAnimationFrame(draw); });
 }
 function monPortrait(sp, cssH) { const src = ASSETS['pt_' + sp]; if (!src) return ''; const dpr = window.devicePixelRatio || 1, k = Math.max(1, Math.floor(cssH * 1.12 * dpr / 96)), h = 96 * k / dpr;
   return `<img class="mport" src="${src}" alt="" style="image-rendering:pixelated;width:${h}px;height:${h}px;max-width:none">`; }
