@@ -32,6 +32,49 @@ def main():
     col = np.where(ma[..., None] > 0, pm / np.maximum(ma[..., None], 1e-3), 0).clip(0, 255).astype(np.uint8); solid = ma >= .5
     qa = np.asarray(Image.fromarray(col).quantize(NCOL, method=Image.Quantize.MEDIANCUT, kmeans=4, dither=Image.Dither.NONE).convert('RGB')).copy()
     qa[qa.max(2) < 80] = SLATE
-    Image.fromarray(np.dstack([qa * solid[..., None], solid * 255]).astype(np.uint8), 'RGBA').save(OUT); print('bag sheet', N * CELL, 'px,', N * N, 'frames')
+    out = np.dstack([qa * solid[..., None], solid * 255]).astype(np.uint8)
+    if os.path.exists(LOOK): print('Skimble redrawn in', skimble(out), 'frames')
+    Image.fromarray(out, 'RGBA').save(OUT); print('bag sheet', N * CELL, 'px,', N * N, 'frames')
+
+# Skimble in the bag came out as a blue blob with smudged eyes (the developer: "he looks cursed"). His head is taken from the developer's
+# picture of how he should look (LOOK), reduced the same way to the size of the blob's head, and set over it in every frame, following
+# the blob as it pops up, bobs and sinks. Only what was open bag or old Skimble is painted, so the rim of the bag and his paws over it,
+# the fox and Knellum stay in front exactly as drawn.
+LOOK = os.path.join(ROOT, 'art', 'fablemon', 'source', 'new_starters', 'skimble_look.png')
+HEAD_BOX, HEAD_W, X_FROM = (196, 188, 880, 712), 27, 53   # the head in LOOK (source px); its width in the bag; Skimble keeps to the right of this column
+# The face of the small head, tidied by hand on the pixel grid after reducing (Art Bible, step 4): flat fur and muzzle, then brows, eyes
+# (a white glint over dark, towards the nose), nose and smirk as in the picture. Rows are (y, first x, text): # fur, b cream, K slate, W white, t mouth.
+FUR, CREAM, TAN = (102, 139, 163), (246, 225, 199), (203, 158, 138)
+FACE = [(10, 4, '################'), (11, 4, '#KK########KK###'), (12, 4, '##KKW#####WKK####'), (13, 4, '##KK#######KK####'),
+        (14, 4, '####bbbKKbbbbb##'), (15, 4, 'bbbbbbbbKbbbbbbbb'), (16, 3, 'bbbbbbbbbbbbtbbbb'), (17, 4, 'bbbbbbbbbbbbbbb'), (18, 5, 'bbbbbbbbbbbb'), (19, 7, 'bbbbbbbbb')]
+HEAD_FIX = { (x0 + i, y): { '#': FUR, 'b': CREAM, 'K': 'K', 'W': 'W', 't': TAN }[ch] for y, x0, row in FACE for i, ch in enumerate(row) }
+TAIL_OFF = (21, 17)   # the picture's tail shows from here right and down in the head crop: left out
+def skimble_head():
+    a = np.asarray(Image.open(LOOK).convert('RGBA').crop(HEAD_BOX)).astype(float); white = a[..., :3].min(2) > 236; wl, wn = ndimage.label(white)
+    edge = set(wl[0]) | set(wl[-1]) | set(wl[:, 0]) | set(wl[:, -1]); op = (a[..., 3] >= 128) & ~(white & np.isin(wl, list(edge - {0})))
+    w = HEAD_W; h = round(a.shape[0] * w / a.shape[1]); box = lambda arr: np.asarray(Image.fromarray(arr.astype(np.uint8)).resize((w, h), Image.BOX)).astype(float)
+    pm, ma = box(a[..., :3] * op[..., None]), box(op * 255) / 255; col = np.where(ma[..., None] > 0, pm / np.maximum(ma[..., None], 1e-3), 0).clip(0, 255).astype(np.uint8)
+    q = np.asarray(Image.fromarray(col).quantize(12, method=Image.Quantize.MEDIANCUT, kmeans=4, dither=Image.Dither.NONE).convert('RGB')).copy(); q[q.max(2) < 95] = SLATE
+    for (x, y), c in HEAD_FIX.items(): q[y, x] = (248, 248, 248) if c == 'W' else SLATE if c == 'K' else c
+    al = (ma >= .5) * 255; al[TAIL_OFF[1]:, TAIL_OFF[0]:] = 0
+    return np.dstack([q, al]).astype(np.uint8)
+def skimble(out):
+    head = skimble_head(); hh, hw = head.shape[:2]; done = 0
+    for fr in range(16, N * N):
+        r, c = divmod(fr, N); cell = out[r * CELL:(r + 1) * CELL, c * CELL:(c + 1) * CELL]; v = cell.astype(int)
+        blue = (v[..., 3] > 0) & (v[..., 2] > v[..., 0] + 35) & (v[..., 2] > 120); blue[:, :X_FROM] = False
+        if blue.sum() < 40: continue
+        ys, xs = np.where(blue); top = ys.min(); hx = xs[ys < top + 12]; x0 = int(round((hx.min() + hx.max()) / 2 - hw / 2)); y0 = top - 1
+        leather = (v[..., 3] == 0) | ((v[..., 0] > v[..., 2] + 25) & (v[..., :3].min(2) < 170)) | ((v[..., 1] > v[..., 2] + 40) & (v[..., 0] < 200))   # bag, fox, trunk, leaves: never painted over
+        old = blue | ((v[..., 3] > 0) & (v[..., :3].min(2) > 170)); old[:, :X_FROM] = False; old = ndimage.binary_fill_holes(ndimage.binary_closing(old, iterations=2)) & ~((v[..., 3] == 0))
+        paws = blue & (np.arange(CELL)[:, None] >= y0 + hh - 1); keep = cell[..., :3].copy()
+        cell[old & (v[..., 3] > 0), :3] = SLATE   # the old Skimble goes dark, like the inside of the bag
+        for y in range(hh):
+            for x in range(hw):
+                u, w_ = x0 + x, y0 + y
+                if head[y, x, 3] and 0 <= u < CELL and 0 <= w_ < CELL and (old[w_, u] or not leather[w_, u]): cell[w_, u, :3] = head[y, x, :3]
+        cell[paws, :3] = keep[paws]   # his paws over the rim stay in front
+        done += 1
+    return done
 
 if __name__ == '__main__': main()
