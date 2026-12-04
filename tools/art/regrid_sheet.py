@@ -9,6 +9,10 @@ SHEETS says, for each creature, the raw file, its grid, and which source frame (
   skimble     came with only the front and the left side, eight frames to an action (idle, walk, attack, faint). Every other frame is
               used; the right side is the left mirrored; and there is NO BACK VIEW on the sheet, so the front stands in for it until
               one is drawn (the developer's rule: don't invent views).
+  knellum     came as its "whole sheet": front idle (arms folding, then folded with little roots stirring), front attack (roots bursting),
+              a side walk, a blink and a faint. No front walk, no side idle or attack, no back. The developer: "His idle animation is
+              folding his arms while little roots stir around him". The folded-arms-and-roots frames are the idle; when it stops or
+              attacks it faces the front (set in the cutter's SWAP); the front stands in for the back.
 Usage: python3 tools/art/regrid_sheet.py [name ...]   (reads art/fablemon/source/sheets_raw/, writes art/fablemon/source/sheets/<name>.png)"""
 import os, sys, numpy as np
 from PIL import Image
@@ -23,7 +27,16 @@ def skimble(r, c):
     d, second = r // 2, r % 2; base, flip = [(0, False), (4, False), (4, True), (0, False)][d]   # front, left, right = left mirrored, back = front for now
     if not second: return (base + (0 if c < 4 else 1), [0, 2, 4, 6][c % 4], flip)                # idle, walk: every other frame
     return (base + 2, [1, 2, 3, 4][c], flip) if c < 4 else (base + 3, [1, 3, 5, 7][c - 4], flip)   # attack up to the throw; the collapse
-SHEETS = { 'quartzstag': ('quartzstag_7x8.png', 7, 8, quartz, False), 'skimble': ('skimble_front_left.png', 8, 8, skimble, True) }   # last: centre each frame top to bottom (rows of uneven height)
+def knellum(r, c):
+    d, second = r // 2, r % 2
+    if d in (0, 3):   # front (and, for now, back): idle = arms folded with the roots stirring; the hands-down standing frames stand in for a walk
+        if not second: return (2, [3, 4, 5, 6][c], False) if c < 4 else (0, [0, 1, 2, 3][c - 4], False)
+        return (3, [1, 2, 3, 4][c], False) if c < 4 else (7, [1, 3, 5, 7][c - 4], False)
+    flip = d == 2     # the side: only a walk is drawn; one standing frame fills the other places (the cutter points them at the front instead)
+    if not second and c >= 4: return (4, [0, 2, 4, 6][c - 4], flip)
+    return (5, 7, flip)
+SHEETS = { 'quartzstag': ('quartzstag_7x8.png', 7, 8, quartz, False), 'skimble': ('skimble_front_left.png', 8, 8, skimble, True),
+           'knellum': ('knellum_front_left.png', 8, 8, knellum, True) }   # last: centre each frame top to bottom (rows of uneven height)
 def regrid(name):
     raw, COLS, ROWS, MAP, VC = SHEETS[name]; im = Image.open(os.path.join(D, 'sheets_raw', raw)).convert('RGBA'); a = np.asarray(im); cw, ch = im.width / COLS, im.height / ROWS
     lab, n = ndimage.label(a[..., 3] > 40); cells = {}

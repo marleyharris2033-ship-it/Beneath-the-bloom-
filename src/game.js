@@ -248,7 +248,7 @@ const bl = (n, u = 'var(--u)', cls = '') => BL[n] ? `<img class="bli ${cls}" src
 // the starters (user's designs, 2 Dec 2026). Until their own evolutions are drawn they grow into the old lines' forms.
 Object.assign(SPECIES, {
   flickit: { name: 'Flickit', type: 'Ember', role: 'melee', move: 'Ember Pounce', fx: 'fire_claw', cell: 32, base: 29, idle: 10, glow: { color: 0xFFB030, r: 11, at: { down: [0, -25], left: [9, -21], right: [-9, -21], up: [0, -17] } }, stage: 1, evo: ['cinderclaw', 20], blurb: 'a fox cub whose ember tail flicks up just before it pounces.' },
-  knellum: { name: 'Knellum', type: 'Leaf', role: 'magic', move: 'Root Knock', fx: 'leaf_whirl', cell: 32, base: 29, stage: 1, evo: ['leafskiff', 20], blurb: 'a little elm spirit: it knocks on the ground and roots burst up under its target and everything near it.' },
+  knellum: { name: 'Knellum', type: 'Leaf', role: 'magic', move: 'Root Knock', fx: 'leaf_whirl', cell: 40, base: 37, idle: 10, stage: 1, evo: ['leafskiff', 20], blurb: 'a little elm spirit: it knocks on the ground and roots burst up under its target and everything near it.' },
   skimble: { name: 'Skimble', type: 'Tide', role: 'ranged', move: 'Skipping Stone', fx: 'water_splash', cell: 40, base: 37, idle: 10, toy: { tex: 'toy_skimble', hop: 11, at: { down: [9, -11], left: [10, -12], right: [-11, -12], up: [9, -11] } }, stage: 1, evo: ['sailray', 20], blurb: 'an otter pup that skips stones with its tail, hitting foes from a long way off.' },
 });
 // ---------- the ten Rootwood Fablemon you can rescue (design/Rootwood_Fablemon_v1.0, 4 Dec 2026) ----------

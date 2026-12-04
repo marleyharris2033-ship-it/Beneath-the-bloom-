@@ -16,10 +16,10 @@ from scipy import ndimage
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC, OUT = os.path.join(ROOT, 'art', 'fablemon', 'source', 'sheets'), os.path.join(ROOT, 'art', 'fablemon')
 N, CELL, FEET, SLATE = 8, 40, 37, (0x3A, 0x3A, 0x50)   # 40 px cells put a creature at about 28 px tall, like the game's other base forms beside the 22 px farmer
-NCOL = { 'cragbadger': 16, 'acorrel': 28, 'brookdart': 24, 'fernhart': 24, 'sootander': 24, 'joltpick': 32, 'timberusk': 28, 'duskowl': 28, 'whisperlynx': 28, 'quartzstag': 32, 'flickit': 24, 'skimble': 24 }
+NCOL = { 'cragbadger': 16, 'acorrel': 28, 'brookdart': 24, 'fernhart': 24, 'sootander': 24, 'joltpick': 32, 'timberusk': 28, 'duskowl': 28, 'whisperlynx': 28, 'quartzstag': 32, 'flickit': 24, 'skimble': 24, 'knellum': 28 }
 # A creature that is nearly all one hue (Quartzstag's purples) loses its one different colour (its peach face) in the plain palette cut;
 # a few rounds of refining the palette keep it.
-KMEANS = { 'quartzstag': 4, 'skimble': 4 }
+KMEANS = { 'quartzstag': 4, 'skimble': 4, 'knellum': 4 }
 # Where ChatGPT drew a row facing the wrong way: (source row, column) -> (row, column, mirrored) to use instead.
 # Brookdart: its "left attack" row faces right (mirrored here), and its "back attack" row is a side view (the back walk frames stand in).
 # Sootander: the last attack frame of each direction has fire sparks stuck to its mouth (an effect); the open-mouth frame before stands in.
@@ -28,7 +28,9 @@ KMEANS = { 'quartzstag': 4, 'skimble': 4 }
 # Whisperlynx: the same left/right mix-up as Duskowl; the frames wrapped in a wind swirl use the pounce-ready frame beside them.
 # Quartzstag (sheet regridded first by tools/art/regrid_sheet.py): the side frames wrapped in a crystal swirl use the frame after them.
 # Skimble (regridded first): the front throw has the stone and its splash joined to the body; the wind-up before it stands in.
-SWAP = { 'skimble': { (1, 3): (1, 2, False), (7, 3): (7, 2, False) },
+# Knellum (regridded first): only its front idle and attack are drawn, so standing still or attacking it faces the front whichever way it was going.
+SWAP = { 'knellum': { **{ (r, c): (r % 2, c, False) for r in (2, 3, 4, 5) for c in range(4) }, **{ (r, c): (r % 2, c, False) for r in (6, 7) for c in range(8) } },   # and the back is the front for now
+         'skimble': { (1, 3): (1, 2, False), (7, 3): (7, 2, False) },
          'quartzstag': { (3, 2): (3, 3, False), (5, 2): (5, 3, False) },
          'whisperlynx': { **{ (r, c): (r + 2, c, False) for r in (2, 3) for c in range(8) }, **{ (r, c): (r - 2, c, False) for r in (4, 5) for c in range(8) },
                            (1, 2): (1, 1, False), (1, 3): (1, 1, False), (3, 2): (5, 1, False), (3, 3): (5, 1, False), (5, 2): (3, 1, False), (5, 3): (3, 1, False) },
@@ -49,6 +51,7 @@ EYES = {}   # name: (front, side) eyes showing, where the automatic finder shoul
 # so the eye is drawn exactly where the artist drew it, frame by frame, and is left alone where it is shut or hidden.
 # name: (half-size of the eye picture, { direction: [(x, y), ...] }, eye shape[, { (source row, column): [(x, y), ...] } the same eyes in other frames where they are drawn differently]). Shapes: 'dot' one white pixel over a dark one;
 # 'block' a 2 x 2 dark eye with the white in its upper outer corner; 'iris' a 2 x 2 coloured eye: its own colour on the outer side, a white glint over a dark pupil on the side nearer the beak; ('mini', size) the eye itself, shrunk: the size-pixel square of the picture around the eye is reduced on its own, lined up on the eye, so each game pixel holds its share of the eye (a quarter of it in a 2 x 2) instead of one flat stamp: it takes the colour that fills most of its share, and the glint keeps a pixel of its own (a third item, { (direction, eye): { (row, column): 'W' glint, 'K' pupil or 'O' the eye's own colour } }, sets pixels by hand when the picture's own aren't clear). The little eye is made once per direction and reused in every frame. Best for a coloured eye on a small sprite; 'lid' a sleepy eye with no white: three pixels of its own colour under a dark lid.
+GLOW_Y, GLOW_O = (252, 196, 64), (238, 128, 40)   # Knellum's glowing eyes, from the picture
 LYNX_GREEN = (64, 160, 84)   # Whisperlynx's iris, taken from the middle of the eye in the picture (the automatic pick came out pale mint)
 EYE_SRC = { 'brookdart': (9, { 0: [(70, 94), (100, 95)], 1: [(61, 84)], 2: [(120, 66)] }, 'dot'),
             'fernhart': (6, { 0: [(53, 69), (75, 69)], 1: [(42, 63)], 2: [(87, 62)] }, ('mini', 8, { (0, 0): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): 'O' }, (0, 1): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): 'O' },
@@ -67,7 +70,10 @@ EYE_SRC = { 'brookdart': (9, { 0: [(70, 94), (100, 95)], 1: [(61, 84)], 2: [(120
             'quartzstag': (7, { 0: [(97, 111), (126, 110)], 1: [(68, 123)], 2: [(153, 103)] }, 'dot'),
             # Flickit (the starter, redrawn on the same kind of sheet, 4 Dec 2026): happy shut eyes, each an arch three pixels wide
             'flickit': (10, { 0: [(61, 86), (97, 86)], 1: [(38, 69)], 2: [(121, 61)] }, ('mini', 16, { (0, 0): { (1, 1): 'K', (2, 0): 'K', (2, 2): 'K', (1, 0): 'O', (1, 2): 'O', (2, 1): 'O' }, (0, 1): { (1, 1): 'K', (2, 0): 'K', (2, 2): 'K', (1, 0): 'O', (1, 2): 'O', (2, 1): 'O' }, (1, 0): { (1, 1): 'K', (2, 0): 'K', (2, 2): 'K', (1, 0): 'O', (1, 2): 'O', (2, 1): 'O' }, (2, 0): { (1, 1): 'K', (2, 0): 'K', (2, 2): 'K', (1, 0): 'O', (1, 2): 'O', (2, 1): 'O' } })),
-            'skimble': (7, { 0: [(83, 86), (111, 86)], 1: [(68, 87)], 2: [(119, 86)] }, 'dot') }
+            'skimble': (7, { 0: [(83, 86), (111, 86)], 1: [(68, 87)], 2: [(119, 86)] }, 'dot'),
+            # Knellum: two glowing slits in a dark hollow. Each is a bar of light three pixels wide, brightest at its outer end
+            'knellum': (8, { 0: [(86, 98), (110, 97)], 1: [(80, 102)], 2: [(106, 102)] }, ('mini', 14, { (0, 0): { (0, 0): 'K', (0, 1): 'K', (0, 2): 'K', (2, 0): 'K', (2, 1): 'K', (2, 2): 'K', (1, 0): GLOW_Y, (1, 1): GLOW_Y, (1, 2): GLOW_O }, (0, 1): { (0, 0): 'K', (0, 1): 'K', (0, 2): 'K', (2, 0): 'K', (2, 1): 'K', (2, 2): 'K', (1, 0): GLOW_O, (1, 1): GLOW_Y, (1, 2): GLOW_Y },
+                                                                                              (1, 0): { (0, 0): 'K', (0, 1): 'K', (0, 2): 'K', (2, 0): 'K', (2, 1): 'K', (2, 2): 'K', (1, 0): GLOW_Y, (1, 1): GLOW_Y, (1, 2): 'K' }, (2, 0): { (0, 0): 'K', (0, 1): 'K', (0, 2): 'K', (2, 0): 'K', (2, 1): 'K', (2, 2): 'K', (1, 0): 'K', (1, 1): GLOW_Y, (1, 2): GLOW_Y } })) }
 def follow(name):
     import cv2
     R, E, shape = EYE_SRC[name][:3]; more = EYE_SRC[name][3] if len(EYE_SRC[name]) > 3 else {}; im = Image.open(os.path.join(SRC, name + '.png')).convert('RGBA'); bg = Image.new('RGBA', im.size, (83, 166, 93, 255)); bg.alpha_composite(im)
