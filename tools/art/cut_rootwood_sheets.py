@@ -21,11 +21,42 @@ NCOL = { 'cragbadger': 16, 'acorrel': 28, 'brookdart': 24, 'fernhart': 24 }
 # Brookdart: its "left attack" row faces right (mirrored here), and its "back attack" row is a side view (the back walk frames stand in).
 SWAP = { 'brookdart': { **{ (3, c): (3, c, True) for c in range(4) }, **{ (7, c): (6, 4 + c, False) for c in range(4) } } }
 CELLS = { 'fernhart': 48 }   # a slight creature drawn small in its frame gets a bigger cell, so its face keeps enough pixels (feet line = cell - 3)
-EYES = { 'fernhart': (0, 0) }
-# Eyes placed by hand, where the picture is too small or soft for them to be found (Fernhart's sheet has 128 px frames and green eyes).
-# Per direction (0 front, 1 left, 2 right): a 2 x 2 eye whose top-left is (dx, dy) from the head's anchor, with the white in column wx.
-# The anchor is the middle of the top quarter of the creature (its antlers) and its top edge, so the eyes ride with the head in every frame.
-EYE_AT = { 'fernhart': { 0: [(-5, 20, 0), (4, 20, 0)], 1: [(-9, 18, 0)], 2: [(7, 17, 1)] } }   # name: (front, side) eyes showing, where it isn't the usual (2, 1)
+EYES = {}   # name: (front, side) eyes showing, where the automatic finder should look for other than the usual (2, 1)
+# Eyes followed by sight. Where the automatic finder puts eyes in the wrong place (slanted eyes under a brow, green eyes, small soft
+# pictures), give each eye's spot once: its middle in the FIRST frame of that direction's idle row, in source pixels from the frame's
+# top-left (0 front, 1 left, 2 right). The tool then finds that same little picture of the eye in every other frame of the direction,
+# so the eye is drawn exactly where the artist drew it, frame by frame, and is left alone where it is shut or hidden.
+# name: (half-size of the eye picture, { direction: [(x, y), ...] }, eye shape). Shapes: 'dot' one white pixel over a dark one;
+# 'block' a 2 x 2 dark eye with the white in its upper outer corner.
+EYE_SRC = { 'brookdart': (9, { 0: [(70, 94), (100, 95)], 1: [(61, 84)], 2: [(120, 66)] }, 'dot'),
+            'fernhart': (6, { 0: [(53, 69), (75, 69)], 1: [(42, 63)], 2: [(87, 62)] }, 'block') }
+def follow(name):
+    import cv2
+    R, E, shape = EYE_SRC[name]; im = Image.open(os.path.join(SRC, name + '.png')).convert('RGBA'); bg = Image.new('RGBA', im.size, (83, 166, 93, 255)); bg.alpha_composite(im)
+    g = np.asarray(bg.convert('RGB')).copy(); cw = im.width / N; out = []
+    for d, L in E.items():
+        for r, cols in ((2 * d, range(N)), (2 * d + 1, range(4))):
+            for c in cols:
+                cy, cx = int(r * cw), int(c * cw); cell = g[cy:int((r + 1) * cw), cx:int((c + 1) * cw)]; got = []
+                for ex, ey in L:
+                    T = g[int(2 * d * cw) + ey - R:int(2 * d * cw) + ey + R + 1, ex - R:ex + R + 1]; best = (0, 0, 0, False)
+                    for flip in ((False, True) if d else (False,)):   # a side row drawn the wrong way round still has the same eye, mirrored
+                        m = cv2.matchTemplate(cell, np.ascontiguousarray(T[:, ::-1] if flip else T), cv2.TM_CCOEFF_NORMED); _, sc, _, loc = cv2.minMaxLoc(m)
+                        if sc > best[0]: best = (sc, loc[0] + R, loc[1] + R, flip)
+                    if best[0] >= .68 and all(abs(best[1] - q[1]) > R for q in got): got.append(best)
+                if len(got) == len(L): out += [(cx + x, cy + y, d, flip) for _, x, y, flip in got]   # all of a direction's eyes or none: never a one-eyed face
+    return out, shape, im.width / (CELL * N)
+def stamp(red, name):
+    eyes, shape, f = follow(name); px = red.load(); W, K = (0xF8, 0xF8, 0xF8, 255), SLATE + (255,); n = 0
+    for X, Y, d, flip in eyes:
+        if shape == 'dot': x, y = int(X / f), int(Y / f); dots = [(x, y, W), (x, y + 1, K)]
+        else:
+            x, y = int(round(X / f)) - 1, int(round(Y / f)) - 1; wx = 1 if (d == 2) != flip else 0
+            dots = [(x + k, y + j, W if (j == 0 and k == wx) else K) for j in range(2) for k in range(2)]
+        if all(0 <= u < red.width and 0 <= v < red.height and px[u, v][3] for u, v, _ in dots):
+            for u, v, col in dots: px[u, v] = col
+            n += 1
+    return n
 def reduce(name):
     src = Image.open(os.path.join(SRC, name + '.png')).convert('RGBA'); a = np.asarray(src).astype(float); W = CELL * N; f = src.width / W
     white = (a[..., 3] >= 128) & (a[..., :3].min(2) > 238); wl, wn = ndimage.label(white); wsz = ndimage.sum(white, wl, range(1, wn + 1))
@@ -111,24 +142,16 @@ def settle(red, found):
     return {k: len(v) for k, v in rel.items()}
 def build(name):
     global CELL, FEET; CELL = CELLS.get(name, 40); FEET = CELL - 3
-    red, found = reduce(name); per = settle(red, found); S = Image.new('RGBA', (CELL * 4, CELL * 14)); put = lambda row, i, im: S.alpha_composite(im, (i * CELL, row * CELL))
+    red, found = reduce(name); per = {}
+    if name in EYE_SRC: print(name, 'eyes followed:', stamp(red, name))
+    else: per = settle(red, found)
+    S = Image.new('RGBA', (CELL * 4, CELL * 14)); put = lambda row, i, im: S.alpha_composite(im, (i * CELL, row * CELL))
     sw = SWAP.get(name)
     for d in range(4):   # front, left, right, back are the game's down, left, right, up
         a, b = d * 2, d * 2 + 1
         for i in range(4): put(10 + d, i, frame(red, a, i, sw)); put(d, i, frame(red, a, 4 + i, sw)); put(4 + d, i, frame(red, b, i, sw))
     put(8, 0, frame(red, 1, 4, sw)); put(8, 1, frame(red, 1, 5, sw))   # hit: the first two frames of the front collapse
     for i in range(4): put(9, i, frame(red, 1, 4 + i, sw))
-    for d, L in EYE_AT.get(name, {}).items():
-        for row, cols in ((d, range(4)), (4 + d, range(4)), (10 + d, range(4))):
-            for i in cols:
-                f = S.crop((i * CELL, row * CELL, (i + 1) * CELL, (row + 1) * CELL)); bb = f.getbbox()
-                if not bb: continue
-                al = np.asarray(f.crop(bb))[..., 3] > 0; ax = int(round(np.nonzero(al[:max(1, al.shape[0] // 4)])[1].mean()))
-                for dx, dy, wx in L:
-                    for j in range(2):
-                        for k in range(2):
-                            x, y = i * CELL + bb[0] + ax + dx + k, row * CELL + bb[1] + dy + j
-                            if S.getpixel((x, y))[3]: S.putpixel((x, y), (0xF8, 0xF8, 0xF8, 255) if (j == 0 and k == wx) else SLATE + (255,))
     S.save(os.path.join(OUT, name + '_sheet.png')); print(name, 'eyes per frame:', {r: [per.get((r, c), 0) for c in range(N)] for r in range(N)}); return S
 if __name__ == '__main__':
     for n in (sys.argv[1:] or [f[:-4] for f in sorted(os.listdir(SRC)) if f.endswith('.png')]): build(n)
