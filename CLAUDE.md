@@ -5,6 +5,10 @@ Before any art work (prompts, cutting, cleaning, recolouring, importing or repla
 - Style reference: LimeZu **Modern Farm v1.3** at native 16×16. Palette: `art/fablemon_sampled_palette.gpl`.
 - New itch.io packs are recoloured to the palette (outline #3A3A50) and checked side by side with the farmer before use.
 - Licensed packs that may not be shared as files (LimeZu, Kenmi, Minifolks, ASSET v1.0) **must never be committed**: this repo is public. Keep them in `art_private/` (git-ignored). Credit every author in README and in the game.
+- **Pixelising Fablemon art (the recipe the developer approved, 4 Dec 2026).** ChatGPT draws; these tools reduce. Don't invent side or back views or animate from one picture.
+  - Portraits (96×96, from a concept picture in `art/fablemon/source/portraits/`): `python3 tools/art/cut_rootwood_portraits.py`. It averages each block (keeps thin face lines), cuts the palette, makes near-black the slate outline. Check the eyes afterwards; fix colours by hand in `TOUCH`.
+  - Map sprites (from an 8×8 ChatGPT animation sheet in `art/fablemon/source/sheets/<name>.png`; two rows per direction in the order front, left, right, back: idle 4 + walk 4, then attack 4 + faint 4): `python3 tools/art/cut_rootwood_sheets.py <name>`. Reduces the whole sheet at once to 40 px cells (feet on y=37), finds each eye's glint in the full-size picture and keeps it as one white pixel in the same place on every frame of a direction. Then `build.py` picks up `art/fablemon/<name>_sheet.png` by itself.
+  - Always view the result at game size beside the farmer before shipping, and check the build printed "demo rebuilt".
 
 ## Design
 - `design/Master_Game_Design_v1.1.docx` is the source of truth; `design/Physical_Level_Design_v1.0.docx` covers expedition rooms (v1.1 wins where they differ: no Root Blessings, villager rescues are guaranteed).
