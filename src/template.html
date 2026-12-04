@@ -62,6 +62,13 @@ body.titling #team{display:none!important}body.hudEdit #team:empty{display:flex;
 .mbtn{padding:7px 12px;border:2px solid var(--ink);border-radius:6px;background:var(--wood2);font:700 14px "Fable",Georgia,serif;color:var(--ink);cursor:pointer}
 .mbtn.go{background:var(--leaf);color:#fff}
 input.name{font:700 18px "Fable",Georgia,serif;padding:6px 8px;border:2px solid var(--ink);border-radius:6px;width:100%;margin:6px 0;background:#fff}
+#dream{position:fixed;inset:0;z-index:14;touch-action:manipulation;-webkit-tap-highlight-color:transparent;font-family:Fable,Lora,Georgia,serif}
+#dreamT{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(9% + env(safe-area-inset-bottom));width:min(88vw,560px);padding:10px 14px;color:#3A3A50;text-align:center}
+#dreamT p{margin:0;font-size:17px;line-height:1.45;opacity:0}#dreamT p.in{animation:dreamIn .9s forwards}@keyframes dreamIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+#dreamT small{display:block;margin-top:6px;font-size:12px;opacity:.6}#dreamSkip{font:700 14px Fable,Lora,Georgia,serif;color:#3A3A50;padding:2px 12px;cursor:pointer;position:absolute;right:calc(12px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top))}
+#dreamK{position:absolute;left:0;right:0;top:44%;text-align:center;font-weight:700;font-size:min(9vw,44px);color:#FCE7A8;text-shadow:0 3px 0 #3A3A50,0 0 18px rgba(0,0,0,.8);animation:dreamKn .12s 6 alternate}@keyframes dreamKn{from{transform:translateX(-5px) rotate(-1deg)}to{transform:translateX(5px) rotate(1deg)}}
+@media(orientation:landscape) and (max-height:520px){#dreamT{bottom:calc(3% + env(safe-area-inset-bottom));width:min(70vw,620px);padding:4px 12px}#dreamT p{font-size:14px;line-height:1.3}#dreamT small{display:none}}
+body.dreaming #top,body.dreaming #topR,body.dreaming #team,body.dreaming #hotbar,body.dreaming #stick,body.dreaming #btns,body.dreaming #energy,body.dreaming #dpad,body.dreaming #quest,body.dreaming #toast{display:none!important}
 #fade{position:fixed;inset:0;background:#141420;opacity:0;pointer-events:none;transition:opacity .5s;z-index:15}
 #fade.on{opacity:1}
 @media (orientation:landscape) and (max-height:500px){#stick{bottom:calc(14px + env(safe-area-inset-bottom))}#btns{bottom:calc(14px + env(safe-area-inset-bottom))}.btn{min-width:72px;height:72px}}
@@ -761,7 +768,7 @@ body.bagopen #hotbar{z-index:24}
 <div id="km"><div id="kpan"></div></div><div id="jr"><div id="jbook"></div></div>
 <div id="modal"><div class="panel kit" id="mbox"></div></div>
 <div id="title"><div id="tbox"><img id="timg" alt="Beneath the Bloom"><div id="tstart" title="Start"></div><div id="tmenu"></div></div></div>
-<div id="fade"></div><div id="flash" style="position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .08s;z-index:8"></div>
+<div id="dream" style="display:none"></div><div id="fade"></div><div id="flash" style="position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .08s;z-index:8"></div>
 <script>__PHASER__</script>
 <script>const ASSETS = __ASSETS__;</script>
 <script>__GAME__</script>

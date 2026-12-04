@@ -700,6 +700,7 @@ class Farm extends Phaser.Scene {
       else if (k === 'farmer' || k === 'npc_guide' || k === 'npc_bram') this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 });
       else if (k.startsWith('en_') || k.startsWith('wl_')) this.load.spritesheet(k, v, { frameWidth: 64, frameHeight: 64 });
       else if (k.startsWith('pet_')) this.load.spritesheet(k, v, { frameWidth: 32, frameHeight: 32 });
+      else if (k.startsWith('tf_')) this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 32 });   // townsfolk for the opening dream: 24 x 2 cells (standing, walking)
       else if (AN_SIZE[k]) this.load.spritesheet(k, v, { frameWidth: AN_SIZE[k], frameHeight: AN_SIZE[k] });
       else if (k === 'crops') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 32 });
       else if (k.startsWith('ar_')) { if (armourWorn(k)) this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 }); }   // 7 MB each: only what you're wearing (armourLoad fetches the rest when you put it on)
@@ -2630,6 +2631,99 @@ Object.assign(Farm.prototype, {
   bump(x, y) { if (y === DOOR.y && (x === DOOR.x || x === DOOR.x - 1) && this.p.dir === 'up') this.enterHouse(); },
   enterHouse() { if (this.sleeping || this.going) return; this.going = true; fadeThen(() => { this.going = false; window._spawn = 'door'; save(); this.scene.start('house'); }); },
 });
+// ---------- the opening dream (the developer, 4 Dec 2026): before the knock, you dream of the town as it was when you were small, in a
+// dream bubble, with the story of the town and how it fell. Then a loud knock bursts the bubble and you wake. It is built from the
+// game's own art; the words are DREAM_LINES. Tap to move on; Skip jumps to the knock. Shown once (S.dreamt). ----------
+const DREAM_LINES = [
+  ['You are dreaming of the valley again. You were small then, and the town was loud.', 'day'],
+  ['Everyone came for the Rootgate: the oldest tree in the valley, always in bloom. Beyond the light in its hollow lay forests no map has ever shown.', 'glow'],
+  ['The townsfolk walked through with their Fablemon beside them, and came home with timber, seeds and stories. The town grew rich on it.', 'day'],
+  ['Then, one night, the tree went dark.', 'dark'],
+  ['Everyone who was inside never came back. The ones left behind waited. Then they packed. Then they went.', 'leave'],
+  ['The roofs fell in and the grass took the square. You were carried away with the rest, and the valley was forgotten.', 'ruin'],
+  ['But you never stopped dreaming of it. And now, at last, you have come back...', 'ruin'],
+];
+class Dream extends Phaser.Scene {
+  constructor() { super('dream'); }
+  init(d) { this.done = d && d.done; }
+  create() {
+    const add = this.add, W = 0x141420; this.cameras.main.setBackgroundColor(W); this.i = -1; this.over = false;
+    const root = this.root = add.container(0, 0), view = this.view = add.container(0, 0), ground = add.container(0, 0), world = this.world = add.container(0, 0); view.add([ground, world]);
+    const put = o => { world.add(o); return o; }, img = (k, x, y, ox = .5, oy = 1) => this.textures.exists(k) ? put(add.image(x, y, k).setOrigin(ox, oy)) : null;
+    // ---- the town as it was, built from the game's own scenery: the Rootgate in bloom at the head of the square, houses and a barn behind,
+    // a lamplit street across the middle, and the market along the front. It is wider than the bubble, which drifts slowly across it. ----
+    const G = (x, y, w, h, c) => ground.add(add.rectangle(x, y, w, h, c)); G(0, 0, 640, 300, 0x5FAE62);
+    for (let k = 0; k < 70; k++) G(Phaser.Math.Between(-300, 300), Phaser.Math.Between(-130, 130), Phaser.Math.Between(5, 14), 2, k % 2 ? 0x55A45B : 0x6BB96B);
+    const road = (x, y, w, h) => { G(x, y, w + 2, h + 2, 0xA98A55); G(x, y, w, h, 0xCDAA70); for (let k = 0; k < w * h / 260; k++) G(x + Phaser.Math.Between(-w / 2 + 3, w / 2 - 3), y + Phaser.Math.Between(-h / 2 + 2, h / 2 - 2), Phaser.Math.Between(2, 5), 1, k % 2 ? 0xBE9B62 : 0xD9B982); };
+    road(0, 64, 640, 22); road(0, 40, 26, 30); road(-176, 30, 18, 48); road(176, 30, 18, 48); road(-96, 100, 16, 52); road(110, 100, 16, 52);
+    this.old = img('rootgate', 0, 30); if (this.old) this.old.setAlpha(0);
+    this.tree = img('site_tree', 0, 30); img('site_stairs', 0, 42);
+    this.props = [
+      ['oak', -92, -6], ['birch', -116, 14], ['treeB', 96, -4], ['oak', 124, 16], ['treeA', -268, 6], ['treeC', 268, 10], ['pine', -244, -30], ['pine', 236, -34],
+      ['house', -176, 8], ['barn', 180, 8], ['coop', -262, 52], ['fishhut', 262, 50],
+      ['site_wall_l', -62, 34], ['site_wall_r', 62, 34], ['site_lantern_l', -40, 40], ['site_lantern_r', 40, 40], ['site_runestone_big', -84, 44], ['site_runestone_small', 84, 44],
+      ['site_bush_pink', -58, 46], ['site_bush_white', 58, 46], ['site_flowers_pink_big', -22, 46], ['site_flowers_white', 24, 46],
+      ['o_lamp', -140, 54], ['o_lamp', -70, 54], ['o_lamp', 70, 54], ['o_lamp', 140, 54], ['o_lamp', -224, 54], ['o_lamp', 224, 54],
+      ['o_bunting', -105, 10], ['o_bunting', 105, 10], ['o_bunting', -182, 10], ['o_bunting', 182, 10],
+      ['o_mailbox', -128, 50], ['o_signpost', 22, 52], ['o_noticeboard', -32, 104], ['well', 40, 108], ['o_bench', -4, 92], ['o_bench', 76, 92],
+      ['stand', -150, 106], ['farmstand', -200, 108], ['o_produce_crates', -122, 108], ['o_barrel', -172, 110], ['crate', -226, 110],
+      ['o_shop_counter', 150, 106], ['o_market_umbrella', 186, 110], ['o_produce_crates', 212, 110], ['o_barrel', 128, 110], ['o_forge', 244, 110], ['o_anvil', 268, 112],
+      ['o_planter', -60, 112], ['o_planter', 84, 114], ['o_flowerbed', -250, 96], ['o_flowerbed', 4, 124], ['o_hedge', -280, 124], ['o_hedge', 290, 126], ['o_pot', -110, 52], ['o_pot', 118, 52], ['hay', 230, 34], ['scarecrow', -232, 30],
+    ].map(([k, x, y]) => { const o = img(k, x, y); if (o) o.keep = /^(oak|birch|tree|pine|site_wall|site_runestone|well)/.test(k); return o; }).filter(Boolean);
+    this.glow = put(add.ellipse(0, 14, 26, 30, 0xBFF7FF, 0).setBlendMode(Phaser.BlendModes.ADD)); this.glow.top = true;
+    // ---- the townsfolk, each with a Fablemon at their heels, walking the street; stallholders at the market; and you, small, on the steps ----
+    this.folk = []; const actor = (tex, x, y, scale, oy, tint) => { if (!this.textures.exists(tex)) return null; const sp = put(add.sprite(x, y, tex, 0).setOrigin(.5, oy).setScale(scale || 1)); if (tint) sp.setTint(tint); this.folk.push(sp); return sp; };
+    const stroll = (sp, anim, x1, ms, lag) => { if (!sp) return; const x0 = sp.x, face = d => { const k = anim + (d > 0 ? 'right' : 'left'); if (this.anims.exists(k)) sp.play(k, true); }; face(x1 - x0);
+      this.tweens.add({ targets: sp, x: x1, duration: ms, delay: lag || 0, yoyo: true, repeat: -1, hold: 500, repeatDelay: 500, onYoyo: () => face(x0 - x1), onRepeat: () => face(x1 - x0) }); };
+    // townsfolk sheets (tf_N: 24 x 2 cells; six frames each facing right, up, left, down; row 0 standing, row 1 walking). Without them, Hollis and the farmer stand in.
+    const TFD = { right: 0, up: 1, left: 2, down: 3 }, tf = n => { const k = 'tf_' + n; if (!this.textures.exists(k)) return null;
+      for (const d in TFD) for (const [nm, row, fps] of [['idle', 0, 5], ['walk', 1, 9]]) if (!this.anims.exists(`${k}_${nm}_${d}`)) this.anims.create({ key: `${k}_${nm}_${d}`, frames: Array.from({ length: 6 }, (_, i) => ({ key: k, frame: row * 24 + TFD[d] * 6 + i })), frameRate: fps, repeat: -1 }); return k; };
+    let tfN = 0; const person = (x, y, fallback, tint) => { const k = tf(tfN++ % 10); return k ? [actor(k, x, y, 1, 1), k + '_walk_', k + '_idle_'] : [actor(fallback, x, y, 1, .92, tint), fallback === 'farmer' ? 'f_walk_' : 'g_walk_', fallback === 'farmer' ? 'f_idle_' : 'g_idle_']; };
+    const pair = (who, tint, mon, x0, x1, y, ms) => { const d = x1 > x0 ? -1 : 1, [sp, walk] = person(x0, y, who, tint); stroll(sp, walk, x1, ms);
+      if (SPECIES[mon] && this.textures.exists(monTex(mon))) stroll(actor(monTex(mon), x0 + d * 26, y + 3, 1, spOY(mon)), mon + '_walk_', x1 + d * 26, ms, 0); };
+    pair('npc_guide', 0, 'flickit', -250, 60, 62, 15000); pair('farmer', 0xD8E4FF, 'brookdart', 240, -40, 70, 14000); pair('npc_guide', 0xFFD9C8, 'fernhart', -60, 230, 66, 13000);
+    pair('farmer', 0xFFE2B8, 'acorrel', 60, -230, 60, 15500); pair('farmer', 0xE4FFD8, 'cragbadger', -280, -120, 72, 9000); pair('npc_guide', 0xD8F0FF, 'duskowl', 290, 150, 62, 8500);
+    const stand = (tex, x, y, dir, tint) => { const [sp, , idle] = person(x, y, tex, tint); if (sp && this.anims.exists(idle + dir)) sp.play(idle + dir); };
+    stand('farmer', -150, 92, 'down', 0xFFD0D0); stand('npc_guide', 150, 92, 'down', 0xE8D8FF); stand('farmer', -196, 122, 'up', 0xD0FFE8); stand('npc_guide', 46, 122, 'up', 0xFFF0C0); stand('farmer', 250, 122, 'up', 0xD8D8FF);
+    for (const [mon, x, y] of [['sootander', 232, 120], ['timberusk', -214, 126], ['whisperlynx', 62, 124], ['joltpick', -168, 94]]) if (SPECIES[mon] && this.textures.exists(monTex(mon))) { const sp = actor(monTex(mon), x, y, 1, spOY(mon)); if (sp && this.anims.exists(mon + '_idle_down')) sp.play(mon + '_idle_down'); }
+    const kk = tf('kid'); this.kidA = kk ? kk + '_idle_' : 'f_idle_';
+    this.kid = kk ? put(add.sprite(-12, 50, kk, 0).setOrigin(.5, 1)) : this.textures.exists('farmer') ? put(add.sprite(-12, 50, 'farmer', 0).setOrigin(.5, .92).setScale(.7)) : null; if (this.kid && this.anims.exists(this.kidA + 'up')) this.kid.play(this.kidA + 'up');
+    if (this.kid) this.tweens.add({ targets: this.kid, y: 47, duration: 260, yoyo: true, repeat: -1, repeatDelay: 1400 });
+    this.petals = []; if (this.textures.exists('site_petals')) for (let k = 0; k < 12; k++) { const pt = put(add.image(Phaser.Math.Between(-70, 70), -70, k % 2 ? 'site_petals' : 'site_petals_b').setScale(.5).setAlpha(.9)); pt.top = true;
+      this.tweens.add({ targets: pt, y: 70, x: pt.x + Phaser.Math.Between(-40, 40), duration: Phaser.Math.Between(4200, 7000), delay: k * 500, repeat: -1 }); this.petals.push(pt); }
+    this.night = add.rectangle(0, 0, 640, 300, 0x1B2146, 0); view.add(this.night);
+    this.events.on('update', () => world.sort('y', (p, q) => (p.top ? 1e4 : p.y) - (q.top ? 1e4 : q.y)));   // whoever stands lower on the screen is drawn in front
+    view.x = 60; this.pan = true;   /* lay() starts the drift once it knows how far the bubble can travel */
+    // the bubble: a dark sheet with an oval window cut in it lies over the scene, with a pale rim round the window and two small bubbles
+    // trailing down to the sleeper. (Drawn as a picture: a mask on a group of sprites did not clip on every phone.)
+    this.hole = add.image(0, 0, '__DEFAULT'); this.rim = add.graphics(); root.add([view, this.hole, this.rim]);
+    this.lay(); this.scale.on('resize', this.lay, this); this.events.once('shutdown', () => this.scale.off('resize', this.lay, this));
+    // the words (in the page, so they are crisp in the game's own font)
+    document.body.classList.add('dreaming'); const box = $('dream'); box.style.display = 'block'; box.innerHTML = `<button id="dreamSkip" class="panel">Skip</button><div id="dreamT" class="panel"><p></p><small>Tap to continue</small></div>`;
+    this.tap = e => { if (e && e.target && e.target.id === 'dreamSkip') return this.knock(); this.next(); }; box.addEventListener('pointerdown', this.tap);
+    this.cameras.main.fadeIn(900, 20, 20, 32); this.next();
+  }
+  // the bubble is as big as the screen allows (so the whole square shows), at a whole-number zoom; the dark sheet and its rim are redrawn to fit
+  lay() { const w = this.scale.width, h = this.scale.height, tall = h > w, z = Math.max(1, Math.floor(tall ? w / 380 : h * .62 / 230)), cam = this.cameras.main;
+    const bw = Math.round(Math.min(w * .94 / z, 440) / 2) * 2, bh = Math.round(Math.min(h * (tall ? .46 : .62) / z, bw * .72) / 2) * 2, key = 'dream_hole_' + bw + 'x' + bh;
+    cam.setZoom(z); cam.centerOn(0, tall ? Math.round(h * .1 / z) : Math.round(h * .12 / z)); this.view.y = 24; this.span = Math.max(0, 300 - bw / 2 - 12);
+    if (!this.textures.exists(key)) { const W = 1400, H = 1000, cv = this.textures.createCanvas(key, W, H), c = cv.getContext(); c.fillStyle = '#141420'; c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'destination-out';
+      for (let y = -bh / 2; y < bh / 2; y++) { const hw = Math.round(bw / 2 * Math.sqrt(Math.max(0, 1 - (y + .5) * (y + .5) / (bh * bh / 4)))); c.fillRect(W / 2 - hw, H / 2 + y, hw * 2, 1); } cv.refresh(); }
+    this.hole.setTexture(key); const g = this.rim; g.clear(); g.lineStyle(5, 0x3A3A50, 1).strokeEllipse(0, 0, bw, bh); g.lineStyle(3, 0xF4E8CC, 1).strokeEllipse(0, 0, bw, bh);
+    for (const [x, y, r] of [[-bw * .34, bh / 2 + 12, 9], [-bw * .43, bh / 2 + 30, 5]]) { g.fillStyle(0xF4E8CC, 1).fillCircle(x, y, r); g.lineStyle(2, 0x3A3A50, 1).strokeCircle(x, y, r); }
+    if (this.pan) { if (this.pan.stop) this.pan.stop(); this.view.x = Math.max(-this.span, Math.min(this.span, this.view.x)); this.pan = this.tweens.add({ targets: this.view, x: this.view.x > 0 ? -this.span : this.span, duration: 22000, ease: 'Sine.easeInOut', yoyo: true, repeat: -1 }); } }
+  next() { if (this.over) return; this.i++; if (this.i >= DREAM_LINES.length) return this.knock(); const [txt, mood] = DREAM_LINES[this.i], p = document.querySelector('#dreamT p'); if (p) { p.classList.remove('in'); void p.offsetWidth; p.textContent = txt; p.classList.add('in'); } this.mood(mood); }
+  mood(m) { const tw = (t, o) => this.tweens.add({ targets: t, duration: 1400, ...o });
+    if (m === 'glow') { this.tweens.add({ targets: this.glow, fillAlpha: { from: .25, to: .7 }, duration: 900, yoyo: true, repeat: -1 }); }
+    if (m === 'dark') { this.tweens.killTweensOf(this.glow); tw(this.glow, { fillAlpha: 0 }); tw(this.night, { fillAlpha: .5 }); for (const pt of this.petals) { this.tweens.killTweensOf(pt); tw(pt, { alpha: 0 }); }
+      if (this.pan && this.pan.stop) this.pan.stop(); this.pan = null; tw(this.view, { x: 0, duration: 1800, ease: 'Sine.easeInOut' }); this.cameras.main.shake(260, .004); if (this.kid && this.anims.exists(this.kidA + 'down')) this.kid.play(this.kidA + 'down'); }
+    if (m === 'leave') { const near = [...this.folk].sort((p, q) => Math.abs(q.x) - Math.abs(p.x)); near.forEach((f, k) => this.tweens.add({ targets: f, alpha: 0, duration: 800, delay: 300 + k * 260 })); }
+    if (m === 'ruin') { tw(this.night, { fillAlpha: .68 }); if (this.old && this.tree && this.old.alpha === 0) { tw(this.old, { alpha: 1 }); tw(this.tree, { alpha: 0 }); } for (const o of this.props) if (!o.keep) tw(o, { alpha: 0, duration: 2200 }); if (this.kid) tw(this.kid, { alpha: 0 }); } }
+  // the knock: the bubble shudders and bursts, and you are awake
+  knock() { if (this.over) return; this.over = true; const box = $('dream'); box.removeEventListener('pointerdown', this.tap); box.innerHTML = '<div id="dreamK">KNOCK! KNOCK! KNOCK!</div>';
+    this.cameras.main.shake(700, .012); this.time.delayedCall(650, () => { this.tweens.add({ targets: this.root, scale: 0, duration: 260, ease: 'Back.easeIn' }); });
+    this.time.delayedCall(1250, () => { box.style.display = 'none'; box.innerHTML = ''; document.body.classList.remove('dreaming'); const done = this.done; this.scene.stop(); done && done(); }); }
+}
 class House extends Farm {
   constructor() { super('house'); }
   create() {
@@ -2666,14 +2760,18 @@ class House extends Farm {
   }
   // a new game: asleep in bed until someone knocks at the door
   wakeUp() {
+    // first the dream (once), with the room dark behind it; the knock that ends it is the knock at your door
+    if (!S.dreamt && !this.dreamed) { this.dreamed = true; this.sleeping = true; this.pspr.setVisible(false); this.cam.setAlpha(0);
+      return this.scene.launch('dream', { done: () => { S.dreamt = 1; save(); this.cam.setAlpha(1); this.wakeUp(); } }); }
     const bed = S.furn.find(f => f.id === 'f_bed') || { x: 0, y: 2 }, bx = (bed.x + 1) * T, by = (bed.y + .4) * T;
     this.sleeping = true; this.pspr.setVisible(false); this.cam.fadeIn(1200, 0, 0, 0);
     const zz = this.add.text(bx + 6, by, 'z', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '10px', color: '#F4E8CC', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9999);
     const zt = this.time.addEvent({ delay: 650, loop: true, callback: () => { zz.setText(['z', 'z z', 'z z z'][Math.floor(this.time.now / 650) % 3]); } });
     const knock = () => { const t = this.add.text(HDX * T + 8, (HH - 1) * T - 4, 'Help! Open up!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '9px', color: '#FCE7A8', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9999);
       this.tweens.add({ targets: t, x: t.x + 1.5, duration: 50, yoyo: true, repeat: 5 }); this.tweens.add({ targets: t, alpha: 0, y: t.y - 8, delay: 1500, duration: 500, onComplete: () => t.destroy() }); this.cam.shake(160, .003); };
-    this.time.delayedCall(2600, () => { knock(); toast('Shouting outside... then someone hammers on your door!', 2600); });
-    this.time.delayedCall(4200, () => { zt.remove(); zz.destroy(); this.sleeping = false; this.pspr.setVisible(true); this.p.dir = 'down';
+    const soon = this.dreamed;   /* straight from the dream: the knock has already woken you */
+    this.time.delayedCall(soon ? 500 : 2600, () => { knock(); toast('Shouting outside... then someone hammers on your door!', 2600); });
+    this.time.delayedCall(soon ? 1500 : 4200, () => { zt.remove(); zz.destroy(); this.sleeping = false; this.pspr.setVisible(true); this.p.dir = 'down';
       toast("Answer the door: walk out at the bottom of the room. Your journal (top right) has the settings if you want them first.", 5200);
       this.knockT = this.time.addEvent({ delay: 12000, loop: true, callback: () => { if (S.intro === 'wake' && !modalOpen()) knock(); } }); });
   }
@@ -2797,7 +2895,7 @@ let game = null;
 function bootGame() { if (game) return; game = new Phaser.Game({
   type: Phaser.AUTO, backgroundColor: '#47975a', pixelArt: true, roundPixels: true,
   scale: { mode: Phaser.Scale.NONE, width: Math.round(innerWidth * DPR()), height: Math.round(innerHeight * DPR()), zoom: 1 / DPR() },
-  scene: [Farm, House],
+  scene: [Farm, House, Dream],
 });
   // if the phone takes the graphics memory back mid-fight, save and offer a reload instead of leaving a frozen screen
   document.addEventListener('webglcontextlost', e => { if (e.target !== game.canvas) return; e.preventDefault(); try { save(); } catch (_) {}
