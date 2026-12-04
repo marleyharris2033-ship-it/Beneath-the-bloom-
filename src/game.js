@@ -2656,7 +2656,7 @@ class Dream extends Phaser.Scene {
     ground.add(add.rectangle(0, 56, 700, 400, 0x74C365));
     this.town = this.textures.exists('dream_town') ? add.image(0, 56, 'dream_town') : null; this.ruin = this.textures.exists('dream_ruin') ? add.image(0, 56, 'dream_ruin').setAlpha(0) : null;
     if (this.ruin) ground.add(this.ruin); if (this.town) ground.add(this.town);
-    this.old = img('rootgate', 0, 36); if (this.old) this.old.setAlpha(0);
+    this.old = img(this.textures.exists('dream_tree_dead') ? 'dream_tree_dead' : 'rootgate', 0, 36); if (this.old) this.old.setAlpha(0);   /* the same tree, recoloured dead (tools/build/dead_rootgate.py) */
     this.tree = img('site_tree', 0, 36); this.steps = img('site_stairs', 0, 47);
     this.props = [
       ['site_lantern_l', -44, 44], ['site_lantern_r', 44, 44], ['site_bush_pink', -62, 40], ['site_bush_white', 62, 40],
@@ -2712,7 +2712,7 @@ class Dream extends Phaser.Scene {
     if (m === 'dark') { this.tweens.killTweensOf(this.glow); tw(this.glow, { fillAlpha: 0 }); tw(this.night, { fillAlpha: .5 }); for (const pt of this.petals) { this.tweens.killTweensOf(pt); tw(pt, { alpha: 0 }); }
       if (this.pan && this.pan.stop) this.pan.stop(); this.pan = null; tw(this.view, { x: 0, duration: 1800, ease: 'Sine.easeInOut' }); this.cameras.main.shake(260, .004); if (this.kid && this.anims.exists(this.kidA + 'down')) this.kid.play(this.kidA + 'down'); }
     if (m === 'leave') { const near = [...this.folk].sort((p, q) => Math.abs(q.x) - Math.abs(p.x)); near.forEach((f, k) => this.tweens.add({ targets: f, alpha: 0, duration: 800, delay: 300 + k * 260 })); }
-    if (m === 'ruin') { tw(this.night, { fillAlpha: .68 }); if (this.old && this.tree && this.old.alpha === 0) { tw(this.old, { alpha: 1 }); tw(this.tree, { alpha: 0 }); } for (const o of this.props) tw(o, { alpha: 0, duration: 2200 }); if (this.town && this.ruin) { this.ruin.setAlpha(1); tw(this.town, { alpha: 0, duration: 2600 }); } if (this.kid) tw(this.kid, { alpha: 0 }); } }
+    if (m === 'ruin') { tw(this.night, { fillAlpha: .68 }); for (const f of this.folk) { this.tweens.killTweensOf(f); tw(f, { alpha: 0, duration: 600 }); }   /* nobody is left, however fast you tapped */ if (this.old && this.tree && this.old.alpha === 0) { tw(this.old, { alpha: 1 }); tw(this.tree, { alpha: 0 }); } for (const o of this.props) tw(o, { alpha: 0, duration: 2200 }); if (this.town && this.ruin) { this.ruin.setAlpha(1); tw(this.town, { alpha: 0, duration: 2600 }); } if (this.kid) tw(this.kid, { alpha: 0 }); } }
   // the knock: the bubble shudders and bursts, and you are awake
   knock() { if (this.over) return; this.over = true; const box = $('dream'); box.removeEventListener('pointerdown', this.tap); box.innerHTML = '<div id="dreamK">KNOCK! KNOCK! KNOCK!</div>';
     this.cameras.main.shake(700, .012); this.time.delayedCall(650, () => { this.tweens.add({ targets: this.root, scale: 0, duration: 260, ease: 'Back.easeIn' }); });

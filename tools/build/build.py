@@ -38,6 +38,8 @@ A['h_room2'] = uri(_I.open(os.path.join(ROOT, 'art', 'house', 'room.png')).conve
 for k in ('i_hoe', 'i_pickaxe', 'i_scythe'): A[k] = uri(_I.open(os.path.join(ROOT, 'art', 'icons', k + '.png')).convert('RGBA'))   # our own tool icons, one matching set (tools/art/draw_tools.py); the hoe used to borrow the shovel's
 from dream_town import dream_town_assets
 A.update(dream_town_assets(uri))   # the village in the opening dream, laid out from LimeZu's Serene Village (kept in art_private)
+from dead_rootgate import dead_rootgate_assets
+A.update(dead_rootgate_assets(uri))   # the Rootgate recoloured dead, for the end of the opening dream
 from townsfolk import townsfolk_assets
 A.update(townsfolk_assets(uri))   # townsfolk and a child for the opening dream (LimeZu Modern Interiors, kept in art_private)
 from item_pack import item_pack_assets
