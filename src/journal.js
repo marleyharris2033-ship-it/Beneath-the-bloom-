@@ -310,7 +310,7 @@ const glyph = (() => { const C = {}; return k => { if (C[k]) return C[k]; const 
   for (let y = 0; y < 9; y++) for (let i = 0; i < 9; i++) { const col = MAPCOL[g[y][i]]; if (col) { x.fillStyle = col; x.fillRect(i + 1, y + 1, 1, 1); } }
   return C[k] = c.toDataURL(); }; })();
 const mapPlaces = () => [['Your farm', HOUSE.x + 4, HOUSE.y + 4, 'house'], ['The Rootgate', ROOTGATE.door[0] + .5, ROOTGATE.y + 1, 'gate'], ['Town ground', (TOWN.x0 + TOWN.x1) / 2, (TOWN.y0 + TOWN.y1) / 2, 'town'],
-  ["Hollis's camp", STAND.x + 1.5, STAND.y + 2, 'camp'], ...WILDS.map(z => [`${z.name} · Lv ${z.lv[0]}–${z.lv[1]}`, (z.x0 + z.x1) / 2, (z.y0 + z.y1) / 2, 'wild'])];
+  ["Hollis's camp", STAND.x + 1.5, STAND.y + 2, 'camp']];
 JP.map = {
   render(st) { const inRun = S.run && window.scene && scene.scene.key === 'rootwood';
     if (inRun) return rwMapRender();

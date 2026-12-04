@@ -697,7 +697,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '04 Dec 01:32';
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '04 Dec 01:44';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -1323,7 +1323,7 @@ class Farm extends Phaser.Scene {
     if (S.mon.job) { this.mon.x = S.mon.job.x * T + 8; this.mon.y = S.mon.job.y * T + 12; }
     this.mspr = this.monSprite();
     if (S.mon.down) { this.mspr.setAlpha(.5); this.time.delayedCall(30000, () => { S.mon.down = false; S.mon.hp = Math.max(S.mon.hp, Math.round(monMax() * .3)); this.mspr.setAlpha(1); ui(); }); }
-    this.wilds = []; for (let i = 0; i < 9; i++) this.spawnWild();
+    this.wilds = [];   // no wild Fablemon in the valley any more (4 Dec 2026): you fight on expeditions and in raids
     if (!S.named) this.mspr.setVisible(false);
     this.night = this.add.rectangle(0, 0, 10, 10, 0x1a1f4a).setOrigin(0).setScrollFactor(0).setDepth(9000).setAlpha(0);
     this.rainG = this.add.graphics().setScrollFactor(0).setDepth(9001); this.drops = Array.from({ length: 70 }, () => [Math.random() * 1.2, Math.random()]);
@@ -1506,6 +1506,7 @@ class Farm extends Phaser.Scene {
     toast(`What? ${SPECIES[from].name} evolved into ${SPECIES[to].name}! Its work area is now ${jobSize()}×${jobSize()}.`, 3600);
   }
   spawnWild() {
+    if (this.scene.key === 'farm') return;   // the valley has no wild Fablemon
     for (let k = 0; k < 40; k++) {
       const Z = WILDS[Math.floor(Math.random() * WILDS.length)], tx = Math.floor(rnd(Z.x0, Z.x1 + 1)), ty = Math.floor(rnd(Z.y0, Z.y1 + 1));
       if (blocked(tx, ty) || ter[ty][tx]) continue;
@@ -1550,7 +1551,7 @@ class Farm extends Phaser.Scene {
   canPlace(fx, fy, it) {
     if ((it.w || 1) > 1) { for (let i = 1; i < it.w; i++) if (!this.canPlace(fx + i, fy, { ...it, w: 1 })) return false; }
     if (it.grows && S.paths[fx + ',' + fy]) return false;
-    if (blocked(fx, fy) || ter[fy][fx] || S.soil[fx + ',' + fy] || inWild(fx, fy)) return false;
+    if (blocked(fx, fy) || ter[fy][fx] || S.soil[fx + ',' + fy]) return false;
     if (this.animals.some(b => Math.hypot(b.x - fx * T - 8, b.y - fy * T - 12) < 12)) return false;
     return !it.water || nearWater(fx, fy);
   }
@@ -1564,7 +1565,7 @@ class Farm extends Phaser.Scene {
       if (h.id === 'sprinkler') this.sprinkRect.setPosition((x - 1) * T, (y - 1) * T).setVisible(true); }
     else if (it.seed) ok = !!s && !s.c;
     else if (h.id === 'fertiliser') ok = !!s && !s.fert;
-    else if (h.id === 'hoe') ok = !s && !blocked(x, y) && !ter[y][x] && !inWild(x, y);
+    else if (h.id === 'hoe') ok = !s && !blocked(x, y) && !ter[y][x];
     else if (h.id === 'can') ok = !!s || (ter[y] && ter[y][x] === 2) || (y === WELL.y + 1 && x >= WELL.x && x <= WELL.x + 2);
     else if (it.tool) ok = d ? DEBRIS[d.k].tool === h.id || !!DEBRIS[d.k].forage : (S.objs[k] || S.fences[k]) && h.id !== 'scythe' ? true : (h.id === 'pickaxe' && (S.paths[k] || (s && !s.c))) ? true : null;
     const col = ok ? 0x9cf27a : 0xff6a5a, known = ok !== null;
@@ -1612,7 +1613,7 @@ class Farm extends Phaser.Scene {
     }
     if (tool === 'hoe') {
       if (s) return toast('This soil is already dug');
-      if (blocked(fx, fy) || ter[fy][fx] || inWild(fx, fy)) return toast("You can't dig there. The wild places stay wild.");
+      if (blocked(fx, fy) || ter[fy][fx]) return toast("You can't dig there.");
       return this.act('dig', 2, () => { S.soil[k] = { w: S.rain, c: null }; this.drawSoil(k); save(); questEv('dig'); });
     }
     if (tool === 'pickaxe' && s && !s.c) return this.act('mine', 2, () => { delete S.soil[k]; this.drawSoil(k); save(); });
@@ -2093,9 +2094,9 @@ const LESSONS = [
   { name: 'Grow something', goals: [['dig', 1, 'Dig soil with the hoe'], ['plant', 1, 'Plant a seed in it'], ['water', 1, 'Water it with the can']],
     talk: [["Now the farm part. Dig a patch of grass with your hoe, hold your seeds and plant them in it, then water it with the can. Watered crops grow a day each night. You can fill the can at the pond or the well."]] },
   { name: 'Make a weapon', goals: [['craft_weapon', 1, 'Craft a weapon (journal, Crafting ribbon)'], ['hold_weapon', 1, 'Hold it: pick it on your hotbar']], gift: { wood: 20 },
-    talk: [["The wild ones can turn nasty, so you'll want something to swing. Here's some wood. Open your journal, top right, and turn to the Crafting ribbon to make yourself a wooden sword. Then pick it on your hotbar to hold it."]] },
-  { name: 'Your first fight', goals: [['beat', 1, 'Beat the wild Fablemon by the farm']], wild: true,
-    talk: [["Hear that? Something's wandered down from the woods. Hold your weapon, face it and press USE to attack. Your partner will pitch in. Press DODGE to dive out of the way if it gets rough."]] },
+    talk: [["Beyond the Rootgate things turn nasty, so you'll want something to swing. Here's some wood. Open your journal, top right, and turn to the Crafting ribbon to make yourself a wooden sword. Then pick it on your hotbar to hold it."]] },
+  { name: 'Practise your swing', goals: [['swing', 3, 'Swing your weapon 3 times (hold it and press USE)']],
+    talk: [["The valley's peaceful. The fighting's beyond the Rootgate, and when raiders come for the town. Get the feel of your weapon here first: hold it and press USE a few times. Out there you can attack while you run, and DODGE dives you out of the way."]] },
   { name: 'A job for your partner', goals: [['job', 1, 'Give your Fablemon a job: journal, Fablemon ribbon, Work here']],
     talk: [["Your Fablemon can help on the farm too. Open your journal to its page, choose Work here, and pick the patch you want it to look after. It works every morning while it's there."]] },
   { name: 'Selling', goals: [['ship', 1, 'Put something in the shipping bin by your house']],
@@ -2162,16 +2163,16 @@ Object.assign(Farm.prototype, {
 function chooseWorkArea() {
   const sc = scene; if (!sc || sc.scene.key !== 'farm') return toast('Go outside to choose where it works.', 1800);
   const n = jobSize(), [lo] = jobBox();
-  sc.pickSpot({ w: n, h: n, title: `Choose where ${S.mon.name} works: tap or drag the square, then Place.`, bad: (x, y) => inWild(x, y) || (ter[y] && ter[y][x] === 2 && false), done: (x0, y0) => {
+  sc.pickSpot({ w: n, h: n, title: `Choose where ${S.mon.name} works: tap or drag the square, then Place.`, bad: (x, y) => false, done: (x0, y0) => {
     S.mon.job = { x: x0 - lo, y: y0 - lo }; save(); ui(); toast(`${S.mon.name} will work here: ${JOBS[SPECIES[monSp()].type].name}`); sc.showArea && sc.showArea(); questEv('job'); } });
 }
-// coops and barns can go anywhere outside the wilds: the whole site (building, pen, manger and sign) moves together
+// coops and barns can go anywhere on open ground: the whole site (building, pen, manger and sign) moves together
 function chooseSiteSpot(id, done) {
   const sc = scene; if (!sc || sc.scene.key !== 'farm') return;
   const st = SITES[id], b0 = siteBox(SITE0[id]), w = b0[2] - b0[0] + 1, h = b0[3] - b0[1] + 1;
   const others = Object.keys(SITES).filter(k => k !== id && S[k]).map(k => siteBox(SITES[k]));
   sc.pickSpot({ w, h, title: `Choose where your ${st.name.toLowerCase()} goes, with its pen. Tap or drag, then Place.`, img: [st.img, SITE0[id].x - b0[0], SITE0[id].y - b0[1] + st.h],
-    bad: (x, y) => { if (inWild(x, y) || solid[y][x] || ter[y][x] || debAt(x, y) || S.objs[x + ',' + y] || S.soil[x + ',' + y] || (S.fences[x + ',' + y])) return true;
+    bad: (x, y) => { if (solid[y][x] || ter[y][x] || debAt(x, y) || S.objs[x + ',' + y] || S.soil[x + ',' + y] || (S.fences[x + ',' + y])) return true;
       if (x === sc.p.tx && y === sc.p.ty) return true; if (others.some(([a, b, c, d]) => x >= a && x <= c && y >= b && y <= d)) return true;
       return Math.hypot(x - (DOOR.x), y - (DOOR.y)) < 2 || (x >= BIN.x && x <= BIN.x + 1 && y === BIN.y); },
     done: (x0, y0) => { const dx = x0 - b0[0], dy = y0 - b0[1]; shiftSite(id, dx, dy); done([dx, dy]); } });
@@ -2351,7 +2352,7 @@ function info() {
     <p><b>Making things:</b> the Crafting pages of your journal (top right) craft fences, paths, chests, sprinklers, scarecrows, compost bins, beehives, saplings and fishing huts from wood, stone and fiber. Hold one and press USE to place it; hit it with the axe or pickaxe to pick it back up.</p>
     <p><b>Animals:</b> use the signs by the house to build a coop and a barn, and choose where they go. Buy hens, cows and hay from Hollis at his camp down the valley road. Fill the manger, pet them once a day, and collect eggs and milk in the morning.</p>
     <p><b>Days:</b> each swing uses 2 energy (the scythe is free). Go to bed before 2am. Watered crops grow one day each night. Rain waters everything for you.</p>
-    <p><b>${S.mon.name}:</b> open its page in your journal, choose Work here and pick the patch it looks after; press USE facing it to call it back. Wild Fablemon roam the Mossy Glade (north-west), the Eastern Meadow (south-east) and the Stony Heights (north-east); the further out, the tougher.</p>
+    <p><b>${S.mon.name}:</b> open its page in your journal, choose Work here and pick the patch it looks after; press USE facing it to call it back. There are no wild Fablemon in the valley: you fight beyond the Rootgate, and when raiders come.</p>
     <p><b>The valley:</b> the open ground east of your farm is where your town will grow. The Rootgate, the great tree at the top of the valley, will one day open the way to other lands.</p>
     <p style="font-size:13px">Farm, character and animal art: <b>Modern Farm</b> by LimeZu (limezu.itch.io).</p>
     <div class="row" style="justify-content:flex-end"><button class="mbtn go" id="mClose">Close</button></div>`, () => {
@@ -2676,7 +2677,7 @@ Object.assign(Farm.prototype, {
   // the farmer's weapons: swords hit in front, the slingshot fires a pebble, the staff a bolt that bursts
   heroAttack(Wp) {
     const p = this.p, now = this.time.now; if (p.act || (this.heroCd || 0) > now) return;
-    const H = heroHit(Wp), quick = Wp.kind === 'melee' ? 0 : Math.min(40, sk(Wp.kind + '_interval')) / 100;
+    questEv('swing'); const H = heroHit(Wp), quick = Wp.kind === 'melee' ? 0 : Math.min(40, sk(Wp.kind + '_interval')) / 100;
     this.heroCd = now + Wp.cd * 1000 * Math.max(.5, 1 - heroStat('dex') * .02) * (1 - quick);
     // every weapon works on the move and any way you aim: nothing here stops you walking. Standing still you see the swing or draw; running, you keep running.
     const atk = H.atk, d = heroAim(this); p.dir = this.dirOf(d[0], d[1], p.dir);
@@ -4272,7 +4273,7 @@ const glyph = (() => { const C = {}; return k => { if (C[k]) return C[k]; const 
   for (let y = 0; y < 9; y++) for (let i = 0; i < 9; i++) { const col = MAPCOL[g[y][i]]; if (col) { x.fillStyle = col; x.fillRect(i + 1, y + 1, 1, 1); } }
   return C[k] = c.toDataURL(); }; })();
 const mapPlaces = () => [['Your farm', HOUSE.x + 4, HOUSE.y + 4, 'house'], ['The Rootgate', ROOTGATE.door[0] + .5, ROOTGATE.y + 1, 'gate'], ['Town ground', (TOWN.x0 + TOWN.x1) / 2, (TOWN.y0 + TOWN.y1) / 2, 'town'],
-  ["Hollis's camp", STAND.x + 1.5, STAND.y + 2, 'camp'], ...WILDS.map(z => [`${z.name} · Lv ${z.lv[0]}–${z.lv[1]}`, (z.x0 + z.x1) / 2, (z.y0 + z.y1) / 2, 'wild'])];
+  ["Hollis's camp", STAND.x + 1.5, STAND.y + 2, 'camp']];
 JP.map = {
   render(st) { const inRun = S.run && window.scene && scene.scene.key === 'rootwood';
     if (inRun) return rwMapRender();
