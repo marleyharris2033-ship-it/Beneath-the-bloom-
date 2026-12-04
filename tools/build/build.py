@@ -31,5 +31,7 @@ html = html.replace('__PHASER__', open(os.path.join(ROOT, 'src', 'vendor', 'phas
 html = html.replace('__ASSETS__', json.dumps(A)).replace('__GAME__', open(os.path.join(ROOT, 'src', 'game.js'), encoding='utf-8').read() + '\n' + open(os.path.join(ROOT, 'src', 'valley.js'), encoding='utf-8').read() + '\n' + open(os.path.join(ROOT, 'src', 'expedition.js'), encoding='utf-8').read())
 html = html.replace('__F5__', 'data:font/woff;base64,' + b64(os.path.join(ROOT, 'src', 'ui', 'lora500.woff')))
 html = html.replace('__F7__', 'data:font/woff;base64,' + b64(os.path.join(ROOT, 'src', 'ui', 'lora700.woff')))
+import datetime
+html = html.replace('__BUILD__', datetime.datetime.now(datetime.timezone.utc).strftime('%d %b %H:%M'))   # shown in Settings so you can tell which version you're playing
 open(OUT, 'w', encoding='utf-8').write(html)
 print('demo rebuilt (lite)', round(len(html) / 1e6, 2), 'MB')

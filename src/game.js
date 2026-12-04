@@ -1743,7 +1743,7 @@ JR.set = {
           ${tog('auto', opts.autoTool, 'Auto-switch to the right tool')}
           <button class="jbtn wide big go" data-k="hud">${SVGI.frame}<span>Move and resize the controls</span></button>
           ${touch ? '' : `<div class="skeys">${SVGI.keys}<small><b>Keyboard:</b> WASD or arrows to walk, Space to use, J attack, K dodge, 1–0 hotbar, Tab the journal, I the bag, M the map.</small></div>`}</div>
-        <small class="dim ctr">Farm, character and animal art: Modern Farm by LimeZu (limezu.itch.io).</small>` } }; },
+        <small class="dim ctr">Farm, character and animal art: Modern Farm by LimeZu (limezu.itch.io).<br>Version __BUILD__</small>` } }; },
   click(el) { const k = el.dataset.k;
     if (k === 'ctl') { opts.controls = el.dataset.v; saveOpts(); applyHud(); }
     if (k === 'auto') { opts.autoTool = !opts.autoTool; saveOpts(); }
