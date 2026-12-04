@@ -46,7 +46,7 @@ HEAD_BOX, HEAD_W, X_FROM = (196, 188, 880, 712), 27, 53   # the head in LOOK (so
 # (a white glint over dark, towards the nose), nose and smirk as in the picture. Rows are (y, first x, text): # fur, b cream, K slate, W white, t mouth.
 FUR, CREAM, TAN = (102, 139, 163), (246, 225, 199), (203, 158, 138)
 FACE = [(10, 4, '################'), (11, 4, '#KK########KK###'), (12, 4, '##KKW#####WKK####'), (13, 4, '##KK#######KK####'),
-        (14, 4, '####bbbKKbbbbb##'), (15, 4, 'bbbbbbbbKbbbbbbbb'), (16, 3, 'bbbbbbbbbbbbtbbbb'), (17, 4, 'bbbbbbbbbbbbbbb'), (18, 5, 'bbbbbbbbbbbb'), (19, 7, 'bbbbbbbbb')]
+        (14, 4, '####bbbKKbbbbb##'), (15, 4, 'bbbbbbbbKbbbbbbbb'), (16, 3, 'bbbbbbbbbbbbbbbbb'), (17, 4, 'bbbbbbbbbbbbbbb'), (18, 5, 'bbbbbbbbbbbb'), (19, 7, 'bbbbbbbbb')]
 HEAD_FIX = { (x0 + i, y): { '#': FUR, 'b': CREAM, 'K': 'K', 'W': 'W', 't': TAN }[ch] for y, x0, row in FACE for i, ch in enumerate(row) }
 TAIL_OFF = (21, 17)   # the picture's tail shows from here right and down in the head crop: left out
 def skimble_head():
@@ -73,6 +73,13 @@ def skimble(out):
             for x in range(hw):
                 u, w_ = x0 + x, y0 + y
                 if head[y, x, 3] and 0 <= u < CELL and 0 <= w_ < CELL and (old[w_, u] or not leather[w_, u]): cell[w_, u, :3] = head[y, x, :3]
+        # what the old drawing left around the new head: bits of its cheeks beside the chin, and a flesh-coloured chest between the paws
+        # (the developer: "this weird thing underneath his chin"). Both go dark; only his two paws stay in front, over the rim.
+        new = np.zeros(blue.shape, bool); ys_, xs_ = np.where(head[..., 3] > 0); ok = (ys_ + y0 < CELL) & (xs_ + x0 < CELL) & (xs_ + x0 >= 0); new[ys_[ok] + y0, xs_[ok] + x0] = True
+        ring = ndimage.binary_dilation(new, iterations=2) & ~new & leather & (v[..., 3] > 0); ring[:y0 + 12] = False; cell[ring, :3] = SLATE
+        pl, pn = ndimage.label(paws); big2 = np.argsort(ndimage.sum(paws, pl, range(1, pn + 1)))[::-1][:2] + 1 if pn else []; paws = np.isin(pl, big2)
+        cols = slice(max(X_FROM, x0 + 1), x0 + hw - 1); rim = next((y for y in range(y0 + hh, CELL) if (lambda L, P: (~P).sum() and (L & ~P).sum() / (~P).sum() >= .75)(leather[y, cols], paws[y, cols])), y0 + hh)
+        under = np.zeros(blue.shape, bool); under[y0 + hh - 1:rim, cols] = True; under &= ~paws & ~new & (v[..., 3] > 0); cell[under, :3] = SLATE
         cell[paws, :3] = keep[paws]   # his paws over the rim stay in front
         done += 1
     return done
