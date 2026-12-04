@@ -13,14 +13,30 @@ sys.path.insert(0, os.path.join(ROOT, 'tools', 'art'))
 import cut_dialogue as D
 SRC, OUT = os.path.join(ROOT, 'art', 'fablemon', 'source', 'portraits'), os.path.join(ROOT, 'art', 'fablemon', 'portraits')
 # name: colours kept. keep: also keep loose pieces at least this share of the body (Brookdart's crest drops, Whisperlynx's wisps)
-NAMES = { 'cragbadger': 18, 'acorrel': 20, 'brookdart': 22, 'fernhart': 20, 'sootander': 18, 'joltpick': 24, 'timberusk': 20, 'duskowl': 16, 'whisperlynx': 22, 'quartzstag': 18 }
+NAMES = { 'cragbadger': 18, 'acorrel': 20, 'brookdart': 22, 'fernhart': 20, 'sootander': 18, 'joltpick': 24, 'timberusk': 20, 'duskowl': 16, 'whisperlynx': 16, 'quartzstag': 18 }
+# Whisperlynx is tall and pale, so its head is only about 25 pixels wide; choosing the commonest colour in each block lost its narrow
+# eyes, nose and mouth. For it each block takes the average colour instead (thin dark lines survive as darker pixels), then the palette
+# is cut and near-black becomes the slate outline. AVG: name -> (colour boost, contrast boost).
+AVG = { 'whisperlynx': (1.3, 1.15) }
+# By hand, in final pixel coordinates: the lynx's green irises (two or three pixels each), which the average washed out to grey.
+TOUCH = { 'whisperlynx': [(40, 39, '#7C8C34'), (40, 40, '#7C8C34'), (39, 40, '#9BAA4A'), (38, 39, '#F8F8F8'), (54, 37, '#7C8C34'), (54, 38, '#9BAA4A'), (54, 36, '#F8F8F8'), (35, 43, '#E8B4A8'), (36, 43, '#E8B4A8')] }
+def average(k, ncol, b, boost):
+    from PIL import ImageEnhance
+    w, h = round(k.width / b), round(k.height / b); al = k.getchannel('A'); kk = ImageEnhance.Contrast(ImageEnhance.Color(k.convert('RGB')).enhance(boost[0])).enhance(boost[1])
+    a = np.asarray(kk).astype(float); m = (np.asarray(al) >= 128).astype(float)   # weight by coverage so the see-through background doesn't bleed in
+    pm = np.asarray(Image.fromarray((a * m[..., None]).astype(np.uint8)).resize((w, h), Image.BOX)).astype(float); ma = np.asarray(Image.fromarray((m * 255).astype(np.uint8)).resize((w, h), Image.BOX)).astype(float) / 255
+    rgb = np.where(ma[..., None] > 0, pm / np.maximum(ma[..., None], 1e-3), 0).clip(0, 255).astype(np.uint8)
+    qa = np.asarray(Image.fromarray(rgb).quantize(ncol, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')).copy(); qa[qa.max(2) < 95] = (0x3A, 0x3A, 0x50)
+    return Image.fromarray(np.dstack([qa, (ma >= .5).astype(np.uint8) * 255]), 'RGBA')
 def body(path):
     a = np.asarray(Image.open(path).convert('RGBA')).astype(int); fg = a[..., 3] >= 128
     lab, n = ndimage.label(fg); sz = ndimage.sum(fg, lab, range(1, n + 1)); keep = lab == (int(np.argmax(sz)) + 1)   # the creature itself: the biggest piece
-    a[..., 3] = np.where(keep, 255, 0); im = Image.fromarray(a.astype(np.uint8)); return im.crop(im.getbbox())
+    a[..., 3] = np.where(keep, 255, 0); im = Image.fromarray(a.astype(np.uint8)); bb = im.getbbox(); return im.crop(bb), bb
 def build(name, size=96):
-    k = body(os.path.join(SRC, name + '.png')); b = max(k.size) / (size - 4)
-    o = D.pixelize(k, NAMES[name], b); o = o.crop(o.getbbox()); c = Image.new('RGBA', (size, size)); c.alpha_composite(o, ((size - o.width) // 2, max(0, size - 4 - o.height)))
+    k, bb = body(os.path.join(SRC, name + '.png')); b = max(k.size) / (size - 4)
+    o = average(k, NAMES[name], b, AVG[name]) if name in AVG else D.pixelize(k, NAMES[name], b); o = o.crop(o.getbbox())
+    c = Image.new('RGBA', (size, size)); c.alpha_composite(o, ((size - o.width) // 2, max(0, size - 4 - o.height)))
+    for x, y, col in TOUCH.get(name, []): assert c.getpixel((x, y))[3] == 255, (name, x, y); c.putpixel((x, y), tuple(int(col[i:i + 2], 16) for i in (1, 3, 5)) + (255,))
     os.makedirs(OUT, exist_ok=True); c.save(os.path.join(OUT, name + '.png')); print(name, 'block', round(b, 2), o.size, 'colours', len(set(c.getdata())) - 1)
 if __name__ == '__main__':
     for n in NAMES: build(n)
