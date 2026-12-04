@@ -25,6 +25,8 @@ from PIL import Image as _I
 for n in ('flickit', 'knellum', 'skimble'):
     sh = _I.open(os.path.join(ROOT, 'art', 'fablemon', n + '_sheet.png')).convert('RGBA'); A['mon_' + n] = uri(sh)
     c = sh.width // 4; f = sh.crop((c, 0, 2 * c, c)); f = f.crop(f.getbbox()); A['pv_' + n] = uri(f.resize((f.width * 2, f.height * 2), _I.NEAREST))
+for k, f in (('bag_anim', 'hollis_bag_sheet.png'), ('o_hbag', 'hollis_bag_map.png')):   # Hollis's bag: the opening animation (4x2 frames of 96px) and the map prop
+    A[k] = uri(_I.open(os.path.join(ROOT, 'art', 'opening', f)).convert('RGBA'))
 pdir = os.path.join(ROOT, 'art', 'fablemon', 'portraits')   # 96px menu portraits (tools/art/cut_portraits.py)
 for f in sorted(os.listdir(pdir)) if os.path.isdir(pdir) else []:
     if f.endswith('.png'): A['pt_' + f[:-4]] = uri(_I.open(os.path.join(pdir, f)).convert('RGBA'))

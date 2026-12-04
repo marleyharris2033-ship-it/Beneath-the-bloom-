@@ -789,13 +789,26 @@ class Farm extends Phaser.Scene {
     const g = this.guide = { x: at[0] * T, y: at[1] * T, dir: S.intro === 'done' || S.intro === 'loop' ? 'down' : 'up', path: [], wait: false, then: null };
     g.spr = this.add.sprite(g.x, g.y, 'npc_guide', 75).setOrigin(.5, 1);
     g.tag = this.add.text(g.x, g.y - 34, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '13px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9999).setVisible(false);
-    if (S.intro === 'start') this.guideWalk([[DOOR.x + .5, DOOR.y + 3]], () => this.guideTalk(GUIDE.hello, () => nameMon(() => { this.mspr.setVisible(true); this.mon.x = this.p.x + 16; this.mon.y = this.p.y;
-      S.intro = 'weapon'; S.quest = { i: 0, n: {} }; save(); this.beginStep(); })));
+    // the opening (4 Dec 2026): Hollis hammers on your door for help, puts his bag down, and you find your partner hiding in it
+    if (S.intro === 'start') { this.mspr.setVisible(false);
+      if (S.bagDown) { g.x = (DOOR.x + .5) * T; g.y = (DOOR.y + 3) * T; g.spr.setPosition(g.x, g.y); this.placeBag(); }
+      else this.guideWalk([[DOOR.x + .5, DOOR.y + 3]], () => this.guideTalk(GUIDE.hello, () => { S.bagDown = 1; save(); this.placeBag(true); questUi(); toast("Look in Hollis's bag: face it and press the button", 3200); })); }
     else if (S.intro === 'weapon' || S.intro === 'loop') { const go = () => modalOpen() ? this.time.delayedCall(400, go) : this.beginStep();
       if (!S.quest.shown) this.time.delayedCall(700, go); else this.time.delayedCall(700, () => questEv('check')); }
     else if (S.intro === 'gate') { g.dir = 'down'; if (!S.gateTold) this.time.delayedCall(600, () => this.guideTalk([["The Rootgate's awake, and someone is calling from inside it. Come with me."]], () => this.guideToGate())); }
     questUi();
   }
+  // Hollis's bag on the ground by your door; pressing the button at it plays the bag opening and then the choice of partner
+  placeBag(drop) { const bx = DOOR.x + 2, by = DOOR.y + 3, x = bx * T + 8, y = (by + 1) * T - 2; this.bagT = [bx, by];
+    const b = this.bagSpr = this.add.image(x, drop ? y - 10 : y, 'o_hbag').setOrigin(.5, 1).setDepth(y);
+    if (drop) this.tweens.add({ targets: b, y, duration: 260, ease: 'Bounce.easeOut' });
+    this.bagWig = this.time.addEvent({ delay: 2600, loop: true, callback: () => { if (!modalOpen()) this.tweens.add({ targets: b, angle: { from: -7, to: 7 }, duration: 70, yoyo: true, repeat: 3, onComplete: () => b.setAngle(0) }); } }); }
+  atBag(fx, fy) { return !!this.bagT && Math.abs(fx - this.bagT[0]) + Math.abs(fy - this.bagT[1]) === 0; }
+  openBagScene() { if (this.bagBusy) return; this.bagBusy = true;
+    bagAnim(() => nameMon(() => { this.bagBusy = false; if (this.bagWig) this.bagWig.remove(); if (this.bagSpr) this.bagSpr.destroy(); this.bagT = null; S.bagDown = 0;
+      this.mspr.setVisible(true); this.mon.x = this.p.x + 16; this.mon.y = this.p.y;
+      S.intro = 'weapon'; S.quest = { i: 0, n: {} }; save();
+      this.guideTalk(GUIDE.picked(), () => this.beginStep()); })); }
   // a step of the opening quests: the speaker explains, hands over anything it needs, and its goals show on screen
   beginStep() { const Q = QUESTS[S.intro], L = Q && Q[S.quest.i]; if (!L) return this.endQuest(); questUi();
     this.guideTalk(L.talk, () => { S.quest.shown = 1; save();
@@ -938,6 +951,7 @@ class Farm extends Phaser.Scene {
     if (fy === DOOR.y && fx >= DOOR.x - 1 && fx <= DOOR.x) return this.enterHouse();
     if (fy === BIN.y && fx >= BIN.x && fx <= BIN.x + 1) return openBin();
     if (fx === ROOTGATE.door[0] && fy === ROOTGATE.door[1]) return openRootgate();
+    if (this.atBag && this.atBag(fx, fy)) return this.openBagScene();
     if (typeof rwUse === 'function' && rwUse(this, fx, fy)) return;
     if (this.guide && S.intro !== 'start' && Math.hypot(this.guide.x - (fx * T + 8), this.guide.y - (fy * T + 14)) < 18) {
       if (S.intro === 'weapon') return this.guideTalk(QUESTS.weapon[S.quest.i].talk);
@@ -1107,7 +1121,7 @@ class Farm extends Phaser.Scene {
     const dt = Math.min(.05, ms / 1000), p = this.p, m = this.mon, b = this.battle;
     const [vx, vy] = this.moveVec();
     this.tickClock(dt);
-    if (this.scene.key === 'farm') { const hw = held(), f = !!(hw && ITEMS[hw.id] && ITEMS[hw.id].weapon && !p.act && this.facingThing()); if (f !== !!this.facing) { this.facing = f; useBtn(); } }
+    if (this.scene.key === 'farm') { const hw = held(), f = !p.act && !!((hw && ITEMS[hw.id] && ITEMS[hw.id].weapon && this.facingThing()) || (this.bagT && this.atBag(...this.front(p)))); if (f !== !!this.facing) { this.facing = f; useBtn(); } }
     {
       if (!p.act) { const moving = this.walk(dt, vx, vy); if (!(p.shootT > this.time.now)) this.pspr.play((moving ? 'f_walk_' : 'f_idle_') + p.dir, true); }
       const useDown = actHeld || this.keys.SPACE.isDown || this.keys.E.isDown, armed = wpnHeld();
@@ -1306,12 +1320,12 @@ $('hotbar').addEventListener('pointerdown', e => {
   const el = e.target.closest('.slot'); if (el) select(+el.dataset.i);
 });
 // the main button: what you hold on the farm; on an expedition, attack, or a hand when you face something to use
-function useBtn() { const h = held(), ub = $('use'), sc = window.scene, ex = sc && sc.scene && sc.scene.key === 'rootwood', wpn = h && ITEMS[h.id] && ITEMS[h.id].weapon, hand = !!(sc && sc.facing && (ex || wpn));
+function useBtn() { const h = held(), ub = $('use'), sc = window.scene, ex = sc && sc.scene && sc.scene.key === 'rootwood', wpn = h && ITEMS[h.id] && ITEMS[h.id].weapon, hand = !!(sc && sc.facing);
   const key = hand ? 'hand' : ex ? 'atk' : h ? h.id : ''; if (ub.dataset.k === key) return; ub.dataset.k = key; ub.classList.toggle('hand', hand);
   ub.innerHTML = hand ? bl('act_interact', 'var(--au,1px)', 'act') : ex ? bl('act_attack', 'var(--au,1px)', 'act') : h ? `<img src="${ASSETS[ITEMS[h.id].icon]}">` : 'USE'; }
 function battleUi(on) { if (!$('dodge').dataset.k) { $('dodge').dataset.k = 1; $('dodge').innerHTML = bl('act_dodge', '1px', 'act') + '<i class="cd"></i>'; } $('battle').style.display = 'none'; for (const id of ['atk', 'run']) $(id).style.display = 'none'; $('dodge').style.display = on ? 'grid' : 'none'; }
 function btnCool() {}
-const modalOpen = () => $('modal').style.display === 'flex' || $('inv').classList.contains('show') || $('km').classList.contains('show') || $('jr').classList.contains('show');
+const modalOpen = () => !!document.getElementById('bagfx') || $('modal').style.display === 'flex' || $('inv').classList.contains('show') || $('km').classList.contains('show') || $('jr').classList.contains('show');
 const TALKERS = /^\s*<h2>(Hollis|Bram Ironwood)<\/h2>/;   // conversations show as a speech box at the bottom
 function modal(html, wire) { $('modal').classList.toggle('talk', TALKERS.test(html)); $('mbox').innerHTML = html; $('modal').style.display = 'flex'; if (wire) wire(); }
 function closeModal() { $('modal').style.display = 'none'; $('mbox').style.width = ''; }
@@ -1388,6 +1402,22 @@ function heroPic(scl = 3) {   // the farmer facing you, wearing what you wear
     if (a) { const [ax, ay, d] = a, so = [6, 18, 25, 26]; if (S.equip.hand) fd(g, `hg_${S.equip.hand}_${d}`, '__BASE', 8 + ax + so[0] - so[2], 8 + ay + so[1] - so[3]); fd(g, `hg_${S.equip.head || 'hair'}_${d}`, '__BASE', 8 + ax - 16, 8 + ay - 14); } }, 64, 80, scl);
 }
 // a menu portrait (art/fablemon/portraits, 96px) if the creature has one, at a whole number of screen pixels per art pixel
+// Hollis's bag opens (art/opening/hollis_bag_sheet.png: 4x2 frames of 96px), shown large at a whole number of screen
+// pixels per art pixel: it wriggles, eyes look out, the flap opens and the three starters pop up. Tap to skip.
+function bagAnim(done) {
+  const dpr = window.devicePixelRatio || 1, k = Math.max(2, Math.floor(Math.min(innerWidth * .9, innerHeight * .62) * dpr / 96)), px = 96 * k / dpr;
+  const o = document.createElement('div'); o.id = 'bagfx';
+  o.style.cssText = 'position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(24,30,28,.82);opacity:0;transition:opacity .3s';
+  o.innerHTML = `<div id="bagfxP" style="width:${px}px;height:${px}px;background:url(${ASSETS.bag_anim}) 0 0/400% 200% no-repeat;image-rendering:pixelated"></div><div id="bagfxT" style="font:700 17px/1.3 Fable,Georgia,serif;color:#FCE7A8;text-shadow:0 2px 0 #3A3A50;min-height:24px;text-align:center;padding:0 16px"></div>`;
+  document.body.appendChild(o); requestAnimationFrame(() => o.style.opacity = 1);
+  const P = o.firstChild, Tx = o.lastChild, show = f => { P.style.backgroundPosition = `${-(f % 4) * px}px ${-Math.floor(f / 4) * px}px`; };
+  const shake = () => P.animate([{ transform: 'translateX(-3px) rotate(-2deg)' }, { transform: 'translateX(3px) rotate(2deg)' }, { transform: 'none' }], { duration: 160 });
+  const steps = [[0, 700, 'The bag is moving...'], [1, 170, , 1], [2, 170, , 1], [1, 170, , 1], [2, 170, , 1], [0, 450], [1, 150, , 1], [2, 150, , 1], [0, 350],
+    [3, 1200, 'Something is looking at you.'], [4, 450, ''], [5, 650], [6, 650], [7, 1500, 'Three little monsters!']];
+  let i = 0, t = 0, over = false; const end = () => { if (over) return; over = true; clearTimeout(t); o.style.opacity = 0; setTimeout(() => { o.remove(); done(); }, 300); };
+  const next = () => { if (over) return; if (i >= steps.length) return end(); const [f, ms, txt, sh] = steps[i++]; show(f); if (txt !== undefined) Tx.textContent = txt; if (sh) shake(); t = setTimeout(next, ms); };
+  o.addEventListener('pointerdown', e => { e.preventDefault(); if (i > 2) end(); }); setTimeout(next, 250);
+}
 function monPortrait(sp, cssH) { const src = ASSETS['pt_' + sp]; if (!src) return ''; const dpr = window.devicePixelRatio || 1, k = Math.max(1, Math.floor(cssH * 1.12 * dpr / 96)), h = 96 * k / dpr;
   return `<img class="mport" src="${src}" alt="" style="image-rendering:pixelated;width:${h}px;height:${h}px;max-width:none">`; }
 function monPic(sp, maxH) {   // the Fablemon's portrait, or its front-facing walk frame
@@ -1480,6 +1510,7 @@ function questEv(k, v) {
 }
 function questUi() {
   const q = $('quest'); if (!q || q.dataset.rw) return; const Q = QUESTS[S.intro], L = Q && S.quest && Q[S.quest.i];
+  if (S.intro === 'start' && S.bagDown) { q.style.display = 'block'; q.innerHTML = `<b>A knock at the door</b><div>Hollis's bag</div><small>• Look inside: face the bag and press the button</small>`; return; }
   if (S.intro === 'gate') { q.style.display = 'block'; q.innerHTML = `<b>Into the roots</b><div>The Rootgate is awake</div><small>• Step into the hollow at its foot</small>`; return; }
   if (!L) { q.style.display = 'none'; return; }
   q.style.display = 'block';
@@ -1650,7 +1681,7 @@ addEventListener('keydown', e => { if (J && (e.key === 'Escape' || e.key === 'Ta
 function nameMon(done) {
   const pick = S.mon.sp || 'flickit', card = sp => { const P = SPECIES[sp];
     return `<button class="mbtn starter${sp === pick ? ' go' : ''}" data-sp="${sp}" style="flex:1;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px"><span style="min-height:50px;display:flex;align-items:flex-end;justify-content:center">${monPortrait(sp, innerHeight < 500 ? 50 : 88) || `<img src="${ASSETS['pv_' + sp]}" style="image-rendering:pixelated;height:60px;width:auto">`}</span><b style="color:inherit">${P.name}</b><small>${P.type} · ${ROLES[P.role].name}</small></button>`; };
-  modal(`<h2>Choose your partner</h2><p>Three young Fablemon peek out from behind Hollis. Which one comes home with you?</p>
+  modal(`<h2>Choose your partner</h2><p>Three little monsters peek out of the bag. Which one do you hold your hand out to?</p>
     <div class="row" style="gap:6px">${STARTERS.map(card).join('')}</div>
     <p style="font-size:13px" id="spInfo">${SPECIES[pick].name} is ${SPECIES[pick].blurb} Farm job: ${JOBS[SPECIES[pick].type].name}.</p>
     <p>What will you call it?</p>
@@ -1663,10 +1694,14 @@ function nameMon(done) {
 const GUIDE = {
   camp: [73.5, 93.5],
   hello: [
-    ["There you are! I'm Hollis. I kept the Rootgate, the great tree at the top of this valley, back when this was a busy town.",
-     "Years ago the tree went dark, and everyone who was out in the other lands was lost with it. The town emptied after that."],
-    ["Last night it woke up. And there's someone calling from inside it. Someone alive.",
-     "You'll not go in alone. Three little ones were left behind when their families went through the gate, and I've been minding them. Pick one."],
+    ["Thank goodness, someone's home! I'm Hollis. I keep the Rootgate, the great tree at the top of this valley.",
+     "It went dark years ago, and everyone out in the other lands was lost with it. Last night it woke up. And things came through. They chased me half way down the road!"],
+    ["That's not the half of it. Three little monsters have got into my bag. They won't come out, and they won't listen to a word I say.",
+     "Maybe one of them will listen to you. Go on, have a look."],
+  ],
+  picked: () => [
+    [`Well, I never. ${S.mon.name} wouldn't so much as look at me. It's yours now, I'd say, and you're its. The other two can stay with me.`,
+     "Listen. There's someone alive inside that tree: I heard them calling, and I couldn't get near. With a partner beside you, you could."],
   ],
   gate: [
     ["Feel that? The roots are humming. That hollow at the tree's foot is the way through, and on the other side is the Rootwood."],
@@ -1795,6 +1830,7 @@ Object.assign(Farm.prototype, {
     if (fy === DOOR.y && fx >= DOOR.x - 1 && fx <= DOOR.x) return true;
     if (fy === BIN.y && fx >= BIN.x && fx <= BIN.x + 1) return true;
     if (fx === ROOTGATE.door[0] && fy === ROOTGATE.door[1]) return true;
+    if (this.atBag(fx, fy)) return true;
     if (near(this.bramV, 2, 18) || (S.intro !== 'start' && near(this.guide, 2, 18))) return true;
     if (objAt(k)[1]) return true;
     for (const [id, st] of Object.entries(SITES)) { const b = S[id] && S[id].built;
@@ -2353,9 +2389,9 @@ class House extends Farm {
     this.sleeping = true; this.pspr.setVisible(false); this.cam.fadeIn(1200, 0, 0, 0);
     const zz = this.add.text(bx + 6, by, 'z', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '10px', color: '#F4E8CC', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9999);
     const zt = this.time.addEvent({ delay: 650, loop: true, callback: () => { zz.setText(['z', 'z z', 'z z z'][Math.floor(this.time.now / 650) % 3]); } });
-    const knock = () => { const t = this.add.text(HDX * T + 8, (HH - 1) * T - 4, 'Knock knock!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '9px', color: '#FCE7A8', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9999);
+    const knock = () => { const t = this.add.text(HDX * T + 8, (HH - 1) * T - 4, 'Help! Open up!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '9px', color: '#FCE7A8', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9999);
       this.tweens.add({ targets: t, x: t.x + 1.5, duration: 50, yoyo: true, repeat: 5 }); this.tweens.add({ targets: t, alpha: 0, y: t.y - 8, delay: 1500, duration: 500, onComplete: () => t.destroy() }); this.cam.shake(160, .003); };
-    this.time.delayedCall(2600, () => { knock(); toast('Someone is knocking at the door', 2200); });
+    this.time.delayedCall(2600, () => { knock(); toast('Shouting outside... then someone hammers on your door!', 2600); });
     this.time.delayedCall(4200, () => { zt.remove(); zz.destroy(); this.sleeping = false; this.pspr.setVisible(true); this.p.dir = 'down';
       toast("Answer the door: walk out at the bottom of the room. Your journal (top right) has the settings if you want them first.", 5200);
       this.knockT = this.time.addEvent({ delay: 12000, loop: true, callback: () => { if (S.intro === 'wake' && !modalOpen()) knock(); } }); });
