@@ -11,7 +11,7 @@ from scipy import ndimage
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); D = os.path.join(ROOT, 'art', 'ui_dialogue'); B = 3.75
 OUT = np.array([0x3A, 0x3A, 0x50])
 
-def pixelize(im, ncol, b=B):
+def pixelize(im, ncol, b=B, light=0):
     a = np.asarray(im.convert('RGBA')).astype(int); H, W = a.shape[:2]; op = a[..., 3] >= 128
     rgb = a[..., :3].copy(); rgb[~op] = rgb[op].mean(0)   # see-through pixels must not take palette slots
     q = Image.fromarray(rgb.astype(np.uint8)).quantize(ncol, method=Image.Quantize.MAXCOVERAGE, dither=Image.Dither.NONE)
@@ -26,6 +26,10 @@ def pixelize(im, ncol, b=B):
             o = idx[sl][op[sl]]; nd = o[o != di]
             if len(nd) < len(o) * .5: kind[j, i] = di
             else: v, c = np.unique(nd, return_counts=True); kind[j, i] = v[c.argmax()]
+            # thin bright details on a dark ground (a row of teeth in an open mouth) survive if they fill enough of the block
+            if light and P[kind[j, i]].sum() < 330:
+                lt = [(cc, vv) for vv, cc in zip(*np.unique(o, return_counts=True)) if P[vv].min() > 185 and cc >= len(o) * light]
+                if lt: kind[j, i] = max(lt)[1]
     for _ in range(2):   # a lone pixel takes its neighbours' commonest colour
         k2 = kind.copy()
         for j in range(1, nh - 1):
@@ -51,7 +55,7 @@ def faces(name='hollis', b=None):
         return sorted(sorted(r, key=lambda t: t[0] - t[1])[:n])
     rows = runs(A.any(1), 2)
     if b is None: b = max(y1 - y0 for y0, y1 in rows) / 92
-    px = pixelize(src, 56, b); P = np.asarray(px); a = P[..., 3] > 0; sheet = Image.new('RGBA', (96 * 6, 96 * 2))
+    px = pixelize(src, 56, b, light=.3 if name == 'bram' else 0); P = np.asarray(px); a = P[..., 3] > 0; sheet = Image.new('RGBA', (96 * 6, 96 * 2))
     # each bust is one of the twelve biggest shapes; a loose mark (!, ?, a sweat drop) belongs to the nearest bust
     lab, n = ndimage.label(a, np.ones((3, 3))); sz = ndimage.sum(a, lab, range(1, n + 1)); sl = ndimage.find_objects(lab)
     busts = sorted(np.argsort(sz)[-12:] + 1, key=lambda k: (sl[k - 1][0].start > a.shape[0] / 2, sl[k - 1][1].start)); own = {k: [k] for k in busts}
@@ -63,6 +67,11 @@ def faces(name='hollis', b=None):
         m = np.isin(lab, own[k]); ys, xs = np.where(m); cell = P.copy(); cell[~m] = 0; cell = Image.fromarray(cell, 'RGBA').crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
         bm = lab[sl[k - 1]] == k; bot = sl[k - 1][0].stop - 1; left = sl[k - 1][1].start + int(np.where(bm[-7:].any(0))[0].min())   # the shirt (bottom rows) anchors the bust
         sheet.alpha_composite(cell, ((i % 6) * 96 + 4 + int(xs.min()) - left if (i % 6) * 96 + 4 + int(xs.min()) - left >= 0 else 0, (i // 6) * 96 + 95 - bot + int(ys.min())))
+    if name == 'bram':   # his laughing mouth: the thin row of top teeth came out as two teeth with a gap. Redrawn by hand as one unbroken row
+        S = np.asarray(sheet).copy(); x0 = 192 + 42
+        assert tuple(S[48, x0 + 2, :3]) == (0x7D, 0x35, 0x2F) or tuple(S[48, x0, :3]) == (0xF4, 0xE3, 0xD0), 'the laughing face moved: check the teeth fix'
+        S[48, x0:x0 + 10, :3] = (0xF4, 0xE3, 0xD0); S[49, x0 - 1:x0 + 10, :3] = (0x57, 0x21, 0x19)
+        sheet = Image.fromarray(S, 'RGBA')
     sheet.save(os.path.join(D, name + '_faces.png')); print(name, 'faces', sheet.size, 'scale', round(b, 2))
 
 def box():
