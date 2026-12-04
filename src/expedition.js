@@ -77,6 +77,8 @@ function rwGraphMake(seed, o) {   // o: { tut, rescue } -> { v, start, nodes: { 
     n.kind = n.d === 1 ? 'clearing' : n.d === RW_DEPTHS ? 'guardian' : n.id === rescueAt ? 'workshop' : choose(pool.length ? pool : ['clearing'], before); used[n.kind] = (used[n.kind] || 0) + 1;
     const T = rwShuffle(Object.values(RW_TPL).filter(t => t.kind === n.kind && !(t.single && ex === 2) && n.d >= (t.d0 || 1) && n.d <= (t.d1 || 9)), rand), t = T.length ? T.reduce((x, y) => (usedT[y.id] || 0) < (usedT[x.id] || 0) ? y : x) : null;
     if (t) usedT[t.id] = (usedT[t.id] || 0) + 1; n.tpl = t && !t.classic ? t.id : null; nodes[n.id] = n; }
+  // 4. one trapped Fablemon every run, late on (a passage may bypass it): the species suits the depth and the kind of room, picked by weight
+  { const c = all.filter(n => RW_RESCUE_DEPTHS.includes(n.d) && n.id !== rescueAt), n = c[int(0, c.length - 1)], sp = n && rwCreaturePick(n.d, n.kind, rand); if (sp) n.creature = { sp, ...(rand() < 1 / FABLED_ODDS ? { fabled: true } : {}) }; }
   return { v: RW_GRAPH_V, start: '1', nodes };
 }
 // every room can be reached from the first and the guardian can be reached (a passage may lead only to a dead end); passages only go one depth deeper;
@@ -91,11 +93,12 @@ function rwGraphCheck(G, tut, rescue) { const N = G && G.nodes, len = tut ? 3 : 
     if (n.tpl && (!RW_TPL[n.tpl] || RW_TPL[n.tpl].kind !== n.kind || (RW_TPL[n.tpl].single && n.to.length === 2))) return 'template ' + n.id; }
   if (!ends(G.start)) return 'no way to the end'; if (!tut && Object.values(N).filter(n => n.d === len).length !== 1) return 'guardians';
   if (!tut && rescue && !Object.values(N).some(n => n.kind === 'workshop' && RW_RESCUE_DEPTHS.includes(n.d))) return 'no rescue';
+  { const c = Object.values(N).filter(n => n.creature); if (tut ? c.length : c.length !== 1 || !RW_RESCUE_DEPTHS.includes(c[0].d) || !SPECIES[c[0].creature.sp] || (c[0].kind === 'workshop' && rescue) || !RW_CREATURES.some(q => q.sp === c[0].creature.sp && c[0].d >= q.d0 && c[0].d <= q.d1)) return 'creature'; }
   if (!tut && Object.values(N).some(n => n.kind === 'workshop' && rescue && !RW_RESCUE_DEPTHS.includes(n.d))) return 'early rescue';
   return ''; }
 // a known-good plan (one room at each depth, the route the game first shipped with) if a generated one ever fails its checks
 function rwGraphSafe(seed, o) { const kinds = ['clearing', 'logs', 'rocky', 'crossroads', 'pond', 'ruins', o && o.rescue ? 'workshop' : 'roots', 'guardian'], nodes = {};
-  kinds.forEach((kind, i) => { const d = i + 1; nodes[d] = { id: String(d), d, col: .5, kind: kind === 'crossroads' ? 'clearing' : kind, flav: null, seed: (seed + d * 977) >>> 0, tpl: null, to: d < RW_DEPTHS ? [String(d + 1)] : [], shrine: d === 2 || d === 6 }; });
+  kinds.forEach((kind, i) => { const d = i + 1; nodes[d] = { id: String(d), d, col: .5, kind: kind === 'crossroads' ? 'clearing' : kind, flav: null, seed: (seed + d * 977) >>> 0, tpl: null, to: d < RW_DEPTHS ? [String(d + 1)] : [], shrine: d === 2 || d === 6, ...(d === 6 ? { creature: { sp: rwCreaturePick(6, 'ruins', mulberry(seed)) } } : {}) }; });
   return { v: RW_GRAPH_V, start: '1', nodes }; }
 function rwGraph(seed, o) { const tut = o && o.tut, rescue = o && o.rescue; for (let t = 0; t < 6; t++) { const G = rwGraphMake(seed + t * 7919, o); if (!rwGraphCheck(G, tut, rescue)) return G; } return tut ? rwGraphMake(1, o) : rwGraphSafe(seed, o); }
 // the node you're in. A run saved before routes existed gets a plan made for it from its seed.
@@ -121,7 +124,7 @@ function rwSummary(kind) {
   const head = { victory: 'Rootwood cleared!', extract: 'Back in the valley', defeat: 'Knocked out in Rootwood' }[kind];
   const lead = R.tut && R.rescued ? { extract: 'You came home through the Rootgate, and Bram came with you.' }[kind] || '' : { victory: `You beat ${EN.en_orc_chief.name} and came home through the Rootgate.`, extract: `You came home from depth ${R.depth} of ${RW_DEPTHS}.`, defeat: `You woke up at home. You kept half of what you'd gathered (rounded up), plus your gear, XP and gold.${R.tut ? ' Step into the Rootgate again when you\'re ready.' : ''}` }[kind];
   const list = got.length ? got.map(([id, n]) => `<span class="rwi"><img src="${ASSETS[itemIcon(id)]}">${n} ${itemName(id)}</span>`).join('') : '<i>Nothing gathered this time.</i>';
-  return `<h2>${head}</h2><p>${lead}</p><p style="font-size:13px">Foes beaten: <b>${R.kills}</b> · Gold: <b>+${gold}g</b>${R.rescued ? ' · Rescued: <b>Bram</b>' : ''}</p><div class="rwlist">${list}</div>`;
+  return `<h2>${head}</h2><p>${lead}</p><p style="font-size:13px">Foes beaten: <b>${R.kills}</b> · Gold: <b>+${gold}g</b>${R.rescued ? ' · Rescued: <b>Bram</b>' : ''}${(R.freed || []).length ? ` · Fablemon freed: <b>${R.freed.map(f => f.name).join(', ')}</b>` : ''}</p><div class="rwlist">${list}</div>`;
 }
 // end the run: 'victory' or 'extract' keep everything; 'defeat' keeps half the gathered things; 'lost' = the page closed mid-run
 function rwEnd(kind) {
@@ -141,7 +144,7 @@ function rwHud(on, sc) {
   const q = $('quest'); if (!q) return; document.body.classList.toggle('exped', !!on);
   if (!on) { $('boss').style.display = 'none'; if (q.dataset.rw) { q.dataset.rw = ''; q.style.display = 'none'; } if (window.scene) scene.facing = false; useBtn(); return; }
   const R = S.run, room = sc.room, left = sc.wilds.filter(w => w.hp > 0 && w.en && !w.en.ambient).length;
-  const goal = room.kind === 'alcove' ? 'A quiet shrine' : room.kind === 'guardian' ? (sc.won ? 'Step into the light to go home' : `Defeat ${EN.en_orc_chief.name}`) : sc.cleared ? (room.dead ? 'A dead end: head back' : 'Find the way on') : sc.sealed ? 'Defeat every foe' : 'Explore the forest';
+  const goal = room.kind === 'alcove' ? 'A quiet shrine' : room.kind === 'guardian' ? (sc.won ? 'Step into the light to go home' : `Defeat ${EN.en_orc_chief.name}`) : sc.cleared ? (sc.crit && !sc.crit.free ? 'Free the trapped Fablemon' : room.dead ? 'A dead end: head back' : 'Find the way on') : room.creature && !room.creature.done ? 'Beat the captors' : sc.sealed ? 'Defeat every foe' : 'Explore the forest';
   q.dataset.rw = 1; q.style.display = 'block';
   if (R.tut) { const tip = sc.cleared ? (room.rescue ? (sc.bram && sc.bram.free ? 'Bram is free!' : 'Face the cage and press the button') : 'Go on through the gap to the north')
       : ['Hold attack to swing as you run', 'Tap dodge to roll clear', "Goblins! Someone's shouting"][Math.min(2, R.depth - 1)];
@@ -165,6 +168,7 @@ function rwValid(room) { const w = room.w, h = room.h, G = room.grid, seen = new
   for (const s of room.spawns) if (!seen.has(Math.round(s.x) + ',' + Math.round(s.y)) && !near(s.x, s.y)) return 'foe cut off';
   for (const nd of room.nodes) if (!near(nd.x, nd.y)) return 'resource cut off';
   for (const k of ['extract', 'rescue']) if (room[k] && !near(room[k][0], room[k][1])) return k + ' cut off';
+  if (room.creature && !near(room.creature.x, room.creature.y)) return 'creature cut off';
   if (room.kind !== 'alcove' && seen.size < 110) return 'too small (' + seen.size + ')';
   // room to dodge: most of the floor must have open floor on at least three sides
   let roomy = 0; for (const k of seen) { const [x, y] = k.split(',').map(Number); if ([[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([i, j]) => seen.has((x + i) + ',' + (y + j))).length >= 3) roomy++; }
@@ -265,6 +269,8 @@ function rwBuild(R, depth, alcove, tpl, salt) {
     for (const [k, x, y] of [['site_flowers_pink', c - 2, c + 2], ['site_flowers_white', c + 1, c + 2], ['site_bush_pink', c - 6, c - 1], ['site_bush_white', c + 5, c - 1], ['site_flowers_pink_big', c + 2, c - 4], ['site_fern', c - 3, c - 5]]) prop(k, (x + .5) * T, (y + 1) * T - 1);
     for (let i = 0; i < 12; i++) prop(rand() < .5 ? 'site_petals' : 'site_petals_b', (c - 4 + rand() * 8) * T, (c - 2 + rand() * 6) * T, { flat: 1, flip: rand() < .5 }); }
   if (K === 'guardian') { for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, x = Math.round(c + Math.cos(a) * 9), y = Math.round(c + Math.sin(a) * 8); if (free(x, y)) { block(x, y); prop(i % 2 ? 'site_runestone_small' : 'rw_crystal_b', (x + .5) * T, (y + 1) * T, { glow: [i % 2 ? 0xB07BE0 : 0x5BC9D2, 14, -12] }); } } }
+  // a trapped Fablemon: a clear spot away from the doors (worked out whether or not it's been freed, so the room never changes)
+  if (N.creature && !alcove) { const q = spot(2) || spot(1) || spot(0); if (q) { room.creature = { x: q[0], y: q[1], sp: N.creature.sp, fabled: !!N.creature.fabled, done: !!N.creature.done }; reserve(q[0], q[1], 1); G[q[1]][q[0]] = 3; } }
   // inner trees and undergrowth: the forest's edge isn't a straight line
   for (let y = 3; y < h - 3; y++) for (let x = 3; x < w - 3; x++) { if (!free(x, y)) continue; const nearWall = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => G[y + j][x + i] === 1);
     if (nearWall && rand() < (kind === 'alcove' ? .5 : .32)) { block(x, y); prop(pick(['rw_bush_g0', 'rw_bush_g1', 'rw_bush_g3', 'rw_bush_g4', 'rw_bush_l0', 'rw_bush_l1', 'rw_bush_g2', ...(depth > 4 ? ['rw_bush_o0', 'rw_bush_o1'] : [])]), (x + .5) * T, (y + 1) * T + 1, { bush: 1 }); } }
@@ -306,7 +312,8 @@ function rwBuild(R, depth, alcove, tpl, salt) {
     const pool = RW_POOL[Math.min(7, depth)] || RW_POOL[1]; let budget = 4 + depth * 1.6 + (room.flav === 'danger' ? 3 : 0); const list = [];
     if (R.tut) list.push(...[['en_slime', 'en_slime'], ['en_slime', 'en_wolf', 'en_slime'], ['en_gob_thief', 'en_gob_mace', 'en_gob_thief']][Math.min(2, depth - 1)]);
     else if (kind === 'guardian') list.push('en_orc_chief', 'en_gob_spear', 'en_gob_archer', 'en_gob_spear');
-    else { if (room.flav === 'danger' || (depth >= 6 && rand() < (depth === 6 ? .5 : .35))) { list.push('en_orc_grunt'); budget -= 5; }
+    else { if (room.creature) { list.push('en_orc_grunt'); budget -= 5; }   /* its captor */
+      if (room.flav === 'danger' || (depth >= 6 && rand() < (depth === 6 ? .5 : .35))) { list.push('en_orc_grunt'); budget -= 5; }
       while ((budget > 0 && list.length < 10) || list.length < 4) { const k = pick(pool); list.push(k); budget -= EN[k].w; } }
     for (const k of list) { let s = null; for (let t = 0; t < 60 && !s; t++) { const q = (t < 12 && sock(foeS, 0)) || spot(0, 1); if (q && q[1] < h - 7 && !room.spawns.some(o => Math.abs(o.x - q[0]) + Math.abs(o.y - q[1]) < 2)) s = q; }
       if (!s) s = tpl ? [mid[0] + Math.floor(rand() * 3) - 1, mid[1] + Math.floor(rand() * 3) - 1] : [c + Math.floor(rand() * 6) - 3, 5 + Math.floor(rand() * 4)];
@@ -429,6 +436,7 @@ class Expedition extends Farm {
     if (this.stone && at(room.extract[0], room.extract[1])) return this.extractAsk();
     if (this.portal && Math.hypot(this.portal[0] - (fx * T + 8), this.portal[1] - (fy * T + 8)) < 20) return this.victoryAsk();
     if (this.bram && !this.bram.free && at(room.rescue[0], room.rescue[1])) return this.freeBram();
+    if (this.crit && !this.crit.free && at(room.creature.x, room.creature.y)) return this.freeCreature();
     const nd = this.nodes.find(q => !q.gone && q.x === fx && q.y === fy); if (nd) return this.harvest(nd);
     for (const g of room.exits) if (g.flav && fx === g.at + 4 && fy === 3) return toast(`${g.kind ? RW_KIND_NAME[g.kind] + '. ' : ''}${RW_FLAV[g.flav].tip}`, 2200);
     this.attack();
@@ -480,6 +488,16 @@ class Expedition extends Farm {
       <div class="row" style="justify-content:flex-end;gap:6px"><button class="mbtn" id="mClose">Keep exploring</button><button class="mbtn go" id="mGo">Go home</button></div>`, () => { $('mClose').onclick = closeModal; $('mGo').onclick = () => rwGoHome('extract'); }); }
   victoryAsk() { modal(`<h2>The way home</h2><p>The Rootgate's light opens where the Chief fell. Step through to go back to the valley with everything you've won.</p>
       <div class="row" style="justify-content:flex-end;gap:6px"><button class="mbtn" id="mClose">Not yet</button><button class="mbtn go" id="mGo">Go home</button></div>`, () => { $('mClose').onclick = closeModal; $('mGo').onclick = () => rwGoHome('victory'); }); }
+  // free a trapped Fablemon: once its captors are beaten. It's marked in the run's plan straight away, so it can never be given twice,
+  // and it's yours whatever happens next (safe home, knocked out, or the game closed).
+  freeCreature() { const C = this.room.creature, c = this.crit, N = rwNode(S.run), P = SPECIES[C.sp];
+    if (!this.cleared) return toast('Deal with its captors first!', 1200); if (!N.creature || N.creature.done) return;
+    c.free = true; N.creature.done = true; C.done = true; const lv = Math.max(1, Math.round((S.run.depth - 1) * 8 / 6) - 1),   /* two levels under the foes at this depth */ mon = monNew(C.sp, lv, C.fabled); (S.run.freed = S.run.freed || []).push({ sp: C.sp, name: mon.name, fabled: !!C.fabled });
+    for (const im of c.cage) this.tweens.add({ targets: im, alpha: 0, y: im.y + 6, duration: 400, onComplete: () => im.destroy() }); this.room.grid[C.y][C.x] = 0; this.tweens.killTweensOf(c.spr);
+    this.fx(c.spr.x, c.spr.y - 14, 'level_up'); this.tweens.add({ targets: c.spr, y: c.spr.y - 8, duration: 160, yoyo: true, repeat: 2, onComplete: () => this.tweens.add({ targets: c.spr, alpha: 0, duration: 500, delay: 300, onComplete: () => c.spr.destroy() }) });
+    save(); rwHud(true, this); useBtn();
+    modal(`<h2>${C.fabled ? 'A Fabled ' : ''}${P.name}!</h2><div style="display:flex;gap:12px;align-items:center"><div>${monPic(C.sp, 64)}</div><p style="margin:0">You pull the thorns apart and ${P.name} tumbles out: ${P.blurb}<br><small>${P.type} · ${ROLES[P.role].name} · Level ${lv} · Farm job: ${JOBS[P.type].name}${P.standin ? ' · its own picture is still to come' : ''}</small></p></div>
+      <div class="row" style="justify-content:flex-end"><button class="mbtn go" id="mClose">Welcome it</button></div>`, () => { $('mClose').onclick = () => { closeModal(); monGrant(mon); }; }); }
   freeBram() {
     if (!this.cleared) return toast('Deal with the goblins first!', 1200);
     const b = this.bram; b.free = true;
@@ -535,7 +553,7 @@ class Expedition extends Farm {
     { const m = this.mon; if (!S.mon.job && S.named && !this.free(m.x, m.y) && !this.going) { m.x = p.x; m.y = p.y; } }
     // the main button shows a hand when you face something to use, otherwise your attack
     { const [fx, fy] = this.front(p), room = this.room, at = (b) => b && fx >= b[0] && fx < b[0] + (b[2] || 1) && fy >= b[1] && fy < b[1] + (b[3] || 1);
-      const f = !!(at(room.shrine) || (this.stone && at(room.extract)) || (this.bram && !this.bram.free && at(room.rescue)) || (this.portal && Math.hypot(this.portal[0] - (fx * T + 8), this.portal[1] - (fy * T + 8)) < 20) || this.nodes.some(q => !q.gone && !q.lock && q.x === fx && q.y === fy));
+      const f = !!(at(room.shrine) || (this.stone && at(room.extract)) || (this.bram && !this.bram.free && at(room.rescue)) || (this.crit && !this.crit.free && at([room.creature.x, room.creature.y])) || (this.portal && Math.hypot(this.portal[0] - (fx * T + 8), this.portal[1] - (fy * T + 8)) < 20) || this.nodes.some(q => !q.gone && !q.lock && q.x === fx && q.y === fy));
       if (f !== this.facing) { this.facing = f; useBtn(); } }
     { const b = this.wilds.find(w => w.en && w.en.boss), el = $('boss'), show = !!b && b.aggro && b.hp > 0;
       if (show !== this.bossShown) { this.bossShown = show; el.style.display = show ? 'block' : 'none'; $('bossN').textContent = b ? b.en.name : ''; }
@@ -596,7 +614,7 @@ function rwGround(sc, room) {
   const out = sc.add.graphics().setDepth(-11); out.fillStyle(0x0e2a22, 1).fillRect(-200, -200, w * T + 400, h * T + 400);
 }
 function rwDress(sc, room) {
-  const n = room.w, nh = room.h, R = room.rand; sc.tallProps = []; sc.lights = []; sc.nodes = []; sc.rwdeco = [];
+  const n = room.w, nh = room.h, R = room.rand; sc.crit = null; sc.bram = null; sc.tallProps = []; sc.lights = []; sc.nodes = []; sc.rwdeco = [];
   const flats = sc.add.graphics().setDepth(-4);
   if (room.pond) for (let y = 1; y < nh - 1; y++) for (let x = 1; x < n - 1; x++) { if (room.ter[y][x] !== 2 || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => room.ter[y + j][x + i] !== 2) || R() > .18) continue;
     const cx = x * T + 4 + R() * 8, cy = y * T + 4 + R() * 8; flats.fillStyle(0x17704B, 1).fillEllipse(cx, cy + 1, 11, 6); flats.fillStyle(0x49A92F, 1).fillEllipse(cx, cy, 10, 5); flats.fillStyle(0x3A93B0, 1).fillRect(cx, cy - 1, 4, 1);
@@ -640,6 +658,12 @@ function rwDress(sc, room) {
     for (const [dx, dy, k] of [[-13, -3, 'rw_twig_a'], [13, -3, 'rw_twig_b'], [-15, 2, 'rw_twig_c'], [15, 2, 'rw_twig_a'], [-7, -7, 'rw_twig_d'], [8, -7, 'rw_twig_c']]) { const im = sc.add.image(bx + dx, by + dy, k).setOrigin(.5, 1).setDepth(by + dy - 1).setTint(0x8A6A5A); if (dx > 0) im.setFlipX(true); b.cage.push(im); }
     const tag = sc.add.text(bx, by - 34, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '13px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9999); b.cage.push(tag);
     sc.tweens.add({ targets: tag, y: by - 37, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); sc.lights.push([bx, by - 10, 20, 0xFFC878, 1]); }
+  // a trapped Fablemon in a cage of thorns (already freed: nothing, and its tile is open)
+  if (room.creature) { const C = room.creature; if (C.done) room.grid[C.y][C.x] = 0; else { const bx = C.x * T + 8, by = (C.y + 1) * T - 1, c = sc.crit = { free: false, cage: [] };
+    c.spr = sc.add.sprite(bx, by + 1, monTex(C.sp), 1).setOrigin(.5, spOY(C.sp)).setDepth(by); if (C.fabled) c.spr.setTint(0xFFE9A8); sc.tweens.add({ targets: c.spr, y: by - 1, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    for (const [dx, dy, k] of [[-13, -3, 'rw_twig_a'], [13, -3, 'rw_twig_b'], [-15, 2, 'rw_twig_c'], [15, 2, 'rw_twig_a'], [-7, -7, 'rw_twig_d'], [8, -7, 'rw_twig_c']]) { const im = sc.add.image(bx + dx, by + dy, k).setOrigin(.5, 1).setDepth(by + dy - 1).setTint(0x8A6A5A); if (dx > 0) im.setFlipX(true); c.cage.push(im); }
+    const tag = sc.add.text(bx, by - 34, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '13px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9999); c.cage.push(tag);
+    sc.tweens.add({ targets: tag, y: by - 37, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); sc.lights.push([bx, by - 10, 20, 0x9BE8E0, 1]); } }
   // the forest's light: shafts, drifting shade, motes, mist, fireflies, wildlife
   sc.rwfx = sc.add.graphics().setDepth(8990); sc.rwglow = sc.add.graphics().setDepth(9002).setBlendMode(Phaser.BlendModes.ADD);
   sc.rwhud = sc.add.graphics().setScrollFactor(0).setDepth(9700);

@@ -768,7 +768,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '04 Dec 16:12';
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '04 Dec 16:37';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -1012,6 +1012,51 @@ Object.assign(SPECIES, {
   knellum: { name: 'Knellum', type: 'Leaf', role: 'magic', move: 'Root Knock', fx: 'leaf_whirl', cell: 32, base: 29, stage: 1, evo: ['leafskiff', 20], blurb: 'a little elm spirit: it knocks on the ground and roots burst up under its target and everything near it.' },
   skimble: { name: 'Skimble', type: 'Tide', role: 'ranged', move: 'Skipping Stone', fx: 'water_splash', cell: 32, base: 29, stage: 1, evo: ['sailray', 20], blurb: 'an otter pup that skips stones with its tail, hitting foes from a long way off.' },
 });
+// ---------- the ten Rootwood Fablemon you can rescue (design/Rootwood_Fablemon_v1.0, 4 Dec 2026) ----------
+// [base, Lv 20 form, Lv 40 form], type, role, the three signature attacks, effect, the sprite standing in until its own art is drawn, what it is
+const RW_LINES = [
+  [['Cragbadger', 'Flintburrow', 'Bastionclaw'], 'Stone', 'tank', ['Shellbreaker', 'Stoneguard', 'Faultline Slam'], 'rock_smash', 'cobbleshell', 'a badger armoured in slate that stands its ground and soaks up hits.'],
+  [['Acorrel', 'Oakwhisk', 'Canopyrr'], 'Leaf', 'ranged', ['Acorn Shot', 'Twinseed', 'Canopy Barrage'], 'leaf_whirl', 'pipsprout', 'a red squirrel with a leafy tail that fires acorns from a distance.'],
+  [['Brookdart', 'Riverlance', 'Torrentwing'], 'Tide', 'ranged', ['Water Dart', 'Piercing Current', 'Torrent Lance'], 'water_splash', 'rippletail', 'a kingfisher that spits darts of water from far off.'],
+  [['Fernhart', 'Briarhart', 'Elderhart'], 'Leaf', 'magic', ['Root Snare', 'Briar Circle', 'Ancient Grove'], 'leaf_whirl', 'whirlsprig', 'a gentle fawn with fern shoots for antlers; roots burst up under its foes.'],
+  [['Sootander', 'Cindermander', 'Pyrocrest'], 'Ember', 'magic', ['Cinder Spit', 'Searing Pool', 'Furnace Eruption'], 'fire_claw', 'emberkin', 'a lazy charcoal salamander whose embers burst over everything near its target.'],
+  [['Joltpick', 'Voltdrum', 'Thunderknock'], 'Spark', 'melee', ['Static Peck', 'Volt Drill', 'Thunder Drum'], 'rock_smash', 'gloamfox', 'an impatient woodpecker with a copper beak that darts in with rapid pecks.'],
+  [['Timberusk', 'Barkboar', 'Ironroot'], 'Wild', 'tank', ['Tusk Bash', 'Timber Charge', 'Stampede'], 'leaf_whirl', 'mossgrunt', 'a brave woodland piglet with wooden tusks that charges in first.'],
+  [['Duskowl', 'Gloamwing', 'Nocturnox'], 'Shade', 'magic', ['Shadow Orb', 'Midnight Veil', 'Eclipse'], 'shadow_puff', 'gloamfox', 'a small violet owl that bursts spheres of shadow over its foes.'],
+  [['Whisperlynx', 'Mistpounce', 'Tempestlyx'], 'Gale', 'magic', ['Whisper Gust', 'Vortex Claw', 'Silent Tempest'], 'leaf_whirl', 'ribbonfin', 'a quiet lynx cub with cloud-marked paws that casts bursts of wind.'],
+  [['Quartzstag', 'Geodestag', 'Crystitan'], 'Stone', 'melee', ['Quartz Snap', 'Crystal Crush', 'Shatterhorn'], 'rock_smash', 'cobbleshell', 'a proud stag beetle with quartz pincers that snaps at close range.'],
+];
+for (const [names, type, role, moves, fx, art, blurb] of RW_LINES) names.forEach((name, i) => { const id = name.toLowerCase(), A = SPECIES[art];
+  SPECIES[id] = { name, type, role, move: moves[i], fx, cell: A.cell, ...(A.base ? { base: A.base } : {}), stage: i + 1, ...(i < 2 ? { evo: [names[i + 1].toLowerCase(), i ? 40 : 20] } : {}), art, standin: true, line: names[0].toLowerCase(), blurb: i ? `${blurb.replace(/^an? /, 'the grown form of the ').replace(/\.$/, '')}.` : blurb }; });
+// which sheet a species is drawn from: its own, or a stand-in while its art is still to come
+const monTex = sp => 'mon_' + (SPECIES[sp].art || sp);
+// where each can be rescued: rarity, weight (out of 100 across the whole pool), depths, and the kinds of room it likes
+const RW_CREATURES = [
+  { sp: 'cragbadger', rarity: 'Common', w: 15, d0: 2, d1: 7, kinds: ['rocky'] }, { sp: 'acorrel', rarity: 'Common', w: 15, d0: 2, d1: 7, kinds: ['logs', 'clearing'] },
+  { sp: 'brookdart', rarity: 'Common', w: 12, d0: 2, d1: 7, kinds: ['pond'] }, { sp: 'fernhart', rarity: 'Uncommon', w: 9, d0: 3, d1: 7, kinds: ['ruins', 'clearing'] },
+  { sp: 'sootander', rarity: 'Uncommon', w: 8, d0: 3, d1: 7, kinds: ['workshop', 'ruins'] }, { sp: 'joltpick', rarity: 'Uncommon', w: 9, d0: 3, d1: 7, kinds: ['roots', 'logs'] },
+  { sp: 'timberusk', rarity: 'Common', w: 13, d0: 2, d1: 7, kinds: ['logs', 'roots'] }, { sp: 'duskowl', rarity: 'Rare', w: 6, d0: 5, d1: 7, kinds: ['ruins', 'roots'] },
+  { sp: 'whisperlynx', rarity: 'Uncommon', w: 9, d0: 3, d1: 7, kinds: ['clearing', 'pond', 'crossroads'] }, { sp: 'quartzstag', rarity: 'Rare', w: 4, d0: 5, d1: 7, kinds: ['rocky', 'ruins'] },
+];
+const FABLED_ODDS = 500;   // one rescue in 500 is a Fabled colour
+// filter by depth and room kind, then pick by weight; if nothing likes this kind of room, anything that lives at this depth
+function rwCreaturePick(d, kind, rand) { const at = RW_CREATURES.filter(q => d >= q.d0 && d <= q.d1), fit = at.filter(q => q.kinds.includes(kind)), L = fit.length ? fit : at; if (!L.length) return null;
+  let r = rand() * L.reduce((a, q) => a + q.w, 0); for (const q of L) { r -= q.w; if (r < 0) return q.sp; } return L[L.length - 1].sp; }
+// ---------- your Fablemon: one beside you (S.mon), up to two more travelling with you (S.team), the rest at home (S.ranch) ----------
+const TEAM_MAX = 3;
+const monAll = () => [S.mon, ...(S.team || []), ...(S.ranch || [])];
+function monNew(sp, lv, fabled) { S.monSeq = (S.monSeq || 1) + 1; const P = SPECIES[sp]; return { id: S.monSeq, sp, name: P.name, lv, xp: 0, hp: 20 + (MON_BASE.vit + lv - 1) * 6, st: {}, pts: (lv - 1) * 3, bond: 0, ...(fabled ? { fabled: true } : {}) }; }
+// a rescued Fablemon joins the team if there's room; otherwise you choose who goes home (called once per rescue)
+function monGrant(c, done) { S.team = S.team || []; S.ranch = S.ranch || []; (S.seen = S.seen || {})[c.sp] = 1;
+  if (1 + S.team.length < TEAM_MAX) { S.team.push(c); save(); toast(`${c.name} joins your team!`, 2400); return done && done(); }
+  modal(`<h2>${c.name} wants to come along</h2><p>Your team is full. Who goes back to the valley? They'll be waiting at home, and you can change your team from the journal.</p>
+    <div class="row" style="flex-direction:column;align-items:stretch;gap:6px"><button class="mbtn go" data-w="-1">Send ${c.name} home</button>${S.team.map((t, i) => `<button class="mbtn" data-w="${i}">Keep ${c.name}; send ${t.name} home</button>`).join('')}</div>`, () => {
+    for (const b of document.querySelectorAll('#mbox [data-w]')) b.onclick = () => { const i = +b.dataset.w; if (i < 0) S.ranch.push(c); else { S.ranch.push(S.team[i]); S.team[i] = c; } save(); closeModal(); toast(i < 0 ? `${c.name} heads for the valley` : `${c.name} joins your team!`, 2200); done && done(); }; }); }
+// send a team-mate out in your partner's place
+function monSwap(i) { const t = (S.team || [])[i]; if (!t) return; if (S.mon.job) return toast(`${S.mon.name} is working on the farm. Bring it back first.`, 2200); if (window.scene && scene.wasFighting) return toast('Not in the middle of a fight!', 1400);
+  const { job, ...out } = S.mon; if (!out.id) { S.monSeq = (S.monSeq || 1) + 1; out.id = S.monSeq; } S.team[i] = out; S.mon = { ...t, job: null }; S.mon.st = S.mon.st || {}; S.mon.hp = Math.min(S.mon.hp == null ? monMax() : S.mon.hp, monMax());
+  const sc = window.scene; if (sc && sc.mspr) { const sp = monSp(); sc.mspr.setTexture(monTex(sp), 1).setOrigin(.5, spOY(sp)); sc.mspr.sp = sp; sc.mspr.setAlpha(S.mon.down ? .4 : 1); sc.mon.act = null; sc.fx(sc.mon.x, sc.mon.y - 14, 'leaf_whirl'); }
+  save(); ui(); toast(`${S.mon.name}, with me!`, 1600); }
 const STARTERS = ['flickit', 'knellum', 'skimble'];
 const WILD_SP = ['cobbleshell', 'rippletail', 'mossgrunt', 'pipsprout', 'gloamfox'];
 // wild Fablemon by role: health, attack and defence multipliers, walking speed, how far away they like to fight
@@ -1532,7 +1577,7 @@ class Farm extends Phaser.Scene {
       A.create({ key: 'pet_' + k + '_idle_' + d, frames: Array.from({ length: 6 }, (_, i) => ({ key: 'pet_' + k, frame: DIR[d] * 6 + i })), frameRate: 5, repeat: -1 });
       A.create({ key: 'pet_' + k + '_walk_' + d, frames: Array.from({ length: 6 }, (_, i) => ({ key: 'pet_' + k, frame: 24 + DIR[d] * 6 + i })), frameRate: 8, repeat: -1 }); }
     const ER = { down: 0, left: 1, right: 2, up: 3 };
-    for (const sp of Object.keys(SPECIES)) { if (A.exists(sp + '_hit')) break; const ef = (row, n = 4) => Array.from({ length: n }, (_, i) => ({ key: 'mon_' + sp, frame: row * 4 + i }));
+    for (const sp of Object.keys(SPECIES)) { if (A.exists(sp + '_hit')) break; const ef = (row, n = 4) => Array.from({ length: n }, (_, i) => ({ key: monTex(sp), frame: row * 4 + i }));
       for (const d of Object.keys(ER)) { A.create({ key: sp + '_walk_' + d, frames: ef(ER[d]), frameRate: 7, repeat: -1 }); A.create({ key: sp + '_atk_' + d, frames: ef(4 + ER[d]), frameRate: 12, repeat: 0 }); }
       A.create({ key: sp + '_hit', frames: ef(8, 2), frameRate: 8, repeat: 0 }); A.create({ key: sp + '_faint', frames: ef(9), frameRate: 5, repeat: 0 }); }
     // the farmer's weapon swings (10 frames a direction) and the combat effects (4 frames a row)
@@ -1677,7 +1722,7 @@ class Farm extends Phaser.Scene {
     if (!g.cap) g.cap = this.add.image(0, 0, 'hg_leather_cap_down').setOrigin(0);
     if (a) g.cap.setTexture('hg_leather_cap_' + a[2]).setPosition(g.spr.x - 24 + a[0] - 16, g.spr.y - 64 + a[1] - 14).setDepth(g.y + .04).setVisible(true); else g.cap.setVisible(false);
   }
-  monSprite() { const sp = monSp(), o = this.add.sprite(0, 0, 'mon_' + sp, 1).setOrigin(.5, spOY(sp)); o.sp = sp; return o; }
+  monSprite() { const sp = monSp(), o = this.add.sprite(0, 0, monTex(sp), 1).setOrigin(.5, spOY(sp)); o.sp = sp; return o; }
   // play a 4-frame combat effect from the effects sheet
   fx(x, y, name, flip) { if (!this.anims.exists('fx_' + name)) return; this._fxn = this._fxn || 0; if (this._fxn > 36) return; this._fxn++;   // at most 36 sparks at once
      const o = this.add.sprite(x, y, 'fx', 0).setDepth(9987).setFlipX(!!flip); o.play('fx_' + name); o.once('destroy', () => this._fxn--); o.once('animationcomplete', () => o.destroy()); return o; }
@@ -1685,7 +1730,7 @@ class Farm extends Phaser.Scene {
   evolve(from) {
     const to = monSp(); if (to === from) return; const m = this.mon, spr = this.mspr;
     if (S.mon.name === SPECIES[from].name) S.mon.name = SPECIES[to].name;
-    spr.setTexture('mon_' + to, 1).setOrigin(.5, spOY(to)); spr.sp = to; m.act = null;
+    spr.setTexture(monTex(to), 1).setOrigin(.5, spOY(to)); spr.sp = to; m.act = null;
     this.fx(m.x, m.y - 14, 'level_up'); spr.setTint(0xfff3c0); this.time.delayedCall(260, () => spr.clearTint());
     toast(`What? ${SPECIES[from].name} evolved into ${SPECIES[to].name}! Its work area is now ${jobSize()}×${jobSize()}.`, 3600);
   }
@@ -1696,7 +1741,7 @@ class Farm extends Phaser.Scene {
       if (blocked(tx, ty) || ter[ty][tx]) continue;
       const sp = WILD_SP[Math.floor(Math.random() * WILD_SP.length)], RL = WILD_ROLE[SPECIES[sp].role], lv = Z.lv[0] + Math.floor(Math.random() * (Z.lv[1] - Z.lv[0] + 1));
       const w = { sp, zone: Z, x: tx * T + 8, y: ty * T + 12, dir: 'down', t: 0, lv, ...foeStats(lv, RL), cool: 0, act: null, aggro: false, home: [tx * T + 8, ty * T + 12] };
-      w.hp = w.max; w.spr = this.add.sprite(w.x, w.y, 'mon_' + sp, 1).setOrigin(.5, spOY(sp)); w.spr.sp = sp; this.wilds.push(w); return;
+      w.hp = w.max; w.spr = this.add.sprite(w.x, w.y, monTex(sp), 1).setOrigin(.5, spOY(sp)); w.spr.sp = sp; this.wilds.push(w); return;
     }
   }
   solidAt(tx, ty) { return blocked(tx, ty); }
@@ -2321,8 +2366,8 @@ function bagAnim(done) {
 function monPortrait(sp, cssH) { const src = ASSETS['pt_' + sp]; if (!src) return ''; const dpr = window.devicePixelRatio || 1, k = Math.max(1, Math.floor(cssH * 1.12 * dpr / 96)), h = 96 * k / dpr;
   return `<img class="mport" src="${src}" alt="" style="image-rendering:pixelated;width:${h}px;height:${h}px;max-width:none">`; }
 function monPic(sp, maxH) {   // the Fablemon's portrait, or its front-facing walk frame
-  if (ASSETS['pt_' + sp]) return monPortrait(sp, 92);
-  const sc = scene, k = 'mon_' + sp; if (!sc || !sc.textures.exists(k)) return ''; const c = SPECIES[sp].cell, src = sc.textures.get(k).getSourceImage();
+  if (ASSETS['pt_' + sp] && !SPECIES[sp].art) return monPortrait(sp, 92);
+  const sc = scene, k = monTex(sp); if (!sc || !sc.textures.exists(k)) return ''; const c = SPECIES[sp].cell, src = sc.textures.get(k).getSourceImage();
   let html = kPic(g => g.drawImage(src, c, 0, c, c, 0, 0, c, c), c, c, 1); const m = html.match(/height:calc\((\d+)\*/); const h = m ? +m[1] : c, s = Math.max(1, Math.min(3, Math.floor(maxH / h)));
   return html.replace(/calc\((\d+)\*var\(--u\)\)/g, (_, n) => `calc(${n * s}*var(--u))`);
 }
@@ -3883,6 +3928,8 @@ function rwGraphMake(seed, o) {   // o: { tut, rescue } -> { v, start, nodes: { 
     n.kind = n.d === 1 ? 'clearing' : n.d === RW_DEPTHS ? 'guardian' : n.id === rescueAt ? 'workshop' : choose(pool.length ? pool : ['clearing'], before); used[n.kind] = (used[n.kind] || 0) + 1;
     const T = rwShuffle(Object.values(RW_TPL).filter(t => t.kind === n.kind && !(t.single && ex === 2) && n.d >= (t.d0 || 1) && n.d <= (t.d1 || 9)), rand), t = T.length ? T.reduce((x, y) => (usedT[y.id] || 0) < (usedT[x.id] || 0) ? y : x) : null;
     if (t) usedT[t.id] = (usedT[t.id] || 0) + 1; n.tpl = t && !t.classic ? t.id : null; nodes[n.id] = n; }
+  // 4. one trapped Fablemon every run, late on (a passage may bypass it): the species suits the depth and the kind of room, picked by weight
+  { const c = all.filter(n => RW_RESCUE_DEPTHS.includes(n.d) && n.id !== rescueAt), n = c[int(0, c.length - 1)], sp = n && rwCreaturePick(n.d, n.kind, rand); if (sp) n.creature = { sp, ...(rand() < 1 / FABLED_ODDS ? { fabled: true } : {}) }; }
   return { v: RW_GRAPH_V, start: '1', nodes };
 }
 // every room can be reached from the first and the guardian can be reached (a passage may lead only to a dead end); passages only go one depth deeper;
@@ -3897,11 +3944,12 @@ function rwGraphCheck(G, tut, rescue) { const N = G && G.nodes, len = tut ? 3 : 
     if (n.tpl && (!RW_TPL[n.tpl] || RW_TPL[n.tpl].kind !== n.kind || (RW_TPL[n.tpl].single && n.to.length === 2))) return 'template ' + n.id; }
   if (!ends(G.start)) return 'no way to the end'; if (!tut && Object.values(N).filter(n => n.d === len).length !== 1) return 'guardians';
   if (!tut && rescue && !Object.values(N).some(n => n.kind === 'workshop' && RW_RESCUE_DEPTHS.includes(n.d))) return 'no rescue';
+  { const c = Object.values(N).filter(n => n.creature); if (tut ? c.length : c.length !== 1 || !RW_RESCUE_DEPTHS.includes(c[0].d) || !SPECIES[c[0].creature.sp] || (c[0].kind === 'workshop' && rescue) || !RW_CREATURES.some(q => q.sp === c[0].creature.sp && c[0].d >= q.d0 && c[0].d <= q.d1)) return 'creature'; }
   if (!tut && Object.values(N).some(n => n.kind === 'workshop' && rescue && !RW_RESCUE_DEPTHS.includes(n.d))) return 'early rescue';
   return ''; }
 // a known-good plan (one room at each depth, the route the game first shipped with) if a generated one ever fails its checks
 function rwGraphSafe(seed, o) { const kinds = ['clearing', 'logs', 'rocky', 'crossroads', 'pond', 'ruins', o && o.rescue ? 'workshop' : 'roots', 'guardian'], nodes = {};
-  kinds.forEach((kind, i) => { const d = i + 1; nodes[d] = { id: String(d), d, col: .5, kind: kind === 'crossroads' ? 'clearing' : kind, flav: null, seed: (seed + d * 977) >>> 0, tpl: null, to: d < RW_DEPTHS ? [String(d + 1)] : [], shrine: d === 2 || d === 6 }; });
+  kinds.forEach((kind, i) => { const d = i + 1; nodes[d] = { id: String(d), d, col: .5, kind: kind === 'crossroads' ? 'clearing' : kind, flav: null, seed: (seed + d * 977) >>> 0, tpl: null, to: d < RW_DEPTHS ? [String(d + 1)] : [], shrine: d === 2 || d === 6, ...(d === 6 ? { creature: { sp: rwCreaturePick(6, 'ruins', mulberry(seed)) } } : {}) }; });
   return { v: RW_GRAPH_V, start: '1', nodes }; }
 function rwGraph(seed, o) { const tut = o && o.tut, rescue = o && o.rescue; for (let t = 0; t < 6; t++) { const G = rwGraphMake(seed + t * 7919, o); if (!rwGraphCheck(G, tut, rescue)) return G; } return tut ? rwGraphMake(1, o) : rwGraphSafe(seed, o); }
 // the node you're in. A run saved before routes existed gets a plan made for it from its seed.
@@ -3927,7 +3975,7 @@ function rwSummary(kind) {
   const head = { victory: 'Rootwood cleared!', extract: 'Back in the valley', defeat: 'Knocked out in Rootwood' }[kind];
   const lead = R.tut && R.rescued ? { extract: 'You came home through the Rootgate, and Bram came with you.' }[kind] || '' : { victory: `You beat ${EN.en_orc_chief.name} and came home through the Rootgate.`, extract: `You came home from depth ${R.depth} of ${RW_DEPTHS}.`, defeat: `You woke up at home. You kept half of what you'd gathered (rounded up), plus your gear, XP and gold.${R.tut ? ' Step into the Rootgate again when you\'re ready.' : ''}` }[kind];
   const list = got.length ? got.map(([id, n]) => `<span class="rwi"><img src="${ASSETS[itemIcon(id)]}">${n} ${itemName(id)}</span>`).join('') : '<i>Nothing gathered this time.</i>';
-  return `<h2>${head}</h2><p>${lead}</p><p style="font-size:13px">Foes beaten: <b>${R.kills}</b> · Gold: <b>+${gold}g</b>${R.rescued ? ' · Rescued: <b>Bram</b>' : ''}</p><div class="rwlist">${list}</div>`;
+  return `<h2>${head}</h2><p>${lead}</p><p style="font-size:13px">Foes beaten: <b>${R.kills}</b> · Gold: <b>+${gold}g</b>${R.rescued ? ' · Rescued: <b>Bram</b>' : ''}${(R.freed || []).length ? ` · Fablemon freed: <b>${R.freed.map(f => f.name).join(', ')}</b>` : ''}</p><div class="rwlist">${list}</div>`;
 }
 // end the run: 'victory' or 'extract' keep everything; 'defeat' keeps half the gathered things; 'lost' = the page closed mid-run
 function rwEnd(kind) {
@@ -3947,7 +3995,7 @@ function rwHud(on, sc) {
   const q = $('quest'); if (!q) return; document.body.classList.toggle('exped', !!on);
   if (!on) { $('boss').style.display = 'none'; if (q.dataset.rw) { q.dataset.rw = ''; q.style.display = 'none'; } if (window.scene) scene.facing = false; useBtn(); return; }
   const R = S.run, room = sc.room, left = sc.wilds.filter(w => w.hp > 0 && w.en && !w.en.ambient).length;
-  const goal = room.kind === 'alcove' ? 'A quiet shrine' : room.kind === 'guardian' ? (sc.won ? 'Step into the light to go home' : `Defeat ${EN.en_orc_chief.name}`) : sc.cleared ? (room.dead ? 'A dead end: head back' : 'Find the way on') : sc.sealed ? 'Defeat every foe' : 'Explore the forest';
+  const goal = room.kind === 'alcove' ? 'A quiet shrine' : room.kind === 'guardian' ? (sc.won ? 'Step into the light to go home' : `Defeat ${EN.en_orc_chief.name}`) : sc.cleared ? (sc.crit && !sc.crit.free ? 'Free the trapped Fablemon' : room.dead ? 'A dead end: head back' : 'Find the way on') : room.creature && !room.creature.done ? 'Beat the captors' : sc.sealed ? 'Defeat every foe' : 'Explore the forest';
   q.dataset.rw = 1; q.style.display = 'block';
   if (R.tut) { const tip = sc.cleared ? (room.rescue ? (sc.bram && sc.bram.free ? 'Bram is free!' : 'Face the cage and press the button') : 'Go on through the gap to the north')
       : ['Hold attack to swing as you run', 'Tap dodge to roll clear', "Goblins! Someone's shouting"][Math.min(2, R.depth - 1)];
@@ -3971,6 +4019,7 @@ function rwValid(room) { const w = room.w, h = room.h, G = room.grid, seen = new
   for (const s of room.spawns) if (!seen.has(Math.round(s.x) + ',' + Math.round(s.y)) && !near(s.x, s.y)) return 'foe cut off';
   for (const nd of room.nodes) if (!near(nd.x, nd.y)) return 'resource cut off';
   for (const k of ['extract', 'rescue']) if (room[k] && !near(room[k][0], room[k][1])) return k + ' cut off';
+  if (room.creature && !near(room.creature.x, room.creature.y)) return 'creature cut off';
   if (room.kind !== 'alcove' && seen.size < 110) return 'too small (' + seen.size + ')';
   // room to dodge: most of the floor must have open floor on at least three sides
   let roomy = 0; for (const k of seen) { const [x, y] = k.split(',').map(Number); if ([[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([i, j]) => seen.has((x + i) + ',' + (y + j))).length >= 3) roomy++; }
@@ -4071,6 +4120,8 @@ function rwBuild(R, depth, alcove, tpl, salt) {
     for (const [k, x, y] of [['site_flowers_pink', c - 2, c + 2], ['site_flowers_white', c + 1, c + 2], ['site_bush_pink', c - 6, c - 1], ['site_bush_white', c + 5, c - 1], ['site_flowers_pink_big', c + 2, c - 4], ['site_fern', c - 3, c - 5]]) prop(k, (x + .5) * T, (y + 1) * T - 1);
     for (let i = 0; i < 12; i++) prop(rand() < .5 ? 'site_petals' : 'site_petals_b', (c - 4 + rand() * 8) * T, (c - 2 + rand() * 6) * T, { flat: 1, flip: rand() < .5 }); }
   if (K === 'guardian') { for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, x = Math.round(c + Math.cos(a) * 9), y = Math.round(c + Math.sin(a) * 8); if (free(x, y)) { block(x, y); prop(i % 2 ? 'site_runestone_small' : 'rw_crystal_b', (x + .5) * T, (y + 1) * T, { glow: [i % 2 ? 0xB07BE0 : 0x5BC9D2, 14, -12] }); } } }
+  // a trapped Fablemon: a clear spot away from the doors (worked out whether or not it's been freed, so the room never changes)
+  if (N.creature && !alcove) { const q = spot(2) || spot(1) || spot(0); if (q) { room.creature = { x: q[0], y: q[1], sp: N.creature.sp, fabled: !!N.creature.fabled, done: !!N.creature.done }; reserve(q[0], q[1], 1); G[q[1]][q[0]] = 3; } }
   // inner trees and undergrowth: the forest's edge isn't a straight line
   for (let y = 3; y < h - 3; y++) for (let x = 3; x < w - 3; x++) { if (!free(x, y)) continue; const nearWall = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => G[y + j][x + i] === 1);
     if (nearWall && rand() < (kind === 'alcove' ? .5 : .32)) { block(x, y); prop(pick(['rw_bush_g0', 'rw_bush_g1', 'rw_bush_g3', 'rw_bush_g4', 'rw_bush_l0', 'rw_bush_l1', 'rw_bush_g2', ...(depth > 4 ? ['rw_bush_o0', 'rw_bush_o1'] : [])]), (x + .5) * T, (y + 1) * T + 1, { bush: 1 }); } }
@@ -4112,7 +4163,8 @@ function rwBuild(R, depth, alcove, tpl, salt) {
     const pool = RW_POOL[Math.min(7, depth)] || RW_POOL[1]; let budget = 4 + depth * 1.6 + (room.flav === 'danger' ? 3 : 0); const list = [];
     if (R.tut) list.push(...[['en_slime', 'en_slime'], ['en_slime', 'en_wolf', 'en_slime'], ['en_gob_thief', 'en_gob_mace', 'en_gob_thief']][Math.min(2, depth - 1)]);
     else if (kind === 'guardian') list.push('en_orc_chief', 'en_gob_spear', 'en_gob_archer', 'en_gob_spear');
-    else { if (room.flav === 'danger' || (depth >= 6 && rand() < (depth === 6 ? .5 : .35))) { list.push('en_orc_grunt'); budget -= 5; }
+    else { if (room.creature) { list.push('en_orc_grunt'); budget -= 5; }   /* its captor */
+      if (room.flav === 'danger' || (depth >= 6 && rand() < (depth === 6 ? .5 : .35))) { list.push('en_orc_grunt'); budget -= 5; }
       while ((budget > 0 && list.length < 10) || list.length < 4) { const k = pick(pool); list.push(k); budget -= EN[k].w; } }
     for (const k of list) { let s = null; for (let t = 0; t < 60 && !s; t++) { const q = (t < 12 && sock(foeS, 0)) || spot(0, 1); if (q && q[1] < h - 7 && !room.spawns.some(o => Math.abs(o.x - q[0]) + Math.abs(o.y - q[1]) < 2)) s = q; }
       if (!s) s = tpl ? [mid[0] + Math.floor(rand() * 3) - 1, mid[1] + Math.floor(rand() * 3) - 1] : [c + Math.floor(rand() * 6) - 3, 5 + Math.floor(rand() * 4)];
@@ -4235,6 +4287,7 @@ class Expedition extends Farm {
     if (this.stone && at(room.extract[0], room.extract[1])) return this.extractAsk();
     if (this.portal && Math.hypot(this.portal[0] - (fx * T + 8), this.portal[1] - (fy * T + 8)) < 20) return this.victoryAsk();
     if (this.bram && !this.bram.free && at(room.rescue[0], room.rescue[1])) return this.freeBram();
+    if (this.crit && !this.crit.free && at(room.creature.x, room.creature.y)) return this.freeCreature();
     const nd = this.nodes.find(q => !q.gone && q.x === fx && q.y === fy); if (nd) return this.harvest(nd);
     for (const g of room.exits) if (g.flav && fx === g.at + 4 && fy === 3) return toast(`${g.kind ? RW_KIND_NAME[g.kind] + '. ' : ''}${RW_FLAV[g.flav].tip}`, 2200);
     this.attack();
@@ -4286,6 +4339,16 @@ class Expedition extends Farm {
       <div class="row" style="justify-content:flex-end;gap:6px"><button class="mbtn" id="mClose">Keep exploring</button><button class="mbtn go" id="mGo">Go home</button></div>`, () => { $('mClose').onclick = closeModal; $('mGo').onclick = () => rwGoHome('extract'); }); }
   victoryAsk() { modal(`<h2>The way home</h2><p>The Rootgate's light opens where the Chief fell. Step through to go back to the valley with everything you've won.</p>
       <div class="row" style="justify-content:flex-end;gap:6px"><button class="mbtn" id="mClose">Not yet</button><button class="mbtn go" id="mGo">Go home</button></div>`, () => { $('mClose').onclick = closeModal; $('mGo').onclick = () => rwGoHome('victory'); }); }
+  // free a trapped Fablemon: once its captors are beaten. It's marked in the run's plan straight away, so it can never be given twice,
+  // and it's yours whatever happens next (safe home, knocked out, or the game closed).
+  freeCreature() { const C = this.room.creature, c = this.crit, N = rwNode(S.run), P = SPECIES[C.sp];
+    if (!this.cleared) return toast('Deal with its captors first!', 1200); if (!N.creature || N.creature.done) return;
+    c.free = true; N.creature.done = true; C.done = true; const lv = Math.max(1, Math.round((S.run.depth - 1) * 8 / 6) - 1),   /* two levels under the foes at this depth */ mon = monNew(C.sp, lv, C.fabled); (S.run.freed = S.run.freed || []).push({ sp: C.sp, name: mon.name, fabled: !!C.fabled });
+    for (const im of c.cage) this.tweens.add({ targets: im, alpha: 0, y: im.y + 6, duration: 400, onComplete: () => im.destroy() }); this.room.grid[C.y][C.x] = 0; this.tweens.killTweensOf(c.spr);
+    this.fx(c.spr.x, c.spr.y - 14, 'level_up'); this.tweens.add({ targets: c.spr, y: c.spr.y - 8, duration: 160, yoyo: true, repeat: 2, onComplete: () => this.tweens.add({ targets: c.spr, alpha: 0, duration: 500, delay: 300, onComplete: () => c.spr.destroy() }) });
+    save(); rwHud(true, this); useBtn();
+    modal(`<h2>${C.fabled ? 'A Fabled ' : ''}${P.name}!</h2><div style="display:flex;gap:12px;align-items:center"><div>${monPic(C.sp, 64)}</div><p style="margin:0">You pull the thorns apart and ${P.name} tumbles out: ${P.blurb}<br><small>${P.type} · ${ROLES[P.role].name} · Level ${lv} · Farm job: ${JOBS[P.type].name}${P.standin ? ' · its own picture is still to come' : ''}</small></p></div>
+      <div class="row" style="justify-content:flex-end"><button class="mbtn go" id="mClose">Welcome it</button></div>`, () => { $('mClose').onclick = () => { closeModal(); monGrant(mon); }; }); }
   freeBram() {
     if (!this.cleared) return toast('Deal with the goblins first!', 1200);
     const b = this.bram; b.free = true;
@@ -4341,7 +4404,7 @@ class Expedition extends Farm {
     { const m = this.mon; if (!S.mon.job && S.named && !this.free(m.x, m.y) && !this.going) { m.x = p.x; m.y = p.y; } }
     // the main button shows a hand when you face something to use, otherwise your attack
     { const [fx, fy] = this.front(p), room = this.room, at = (b) => b && fx >= b[0] && fx < b[0] + (b[2] || 1) && fy >= b[1] && fy < b[1] + (b[3] || 1);
-      const f = !!(at(room.shrine) || (this.stone && at(room.extract)) || (this.bram && !this.bram.free && at(room.rescue)) || (this.portal && Math.hypot(this.portal[0] - (fx * T + 8), this.portal[1] - (fy * T + 8)) < 20) || this.nodes.some(q => !q.gone && !q.lock && q.x === fx && q.y === fy));
+      const f = !!(at(room.shrine) || (this.stone && at(room.extract)) || (this.bram && !this.bram.free && at(room.rescue)) || (this.crit && !this.crit.free && at([room.creature.x, room.creature.y])) || (this.portal && Math.hypot(this.portal[0] - (fx * T + 8), this.portal[1] - (fy * T + 8)) < 20) || this.nodes.some(q => !q.gone && !q.lock && q.x === fx && q.y === fy));
       if (f !== this.facing) { this.facing = f; useBtn(); } }
     { const b = this.wilds.find(w => w.en && w.en.boss), el = $('boss'), show = !!b && b.aggro && b.hp > 0;
       if (show !== this.bossShown) { this.bossShown = show; el.style.display = show ? 'block' : 'none'; $('bossN').textContent = b ? b.en.name : ''; }
@@ -4402,7 +4465,7 @@ function rwGround(sc, room) {
   const out = sc.add.graphics().setDepth(-11); out.fillStyle(0x0e2a22, 1).fillRect(-200, -200, w * T + 400, h * T + 400);
 }
 function rwDress(sc, room) {
-  const n = room.w, nh = room.h, R = room.rand; sc.tallProps = []; sc.lights = []; sc.nodes = []; sc.rwdeco = [];
+  const n = room.w, nh = room.h, R = room.rand; sc.crit = null; sc.bram = null; sc.tallProps = []; sc.lights = []; sc.nodes = []; sc.rwdeco = [];
   const flats = sc.add.graphics().setDepth(-4);
   if (room.pond) for (let y = 1; y < nh - 1; y++) for (let x = 1; x < n - 1; x++) { if (room.ter[y][x] !== 2 || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => room.ter[y + j][x + i] !== 2) || R() > .18) continue;
     const cx = x * T + 4 + R() * 8, cy = y * T + 4 + R() * 8; flats.fillStyle(0x17704B, 1).fillEllipse(cx, cy + 1, 11, 6); flats.fillStyle(0x49A92F, 1).fillEllipse(cx, cy, 10, 5); flats.fillStyle(0x3A93B0, 1).fillRect(cx, cy - 1, 4, 1);
@@ -4446,6 +4509,12 @@ function rwDress(sc, room) {
     for (const [dx, dy, k] of [[-13, -3, 'rw_twig_a'], [13, -3, 'rw_twig_b'], [-15, 2, 'rw_twig_c'], [15, 2, 'rw_twig_a'], [-7, -7, 'rw_twig_d'], [8, -7, 'rw_twig_c']]) { const im = sc.add.image(bx + dx, by + dy, k).setOrigin(.5, 1).setDepth(by + dy - 1).setTint(0x8A6A5A); if (dx > 0) im.setFlipX(true); b.cage.push(im); }
     const tag = sc.add.text(bx, by - 34, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '13px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9999); b.cage.push(tag);
     sc.tweens.add({ targets: tag, y: by - 37, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); sc.lights.push([bx, by - 10, 20, 0xFFC878, 1]); }
+  // a trapped Fablemon in a cage of thorns (already freed: nothing, and its tile is open)
+  if (room.creature) { const C = room.creature; if (C.done) room.grid[C.y][C.x] = 0; else { const bx = C.x * T + 8, by = (C.y + 1) * T - 1, c = sc.crit = { free: false, cage: [] };
+    c.spr = sc.add.sprite(bx, by + 1, monTex(C.sp), 1).setOrigin(.5, spOY(C.sp)).setDepth(by); if (C.fabled) c.spr.setTint(0xFFE9A8); sc.tweens.add({ targets: c.spr, y: by - 1, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    for (const [dx, dy, k] of [[-13, -3, 'rw_twig_a'], [13, -3, 'rw_twig_b'], [-15, 2, 'rw_twig_c'], [15, 2, 'rw_twig_a'], [-7, -7, 'rw_twig_d'], [8, -7, 'rw_twig_c']]) { const im = sc.add.image(bx + dx, by + dy, k).setOrigin(.5, 1).setDepth(by + dy - 1).setTint(0x8A6A5A); if (dx > 0) im.setFlipX(true); c.cage.push(im); }
+    const tag = sc.add.text(bx, by - 34, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '13px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9999); c.cage.push(tag);
+    sc.tweens.add({ targets: tag, y: by - 37, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); sc.lights.push([bx, by - 10, 20, 0x9BE8E0, 1]); } }
   // the forest's light: shafts, drifting shade, motes, mist, fireflies, wildlife
   sc.rwfx = sc.add.graphics().setDepth(8990); sc.rwglow = sc.add.graphics().setDepth(9002).setBlendMode(Phaser.BlendModes.ADD);
   sc.rwhud = sc.add.graphics().setScrollFactor(0).setDepth(9700);
@@ -4798,8 +4867,12 @@ JP.mon = {
     const card = () => `<button class="jmon" data-a="prof"><span class="mp">${monPic(sp, 56)}</span><b>${S.mon.name}</b><small>Lv ${S.mon.lv} · ${P.name}</small>
         <span class="badges"><span title="${P.type}">${jIcon(elBadge(P.type))}</span><span title="${R.name}">${jIcon('role_' + monRole())}</span></span>
         <small class="job">${job === 'farm' ? JOBS[P.type].name : 'Companion'}</small>${S.mon.down ? '<small class="lack">Fainted</small>' : jMeter('', S.mon.hp, monMax(), 'hp', '')}</button>`;
-    if (!st.view && J.tall) { const show = st.f === 'all' || st.f === job;
-      return { title: 'Monsters', sub: '1 partner', tabs: filters, chips: true, tab: st.f, main: `<div class="jgrid2 mons">${show ? card() : `<p class="jhint" style="grid-column:1/-1">No monsters here yet.${st.f === 'town' ? ' Town defenders come with the town.' : ''}</p>`}</div><p class="jhint">More partners join as the valley grows.</p>` }; }
+    // the others: team-mates travelling with you and those resting at home
+    const other = (c, where) => { const f = formAt(c.sp, c.lv), Q = SPECIES[f]; return `<button class="jmon" data-a="team"><span class="mp">${monPic(f, 56)}</span><b>${c.name}${c.fabled ? ' ★' : ''}</b><small>Lv ${c.lv} · ${Q.name}</small>
+        <span class="badges"><span title="${Q.type}">${jIcon(elBadge(Q.type))}</span><span title="${ROLES[Q.role].name}">${jIcon('role_' + Q.role)}</span></span><small class="job">${where}</small></button>`; };
+    const team = S.team || [], ranch = S.ranch || [], total = 1 + team.length + ranch.length;
+    if (!st.view && J.tall) { const show = st.f === 'all' || st.f === job, cards = (show ? card() : '') + (st.f === 'all' || st.f === 'party' ? team.map(c => other(c, 'In your team')).join('') : '') + (st.f === 'all' || st.f === 'none' ? ranch.map(c => other(c, 'Resting at home')).join('') : '');
+      return { title: 'Monsters', sub: total === 1 ? '1 partner' : `${total} Fablemon`, tabs: filters, chips: true, tab: st.f, main: `<div class="jgrid2 mons">${cards || `<p class="jhint" style="grid-column:1/-1">No monsters here yet.${st.f === 'town' ? ' Town defenders come with the town.' : ''}</p>`}</div><p class="jhint">Free trapped Fablemon deep in the Rootwood and they join you. Up to ${TEAM_MAX} travel together; the rest wait at home.</p>` }; }
     // a monster's profile (and, in landscape, the profile is shown straight away beside the journal's left column)
     const sum = `<div class="jport sm">${monPic(sp, 60)}</div><div class="jsd"><b>${S.mon.name} · Lv ${S.mon.lv}</b><span class="badges row">${jIcon(elBadge(P.type))}<small>${P.type}</small>${jIcon('role_' + monRole())}<small>${R.name}</small></span>
       ${S.mon.down ? '<small class="lack">Fainted: back on its feet soon</small>' : jMeter('HP', S.mon.hp, monMax(), 'hp')}${jMeter('XP', S.mon.xp, monNext(), 'xp')}<small>Special: <b>${P.move}</b></small></div>`;
@@ -4819,11 +4892,20 @@ JP.mon = {
         <div class="jcard ${job === 'farm' ? 'on' : ''}"><b>Farm worker: ${J0.name}</b><small>${J0.desc}</small><small>Works a ${jobSize()}×${jobSize()} patch. Skill ${kStars(jobLv(), 5)}</small>${job === 'farm' ? '<small>While it works it stays on the farm and won\'t fight.</small>' : ''}</div>
         <div class="jcard off"><b>Town defender</b><small>Not available yet: defenders come with the town.</small></div>`;
       foot = job === 'farm' ? `<button class="jbtn" data-a="area">Move work area</button><button class="jbtn go" data-a="recall">Bring back</button>` : `<button class="jbtn go" data-a="towork">Give it a farm job</button>`; }
-    const r = { title: S.mon.name, sub: P.name, back: J.tall, sum, tabs: [['grow', 'Growth'], ['abil', 'Abilities'], ['job', 'Job']], tab: st.t, main, foot };
+    if (st.t === 'team') { const home = !S.run, row = (c, where, btns) => { const f = formAt(c.sp, c.lv), Q = SPECIES[f]; return `<div class="jcard"><div style="display:flex;gap:10px;align-items:center"><span>${monPic(f, 40)}</span><div style="flex:1"><b style="display:block">${c.name}${c.fabled ? ' ★ Fabled' : ''}</b><small style="display:block">Lv ${c.lv} · ${Q.name} · ${Q.type} · ${ROLES[Q.role].name}</small><small style="display:block">${where}${Q.standin ? ' · picture to come' : ''}</small></div></div>${btns ? `<div class="row" style="justify-content:flex-end;gap:6px;margin-top:6px">${btns}</div>` : ''}</div>`; };
+      main = `<h3 class="jh3">With you (${1 + team.length} of ${TEAM_MAX})</h3>` + row(S.mon, job === 'farm' ? 'Working on the farm' : 'Beside you now', '') +
+        team.map((c, i) => row(c, 'In your team', `<button class="jbtn go" data-a="tswap" data-k="${i}">Send out</button>${home ? `<button class="jbtn" data-a="thome" data-k="${i}">Send home</button>` : ''}`)).join('') +
+        `<h3 class="jh3">At home (${ranch.length})</h3>` + (ranch.length ? ranch.map((c, i) => row(c, 'Resting in the valley', home ? (1 + team.length < TEAM_MAX ? `<button class="jbtn go" data-a="tjoin" data-k="${i}">Add to team</button>` : '<small>Team full</small>') : '')).join('') : '<p class="jhint">Nobody yet. A trapped Fablemon waits somewhere around depth 6 or 7 of every expedition.</p>') +
+        (home ? '' : '<p class="jhint">You can change who is at home once you are back in the valley.</p>'); }
+    const r = { title: S.mon.name, sub: P.name, back: J.tall, sum, tabs: [['grow', 'Growth'], ['abil', 'Abilities'], ['job', 'Job'], ['team', 'Team']], tab: st.t, main, foot };
     return r; },
   tab(st, t) { if (!st.view && J.tall) st.f = t; else st.t = t; },
   act(a, el, st) { const p = st.pend, k = el.dataset.k, pts = S.mon.pts || 0;
     if (a === 'prof') { st.view = 'prof'; J.dir = 1; return J.draw('sec'); }
+    if (a === 'team') { st.view = 'prof'; st.t = 'team'; J.dir = 1; return J.draw('sec'); }
+    if (a === 'tswap') { monSwap(+k); return J.draw(); }
+    if (a === 'thome' && !S.run) { const c = S.team.splice(+k, 1)[0]; if (c) (S.ranch = S.ranch || []).push(c); save(); return J.draw(); }
+    if (a === 'tjoin' && !S.run && 1 + (S.team || []).length < TEAM_MAX) { const c = S.ranch.splice(+k, 1)[0]; if (c) (S.team = S.team || []).push(c); save(); return J.draw(); }
     if (a === 'minc' && pts - pendSum(p) > 0) { p[k] = (p[k] || 0) + 1; return J.draw(); }
     if (a === 'mdec' && p[k]) { p[k]--; if (!p[k]) delete p[k]; return J.draw(); }
     if (a === 'mundo') { st.pend = {}; return J.draw(); }
@@ -4927,7 +5009,7 @@ function rwMapRender() { const R = S.run, G = R.graph, N = G.nodes, here = rwNod
     out += `<path d="${wide ? `M${X(a)} ${Y(a)}H${m}V${Y(b)}H${X(b)}` : `M${X(a)} ${Y(a)}V${m}H${X(b)}V${Y(b)}`}" class="jml${went ? ' on' : ''}"/>`; }
   out += lab;
   for (const id of known) { const n = N[id], st = R.rooms[id] || {}, vis = seen.has(id), cur = id === here.id, x = X(n), y = Y(n), w = vis ? (wide ? 72 : 78) : 40, tags = [];
-    if (vis) { if (RW_EXTRACT.includes(n.d) && !R.tut) tags.push('Waystone'); if (n.shrine) tags.push('Shrine'); if (n.dead) tags.push('Dead end'); if (n.flav && st.cleared) tags.push(RW_FLAV[n.flav].name); }
+    if (vis) { if (RW_EXTRACT.includes(n.d) && !R.tut) tags.push('Waystone'); if (n.shrine) tags.push('Shrine'); if (n.creature) tags.push(n.creature.done ? 'Freed' : 'Rescue'); if (n.dead) tags.push('Dead end'); if (n.flav && st.cleared) tags.push(RW_FLAV[n.flav].name); }
     out += `<g class="jmr${vis ? ' vis' : ''}${cur ? ' cur' : ''}${st.cleared ? ' done' : ''}"><rect x="${x - w / 2}" y="${y - 17}" width="${w}" height="34" rx="6"/>` +
       (vis ? `<text x="${x}" y="${y - (tags.length ? 2 : -4)}" class="jmn">${n.kind === 'guardian' ? 'Guardian' : short(n.kind)}</text>${tags.length ? `<text x="${x}" y="${y + 10}" class="jmt">${tags.slice(0, 2).join(' · ')}</text>` : ''}` : `<text x="${x}" y="${y + 6}" class="jmq">?</text>`) +
       (cur ? `<text x="${x}" y="${y - 21}" class="jmy">${inAlc ? 'YOU (side path)' : 'YOU'}</text>` : '') + (st.cleared && !cur ? `<path d="M${x + w / 2 - 14} ${y - 10}l3 3 6-7" class="jmc"/>` : '') + `</g>`; }

@@ -23,7 +23,7 @@ GRAPHS = """(() => { const out = { bad: [], rooms: 0, dead: 0, two: 0, shapes: {
 
 # walk the whole web: into every room, clear it, down every passage, and back out again the way we came
 EXPLORE = """(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), log = [], bad = [], sc0 = () => game.scene.getScene('rootwood'), N = S.run.graph.nodes;
-  const settle = async () => { await wait(1500); for (let i = 0; i < 20 && (!sc0().room || sc0().going); i++) await wait(150); };
+  const settle = async () => { await wait(900); for (let i = 0; i < 80 && (!sc0().room || sc0().going || sc0().room.node !== S.run.node || !sc0().p || sc0().p.tx == null); i++) await wait(150); await wait(250); };
   const visit = async (id, from) => { let sc = sc0(); const room = sc.room, n = N[id];
     if (S.run.node !== id || room.node !== id || S.run.depth !== n.d) bad.push('wrong room at ' + id);
     const e = rwValid(room); if (e) bad.push(id + ' ' + e); if (sc.solidAt(sc.p.tx, sc.p.ty)) bad.push(id + ' arrive in a wall');
@@ -32,8 +32,8 @@ EXPLORE = """(async () => { const wait = ms => new Promise(r => setTimeout(r, ms
     if (!sc.cleared && !room.spawns.length) bad.push(id + ' has no foes');
     log.push(id + ':' + (room.tpl || room.kind) + (n.dead ? ' (dead end)' : ''));
     sc.wilds.forEach(w => { if (w.en) w.hp = 0; }); sc.wilds = sc.wilds.filter(w => !w.en); sc.afterClear(true); if (!S.run.rooms[sc.roomKey].cleared) bad.push(id + ' not saved as cleared');
-    for (const t of n.to) { sc = sc0(); if (S.run.rooms[t] && S.run.rooms[t].cleared) continue; const g = sc.room.exits.find(q => q.to === t); if (!g.open) bad.push(id + ' passage shut'); sc.nextDepth(g); await settle(); await visit(t, id);
-      sc0().goBack(); await settle(); sc = sc0(); if (S.run.node !== id) bad.push('back from ' + t + ' landed in ' + S.run.node); const bg = sc.room.exits.find(q => q.to === t);
+    for (const t of n.to) { sc = sc0(); if (S.run.rooms[t] && S.run.rooms[t].cleared) continue; const g = sc.room.exits.find(q => q.to === t); if (!g) { bad.push(id + ' has no passage to ' + t + ': in ' + S.run.node + '/' + sc.room.node + ' exits ' + sc.room.exits.map(q => q.to) + ' kind ' + sc.room.kind + ' tpl ' + sc.room.tpl + ' modal ' + modalOpen()); return; } if (!g.open) bad.push(id + ' passage shut'); sc.nextDepth(g); await settle(); await visit(t, id);
+      sc0().goBack(); await settle(); sc = sc0(); if (S.run.node !== id) bad.push('back from ' + t + ' landed in ' + S.run.node); const bg = sc.room.exits.find(q => q.to === t); if (!bg) { bad.push('back from ' + t + ' to ' + id + ': node ' + S.run.node + ' room ' + sc.room.node + ' from ' + JSON.stringify(S.run.from) + ' modal ' + modalOpen() + ' going ' + sc.going); return; }
       if (sc.p.tx !== bg.at + 1 || sc.p.ty !== 1 || sc.solidAt(sc.p.tx, sc.p.ty)) bad.push('back from ' + t + ' not at its passage'); if (!sc.cleared || sc.wilds.some(w => w.en && w.hp > 0)) bad.push(id + ' was not still cleared'); } };
   await settle(); await visit(S.run.graph.start, null);
   const all = Object.keys(N).length, seen = Object.keys(N).filter(id => S.run.rooms[id] && S.run.rooms[id].cleared).length; if (seen !== all) bad.push('only reached ' + seen + ' of ' + all);
@@ -66,9 +66,40 @@ SIDE = """(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)),
     window._rwArrive = 'side'; rwScene(); await wait(1800); sc = game.scene.getScene('rootwood'); out.push([t, side, a, !sc.solidAt(sc.p.tx, sc.p.ty) && sc.p.tx === sc.room.w - 2]); }
   S.run = null; return out; })()"""
 
+# the trapped Fablemon: where and what, over 3,000 runs
+CREATURES = """(() => { const by = {}, depth = {}, bad = []; let fabled = 0, fits = 0;
+  for (let s = 1; s <= 3000; s++) { const G = rwGraph(s * 104729 + 7, { tut: 0, rescue: s % 4 === 0 }), c = Object.values(G.nodes).filter(n => n.creature); if (c.length !== 1) { bad.push(s); continue; }
+    const n = c[0], q = RW_CREATURES.find(q => q.sp === n.creature.sp); by[q.sp] = (by[q.sp] || 0) + 1; depth[n.d] = (depth[n.d] || 0) + 1; if (n.creature.fabled) fabled++; if (q.kinds.includes(n.kind)) fits++; if (n.d < 6 || n.d > 7 || n.d < q.d0 || n.d > q.d1) bad.push(s); }
+  return { by, depth, fabled, fits, bad, forms: RW_LINES.every(L => L[0].every((nm, i) => { const P = SPECIES[nm.toLowerCase()]; return P && P.stage === i + 1 && JOBS[P.type] && ROLES[P.role] && SPECIES[P.art] && (i === 2 ? !P.evo : SPECIES[P.evo[0]] && P.evo[1] === (i ? 40 : 20)); })) }; })()"""
+
+# walk to the trapped Fablemon, free it, and check it is given exactly once
+RESCUE = """(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), sc0 = () => game.scene.getScene('rootwood'), N = S.run.graph.nodes, bad = [], out = {};
+  const settle = async () => { await wait(900); for (let i = 0; i < 80 && (!sc0().room || sc0().going || sc0().room.node !== S.run.node || !sc0().p || sc0().p.tx == null); i++) await wait(150); await wait(250); };
+  const target = Object.values(N).find(n => n.creature), par = {}; for (const n of Object.values(N)) for (const t of n.to) if (!par[t]) par[t] = n.id;
+  const route = []; for (let id = target.id; id; id = par[id]) route.unshift(id);
+  const clear = () => { const sc = sc0(); sc.wilds.forEach(w => { if (w.en) w.hp = 0; }); sc.wilds = sc.wilds.filter(w => !w.en); sc.afterClear(true); };
+  await settle(); for (const id of route.slice(1)) { clear(); const sc = sc0(); sc.nextDepth(sc.room.exits.find(g => g.to === id)); await settle(); }
+  let sc = sc0(); const C = sc.room.creature; out.sp = target.creature.sp; out.kind = target.kind; out.depth = target.d;
+  if (!C || !sc.crit || C.sp !== target.creature.sp) bad.push('no cage in the room'); if (!sc.room.spawns.some(q => q.k === 'en_orc_grunt')) bad.push('no captor');
+  if (sc.room.grid[C.y][C.x] !== 3) bad.push('cage tile not blocked'); const before = monAll().length;
+  sc.freeCreature(); if (monAll().length !== before || target.creature.done) bad.push('freed before its captors were beaten');
+  clear(); sc.freeCreature(); await wait(300); if (!target.creature.done) bad.push('not marked freed'); document.querySelector('#mClose').click(); await wait(400);
+  out.team = (S.team || []).map(c => c.sp + ' L' + c.lv); if (monAll().length !== before + 1 || !S.team.some(c => c.sp === out.sp)) bad.push('not added to the team');
+  sc.freeCreature(); await wait(200); if (monAll().length !== before + 1) bad.push('given twice');
+  if (sc.room.grid[C.y][C.x] !== 0) bad.push('cage tile still blocked');
+  // out and back in: no cage, nothing more to give; the room is the same shape
+  const g0 = JSON.stringify(sc.room.grid.map(r => r.map(v => v === 3 ? 0 : v))); sc.goBack(); await settle(); sc = sc0(); sc.nextDepth(sc.room.exits.find(g => g.to === target.id)); await settle(); sc = sc0();
+  if (sc.crit) bad.push('cage is back'); if (monAll().length !== before + 1) bad.push('given again on return'); if (sc.room.grid[C.y][C.x] !== 0) bad.push('freed tile blocked on return');
+  // swap it out to fight, then a full team: the choice of who goes home
+  const first = S.mon.name; monSwap(S.team.findIndex(c => c.sp === out.sp)); if (S.mon.sp !== out.sp || !S.team.some(c => c.name === first) || sc.mspr.texture.key !== monTex(monSp())) bad.push('swap failed'); out.active = S.mon.name + ' hp ' + S.mon.hp + '/' + monMax();
+  S.team.push(monNew('acorrel', 5)); monGrant(monNew('duskowl', 6)); await wait(300); const btns = [...document.querySelectorAll('#mbox [data-w]')]; if (btns.length !== 3) bad.push('no choice when the team is full'); else { btns[1].click(); await wait(200); }
+  if (S.team.length !== 2 || !S.team.some(c => c.sp === 'duskowl') || (S.ranch || []).length !== 1) bad.push('choice not applied'); out.ranch = (S.ranch || []).map(c => c.name);
+  out.ids = new Set(monAll().map(c => c.id)).size === monAll().filter(c => c.id).length; out.summary = /Fablemon freed/.test(rwSummary('extract'));
+  return { out, bad }; })()"""
+
 async def boot(b, save):
     pg = await b.new_page(viewport={'width': 390, 'height': 844})
-    errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:300]))
+    errs = []; pg.on('pageerror', lambda e: errs.append((getattr(e, 'stack', None) or str(e))[:500]))
     await pg.add_init_script("localStorage.setItem('fmFarm2', %s)" % json.dumps(json.dumps(save)))
     await pg.goto(URL + '#play'); await pg.wait_for_timeout(4000)
     return pg, errs
@@ -85,12 +116,21 @@ async def main():
         sw = json.loads(await pg.evaluate(SWEEP))
         for k, v in sw.items():
             check(v['fallback'] == 0 and not any(x.startswith(('ERR', 'FINAL')) for x in v['why']) and v['first'] >= v['n'] * .9, f"template {k}: {v['first']}/{v['n']} good first try, {v['fallback']} fell back {v['why'] or ''}")
+        cr = await pg.evaluate(CREATURES)
+        check(not cr['bad'] and cr['forms'] and len(cr['by']) == 10, f"one trapped Fablemon a run at depth 6-7, all 30 forms defined {cr['bad'][:5]}")
+        print('     species:', json.dumps(cr['by'], sort_keys=True), '| depths', cr['depth'], '| in a room it likes', cr['fits'], '| fabled', cr['fabled'])
         # 3. full runs
         for run in range(int(sys.argv[2]) if len(sys.argv) > 2 else 3):
             await pg.evaluate("S.villagers = S.villagers || {}; S.villagers.bram = 1; invAdd('wood_sword', 1); rwStart()"); await pg.wait_for_timeout(2500)
-            r = await pg.evaluate(EXPLORE)
+            try: r = await pg.evaluate(EXPLORE)
+            except Exception as e: r = {'rooms': 0, 'dead': 0, 'log': '', 'bad': [str(e)[:300]]}
+            if errs: print('     page errors:', errs[:4])
             check(not r['bad'], f"run {run}: explored all {r['rooms']} rooms ({r['dead']} dead ends), there and back {r['bad'][:6] or ''}"); print('     ' + r['log'])
             await pg.evaluate("rwGoHome('extract')"); await pg.wait_for_timeout(3500); await pg.evaluate("closeModal()")
+        await pg.evaluate("S.villagers = S.villagers || {}; S.villagers.bram = 1; rwStart()"); await pg.wait_for_timeout(2500)
+        rs = await pg.evaluate(RESCUE)
+        check(not rs['bad'] and rs['out']['ids'] and rs['out']['summary'], f"rescue: {rs['out']} {rs['bad'] or ''}")
+        await pg.evaluate("closeModal(); rwGoHome('extract')"); await pg.wait_for_timeout(3500); await pg.evaluate("closeModal()")
         side = await pg.evaluate(SIDE)
         check(all(a and b and c for _, a, b, c in side), f'side room and back in wide, large and standard rooms {side}')
         check(not errs, f'no errors in full runs {errs[:3]}'); await pg.close()

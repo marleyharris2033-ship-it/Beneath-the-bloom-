@@ -251,6 +251,51 @@ Object.assign(SPECIES, {
   knellum: { name: 'Knellum', type: 'Leaf', role: 'magic', move: 'Root Knock', fx: 'leaf_whirl', cell: 32, base: 29, stage: 1, evo: ['leafskiff', 20], blurb: 'a little elm spirit: it knocks on the ground and roots burst up under its target and everything near it.' },
   skimble: { name: 'Skimble', type: 'Tide', role: 'ranged', move: 'Skipping Stone', fx: 'water_splash', cell: 32, base: 29, stage: 1, evo: ['sailray', 20], blurb: 'an otter pup that skips stones with its tail, hitting foes from a long way off.' },
 });
+// ---------- the ten Rootwood Fablemon you can rescue (design/Rootwood_Fablemon_v1.0, 4 Dec 2026) ----------
+// [base, Lv 20 form, Lv 40 form], type, role, the three signature attacks, effect, the sprite standing in until its own art is drawn, what it is
+const RW_LINES = [
+  [['Cragbadger', 'Flintburrow', 'Bastionclaw'], 'Stone', 'tank', ['Shellbreaker', 'Stoneguard', 'Faultline Slam'], 'rock_smash', 'cobbleshell', 'a badger armoured in slate that stands its ground and soaks up hits.'],
+  [['Acorrel', 'Oakwhisk', 'Canopyrr'], 'Leaf', 'ranged', ['Acorn Shot', 'Twinseed', 'Canopy Barrage'], 'leaf_whirl', 'pipsprout', 'a red squirrel with a leafy tail that fires acorns from a distance.'],
+  [['Brookdart', 'Riverlance', 'Torrentwing'], 'Tide', 'ranged', ['Water Dart', 'Piercing Current', 'Torrent Lance'], 'water_splash', 'rippletail', 'a kingfisher that spits darts of water from far off.'],
+  [['Fernhart', 'Briarhart', 'Elderhart'], 'Leaf', 'magic', ['Root Snare', 'Briar Circle', 'Ancient Grove'], 'leaf_whirl', 'whirlsprig', 'a gentle fawn with fern shoots for antlers; roots burst up under its foes.'],
+  [['Sootander', 'Cindermander', 'Pyrocrest'], 'Ember', 'magic', ['Cinder Spit', 'Searing Pool', 'Furnace Eruption'], 'fire_claw', 'emberkin', 'a lazy charcoal salamander whose embers burst over everything near its target.'],
+  [['Joltpick', 'Voltdrum', 'Thunderknock'], 'Spark', 'melee', ['Static Peck', 'Volt Drill', 'Thunder Drum'], 'rock_smash', 'gloamfox', 'an impatient woodpecker with a copper beak that darts in with rapid pecks.'],
+  [['Timberusk', 'Barkboar', 'Ironroot'], 'Wild', 'tank', ['Tusk Bash', 'Timber Charge', 'Stampede'], 'leaf_whirl', 'mossgrunt', 'a brave woodland piglet with wooden tusks that charges in first.'],
+  [['Duskowl', 'Gloamwing', 'Nocturnox'], 'Shade', 'magic', ['Shadow Orb', 'Midnight Veil', 'Eclipse'], 'shadow_puff', 'gloamfox', 'a small violet owl that bursts spheres of shadow over its foes.'],
+  [['Whisperlynx', 'Mistpounce', 'Tempestlyx'], 'Gale', 'magic', ['Whisper Gust', 'Vortex Claw', 'Silent Tempest'], 'leaf_whirl', 'ribbonfin', 'a quiet lynx cub with cloud-marked paws that casts bursts of wind.'],
+  [['Quartzstag', 'Geodestag', 'Crystitan'], 'Stone', 'melee', ['Quartz Snap', 'Crystal Crush', 'Shatterhorn'], 'rock_smash', 'cobbleshell', 'a proud stag beetle with quartz pincers that snaps at close range.'],
+];
+for (const [names, type, role, moves, fx, art, blurb] of RW_LINES) names.forEach((name, i) => { const id = name.toLowerCase(), A = SPECIES[art];
+  SPECIES[id] = { name, type, role, move: moves[i], fx, cell: A.cell, ...(A.base ? { base: A.base } : {}), stage: i + 1, ...(i < 2 ? { evo: [names[i + 1].toLowerCase(), i ? 40 : 20] } : {}), art, standin: true, line: names[0].toLowerCase(), blurb: i ? `${blurb.replace(/^an? /, 'the grown form of the ').replace(/\.$/, '')}.` : blurb }; });
+// which sheet a species is drawn from: its own, or a stand-in while its art is still to come
+const monTex = sp => 'mon_' + (SPECIES[sp].art || sp);
+// where each can be rescued: rarity, weight (out of 100 across the whole pool), depths, and the kinds of room it likes
+const RW_CREATURES = [
+  { sp: 'cragbadger', rarity: 'Common', w: 15, d0: 2, d1: 7, kinds: ['rocky'] }, { sp: 'acorrel', rarity: 'Common', w: 15, d0: 2, d1: 7, kinds: ['logs', 'clearing'] },
+  { sp: 'brookdart', rarity: 'Common', w: 12, d0: 2, d1: 7, kinds: ['pond'] }, { sp: 'fernhart', rarity: 'Uncommon', w: 9, d0: 3, d1: 7, kinds: ['ruins', 'clearing'] },
+  { sp: 'sootander', rarity: 'Uncommon', w: 8, d0: 3, d1: 7, kinds: ['workshop', 'ruins'] }, { sp: 'joltpick', rarity: 'Uncommon', w: 9, d0: 3, d1: 7, kinds: ['roots', 'logs'] },
+  { sp: 'timberusk', rarity: 'Common', w: 13, d0: 2, d1: 7, kinds: ['logs', 'roots'] }, { sp: 'duskowl', rarity: 'Rare', w: 6, d0: 5, d1: 7, kinds: ['ruins', 'roots'] },
+  { sp: 'whisperlynx', rarity: 'Uncommon', w: 9, d0: 3, d1: 7, kinds: ['clearing', 'pond', 'crossroads'] }, { sp: 'quartzstag', rarity: 'Rare', w: 4, d0: 5, d1: 7, kinds: ['rocky', 'ruins'] },
+];
+const FABLED_ODDS = 500;   // one rescue in 500 is a Fabled colour
+// filter by depth and room kind, then pick by weight; if nothing likes this kind of room, anything that lives at this depth
+function rwCreaturePick(d, kind, rand) { const at = RW_CREATURES.filter(q => d >= q.d0 && d <= q.d1), fit = at.filter(q => q.kinds.includes(kind)), L = fit.length ? fit : at; if (!L.length) return null;
+  let r = rand() * L.reduce((a, q) => a + q.w, 0); for (const q of L) { r -= q.w; if (r < 0) return q.sp; } return L[L.length - 1].sp; }
+// ---------- your Fablemon: one beside you (S.mon), up to two more travelling with you (S.team), the rest at home (S.ranch) ----------
+const TEAM_MAX = 3;
+const monAll = () => [S.mon, ...(S.team || []), ...(S.ranch || [])];
+function monNew(sp, lv, fabled) { S.monSeq = (S.monSeq || 1) + 1; const P = SPECIES[sp]; return { id: S.monSeq, sp, name: P.name, lv, xp: 0, hp: 20 + (MON_BASE.vit + lv - 1) * 6, st: {}, pts: (lv - 1) * 3, bond: 0, ...(fabled ? { fabled: true } : {}) }; }
+// a rescued Fablemon joins the team if there's room; otherwise you choose who goes home (called once per rescue)
+function monGrant(c, done) { S.team = S.team || []; S.ranch = S.ranch || []; (S.seen = S.seen || {})[c.sp] = 1;
+  if (1 + S.team.length < TEAM_MAX) { S.team.push(c); save(); toast(`${c.name} joins your team!`, 2400); return done && done(); }
+  modal(`<h2>${c.name} wants to come along</h2><p>Your team is full. Who goes back to the valley? They'll be waiting at home, and you can change your team from the journal.</p>
+    <div class="row" style="flex-direction:column;align-items:stretch;gap:6px"><button class="mbtn go" data-w="-1">Send ${c.name} home</button>${S.team.map((t, i) => `<button class="mbtn" data-w="${i}">Keep ${c.name}; send ${t.name} home</button>`).join('')}</div>`, () => {
+    for (const b of document.querySelectorAll('#mbox [data-w]')) b.onclick = () => { const i = +b.dataset.w; if (i < 0) S.ranch.push(c); else { S.ranch.push(S.team[i]); S.team[i] = c; } save(); closeModal(); toast(i < 0 ? `${c.name} heads for the valley` : `${c.name} joins your team!`, 2200); done && done(); }; }); }
+// send a team-mate out in your partner's place
+function monSwap(i) { const t = (S.team || [])[i]; if (!t) return; if (S.mon.job) return toast(`${S.mon.name} is working on the farm. Bring it back first.`, 2200); if (window.scene && scene.wasFighting) return toast('Not in the middle of a fight!', 1400);
+  const { job, ...out } = S.mon; if (!out.id) { S.monSeq = (S.monSeq || 1) + 1; out.id = S.monSeq; } S.team[i] = out; S.mon = { ...t, job: null }; S.mon.st = S.mon.st || {}; S.mon.hp = Math.min(S.mon.hp == null ? monMax() : S.mon.hp, monMax());
+  const sc = window.scene; if (sc && sc.mspr) { const sp = monSp(); sc.mspr.setTexture(monTex(sp), 1).setOrigin(.5, spOY(sp)); sc.mspr.sp = sp; sc.mspr.setAlpha(S.mon.down ? .4 : 1); sc.mon.act = null; sc.fx(sc.mon.x, sc.mon.y - 14, 'leaf_whirl'); }
+  save(); ui(); toast(`${S.mon.name}, with me!`, 1600); }
 const STARTERS = ['flickit', 'knellum', 'skimble'];
 const WILD_SP = ['cobbleshell', 'rippletail', 'mossgrunt', 'pipsprout', 'gloamfox'];
 // wild Fablemon by role: health, attack and defence multipliers, walking speed, how far away they like to fight
@@ -771,7 +816,7 @@ class Farm extends Phaser.Scene {
       A.create({ key: 'pet_' + k + '_idle_' + d, frames: Array.from({ length: 6 }, (_, i) => ({ key: 'pet_' + k, frame: DIR[d] * 6 + i })), frameRate: 5, repeat: -1 });
       A.create({ key: 'pet_' + k + '_walk_' + d, frames: Array.from({ length: 6 }, (_, i) => ({ key: 'pet_' + k, frame: 24 + DIR[d] * 6 + i })), frameRate: 8, repeat: -1 }); }
     const ER = { down: 0, left: 1, right: 2, up: 3 };
-    for (const sp of Object.keys(SPECIES)) { if (A.exists(sp + '_hit')) break; const ef = (row, n = 4) => Array.from({ length: n }, (_, i) => ({ key: 'mon_' + sp, frame: row * 4 + i }));
+    for (const sp of Object.keys(SPECIES)) { if (A.exists(sp + '_hit')) break; const ef = (row, n = 4) => Array.from({ length: n }, (_, i) => ({ key: monTex(sp), frame: row * 4 + i }));
       for (const d of Object.keys(ER)) { A.create({ key: sp + '_walk_' + d, frames: ef(ER[d]), frameRate: 7, repeat: -1 }); A.create({ key: sp + '_atk_' + d, frames: ef(4 + ER[d]), frameRate: 12, repeat: 0 }); }
       A.create({ key: sp + '_hit', frames: ef(8, 2), frameRate: 8, repeat: 0 }); A.create({ key: sp + '_faint', frames: ef(9), frameRate: 5, repeat: 0 }); }
     // the farmer's weapon swings (10 frames a direction) and the combat effects (4 frames a row)
@@ -916,7 +961,7 @@ class Farm extends Phaser.Scene {
     if (!g.cap) g.cap = this.add.image(0, 0, 'hg_leather_cap_down').setOrigin(0);
     if (a) g.cap.setTexture('hg_leather_cap_' + a[2]).setPosition(g.spr.x - 24 + a[0] - 16, g.spr.y - 64 + a[1] - 14).setDepth(g.y + .04).setVisible(true); else g.cap.setVisible(false);
   }
-  monSprite() { const sp = monSp(), o = this.add.sprite(0, 0, 'mon_' + sp, 1).setOrigin(.5, spOY(sp)); o.sp = sp; return o; }
+  monSprite() { const sp = monSp(), o = this.add.sprite(0, 0, monTex(sp), 1).setOrigin(.5, spOY(sp)); o.sp = sp; return o; }
   // play a 4-frame combat effect from the effects sheet
   fx(x, y, name, flip) { if (!this.anims.exists('fx_' + name)) return; this._fxn = this._fxn || 0; if (this._fxn > 36) return; this._fxn++;   // at most 36 sparks at once
      const o = this.add.sprite(x, y, 'fx', 0).setDepth(9987).setFlipX(!!flip); o.play('fx_' + name); o.once('destroy', () => this._fxn--); o.once('animationcomplete', () => o.destroy()); return o; }
@@ -924,7 +969,7 @@ class Farm extends Phaser.Scene {
   evolve(from) {
     const to = monSp(); if (to === from) return; const m = this.mon, spr = this.mspr;
     if (S.mon.name === SPECIES[from].name) S.mon.name = SPECIES[to].name;
-    spr.setTexture('mon_' + to, 1).setOrigin(.5, spOY(to)); spr.sp = to; m.act = null;
+    spr.setTexture(monTex(to), 1).setOrigin(.5, spOY(to)); spr.sp = to; m.act = null;
     this.fx(m.x, m.y - 14, 'level_up'); spr.setTint(0xfff3c0); this.time.delayedCall(260, () => spr.clearTint());
     toast(`What? ${SPECIES[from].name} evolved into ${SPECIES[to].name}! Its work area is now ${jobSize()}×${jobSize()}.`, 3600);
   }
@@ -935,7 +980,7 @@ class Farm extends Phaser.Scene {
       if (blocked(tx, ty) || ter[ty][tx]) continue;
       const sp = WILD_SP[Math.floor(Math.random() * WILD_SP.length)], RL = WILD_ROLE[SPECIES[sp].role], lv = Z.lv[0] + Math.floor(Math.random() * (Z.lv[1] - Z.lv[0] + 1));
       const w = { sp, zone: Z, x: tx * T + 8, y: ty * T + 12, dir: 'down', t: 0, lv, ...foeStats(lv, RL), cool: 0, act: null, aggro: false, home: [tx * T + 8, ty * T + 12] };
-      w.hp = w.max; w.spr = this.add.sprite(w.x, w.y, 'mon_' + sp, 1).setOrigin(.5, spOY(sp)); w.spr.sp = sp; this.wilds.push(w); return;
+      w.hp = w.max; w.spr = this.add.sprite(w.x, w.y, monTex(sp), 1).setOrigin(.5, spOY(sp)); w.spr.sp = sp; this.wilds.push(w); return;
     }
   }
   solidAt(tx, ty) { return blocked(tx, ty); }
@@ -1560,8 +1605,8 @@ function bagAnim(done) {
 function monPortrait(sp, cssH) { const src = ASSETS['pt_' + sp]; if (!src) return ''; const dpr = window.devicePixelRatio || 1, k = Math.max(1, Math.floor(cssH * 1.12 * dpr / 96)), h = 96 * k / dpr;
   return `<img class="mport" src="${src}" alt="" style="image-rendering:pixelated;width:${h}px;height:${h}px;max-width:none">`; }
 function monPic(sp, maxH) {   // the Fablemon's portrait, or its front-facing walk frame
-  if (ASSETS['pt_' + sp]) return monPortrait(sp, 92);
-  const sc = scene, k = 'mon_' + sp; if (!sc || !sc.textures.exists(k)) return ''; const c = SPECIES[sp].cell, src = sc.textures.get(k).getSourceImage();
+  if (ASSETS['pt_' + sp] && !SPECIES[sp].art) return monPortrait(sp, 92);
+  const sc = scene, k = monTex(sp); if (!sc || !sc.textures.exists(k)) return ''; const c = SPECIES[sp].cell, src = sc.textures.get(k).getSourceImage();
   let html = kPic(g => g.drawImage(src, c, 0, c, c, 0, 0, c, c), c, c, 1); const m = html.match(/height:calc\((\d+)\*/); const h = m ? +m[1] : c, s = Math.max(1, Math.min(3, Math.floor(maxH / h)));
   return html.replace(/calc\((\d+)\*var\(--u\)\)/g, (_, n) => `calc(${n * s}*var(--u))`);
 }

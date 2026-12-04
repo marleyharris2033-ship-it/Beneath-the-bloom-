@@ -224,8 +224,12 @@ JP.mon = {
     const card = () => `<button class="jmon" data-a="prof"><span class="mp">${monPic(sp, 56)}</span><b>${S.mon.name}</b><small>Lv ${S.mon.lv} · ${P.name}</small>
         <span class="badges"><span title="${P.type}">${jIcon(elBadge(P.type))}</span><span title="${R.name}">${jIcon('role_' + monRole())}</span></span>
         <small class="job">${job === 'farm' ? JOBS[P.type].name : 'Companion'}</small>${S.mon.down ? '<small class="lack">Fainted</small>' : jMeter('', S.mon.hp, monMax(), 'hp', '')}</button>`;
-    if (!st.view && J.tall) { const show = st.f === 'all' || st.f === job;
-      return { title: 'Monsters', sub: '1 partner', tabs: filters, chips: true, tab: st.f, main: `<div class="jgrid2 mons">${show ? card() : `<p class="jhint" style="grid-column:1/-1">No monsters here yet.${st.f === 'town' ? ' Town defenders come with the town.' : ''}</p>`}</div><p class="jhint">More partners join as the valley grows.</p>` }; }
+    // the others: team-mates travelling with you and those resting at home
+    const other = (c, where) => { const f = formAt(c.sp, c.lv), Q = SPECIES[f]; return `<button class="jmon" data-a="team"><span class="mp">${monPic(f, 56)}</span><b>${c.name}${c.fabled ? ' ★' : ''}</b><small>Lv ${c.lv} · ${Q.name}</small>
+        <span class="badges"><span title="${Q.type}">${jIcon(elBadge(Q.type))}</span><span title="${ROLES[Q.role].name}">${jIcon('role_' + Q.role)}</span></span><small class="job">${where}</small></button>`; };
+    const team = S.team || [], ranch = S.ranch || [], total = 1 + team.length + ranch.length;
+    if (!st.view && J.tall) { const show = st.f === 'all' || st.f === job, cards = (show ? card() : '') + (st.f === 'all' || st.f === 'party' ? team.map(c => other(c, 'In your team')).join('') : '') + (st.f === 'all' || st.f === 'none' ? ranch.map(c => other(c, 'Resting at home')).join('') : '');
+      return { title: 'Monsters', sub: total === 1 ? '1 partner' : `${total} Fablemon`, tabs: filters, chips: true, tab: st.f, main: `<div class="jgrid2 mons">${cards || `<p class="jhint" style="grid-column:1/-1">No monsters here yet.${st.f === 'town' ? ' Town defenders come with the town.' : ''}</p>`}</div><p class="jhint">Free trapped Fablemon deep in the Rootwood and they join you. Up to ${TEAM_MAX} travel together; the rest wait at home.</p>` }; }
     // a monster's profile (and, in landscape, the profile is shown straight away beside the journal's left column)
     const sum = `<div class="jport sm">${monPic(sp, 60)}</div><div class="jsd"><b>${S.mon.name} · Lv ${S.mon.lv}</b><span class="badges row">${jIcon(elBadge(P.type))}<small>${P.type}</small>${jIcon('role_' + monRole())}<small>${R.name}</small></span>
       ${S.mon.down ? '<small class="lack">Fainted: back on its feet soon</small>' : jMeter('HP', S.mon.hp, monMax(), 'hp')}${jMeter('XP', S.mon.xp, monNext(), 'xp')}<small>Special: <b>${P.move}</b></small></div>`;
@@ -245,11 +249,20 @@ JP.mon = {
         <div class="jcard ${job === 'farm' ? 'on' : ''}"><b>Farm worker: ${J0.name}</b><small>${J0.desc}</small><small>Works a ${jobSize()}×${jobSize()} patch. Skill ${kStars(jobLv(), 5)}</small>${job === 'farm' ? '<small>While it works it stays on the farm and won\'t fight.</small>' : ''}</div>
         <div class="jcard off"><b>Town defender</b><small>Not available yet: defenders come with the town.</small></div>`;
       foot = job === 'farm' ? `<button class="jbtn" data-a="area">Move work area</button><button class="jbtn go" data-a="recall">Bring back</button>` : `<button class="jbtn go" data-a="towork">Give it a farm job</button>`; }
-    const r = { title: S.mon.name, sub: P.name, back: J.tall, sum, tabs: [['grow', 'Growth'], ['abil', 'Abilities'], ['job', 'Job']], tab: st.t, main, foot };
+    if (st.t === 'team') { const home = !S.run, row = (c, where, btns) => { const f = formAt(c.sp, c.lv), Q = SPECIES[f]; return `<div class="jcard"><div style="display:flex;gap:10px;align-items:center"><span>${monPic(f, 40)}</span><div style="flex:1"><b style="display:block">${c.name}${c.fabled ? ' ★ Fabled' : ''}</b><small style="display:block">Lv ${c.lv} · ${Q.name} · ${Q.type} · ${ROLES[Q.role].name}</small><small style="display:block">${where}${Q.standin ? ' · picture to come' : ''}</small></div></div>${btns ? `<div class="row" style="justify-content:flex-end;gap:6px;margin-top:6px">${btns}</div>` : ''}</div>`; };
+      main = `<h3 class="jh3">With you (${1 + team.length} of ${TEAM_MAX})</h3>` + row(S.mon, job === 'farm' ? 'Working on the farm' : 'Beside you now', '') +
+        team.map((c, i) => row(c, 'In your team', `<button class="jbtn go" data-a="tswap" data-k="${i}">Send out</button>${home ? `<button class="jbtn" data-a="thome" data-k="${i}">Send home</button>` : ''}`)).join('') +
+        `<h3 class="jh3">At home (${ranch.length})</h3>` + (ranch.length ? ranch.map((c, i) => row(c, 'Resting in the valley', home ? (1 + team.length < TEAM_MAX ? `<button class="jbtn go" data-a="tjoin" data-k="${i}">Add to team</button>` : '<small>Team full</small>') : '')).join('') : '<p class="jhint">Nobody yet. A trapped Fablemon waits somewhere around depth 6 or 7 of every expedition.</p>') +
+        (home ? '' : '<p class="jhint">You can change who is at home once you are back in the valley.</p>'); }
+    const r = { title: S.mon.name, sub: P.name, back: J.tall, sum, tabs: [['grow', 'Growth'], ['abil', 'Abilities'], ['job', 'Job'], ['team', 'Team']], tab: st.t, main, foot };
     return r; },
   tab(st, t) { if (!st.view && J.tall) st.f = t; else st.t = t; },
   act(a, el, st) { const p = st.pend, k = el.dataset.k, pts = S.mon.pts || 0;
     if (a === 'prof') { st.view = 'prof'; J.dir = 1; return J.draw('sec'); }
+    if (a === 'team') { st.view = 'prof'; st.t = 'team'; J.dir = 1; return J.draw('sec'); }
+    if (a === 'tswap') { monSwap(+k); return J.draw(); }
+    if (a === 'thome' && !S.run) { const c = S.team.splice(+k, 1)[0]; if (c) (S.ranch = S.ranch || []).push(c); save(); return J.draw(); }
+    if (a === 'tjoin' && !S.run && 1 + (S.team || []).length < TEAM_MAX) { const c = S.ranch.splice(+k, 1)[0]; if (c) (S.team = S.team || []).push(c); save(); return J.draw(); }
     if (a === 'minc' && pts - pendSum(p) > 0) { p[k] = (p[k] || 0) + 1; return J.draw(); }
     if (a === 'mdec' && p[k]) { p[k]--; if (!p[k]) delete p[k]; return J.draw(); }
     if (a === 'mundo') { st.pend = {}; return J.draw(); }
@@ -353,7 +366,7 @@ function rwMapRender() { const R = S.run, G = R.graph, N = G.nodes, here = rwNod
     out += `<path d="${wide ? `M${X(a)} ${Y(a)}H${m}V${Y(b)}H${X(b)}` : `M${X(a)} ${Y(a)}V${m}H${X(b)}V${Y(b)}`}" class="jml${went ? ' on' : ''}"/>`; }
   out += lab;
   for (const id of known) { const n = N[id], st = R.rooms[id] || {}, vis = seen.has(id), cur = id === here.id, x = X(n), y = Y(n), w = vis ? (wide ? 72 : 78) : 40, tags = [];
-    if (vis) { if (RW_EXTRACT.includes(n.d) && !R.tut) tags.push('Waystone'); if (n.shrine) tags.push('Shrine'); if (n.dead) tags.push('Dead end'); if (n.flav && st.cleared) tags.push(RW_FLAV[n.flav].name); }
+    if (vis) { if (RW_EXTRACT.includes(n.d) && !R.tut) tags.push('Waystone'); if (n.shrine) tags.push('Shrine'); if (n.creature) tags.push(n.creature.done ? 'Freed' : 'Rescue'); if (n.dead) tags.push('Dead end'); if (n.flav && st.cleared) tags.push(RW_FLAV[n.flav].name); }
     out += `<g class="jmr${vis ? ' vis' : ''}${cur ? ' cur' : ''}${st.cleared ? ' done' : ''}"><rect x="${x - w / 2}" y="${y - 17}" width="${w}" height="34" rx="6"/>` +
       (vis ? `<text x="${x}" y="${y - (tags.length ? 2 : -4)}" class="jmn">${n.kind === 'guardian' ? 'Guardian' : short(n.kind)}</text>${tags.length ? `<text x="${x}" y="${y + 10}" class="jmt">${tags.slice(0, 2).join(' · ')}</text>` : ''}` : `<text x="${x}" y="${y + 6}" class="jmq">?</text>`) +
       (cur ? `<text x="${x}" y="${y - 21}" class="jmy">${inAlc ? 'YOU (side path)' : 'YOU'}</text>` : '') + (st.cleared && !cur ? `<path d="M${x + w / 2 - 14} ${y - 10}l3 3 6-7" class="jmc"/>` : '') + `</g>`; }
