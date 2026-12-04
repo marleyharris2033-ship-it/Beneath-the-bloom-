@@ -585,6 +585,8 @@ body.bagopen #hotbar{z-index:24}
 /* monsters */
 #jb .jmon{border:1px solid var(--edge);border-radius:10px;background:var(--tile);display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 10px 12px;text-align:center;box-shadow:0 2px 0 rgba(58,58,80,.15)}
 #jb .jmon .mp{height:62px;display:grid;place-items:end center}#jb .jmon .mp img{max-height:60px}
+/* a machine's progress in its pop-up */
+.mprog{position:relative;height:22px;margin:8px 0 10px;background:#5C4A44;border:3px solid #3A3A50;border-radius:8px;overflow:hidden}.mprog i{display:block;height:100%;background:#F2B22B;box-shadow:inset 0 4px 0 #F8D239}.mprog b{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;color:#FFF9EA!important;text-shadow:0 1px 0 #3A3A50}
 /* ---- the talk box (art/ui_dialogue): fixed left end with the portrait frame and name plate, a middle that stretches, a right end. 1 art pixel = 1 CSS pixel ---- */
 #modal.dlgm{align-items:flex-end;background:linear-gradient(transparent 50%,rgba(20,20,30,.5))}
 #modal.dlgm #mbox{background:none!important;border:0!important;border-image:none!important;box-shadow:none!important;padding:0!important;overflow:visible!important;max-height:none!important;border-radius:0;width:min(calc(100vw - 12px - env(safe-area-inset-left) - env(safe-area-inset-right)),560px)!important;margin-bottom:calc(8px + env(safe-area-inset-bottom))}

@@ -186,7 +186,12 @@ CRAFT_TABS.push(['Animals & machines', Object.keys(MACH)]);
 
 for (const it of Object.values(ITEMS)) if (!it.stack) it.stack = it.tool ? 1 : it.place === 'obj' ? 99 : 999;
 const machReady = o => MACH[o.t] && o.out && nowMin() >= o.done;
-const machLeft = o => { const m = Math.max(0, o.done - nowMin()); return m >= 1440 ? `${Math.ceil(m / 1440)} day${m >= 2880 ? 's' : ''}` : m >= 60 ? `${Math.round(m / 60)} hour${m >= 90 ? 's' : ''}` : 'a few minutes'; };
+// time left in a machine, in game time (4 Dec 2026: exact hours and minutes, not "about"), when it will be ready, and how far along it is
+const fmtMins = m => { m = Math.max(0, Math.ceil(m)); const d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mi = m % 60; return [d ? `${d} day${d > 1 ? 's' : ''}` : '', h ? `${h} h` : '', mi && !d ? `${mi} min` : ''].filter(Boolean).join(' ') || 'a moment'; };
+const machLeft = o => fmtMins(o.done - nowMin());
+const clockAt = t => { const dd = Math.floor(t / 1440) - S.day, m = ((t % 1440) + 1440) % 1440, h = Math.floor(m / 60); return `${(h + 11) % 12 + 1}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}${dd === 1 ? ' tomorrow' : dd > 1 ? ` in ${dd} days` : ''}`; };
+const machT0 = o => o.t0 != null ? o.t0 : o.done - (Object.values(MACH[o.t].ins).find(r => r[0] === o.out.id) || [0, 0, 120])[2];   // machines loaded before t0 was saved
+const machFrac = o => { const t0 = machT0(o); return Math.max(0, Math.min(1, (nowMin() - t0) / Math.max(1, o.done - t0))); };
 const machOutName = o => o.out.id[0] === '@' ? `a ${LV[o.out.id.slice(1)].bname.toLowerCase()}` : `${o.out.n > 1 ? o.out.n + ' ' : ''}${itemName(o.out.id)}`;
 // coop and barn sizes: room for 4, then 8 after the upgrade (the original prices)
 const SITE_UP = { coop: { gold: 6000, wood: 150, stone: 80 }, barn: { gold: 10000, wood: 300, stone: 150 } };
@@ -316,7 +321,7 @@ const FISH = { minnow: ['Minnow', 30, 60], brook_trout: ['Brook Trout', 90, 30],
   pike: ['Pike', 220, 8], salmon: ['Salmon', 260, 8, [2]], eel: ['Eel', 180, 8, [1, 2]], catfish: ['Catfish', 200, 8, [0, 2]], rainbow_trout: ['Rainbow Trout', 160, 10, [1]],
   glowfin: ['Glowfin', 600, 1.5], seaweed: ['Seaweed', 15, 6], old_boot: ['Old Boot', 1, 4], treasure_chest: ['Treasure Chest', 750, .6] };
 for (const [id, [name, sell]] of Object.entries(FISH)) ITEMS[id] = Object.assign(ITEMS[id] || {}, { name, sell, icon: 'i_' + id, stack: 999, desc: id === 'treasure_chest' ? 'A little chest of old coins. Sell it for 750g.' : id === 'old_boot' ? 'Somebody lost this.' : `Sells for ${sell}g.` });
-MACH.forge = { name: 'Forge', tex: 'o_forge', need: { stone: 40, copper_ore: 10, coal: 5 }, verb: 'Smelt', ins: { copper_ore: ['copper_bar', 1, 120, 3], iron_ore: ['iron_bar', 1, 180, 3], gold_ore: ['gold_bar', 1, 240, 3] }, desc: 'Smelts 3 ore into a bar in a few hours.' };
+MACH.forge = { name: 'Forge', tex: 'o_forge', need: { stone: 40, copper_ore: 10, coal: 5 }, verb: 'Smelt', ins: { copper_ore: ['copper_bar', 1, 120, 3], iron_ore: ['iron_bar', 1, 180, 3], gold_ore: ['gold_bar', 1, 240, 3] }, desc: 'Smelts 3 ore into a bar: copper takes 2 hours, iron 3 and gold 4.' };
 ITEMS.forge = { name: 'Forge', icon: 'o_forge', place: 'obj', mach: 1, w: 2, stack: 99, desc: MACH.forge.desc }; RECIPES.push({ out: 'forge', n: 1, need: MACH.forge.need });
 const DECOR = { mailbox: ['Mailbox', 1, { wood: 8, stone: 2 }], signpost: ['Signpost', 1, { wood: 6 }], noticeboard: ['Noticeboard', 2, { wood: 15 }], well_bucket: ['Bucket', 1, { wood: 4 }],
   bunting: ['Bunting', 3, { fiber: 10, wood: 4 }], market_umbrella: ['Market Umbrella', 2, { wood: 10, cloth: 1 }], produce_crates: ['Produce Crates', 2, { wood: 15 }], shop_counter: ['Shop Counter', 3, { wood: 25 }],
@@ -639,7 +644,7 @@ class Farm extends Phaser.Scene {
           if (!H) put(qx ? 21 : 0, 9, 5, 8, qx ? 21 : 0, ty); }
         cv.refresh(); } }
     this.soilSpr = {}; for (const k of Object.keys(S.soil)) this.drawSoil1(k);
-    this.objSpr = {}; this.glows = []; for (const k of Object.keys(S.objs)) this.drawObj(k);
+    this.objSpr = {}; this.glows = []; this.machBars = new Set(); for (const k of Object.keys(S.objs)) this.drawObj(k);
     this.fenceSpr = []; this.drawFences(); this.drawSites(); this.makeAnimals();
     this.p = { dir: 'down', act: null, step: null, turnT: 0, idleT: 1 }; this.setTile(DOOR.x, DOOR.y + 1);
     this.pspr = this.add.sprite(0, 0, 'farmer', 0).setOrigin(.5, 1); this.makeGear(); this.trail = Array.from({ length: 20 }, (_, i) => [this.p.x, this.p.y + 19 - i]);
@@ -1840,7 +1845,11 @@ Object.assign(Farm.prototype, {
     if (ready) { const b = this.add.text(x * T + 8, y * T - im.height + 14, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '11px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9970);
       im.on('destroy', () => b.destroy()); }
     this.objSpr[k] = im;
+    if (MACH[o.t] && o.out && !ready) { const g = this.add.graphics().setDepth(9969); g.mx = x * T + w * 8; g.my = y * T - im.height + 11; g.o = o; g.k = k; im.on('destroy', () => { g.destroy(); if (this.machBars) this.machBars.delete(g); }); (this.machBars = this.machBars || new Set()).add(g); this.machDraw(g); }
   },
+  // a small progress bar above each working machine; when it finishes, the bar gives way to the "!" (drawObj again)
+  machDraw(g) { const f = machFrac(g.o), W = 14; g.clear(); g.fillStyle(0x3A3A50, 1); g.fillRect(g.mx - W / 2 - 1, g.my - 1, W + 2, 5); g.fillStyle(0x5C4A44, 1); g.fillRect(g.mx - W / 2, g.my, W, 3); g.fillStyle(0xF2B22B, 1); g.fillRect(g.mx - W / 2, g.my, Math.max(1, Math.round(W * f)), 3); g.fillStyle(0xF8D239, 1); g.fillRect(g.mx - W / 2, g.my, Math.max(1, Math.round(W * f)), 1); },
+  machTick() { if (!this.machBars) return; for (const g of [...this.machBars]) { if (!g.o.out || S.objs[g.k] !== g.o) { this.drawObj(g.k); continue; } if (machReady(g.o)) { this.drawObj(g.k); toast(`${MACH[g.o.t].name}: ${machOutName(g.o)} is ready!`, 2200); } else this.machDraw(g); } },
   // a vertical run uses the right-hand posts when the run turns west at either end (the right side of a pen)
   fenceRightSide(all, x, y) {
     const has = (i, j) => all.has(i + ',' + j);
@@ -1974,12 +1983,14 @@ Object.assign(Farm.prototype, {
         return nameNewAnimal(kind, true, () => { o.out = null; this.drawObj(k); save(); }); }
       if (!invRoom(o.out.id, o.out.n)) return toast('Your backpack is full!');
       addItem(o.out.id, o.out.n); this.pop(fx, fy, { [o.out.id]: o.out.n }); toast(`+${o.out.n} ${itemName(o.out.id)}`); gainXP(2); questEv('collect', o.out.id); o.out = null; this.drawObj(k); ui(); save(); return; }
-    if (o.out) return toast(`${M.name}: ${machOutName(o)} in about ${machLeft(o)}.`);
+    if (o.out) { const pc = Math.round(machFrac(o) * 100);   // busy: show what it's making and how far along it is
+      return modal(`<h2>${M.name}</h2><div class="row shop"><img src="${ASSETS[itemIcon(o.out.id)] || ''}"><span><b>${o.out.id[0] === '@' ? 'Hatching ' + machOutName(o) : machOutName(o)}</b><br><small>${machLeft(o)} left · ready at ${clockAt(o.done)}</small></span></div>
+        <div class="mprog"><i style="width:${pc}%"></i><b>${pc}%</b></div>${closeBtn}`, () => { $('mClose').onclick = closeModal; }); }
     const start = id => { const r = M.ins[id], need = r[3] || 1; if ((S.bag[id] || 0) < need) return toast(`That needs ${need} ${itemName(id)}.`);
-      invRemove(id, need); o.out = { id: r[0], n: r[1] }; o.done = nowMin() + r[2]; this.drawObj(k); ui(); save(); closeModal(); questEv('load', o.t); toast(`${M.verb}: ${machOutName(o)} ready in about ${machLeft(o)}.`); };
+      invRemove(id, need); o.out = { id: r[0], n: r[1] }; o.t0 = nowMin(); o.done = o.t0 + r[2]; this.drawObj(k); ui(); save(); closeModal(); questEv('load', o.t); toast(`${M.verb}: ${machOutName(o)} ready in ${machLeft(o)} (at ${clockAt(o.done)}).`, 3200); };
     if (h && M.ins[h.id]) return start(h.id);
     const have = Object.keys(M.ins).filter(id => (S.bag[id] || 0) >= (M.ins[id][3] || 1));
-    modal(`<h2>${M.name}</h2><p>${M.desc}</p>${have.length ? have.map(id => `<div class="row shop"><img src="${ASSETS[itemIcon(id)]}"><span>${itemName(id)}${(M.ins[id][3] || 1) > 1 ? ' ×' + M.ins[id][3] : ''}<br><small>You have ${S.bag[id]}</small></span><button class="mbtn" data-m="${id}">${M.verb}</button></div>`).join('')
+    modal(`<h2>${M.name}</h2><p>${M.desc}</p>${have.length ? have.map(id => `<div class="row shop"><img src="${ASSETS[itemIcon(id)]}"><span>${itemName(id)}${(M.ins[id][3] || 1) > 1 ? ' ×' + M.ins[id][3] : ''}<br><small>You have ${S.bag[id]} · makes ${M.ins[id][1] > 1 ? M.ins[id][1] + ' ' : ''}${M.ins[id][0][0] === '@' ? 'a chick' : itemName(M.ins[id][0])} in ${fmtMins(M.ins[id][2])}</small></span><button class="mbtn" data-m="${id}">${M.verb}</button></div>`).join('')
       : `<p style="opacity:.75">It takes: ${[...new Set(Object.keys(M.ins).map(itemName))].join(', ')}.</p>`}${closeBtn}`, () => {
       $('mClose').onclick = closeModal; for (const b of document.querySelectorAll('[data-m]')) b.onclick = () => start(b.dataset.m); });
   },
@@ -2407,7 +2418,7 @@ function showMorning(sc) {
 Object.assign(Farm.prototype, {
   tickClock(dt) {
     if (modalOpen() || this.sleeping) return; this.clockAcc = (this.clockAcc || 0) + dt;
-    while (this.clockAcc >= .7) { this.clockAcc -= .7; S.time++; if (S.time % 10 === 0) { ui(); this.light && this.light(); if (S.time % 60 === 0) { save(); if (S.mon.job && this.cookJob && this.scene.key === 'farm') this.cookJob(); } }
+    while (this.clockAcc >= .7) { this.clockAcc -= .7; S.time++; if (S.time % 2 === 0 && this.machTick) this.machTick(); if (S.time % 10 === 0) { ui(); this.light && this.light(); if (S.time % 60 === 0) { save(); if (S.mon.job && this.cookJob && this.scene.key === 'farm') this.cookJob(); } }
       if (S.time >= 26 * 60) { this.sleep(true); break; } }
   },
   bump(x, y) { if (y === DOOR.y && (x === DOOR.x || x === DOOR.x - 1) && this.p.dir === 'up') this.enterHouse(); },
