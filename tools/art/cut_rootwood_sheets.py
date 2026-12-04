@@ -16,7 +16,8 @@ from scipy import ndimage
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC, OUT = os.path.join(ROOT, 'art', 'fablemon', 'source', 'sheets'), os.path.join(ROOT, 'art', 'fablemon')
 N, CELL, FEET, SLATE = 8, 40, 37, (0x3A, 0x3A, 0x50)   # 40 px cells put a creature at about 28 px tall, like the game's other base forms beside the 22 px farmer
-NCOL = { 'cragbadger': 16 }
+NCOL = { 'cragbadger': 16, 'acorrel': 28 }
+EYES = {}   # name: (front, side) eyes showing, where it isn't the usual (2, 1)
 def reduce(name):
     src = Image.open(os.path.join(SRC, name + '.png')).convert('RGBA'); a = np.asarray(src).astype(float); W = CELL * N; f = src.width / W
     op = (a[..., 3] >= 128) & ~(a[..., :3].min(2) > 238)   # opaque, and not the white paper
@@ -26,11 +27,27 @@ def reduce(name):
     qa = np.asarray(Image.fromarray(col).quantize(NCOL.get(name, 16), method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')).copy(); qa[qa.max(2) < 85] = SLATE
     # the whites of the eyes. Found in the full-size picture, not guessed from the small one: a small bright spot ringed by dark is the glint
     # in an eye. Each becomes exactly one white pixel where that eye is, with a dark pixel under it, so the eyes sit still from frame to frame.
-    lum = a[..., :3] @ np.array([.3, .59, .11]); dark = (lum < 80) & op; spots, ns = ndimage.label(ndimage.binary_fill_holes(dark) & ~dark); eyes = []
-    for i, sl in enumerate(ndimage.find_objects(spots)):   # every patch fully walled in by dark; the body itself is one huge patch, a glint is a tiny bright one
-        m = spots[sl] == i + 1; area = int(m.sum())
-        if not 2 <= area <= 45 or a[sl][..., :3].min(2)[m].max() < 185: continue
-        cy, cx = ndimage.center_of_mass(m); eyes.append((int((sl[1].start + cx) / f), int((sl[0].start + cy) / f)))
+    lum = a[..., :3] @ np.array([.3, .59, .11]); dark = (lum < 85) & op; cw = src.width / N; eyes = []; nf, ns_ = EYES.get(name, (2, 1))
+    for r in range(N):
+        for c in range(N if r % 2 == 0 else 4):   # the second row of a direction: only its four attack frames have open eyes
+            want = [nf, ns_, ns_, 0][r // 2]; y0, x0 = int(r * cw), int(c * cw); cell = (slice(y0, int((r + 1) * cw)), slice(x0, int((c + 1) * cw)))
+            if not want or not op[cell].any(): continue
+            ys, xs = np.where(op[cell]); top, hgt, lft, wid = ys.min(), max(1, ys.max() - ys.min()), xs.min(), max(1, xs.max() - xs.min()); got = []
+            # 1. a glint: a tiny bright patch fully walled in by dark (the body is one huge walled-in patch, a glint is a small one)
+            d = dark[cell]; spots, _ = ndimage.label(ndimage.binary_fill_holes(d) & ~d)
+            for i, sl in enumerate(ndimage.find_objects(spots)):
+                m = spots[sl] == i + 1
+                if 2 <= m.sum() <= 45 and a[cell][sl][..., :3].min(2)[m].max() >= 185: cy, cx = ndimage.center_of_mass(m); got.append((sl[1].start + cx, sl[0].start + cy))
+            # 2. an eye drawn as a solid dark dot: a compact dark blob on the face. Ears and brows sit higher, so the lowest such blobs are the eyes.
+            if len(got) < want:
+                blobs, _ = ndimage.label(d); cand = []
+                for i, sl in enumerate(ndimage.find_objects(blobs)):
+                    m = blobs[sl] == i + 1; h, w = m.shape; cy, cx = sl[0].start + h / 2, sl[1].start + w / 2
+                    if 40 <= m.sum() <= 260 and max(h, w) <= 26 and min(h, w) / max(h, w) >= .55 and .2 <= (cy - top) / hgt <= .68 and all(abs(cx - gx) + abs(cy - gy) > 10 for gx, gy in got): cand.append((cx, cy - h * .2))
+                cand.sort(key=lambda e: -e[1]); ref = got[0][1] if got else (cand[0][1] if cand else 0)
+                for e in cand:
+                    if len(got) < want and abs(e[1] - ref) < hgt * .1 and all(abs(e[0] - g[0]) > wid * .12 for g in got): got.append(e)
+            eyes += [(int((x0 + x) / f), int((y0 + y) / f)) for x, y in got[:want]]
     lab, n = ndimage.label(solid); sz = ndimage.sum(solid, lab, range(1, n + 1)); solid = np.isin(lab, [i + 1 for i, z in enumerate(sz) if z >= 40])
     pad = np.pad(solid, 1); edge = solid & ~(pad[:-2, 1:-1] & pad[2:, 1:-1] & pad[1:-1, :-2] & pad[1:-1, 2:]); qa[edge] = SLATE
     eyes = [(x, y) for x, y in eyes if solid[y, x] and not edge[y, x]]
@@ -49,7 +66,7 @@ def settle(red, found):
             bb = red.crop((c * CELL, r * CELL, (c + 1) * CELL, (r + 1) * CELL)).getbbox(); box[r, c] = bb
             rel[r, c] = sorted((x - c * CELL - bb[0], y - r * CELL - bb[1]) for x, y in found if x // CELL == c and y // CELL == r) if bb else []
     for r in range(0, N, 2):
-        counts = [len(rel[r, c]) for c in range(N) if rel[r, c]]; want = max(set(counts), key=counts.count) if counts else 0
+        counts = [len(rel[r, c]) for c in range(N) if rel[r, c]]; want = max(counts) if counts else 0
         good = [c for c in range(N) if len(rel[r, c]) == want and want]
         for c in range(N):
             if len(rel[r, c]) != want and good: rel[r, c] = list(rel[r, min(good, key=lambda g: abs(g - c))])
