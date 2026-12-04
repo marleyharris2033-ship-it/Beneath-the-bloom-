@@ -644,7 +644,8 @@ class Farm extends Phaser.Scene {
           if (!H) put(qx ? 21 : 0, 9, 5, 8, qx ? 21 : 0, ty); }
         cv.refresh(); } }
     this.soilSpr = {}; for (const k of Object.keys(S.soil)) this.drawSoil1(k);
-    this.objSpr = {}; this.glows = []; this.machBars = new Set(); for (const k of Object.keys(S.objs)) this.drawObj(k);
+    this.objSpr = {}; this.glows = []; this.machBars = new Set(); this.forgeLit = []; this.forgeFrames(); this.time.addEvent({ delay: 140, loop: true, callback: () => this.forgeTick() });
+    for (const k of Object.keys(S.objs)) this.drawObj(k);
     this.fenceSpr = []; this.drawFences(); this.drawSites(); this.makeAnimals();
     this.p = { dir: 'down', act: null, step: null, turnT: 0, idleT: 1 }; this.setTile(DOOR.x, DOOR.y + 1);
     this.pspr = this.add.sprite(0, 0, 'farmer', 0).setOrigin(.5, 1); this.makeGear(); this.trail = Array.from({ length: 20 }, (_, i) => [this.p.x, this.p.y + 19 - i]);
@@ -1845,8 +1846,24 @@ Object.assign(Farm.prototype, {
     if (ready) { const b = this.add.text(x * T + 8, y * T - im.height + 14, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '11px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9970);
       im.on('destroy', () => b.destroy()); }
     this.objSpr[k] = im;
+    if (o.t === 'forge' && this.textures.exists('o_forge_cold')) { const lit = o.out && !ready; this.forgeLit = (this.forgeLit || []).filter(q => q.active && q !== im);
+      if (lit) { this.forgeLit.push(im); im.setTexture('o_forge_f' + (this.forgeF || 0)); } else im.setTexture('o_forge_cold'); }
     if (MACH[o.t] && o.out && !ready) { const g = this.add.graphics().setDepth(9969); g.mx = x * T + w * 8; g.my = y * T - im.height + 11; g.o = o; g.k = k; im.on('destroy', () => { g.destroy(); if (this.machBars) this.machBars.delete(g); }); (this.machBars = this.machBars || new Set()).add(g); this.machDraw(g); }
   },
+  // the forge's fire (4 Dec 2026): four hand-drawn flame frames and a cold hearth, painted into the forge's opening
+  // (x 11-20, y 35-41 of its 32x48 picture) in the picture's own colours. It burns while it smelts and is cold otherwise.
+  forgeFrames() { if (this.textures.exists('o_forge_f0') || !this.textures.exists('o_forge')) return; const src = this.textures.get('o_forge').getSourceImage();
+    const C = { '.': '#6B383B', m: '#943C3F', r: '#AB4A36', o: '#F2B22B', y: '#F8D239' }, F = {
+      f0: ['...mor....', '.m.moor...', '.rrmooo.r.', 'rorroooror', 'rooooyooor', 'roooyyooor', 'rooyyyyoor'],
+      f1: ['....r.....', '...mor.m..', '.r.moor.r.', 'rormooorrr', 'rooooooror', 'rooyyoooor', 'roooyyyoor'],
+      f2: ['.....m....', '....mor...', 'r.rmoor...', 'rrooooorr.', 'roroyooror', 'roooyyooor', 'rooyyyooor'],
+      f3: ['....mo....', '.r.mooor..', '.rmoooor.r', 'rorooyorrr', 'roooyyooor', 'rooyyyyoor', 'roooyyyoor'],
+      cold: ['..........', '..........', '..........', '..........', '..........', '...m..m...', '.m.r.mr.m.'] };
+    for (const [k, rows] of Object.entries(F)) { const t = this.textures.createCanvas('o_forge_' + k, src.width, src.height), g = t.getContext(); g.drawImage(src, 0, 0);
+      rows.forEach((row, j) => [...row].forEach((ch, i) => { g.fillStyle = C[ch]; g.fillRect(11 + i, 35 + j, 1, 1); }));
+      if (k === 'cold') { g.fillStyle = '#5C4A44'; g.fillRect(12, 42, 8, 1); }   // ash where the glowing embers were
+      t.refresh(); } },
+  forgeTick() { this.forgeF = ((this.forgeF || 0) + 1) % 4; for (const im of this.forgeLit || []) if (im.active) im.setTexture('o_forge_f' + this.forgeF); },
   // a small progress bar above each working machine; when it finishes, the bar gives way to the "!" (drawObj again)
   machDraw(g) { const f = machFrac(g.o), W = 14; g.clear(); g.fillStyle(0x3A3A50, 1); g.fillRect(g.mx - W / 2 - 1, g.my - 1, W + 2, 5); g.fillStyle(0x5C4A44, 1); g.fillRect(g.mx - W / 2, g.my, W, 3); g.fillStyle(0xF2B22B, 1); g.fillRect(g.mx - W / 2, g.my, Math.max(1, Math.round(W * f)), 3); g.fillStyle(0xF8D239, 1); g.fillRect(g.mx - W / 2, g.my, Math.max(1, Math.round(W * f)), 1); },
   machTick() { if (!this.machBars) return; for (const g of [...this.machBars]) { if (!g.o.out || S.objs[g.k] !== g.o) { this.drawObj(g.k); continue; } if (machReady(g.o)) { this.drawObj(g.k); toast(`${MACH[g.o.t].name}: ${machOutName(g.o)} is ready!`, 2200); } else this.machDraw(g); } },
