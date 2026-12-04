@@ -781,7 +781,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '04 Dec 23:15';
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '04 Dec 23:41';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -2403,6 +2403,29 @@ function heroPic(scl = 3) {   // the farmer facing you, wearing what you wear
   return kPic(g => { fd(g, 'farmer', fr, 8, 8); if (S.equip.feet) fd(g, `ar_${S.equip.feet}_farmer`, fr, 8, 8); if (S.equip.body) fd(g, `ar_${S.equip.body}_farmer`, fr, 8, 8);
     if (a) { const [ax, ay, d] = a, so = [6, 18, 25, 26]; if (S.equip.hand) fd(g, `hg_${S.equip.hand}_${d}`, '__BASE', 8 + ax + so[0] - so[2], 8 + ay + so[1] - so[3]); fd(g, `hg_${S.equip.head || 'hair'}_${d}`, '__BASE', 8 + ax - 16, 8 + ay - 14); } }, 64, 80, scl);
 }
+// The bed with you asleep in it (the developer, 4 Dec 2026: "We need to actually be in the bed"): your own head as you look now (your hair, or
+// the hat you wear), facing up on the left pillow with the eyes shut, and the quilt drawn back over your chin. Made from the game's own
+// pictures each time it is asked for; returns the plain bed if anything is missing.
+function sleeperBed(sc) {
+  const key = 'fu_f_bed_asleep'; if (!sc.textures.exists('fu_f_bed') || !sc.textures.exists('farmer') || !sc.anims.exists('f_idle_down')) return 'fu_f_bed';
+  const fr = +sc.anims.get('f_idle_down').frames[0].textureFrame, a = (GEAR.farmer || [])[fr], c = document.createElement('canvas'); c.width = 64; c.height = 80; const g = c.getContext('2d');
+  const fd = (k, f, x, y) => { if (!sc.textures.exists(k)) { if (/^hg_/.test(k)) armourLoad(k); return; } const F = sc.textures.getFrame(k, f); if (F) g.drawImage(F.source.image, F.cutX, F.cutY, F.cutWidth, F.cutHeight, x, y, F.cutWidth, F.cutHeight); };
+  fd('farmer', fr, 8, 8); if (a) fd(`hg_${S.equip.head || 'hair'}_${a[2]}`, '__BASE', 8 + a[0] - 16, 8 + a[1] - 14);
+  const im = g.getImageData(0, 0, 64, 80), d = im.data, A = (x, y) => d[(y * 64 + x) * 4 + 3], HEAD = 13; let top = -1;
+  for (let y = 0; y < 80 && top < 0; y++) for (let x = 0; x < 64; x++) if (A(x, y)) { top = y; break; }
+  if (top < 0) return 'fu_f_bed'; let x0 = 64, x1 = -1; for (let y = top; y < top + HEAD; y++) for (let x = 0; x < 64; x++) if (A(x, y)) { if (x < x0) x0 = x; if (x > x1) x1 = x; }
+  /* shut the eyes: an eye is a dark pixel with skin on both sides; where one sits on another, the upper becomes skin, leaving a closed line */
+  const P = (x, y) => { const o = (y * 64 + x) * 4; return [d[o], d[o + 1], d[o + 2], d[o + 3]]; }, lum = q => q[0] * .3 + q[1] * .59 + q[2] * .11, skin = q => q[3] && q[0] > 170 && q[0] > q[2] + 25 && lum(q) > 140, eye = (x, y) => { const q = P(x, y); return q[3] && lum(q) < 110 && (skin(P(x - 1, y)) || skin(P(x - 2, y))) && (skin(P(x + 1, y)) || skin(P(x + 2, y))); };
+  const shut = []; for (let y = top + 4; y < top + HEAD; y++) for (let x = x0 + 1; x < x1; x++) if (eye(x, y) && eye(x, y + 1)) shut.push([x, y]);
+  for (const [x, y] of shut) { const s = skin(P(x - 1, y)) ? P(x - 1, y) : skin(P(x + 1, y)) ? P(x + 1, y) : P(x - 2, y), o = (y * 64 + x) * 4; d[o] = s[0]; d[o + 1] = s[1]; d[o + 2] = s[2]; }
+  g.putImageData(im, 0, 0);
+  const B = sc.textures.getFrame('fu_f_bed', '__BASE'), bw = B.cutWidth, bh = B.cutHeight, o = document.createElement('canvas'); o.width = bw; o.height = bh; const b = o.getContext('2d');
+  const bed = () => b.drawImage(B.source.image, B.cutX, B.cutY, bw, bh, 0, 0, bw, bh); bed(); const bd = b.getImageData(0, 0, bw, bh).data; let t0 = 0; while (t0 < bh && !Array.from({ length: bw }, (_, x) => bd[(t0 * bw + x) * 4 + 3]).some(Boolean)) t0++;
+  const hw = x1 - x0 + 1, FOLD = t0 + 12; b.drawImage(c, x0, top, hw, HEAD, Math.round(bw * .33 - hw / 2), t0, hw, HEAD);
+  b.save(); b.beginPath(); b.rect(0, FOLD, bw, bh - FOLD); b.clip(); b.clearRect(0, FOLD, bw, bh - FOLD); bed(); b.restore();   /* the quilt, back over the chin */
+  const ct = sc.textures.exists(key) ? sc.textures.get(key) : sc.textures.createCanvas(key, bw, bh);   /* drawn into the same picture each time: something may be showing it */
+  ct.context.clearRect(0, 0, bw, bh); ct.context.drawImage(o, 0, 0); ct.refresh(); return key;
+}
 // a menu portrait (art/fablemon/portraits, 96px) if the creature has one, at a whole number of screen pixels per art pixel
 // Hollis's bag opens (art/opening/hollis_bag_sheet.png: 4x2 frames of 96px), shown large at a whole number of screen
 // pixels per art pixel: it wriggles, eyes look out, the flap opens and the three starters pop up. Tap to skip.
@@ -3466,7 +3489,7 @@ class Dream extends Phaser.Scene {
   constructor() { super('dream'); }
   init(d) { this.done = d && d.done; }
   create() {
-    const add = this.add, W = 0x141420; this.cameras.main.setBackgroundColor(W); this.i = -1; this.over = false;
+    const add = this.add, W = 0x141420; this.i = -1; this.over = false; this.alt = false; this.bob = 0; this.jx = 0;
     const root = this.root = add.container(0, 0), view = this.view = add.container(0, 0), ground = add.container(0, 0), world = this.world = add.container(0, 0); view.add([ground, world]);
     const put = o => { world.add(o); return o; }, img = (k, x, y, ox = .5, oy = 1) => this.textures.exists(k) ? put(add.image(x, y, k).setOrigin(ox, oy)) : null;
     // ---- the village as it was: a picture laid out from the Serene Village tiles (tools/build/dream_town.py: houses either side of a dirt
@@ -3507,35 +3530,89 @@ class Dream extends Phaser.Scene {
     this.night = add.rectangle(0, 56, 700, 400, 0x1B2146, 0); view.add(this.night);
     this.events.on('update', () => world.sort('y', (p, q) => (p.top ? 1e4 : p.y) - (q.top ? 1e4 : q.y)));   // whoever stands lower on the screen is drawn in front
     view.x = 60; this.pan = true;   /* lay() starts the drift once it knows how far the bubble can travel */
-    // the bubble: a dark sheet with an oval window cut in it lies over the scene, with a pale rim round the window and two small bubbles
-    // trailing down to the sleeper. (Drawn as a picture: a mask on a group of sprites did not clip on every phone.)
-    this.hole = add.image(0, 0, '__DEFAULT'); this.rim = add.graphics(); root.add([view, this.hole, this.rim]);
+    // ---- the setting (the developer, 4 Dec 2026: "the bubble and setting is a bit shoddy"): night, your house cut open with you asleep in
+    // bed under the moonlit windows, and the dream in a thought cloud that rises from your pillow. The cloud is a pixel shape (cloud()):
+    // a window cut in a piece of night sky, a cream rim with slate lines, and three puffs down to the sleeper. It bobs and breathes, goes
+    // grey and trembles as the story darkens, and pops on the knock; then the view closes in on the room until it sits exactly where the
+    // real room is, and the dream fades off it. ----
+    const sky = () => add.rectangle(0, 0, 10, 10, W), bub = this.bub = add.container(0, 0); this.walls = [sky(), sky(), sky(), sky()];
+    this.hole = add.image(0, 0, '__DEFAULT'); this.rim = add.image(0, 0, '__DEFAULT'); bub.add([view, ...this.walls, this.hole, this.rim]);
+    this.stars = add.container(0, 0); this.room = this.makeRoom(); this.puffs = [9, 6, 4].map(r => add.image(0, 0, this.dot(r)));
+    root.add([add.rectangle(0, 0, 6000, 6000, W), bub, this.stars, this.room, ...this.puffs]); root.sendToBack(root.list[0]); root.moveTo(bub, 1);
     this.lay(); this.scale.on('resize', this.lay, this); this.events.once('shutdown', () => this.scale.off('resize', this.lay, this));
+    this.breathe(900);
+    this.tweens.addCounter({ from: -1, to: 1, duration: 2600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', onUpdate: tw => { this.bob = Math.round(tw.getValue() * 2); this.place(); } });
     // the words (in the page, so they are crisp in the game's own font)
     document.body.classList.add('dreaming'); const box = $('dream'); box.style.display = 'block'; box.innerHTML = `<button id="dreamSkip" class="panel">Skip</button><div id="dreamT" class="panel"><p></p><small>Tap to continue</small></div>`;
     this.tap = e => { if (e && e.target && e.target.id === 'dreamSkip') return this.knock(); this.next(); }; box.addEventListener('pointerdown', this.tap);
     this.cameras.main.fadeIn(900, 20, 20, 32); this.next();
   }
-  // the bubble is as big as the screen allows (so the whole square shows), at a whole-number zoom; the dark sheet and its rim are redrawn to fit
-  lay() { const w = this.scale.width, h = this.scale.height, tall = h > w, z = Math.max(1, Math.floor(tall ? w / 380 : h * .62 / 230)), cam = this.cameras.main;
-    const bw = Math.round(Math.min(w * .94 / z, 440) / 2) * 2, bh = Math.round(Math.min(h * (tall ? .46 : .62) / z, bw * .72) / 2) * 2, key = 'dream_hole_' + bw + 'x' + bh;
-    cam.setZoom(z); cam.centerOn(0, tall ? Math.round(h * .1 / z) : Math.round(h * .12 / z)); this.view.y = -46;   /* the street sits just above the middle of the bubble */ this.span = Math.max(0, 300 - bw / 2 - 12);
-    if (!this.textures.exists(key)) { const W = 1400, H = 1000, cv = this.textures.createCanvas(key, W, H), c = cv.getContext(); c.fillStyle = '#141420'; c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'destination-out';
-      for (let y = -bh / 2; y < bh / 2; y++) { const hw = Math.round(bw / 2 * Math.sqrt(Math.max(0, 1 - (y + .5) * (y + .5) / (bh * bh / 4)))); c.fillRect(W / 2 - hw, H / 2 + y, hw * 2, 1); } cv.refresh(); }
-    this.hole.setTexture(key); const g = this.rim; g.clear(); g.lineStyle(5, 0x3A3A50, 1).strokeEllipse(0, 0, bw, bh); g.lineStyle(3, 0xF4E8CC, 1).strokeEllipse(0, 0, bw, bh);
-    for (const [x, y, r] of [[-bw * .34, bh / 2 + 12, 9], [-bw * .43, bh / 2 + 30, 5]]) { g.fillStyle(0xF4E8CC, 1).fillCircle(x, y, r); g.lineStyle(2, 0x3A3A50, 1).strokeCircle(x, y, r); }
+  // your room at night, as in the house itself: the room picture, your furniture, moonlight from the windows, and z's over the bed
+  makeRoom() { const add = this.add, c = add.container(0, 0), NIGHT = 0x7A84C6, R = this.roomO = ROOM || { ox: 0, oy: 0 }, key = ROOM ? 'h_room2' : 'h_room'; this.roomW = 160; this.roomH = 128;
+    if (this.textures.exists(key)) { const im = add.image(0, 0, key).setOrigin(0).setTint(NIGHT); if (ROOM) { this.roomW = im.width; this.roomH = im.height; } else im.setCrop(0, 0, HW * T, HH * T); c.add(im); }
+    const furn = (S.furn || []).filter(f => FURN[f.id] && this.textures.exists('fu_' + f.id)).sort((p, q) => (FURN[q.id].flat ? 1 : 0) - (FURN[p.id].flat ? 1 : 0) || (p.y + FURN[p.id].h) - (q.y + FURN[q.id].h));
+    for (const f of furn) { const F = FURN[f.id], cx = R.ox + (f.x + F.w / 2) * T, o = F.flat ? add.image(cx, R.oy + (f.y + F.h / 2) * T, 'fu_' + f.id).setTint(NIGHT) : add.image(cx, R.oy + (f.y + F.h) * T, 'fu_' + f.id).setOrigin(.5, 1).setTint(NIGHT); c.add(o);
+      if (f.id === 'f_bed' && !this.bedO) { this.bedO = o; o.setTexture(sleeperBed(this)); this.time.delayedCall(800, () => { if (!this.over) o.setTexture(sleeperBed(this)); }); } }   /* you, asleep in it (asked for again once your hair has loaded) */
+    if (ROOM) { const g = add.graphics().setBlendMode(Phaser.BlendModes.ADD); for (const [x0, x1] of [[37, 66], [115, 143]]) g.fillStyle(0xBFD0FF, .13).fillPoints([{ x: x0, y: 64 }, { x: x1, y: 64 }, { x: x1 + 24, y: 128 }, { x: x0 + 24, y: 128 }], true); c.add(g); }
+    const bed = (S.furn || []).find(f => f.id === 'f_bed') || { x: 0, y: 2 }; this.head = { x: R.ox + (bed.x + 1) * T + 2, y: R.oy + (bed.y + .4) * T };
+    const zz = this.zz = add.text(this.head.x + 11, this.head.y - 7, 'z', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '10px', color: '#F4E8CC', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4); c.add(zz);
+    this.time.addEvent({ delay: 650, loop: true, callback: () => { if (!this.over) zz.setText(['z', 'z z', 'z z z'][Math.floor(this.time.now / 650) % 3]); } }); return c; }
+  // a round puff: cream, with a slate line round it, drawn pixel by pixel
+  dot(r) { const key = 'dream_dot_' + r; if (this.textures.exists(key)) return key; const n = r * 2 + 6, cv = this.textures.createCanvas(key, n, n), c = cv.getContext(), m = n / 2;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const d = Math.hypot(x + .5 - m, y + .5 - m); if (d <= r + 1.5) { c.fillStyle = d <= r ? '#F4E8CC' : '#3A3A50'; c.fillRect(x, y, 1, 1); } } cv.refresh(); return key; }
+  // the thought cloud for a bubble bw x bh: an oval with a ring of round lobes (dr makes the lobes a little smaller: the "breathing" frame).
+  // Two pictures: <key>_hole, night sky with the cloud cut out of it, and <key>_rim, the cloud's edge (slate, cream, slate).
+  cloud(key, bw, bh, dr) { if (this.textures.exists(key + '_rim')) return; const P = 12, gw = bw + P * 2, gh = bh + P * 2, R = Math.round(Math.min(bw, bh) * .1) + dr, a = bw / 2 - R - 1, b = bh / 2 - R - 1;
+    const K = Math.max(10, Math.round(Math.PI * (a + b) / (R * 1.45))), lobes = Array.from({ length: K }, (_, i) => { const t = i / K * Math.PI * 2 + .25; return [gw / 2 + Math.cos(t) * a, gh / 2 + Math.sin(t) * b, R + [3, -2, 0][i % 3]]; });
+    let M = new Uint8Array(gw * gh); const ea = bw / 2 - R * .8, eb = bh / 2 - R * .8;
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { const px = x + .5, py = y + .5, ex = (px - gw / 2) / ea, ey = (py - gh / 2) / eb; let inn = ex * ex + ey * ey <= 1;
+      for (let k = 0; !inn && k < K; k++) { const L = lobes[k], dx = px - L[0], dy = py - L[1]; inn = dx * dx + dy * dy <= L[2] * L[2]; } M[y * gw + x] = inn ? 1 : 0; }
+    const grow = S0 => { const D = new Uint8Array(S0); for (let y = 1; y < gh - 1; y++) for (let x = 1; x < gw - 1; x++) { const i = y * gw + x; if (!S0[i] && (S0[i - 1] || S0[i + 1] || S0[i - gw] || S0[i + gw])) D[i] = 1; } return D; };
+    const g1 = grow(M), g4 = grow(grow(grow(g1))), g5 = grow(g4);
+    const hc = this.textures.createCanvas(key + '_hole', gw, gh), rc = this.textures.createCanvas(key + '_rim', gw, gh), hx = hc.getContext(), rx = rc.getContext(), hi = hx.createImageData(gw, gh), ri = rx.createImageData(gw, gh);
+    for (let i = 0; i < gw * gh; i++) { const o = i * 4; if (!g5[i]) { hi.data[o] = 0x14; hi.data[o + 1] = 0x14; hi.data[o + 2] = 0x20; hi.data[o + 3] = 255; }
+      if (g5[i] && !M[i]) { const cream = g4[i] && !g1[i]; ri.data[o] = cream ? 0xF4 : 0x3A; ri.data[o + 1] = cream ? 0xE8 : 0x3A; ri.data[o + 2] = cream ? 0xCC : 0x50; ri.data[o + 3] = 255; } }
+    hx.putImageData(hi, 0, 0); rx.putImageData(ri, 0, 0); hc.refresh(); rc.refresh(); }
+  skin() { const k = `dream_cloud_${this.bw}x${this.bh}_${this.alt ? 'b' : 'a'}`; this.cloud(k, this.bw, this.bh, this.alt ? -2 : 0); this.hole.setTexture(k + '_hole'); this.rim.setTexture(k + '_rim'); }
+  breathe(ms) { if (this.breath) this.breath.remove(); this.breath = this.time.addEvent({ delay: ms, loop: true, callback: () => { if (this.over) return; this.alt = !this.alt; this.skin(); if (this.shaky) this.jx = Phaser.Math.Between(-1, 1); this.place(); } }); }
+  place() { if (!this.bub || this.over) return; this.bub.setPosition(this.bx + this.jx, this.by + this.bob); this.puffs.forEach((p, k) => p.setPosition(p.hx, p.hy + (k % 2 ? -this.bob : this.bob) * .5)); }
+  // where everything goes. Upright: the cloud above, the house under it. On its side: the house on the left, the cloud beside it. The
+  // words sit along the bottom either way. Everything is at one whole-number zoom.
+  lay() { if (this.leaving) return; const w = this.scale.width, h = this.scale.height, tall = h > w, z = Math.max(1, tall ? Math.round(w / 400) : Math.floor(h * .62 / 230)), cam = this.cameras.main, sw = w / z, sh = h / z;
+    cam.setZoom(z); cam.centerOn(0, 0); this.view.y = -46;   /* the street sits just above the middle of the bubble */
+    const RW = this.roomW, RH = this.roomH, bw = this.bw = Math.round(Math.min(tall ? sw * .94 : sw - RW - 60, 440) / 2) * 2, bh = this.bh = Math.round(Math.min(sh * (tall ? .34 : .62), bw * .72) / 2) * 2; this.span = Math.max(0, 300 - bw / 2 - 12);
+    let rx, ry; if (tall) { this.bx = 0; this.by = Math.round(-sh / 2 + Math.max(46, sh * .07) + bh / 2); rx = Math.round(-RW / 2); ry = Math.round(this.by + bh / 2 + 26); }
+    else { rx = Math.round(-sw / 2 + Math.max(12, sw * .03)); ry = Math.round(-sh / 2 + 8); this.bx = Math.round((rx + RW + sw / 2) / 2); this.by = Math.round(-sh / 2 + 12 + bh / 2); }
+    this.room.setPosition(rx, ry); this.skin(); const gw = bw + 24, gh = bh + 24, [wt, wb, wl, wr] = this.walls;
+    wt.setPosition(0, -gh / 2 - 1500).setSize(6000, 3000).setOrigin(.5); wb.setPosition(0, gh / 2 + 1500).setSize(6000, 3000).setOrigin(.5); wl.setPosition(-gw / 2 - 1500, 0).setSize(3000, gh).setOrigin(.5); wr.setPosition(gw / 2 + 1500, 0).setSize(3000, gh).setOrigin(.5);
+    // the puffs: from under the cloud to just above your pillow
+    const hx = rx + this.head.x, hy = ry + this.head.y - 14, sx = this.bx + (tall ? -bw * .28 : -bw * .40), sy = this.by + (tall ? bh / 2 + 2 : bh * .36);
+    this.puffs.forEach((p, k) => { const f = [.16, .52, .84][k]; p.hx = Math.round(sx + (hx - sx) * f - (tall ? [10, 6, 0][k] : 0)); p.hy = Math.round(sy + (hy - sy) * f); });
+    // a few stars, where there is sky
+    for (const s of this.stars.list) this.tweens.killTweensOf(s); this.stars.removeAll(true); let seed = 7; const rnd_ = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let k = 0; k < 60; k++) { const x = Math.round((rnd_() - .5) * sw), y = Math.round((rnd_() - .5) * sh), ex = (x - this.bx) / (bw / 2 + 16), ey = (y - this.by) / (bh / 2 + 16);
+      if (ex * ex + ey * ey < 1 || (x > rx - 6 && x < rx + RW + 6 && y > ry - 6 && y < ry + RH + 6) || y > sh / 2 - sh * .2) continue;
+      const s = this.add.rectangle(x, y, 1, 1, k % 5 ? 0xF4E8CC : 0xBFD0FF, 1).setAlpha(.25 + rnd_() * .5); this.stars.add(s); this.tweens.add({ targets: s, alpha: .1, duration: 900 + rnd_() * 1800, yoyo: true, repeat: -1, delay: rnd_() * 2000 }); }
+    this.place();
     if (this.pan) { if (this.pan.stop) this.pan.stop(); this.view.x = Math.max(-this.span, Math.min(this.span, this.view.x)); this.pan = this.tweens.add({ targets: this.view, x: this.view.x > 0 ? -this.span : this.span, duration: 22000, ease: 'Sine.easeInOut', yoyo: true, repeat: -1 }); } }
   next() { if (this.over) return; this.i++; if (this.i >= DREAM_LINES.length) return this.knock(); const [txt, mood] = DREAM_LINES[this.i], p = document.querySelector('#dreamT p'); if (p) { p.classList.remove('in'); void p.offsetWidth; p.textContent = txt; p.classList.add('in'); } this.mood(mood); }
+  grey(c) { for (const o of [this.rim, ...this.puffs]) o.setTint(c); }
   mood(m) { const tw = (t, o) => this.tweens.add({ targets: t, duration: 1400, ...o });
     if (m === 'glow') { this.tweens.add({ targets: this.glow, fillAlpha: { from: .25, to: .7 }, duration: 900, yoyo: true, repeat: -1 }); }
     if (m === 'dark') { this.tweens.killTweensOf(this.glow); tw(this.glow, { fillAlpha: 0 }); tw(this.night, { fillAlpha: .5 }); for (const pt of this.petals) { this.tweens.killTweensOf(pt); tw(pt, { alpha: 0 }); }
+      this.grey(0xC2C2D6); this.breathe(380);   /* the cloud pales and quickens */
       if (this.pan && this.pan.stop) this.pan.stop(); this.pan = null; tw(this.view, { x: 0, duration: 1800, ease: 'Sine.easeInOut' }); this.cameras.main.shake(260, .004); if (this.kid && this.anims.exists(this.kidA + 'down')) this.kid.play(this.kidA + 'down'); }
-    if (m === 'leave') { const near = [...this.folk].sort((p, q) => Math.abs(q.x) - Math.abs(p.x)); near.forEach((f, k) => this.tweens.add({ targets: f, alpha: 0, duration: 800, delay: 300 + k * 260 })); }
-    if (m === 'ruin') { tw(this.night, { fillAlpha: .68 }); for (const f of this.folk) { this.tweens.killTweensOf(f); tw(f, { alpha: 0, duration: 600 }); }   /* nobody is left, however fast you tapped */ if (this.old && this.tree && this.old.alpha === 0) { tw(this.old, { alpha: 1 }); tw(this.tree, { alpha: 0 }); } for (const o of this.props) tw(o, { alpha: 0, duration: 2200 }); if (this.town && this.ruin) { this.ruin.setAlpha(1); tw(this.town, { alpha: 0, duration: 2600 }); } if (this.kid) tw(this.kid, { alpha: 0 }); } }
-  // the knock: the bubble shudders and bursts, and you are awake
-  knock() { if (this.over) return; this.over = true; const box = $('dream'); box.removeEventListener('pointerdown', this.tap); box.innerHTML = '<div id="dreamK">KNOCK! KNOCK! KNOCK!</div>';
-    this.cameras.main.shake(700, .012); this.time.delayedCall(650, () => { this.tweens.add({ targets: this.root, scale: 0, duration: 260, ease: 'Back.easeIn' }); });
-    this.time.delayedCall(1250, () => { box.style.display = 'none'; box.innerHTML = ''; document.body.classList.remove('dreaming'); const done = this.done; this.scene.stop(); done && done(); }); }
+    if (m === 'leave') { this.grey(0xA6A6BE); const near = [...this.folk].sort((p, q) => Math.abs(q.x) - Math.abs(p.x)); near.forEach((f, k) => this.tweens.add({ targets: f, alpha: 0, duration: 800, delay: 300 + k * 260 })); }
+    if (m === 'ruin') { this.grey(0x8C8CA8); this.shaky = true; this.breathe(240);   /* grey and trembling */
+      tw(this.night, { fillAlpha: .68 }); for (const f of this.folk) { this.tweens.killTweensOf(f); tw(f, { alpha: 0, duration: 600 }); }   /* nobody is left, however fast you tapped */ if (this.old && this.tree && this.old.alpha === 0) { tw(this.old, { alpha: 1 }); tw(this.tree, { alpha: 0 }); } for (const o of this.props) tw(o, { alpha: 0, duration: 2200 }); if (this.town && this.ruin) { this.ruin.setAlpha(1); tw(this.town, { alpha: 0, duration: 2600 }); } if (this.kid) tw(this.kid, { alpha: 0 }); } }
+  // the knock: the cloud shudders and pops, puff by puff; the view closes in on your room until it sits where the real one is, and the
+  // dream fades off it: you are awake, in the same room
+  knock() { if (this.over) return; this.over = true; const box = $('dream'), cam = this.cameras.main; box.removeEventListener('pointerdown', this.tap); box.innerHTML = '<div id="dreamK">KNOCK! KNOCK! KNOCK!</div>';
+    cam.shake(700, .012); if (this.zz) this.zz.setText('!');
+    this.time.delayedCall(650, () => { this.tweens.add({ targets: this.bub, scale: 0, duration: 260, ease: 'Back.easeIn' }); this.puffs.forEach((p, k) => this.tweens.add({ targets: p, scale: 0, duration: 140, delay: 60 + k * 80 })); });
+    this.time.delayedCall(1200, () => { box.style.display = 'none'; box.innerHTML = ''; this.leaving = true; const hs = this.scene.get('house'), hc = hs && hs.cam, R = this.roomO;
+      if (hc) { cam.pan(this.room.x + hc.scrollX + hc.width / 2 + R.ox, this.room.y + hc.scrollY + hc.height / 2 + R.oy, 700, 'Sine.easeInOut'); cam.zoomTo(hc.zoom, 700, 'Sine.easeInOut'); } });
+    this.time.delayedCall(1950, () => { document.body.classList.remove('dreaming'); const done = this.done; done && done(); this.tweens.add({ targets: cam, alpha: 0, duration: 450, onComplete: () => this.scene.stop() }); }); }
 }
 class House extends Farm {
   constructor() { super('house'); }
@@ -3578,14 +3655,14 @@ class House extends Farm {
       if (!S.hero.name && !this.asked) { this.asked = true; this.dreamed = false; return nameHero(() => this.wakeUp()); }
       return this.scene.launch('dream', { done: () => { S.dreamt = 1; this.dreamDone = true; save(); this.cam.setAlpha(1); this.wakeUp(); } }); }
     const bed = S.furn.find(f => f.id === 'f_bed') || { x: 0, y: 2 }, bx = (bed.x + 1) * T, by = (bed.y + .4) * T;
-    this.sleeping = true; this.pspr.setVisible(false); this.cam.fadeIn(1200, 0, 0, 0);
-    const zz = this.add.text(bx + 6, by, 'z', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '10px', color: '#F4E8CC', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9999);
+    this.sleeping = true; this.pspr.setVisible(false); this.cam.fadeIn(this.dreamed ? 1 : 1200, 0, 0, 0); const bedS = this.furnSpr.find(o => o.texture && o.texture.key === 'fu_f_bed'); if (bedS) { bedS.setTexture(sleeperBed(this)); this.time.delayedCall(600, () => { if (this.sleeping) bedS.setTexture(sleeperBed(this)); }); }   /* straight from the dream: the dream fades off this same room */
+    const zz = this.add.text(bx + 13, by - 7, 'z', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '10px', color: '#F4E8CC', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9999);
     const zt = this.time.addEvent({ delay: 650, loop: true, callback: () => { zz.setText(['z', 'z z', 'z z z'][Math.floor(this.time.now / 650) % 3]); } });
     const knock = () => { const t = this.add.text(HDX * T + 8, (HH - 1) * T - 4, 'Help! Open up!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '9px', color: '#FCE7A8', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9999);
       this.tweens.add({ targets: t, x: t.x + 1.5, duration: 50, yoyo: true, repeat: 5 }); this.tweens.add({ targets: t, alpha: 0, y: t.y - 8, delay: 1500, duration: 500, onComplete: () => t.destroy() }); this.cam.shake(160, .003); };
     const soon = this.dreamed;   /* straight from the dream: the knock has already woken you */
     this.time.delayedCall(soon ? 500 : 2600, () => { knock(); toast('Shouting outside... then someone hammers on your door!', 2600); });
-    this.time.delayedCall(soon ? 1500 : 4200, () => { zt.remove(); zz.destroy(); this.sleeping = false; this.pspr.setVisible(true); this.p.dir = 'down';
+    this.time.delayedCall(soon ? 1500 : 4200, () => { zt.remove(); zz.destroy(); this.sleeping = false; this.pspr.setVisible(true); if (bedS) bedS.setTexture('fu_f_bed'); this.p.dir = 'down';
       toast("Answer the door: walk out at the bottom of the room. Your journal (top right) has the settings if you want them first.", 5200);
       this.knockT = this.time.addEvent({ delay: 12000, loop: true, callback: () => { if (S.intro === 'wake' && !modalOpen()) knock(); } }); });
   }
