@@ -519,6 +519,21 @@ function skHud() { const K = skS(), box = $('ults'); if (!box) return; const key
 // where a bow or staff points: a drag on the attack button first, then the way you last moved (any angle), then the way you face
 function heroAim(sc) { const a = aimPad || sc.aim || DV[sc.p.dir]; const n = Math.hypot(a[0], a[1]) || 1; return [a[0] / n, a[1] / n]; }
 // a small arrow at your feet shows where your attack will go while you hold any weapon (4 Dec 2026: melee too, not only bows, slings and staffs)
+// ---------- memory and effects in big fights (4 Dec 2026) ----------
+// armour layer sheets are 7 MB each once decoded; only the ones you wear are kept
+const armourWorn = k => !!S && !!S.equip && Object.values(S.equip).some(id => id && k.startsWith('ar_' + id + '_'));
+const _arLoading = new Set();
+function armourLoad(k) { if (!k.startsWith('ar_') || !ASSETS[k] || _arLoading.has(k) || typeof game === 'undefined' || !game || game.textures.exists(k)) return; _arLoading.add(k);
+  const img = new Image(); img.onload = () => { _arLoading.delete(k); if (!game.textures.exists(k)) game.textures.addSpriteSheet(k, img, { frameWidth: 48, frameHeight: 64 }); }; img.onerror = () => _arLoading.delete(k); img.src = ASSETS[k]; }
+function armourTidy() { if (typeof game === 'undefined' || !game) return; for (const k of Object.keys(game.textures.list)) if (k.startsWith('ar_') && !armourWorn(k)) game.textures.remove(k); }
+// damage numbers reuse a few text objects instead of making (and uploading) a new picture for every hit
+function popNum(sc, x, y, str, col, rise = 10, dur = 700) {
+  const P = sc._nums = (sc._nums || []).filter(t => t.scene); let t = P.find(q => !q.busy);
+  if (!t && P.length < 24) { t = sc.add.text(0, 0, '', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '11px', color: '#fff', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setDepth(9999).setResolution(4); P.push(t); }
+  if (!t) { t = P.reduce((a, b) => a.t0 < b.t0 ? a : b); }   // too many at once: the oldest number moves to the new hit
+  if (t.tw) t.tw.stop(); t.busy = true; t.t0 = sc.time.now; if (t.text !== str) t.setText(str); if (t.style.color !== col) t.setColor(col);
+  t.setPosition(x, y).setAlpha(1).setVisible(true);
+  t.tw = sc.tweens.add({ targets: t, y: y - rise, alpha: 0, duration: dur, onComplete: () => { t.busy = false; t.tw = null; t.setVisible(false); } }); return t; }
 function aimMark(sc) { const h = held(), Wp = h && WEAPONS[h.id], on = !!Wp && !sc.sleeping && !modalOpen();
   if (!sc.aimG || !sc.aimG.scene) sc.aimG = sc.add.graphics().setDepth(9990);   /* a new room rebuilds the scene and takes the old arrow with it */ const g = sc.aimG; g.clear(); if (!on) return;
   const [ax, ay] = heroAim(sc), cx = sc.p.x, cy = sc.p.y - 8, px = -ay, py = ax, r0 = 13, r1 = 21, hot = !!aimPad;
@@ -638,7 +653,7 @@ class Farm extends Phaser.Scene {
       else if (k.startsWith('pet_')) this.load.spritesheet(k, v, { frameWidth: 32, frameHeight: 32 });
       else if (AN_SIZE[k]) this.load.spritesheet(k, v, { frameWidth: AN_SIZE[k], frameHeight: AN_SIZE[k] });
       else if (k === 'crops') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 32 });
-      else if (k.startsWith('ar_')) this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 });
+      else if (k.startsWith('ar_')) { if (armourWorn(k)) this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 }); }   // 7 MB each: only what you're wearing (armourLoad fetches the rest when you put it on)
       else if (k.startsWith('mon_')) { const c = SPECIES[k.slice(4)].cell; this.load.spritesheet(k, v, { frameWidth: c, frameHeight: c }); }
       else if (k === 'fx') this.load.spritesheet(k, v, { frameWidth: 32, frameHeight: 32 });
       else if (/^farmer_(sword|sling|staff|spear|hammer|bow|boomerang|wand|orb)$/.test(k)) this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 });
@@ -648,7 +663,7 @@ class Farm extends Phaser.Scene {
   create() {
     if (S.intro === 'wake' && this.scene.key === 'farm') { this.redirect = true; window._spawn = 'bed'; return this.scene.start('house'); }
     this.redirect = false;
-    window.scene = this; this.sleeping = false;
+    window.scene = this; this.sleeping = false; armourTidy();
     const tt = this.textures.get('terrain'); if (!tt.has('soil_d')) { tt.add('soil_d', 0, 331, 140, 26, 25); tt.add('soil_w', 0, 331, 204, 26, 25); }
     furnTextures(this); if (!this.textures.exists('ground')) this.makeGround(); this.add.image(0, 0, 'ground').setOrigin(0).setDepth(-10);
     if (!this.anims.exists('f_idle_down')) this.makeAnims();
@@ -792,7 +807,7 @@ class Farm extends Phaser.Scene {
   syncGear() {
     const s = this.pspr, G = this.gear; if (!G || !s || !s.frame) return;
     const key = s.texture.key, fr = +s.frame.name, vis = s.visible && s.alpha > 0, tint = s.tintTopLeft;
-    const put = (o, k, x, y, dz) => { if (!k || !this.textures.exists(k)) return o.setVisible(false); o.setTexture(k, o.type === 'Sprite' ? fr : undefined).setPosition(x, y).setDepth(s.depth + dz).setVisible(vis).setAlpha(s.alpha); if (s.isTinted) o.setTint(tint); else o.clearTint(); };
+    const put = (o, k, x, y, dz) => { if (!k || !this.textures.exists(k)) { if (k) armourLoad(k); return o.setVisible(false); } o.setTexture(k, o.type === 'Sprite' ? fr : undefined).setPosition(x, y).setDepth(s.depth + dz).setVisible(vis).setAlpha(s.alpha); if (s.isTinted) o.setTint(tint); else o.clearTint(); };
     put(G.legs, S.equip.feet && `ar_${S.equip.feet}_${key}`, s.x, s.y, .01); put(G.torso, S.equip.body && `ar_${S.equip.body}_${key}`, s.x, s.y, .02);
     const a = (GEAR[key] || [])[fr]; if (!a) { G.head.setVisible(false); G.shield.setVisible(false); return; }
     const left = s.x - 24, top = s.y - 64, [ax, ay, d] = a;
@@ -903,7 +918,8 @@ class Farm extends Phaser.Scene {
   }
   monSprite() { const sp = monSp(), o = this.add.sprite(0, 0, 'mon_' + sp, 1).setOrigin(.5, spOY(sp)); o.sp = sp; return o; }
   // play a 4-frame combat effect from the effects sheet
-  fx(x, y, name, flip) { if (!this.anims.exists('fx_' + name)) return; const o = this.add.sprite(x, y, 'fx', 0).setDepth(9987).setFlipX(!!flip); o.play('fx_' + name); o.once('animationcomplete', () => o.destroy()); return o; }
+  fx(x, y, name, flip) { if (!this.anims.exists('fx_' + name)) return; this._fxn = this._fxn || 0; if (this._fxn > 36) return; this._fxn++;   // at most 36 sparks at once
+     const o = this.add.sprite(x, y, 'fx', 0).setDepth(9987).setFlipX(!!flip); o.play('fx_' + name); o.once('destroy', () => this._fxn--); o.once('animationcomplete', () => o.destroy()); return o; }
   // Emberkin's line grows into its next form when it reaches the level
   evolve(from) {
     const to = monSp(); if (to === from) return; const m = this.mon, spr = this.mspr;
@@ -1138,8 +1154,7 @@ class Farm extends Phaser.Scene {
     if (isMon) { if (t.inv > 0) return; S.mon.hp = Math.max(0, S.mon.hp - dmg); t.inv = .5; } else t.hp = Math.max(0, t.hp - dmg);
     const dx = t.x - from.x, dy = t.y - from.y, d = Math.hypot(dx, dy) || 1; for (let i = 0; i < 4; i++) this.moveBy(t, dx / d * 3, dy / d * 3);
     t.act = 'hit'; spr.play(spr.sp + '_hit'); spr.once('animationcomplete', () => { if (t.act === 'hit') t.act = null; });
-    const n = this.add.text(t.x, t.y - 30, '-' + dmg, { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '11px', color: '#fff', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setDepth(9999).setResolution(4);
-    this.tweens.add({ targets: n, y: n.y - 10, alpha: 0, duration: 700, onComplete: () => n.destroy() }); this.cam.shake(80, .004); battleUi(true);
+    popNum(this, t.x, t.y - 30, '-' + dmg, '#fff', 10, 700); this.cam.shake(80, .004); battleUi(true);
     if (!isMon && t.hp <= 0 && !b.ending) { b.ending = true; t.act = 'faint'; t.spr.play(t.spr.sp + '_faint');
       t.spr.once('animationcomplete', () => this.tweens.add({ targets: t.spr, alpha: 0, duration: 500, onComplete: () => {
         t.spr.destroy(); this.wilds.splice(this.wilds.indexOf(t), 1); this.time.delayedCall(20000, () => this.spawnWild());
@@ -1521,7 +1536,7 @@ function kPic(draw, w, h, scale) { const c = document.createElement('canvas'); c
 function heroPic(scl = 3) {   // the farmer facing you, wearing what you wear
   const sc = scene; if (!sc || !sc.textures.exists('farmer')) return '';
   const fr = +sc.anims.get('f_idle_down').frames[0].textureFrame, a = (GEAR.farmer || [])[fr];
-  const fd = (g, k, f, x, y) => { if (!sc.textures.exists(k)) return; const F = sc.textures.getFrame(k, f); if (!F) return; g.drawImage(F.source.image, F.cutX, F.cutY, F.cutWidth, F.cutHeight, x, y, F.cutWidth, F.cutHeight); };
+  const fd = (g, k, f, x, y) => { if (!sc.textures.exists(k)) { armourLoad(k); return; } const F = sc.textures.getFrame(k, f); if (!F) return; g.drawImage(F.source.image, F.cutX, F.cutY, F.cutWidth, F.cutHeight, x, y, F.cutWidth, F.cutHeight); };
   return kPic(g => { fd(g, 'farmer', fr, 8, 8); if (S.equip.feet) fd(g, `ar_${S.equip.feet}_farmer`, fr, 8, 8); if (S.equip.body) fd(g, `ar_${S.equip.body}_farmer`, fr, 8, 8);
     if (a) { const [ax, ay, d] = a, so = [6, 18, 25, 26]; if (S.equip.hand) fd(g, `hg_${S.equip.hand}_${d}`, '__BASE', 8 + ax + so[0] - so[2], 8 + ay + so[1] - so[3]); fd(g, `hg_${S.equip.head || 'hair'}_${d}`, '__BASE', 8 + ax - 16, 8 + ay - 14); } }, 64, 80, scl);
 }
@@ -2326,8 +2341,7 @@ Object.assign(Farm.prototype, {
     this.floatNum(w.x, w.y - 30, dmg, crit ? '#F8D239' : '#fff'); w.act = 'hit'; w.spr.play(w.spr.sp + '_hit'); w.spr.once('animationcomplete', () => { if (w.act === 'hit') w.act = null; });
     if (w.hp <= 0) this.defeat(w);
   },
-  floatNum(x, y, v, col) { const t = this.add.text(x, y, (typeof v === 'number' ? '-' : '') + v, { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '11px', color: col, stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setDepth(9999).setResolution(4);
-    this.tweens.add({ targets: t, y: y - 12, alpha: 0, duration: 750, onComplete: () => t.destroy() }); },
+  floatNum(x, y, v, col) { popNum(this, x, y, (typeof v === 'number' ? '-' : '') + v, col, 12, 750); },
   defeat(w) {
     questEv('beat'); if (w.tut && this.tutWon) this.tutWon();
     w.act = 'faint'; w.spr.play(w.spr.sp + '_faint');
@@ -2721,7 +2735,13 @@ function bootGame() { if (game) return; game = new Phaser.Game({
   type: Phaser.AUTO, backgroundColor: '#47975a', pixelArt: true, roundPixels: true,
   scale: { mode: Phaser.Scale.NONE, width: Math.round(innerWidth * DPR()), height: Math.round(innerHeight * DPR()), zoom: 1 / DPR() },
   scene: [Farm, House],
-}); }
+});
+  // if the phone takes the graphics memory back mid-fight, save and offer a reload instead of leaving a frozen screen
+  document.addEventListener('webglcontextlost', e => { if (e.target !== game.canvas) return; e.preventDefault(); try { save(); } catch (_) {}
+    if ($('ctxLost')) return; const d = document.createElement('div'); d.id = 'ctxLost';
+    d.style.cssText = 'position:fixed;inset:0;z-index:99;display:flex;align-items:center;justify-content:center;background:rgba(20,24,30,.8);font-family:Fable,Georgia,serif';
+    d.innerHTML = '<div style="background:#F2E6CA;border:3px solid #3A3A50;border-radius:12px;padding:16px 18px;max-width:300px;color:#3A3A50;text-align:center"><b style="font-size:17px">The phone needed its graphics memory back</b><p style="font-size:14px">Your game was saved just now.</p><button style="font:700 15px Fable,Georgia,serif;padding:8px 16px;border:2px solid #3A3A50;border-radius:8px;background:#354F3D;color:#F2E6CA">Reload</button></div>';
+    d.querySelector('button').onclick = () => location.reload(); document.body.appendChild(d); }, true); }
 addEventListener('resize', () => { if (!game) return; game.scale.resize(Math.round(innerWidth * DPR()), Math.round(innerHeight * DPR())); game.scale.setZoom(1 / DPR()); if (window.scene && scene.cam) scene.applyZoom(); });
 // ---------- the title screen: the Beneath the Bloom book on the table; Start opens it to the menu ----------
 const TITLE = { L: { book: [60, 900], w: 960, h: 540, start: [428, 402, 105, 28], btn: [518, 132, 250, 42], gap: 68 }, P: { book: [40, 500], w: 540, h: 960, start: [197, 683, 146, 43], btn: [96, 478, 348, 50], gap: 69 } };

@@ -206,6 +206,8 @@ class Expedition extends Farm {
   constructor() { super('rootwood'); }
   create() {
     window.scene = this; this.sleeping = false; this.going = false; this.redirect = false; this.won = false;
+    if (this.textures.exists('ground')) this.textures.remove('ground');   // the farm's 16 MB ground isn't needed in the roots; the farm paints it again when you get home
+    armourTidy(); this._fxn = 0;
     if (!S.run) { this.redirect = true; window._spawn = 'rootgate'; return this.scene.start('farm'); }
     if (!this.anims.exists('f_idle_down')) this.makeAnims();
     rwAnims(this);
