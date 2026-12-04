@@ -16,7 +16,7 @@ from scipy import ndimage
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC, OUT = os.path.join(ROOT, 'art', 'fablemon', 'source', 'sheets'), os.path.join(ROOT, 'art', 'fablemon')
 N, CELL, FEET, SLATE = 8, 40, 37, (0x3A, 0x3A, 0x50)   # 40 px cells put a creature at about 28 px tall, like the game's other base forms beside the 22 px farmer
-NCOL = { 'cragbadger': 16, 'acorrel': 28, 'brookdart': 24, 'fernhart': 24, 'sootander': 24, 'joltpick': 32 }
+NCOL = { 'cragbadger': 16, 'acorrel': 28, 'brookdart': 24, 'fernhart': 24, 'sootander': 24, 'joltpick': 32, 'timberusk': 28 }
 # Where ChatGPT drew a row facing the wrong way: (source row, column) -> (row, column, mirrored) to use instead.
 # Brookdart: its "left attack" row faces right (mirrored here), and its "back attack" row is a side view (the back walk frames stand in).
 # Sootander: the last attack frame of each direction has fire sparks stuck to its mouth (an effect); the open-mouth frame before stands in.
@@ -25,7 +25,7 @@ SWAP = { 'joltpick': { (5, 2): (3, 2, True) },
          'sootander': { (1, 3): (1, 1, False), (3, 3): (3, 1, False), (5, 3): (5, 1, False) },
          'brookdart': { **{ (3, c): (3, c, True) for c in range(4) }, **{ (7, c): (6, 4 + c, False) for c in range(4) } } }
 DARK = { 'sootander': 60 }    # how dark a colour must be to become the slate outline (85 as a rule; lower for a creature whose body is itself very dark)
-LOOSE = { 'sootander': (1200, 5), 'joltpick': (1200, 3) }  # (size, grow): drop loose bits smaller than this many source pixels before reducing (breath, sparks: effects the game draws itself); a smaller grow also trims thin bolts stuck to the body
+LOOSE = { 'sootander': (1200, 5), 'joltpick': (1200, 3), 'timberusk': (1200, 4) }  # (size, grow): drop loose bits smaller than this many source pixels before reducing (breath, sparks: effects the game draws itself); a smaller grow also trims thin bolts stuck to the body
 # Bolts and bursts stuck to the creature in a frame: in these source frames (row, column) bright yellow in the lowest part of the frame's art is rubbed out before reducing.
 BOLT = { 'joltpick': [(1, 2), (3, 2)] }
 CELLS = {}   # a slight creature drawn small in its frame gets a bigger cell, so its face keeps enough pixels (feet line = cell - 3)
@@ -34,25 +34,31 @@ EYES = {}   # name: (front, side) eyes showing, where the automatic finder shoul
 # pictures), give each eye's spot once: its middle in the FIRST frame of that direction's idle row, in source pixels from the frame's
 # top-left (0 front, 1 left, 2 right). The tool then finds that same little picture of the eye in every other frame of the direction,
 # so the eye is drawn exactly where the artist drew it, frame by frame, and is left alone where it is shut or hidden.
-# name: (half-size of the eye picture, { direction: [(x, y), ...] }, eye shape). Shapes: 'dot' one white pixel over a dark one;
+# name: (half-size of the eye picture, { direction: [(x, y), ...] }, eye shape[, { (source row, column): [(x, y), ...] } the same eyes in other frames where they are drawn differently]). Shapes: 'dot' one white pixel over a dark one;
 # 'block' a 2 x 2 dark eye with the white in its upper outer corner; 'iris' a 2 x 2 coloured eye: its own colour on the outer side, a white glint over a dark pupil on the side nearer the beak; ('mini', size) the eye itself, shrunk: the size-pixel square of the picture around the eye is reduced on its own, lined up on the eye, so each game pixel holds its share of the eye (a quarter of it in a 2 x 2) instead of one flat stamp: it takes the colour that fills most of its share, and the glint keeps a pixel of its own (a third item, { (direction, eye): { (row, column): 'W' glint, 'K' pupil or 'O' the eye's own colour } }, sets pixels by hand when the picture's own aren't clear). The little eye is made once per direction and reused in every frame. Best for a coloured eye on a small sprite; 'lid' a sleepy eye with no white: three pixels of its own colour under a dark lid.
 EYE_SRC = { 'brookdart': (9, { 0: [(70, 94), (100, 95)], 1: [(61, 84)], 2: [(120, 66)] }, 'dot'),
             'fernhart': (6, { 0: [(53, 69), (75, 69)], 1: [(42, 63)], 2: [(87, 62)] }, ('mini', 8, { (0, 0): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): 'O' }, (0, 1): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): 'O' },
                                                                                                   (1, 0): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): 'O' }, (2, 0): { (0, 0): 'K', (0, 1): 'W', (1, 0): 'O', (1, 1): 'K' } })),
             'sootander': (8, { 0: [(57, 123), (98, 123)], 1: [(60, 116)], 2: [(108, 115)] }, 'lid'),
             'joltpick': (8, { 0: [(64, 84), (93, 84)], 1: [(53, 73)], 2: [(104, 71)] }, ('mini', 12, { (0, 0): { (1, 1): 'W', (2, 1): 'K' }, (0, 1): { (1, 1): 'W', (2, 1): 'K', (2, 0): 'O', (1, 0): 'O', (1, 2): 'O', (2, 2): 'O' },
-                                                                                                    (1, 0): { (1, 0): 'W', (2, 0): 'K' }, (2, 0): { (1, 2): 'W', (2, 2): 'K', (1, 0): 'O', (1, 1): 'O', (2, 0): 'O', (2, 1): 'O' } })) }
+                                                                                                    (1, 0): { (1, 0): 'W', (2, 0): 'K' }, (2, 0): { (1, 2): 'W', (2, 2): 'K', (1, 0): 'O', (1, 1): 'O', (2, 0): 'O', (2, 1): 'O' } })),
+            'timberusk': (8, { 0: [(64, 99), (100, 98)], 1: [(45, 85)], 2: [(115, 80)] }, ('mini', 8, { (0, 0): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): 'K' }, (0, 1): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): 'K' },
+                                                                                                   (1, 0): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): 'K' }, (2, 0): { (0, 0): 'K', (0, 1): 'W', (1, 0): 'K', (1, 1): 'K' } }),
+                          { (0, 4): [(65, 100), (104, 100)], (2, 4): [(47, 83)] }) }
 def follow(name):
     import cv2
-    R, E, shape = EYE_SRC[name]; im = Image.open(os.path.join(SRC, name + '.png')).convert('RGBA'); bg = Image.new('RGBA', im.size, (83, 166, 93, 255)); bg.alpha_composite(im)
+    R, E, shape = EYE_SRC[name][:3]; more = EYE_SRC[name][3] if len(EYE_SRC[name]) > 3 else {}; im = Image.open(os.path.join(SRC, name + '.png')).convert('RGBA'); bg = Image.new('RGBA', im.size, (83, 166, 93, 255)); bg.alpha_composite(im)
     g = np.asarray(bg.convert('RGB')).copy(); cw = im.width / N; out = []
     for d, L in E.items():
         for r, cols in ((2 * d, range(N)), (2 * d + 1, range(4))):
             for c in cols:
                 cy, cx = int(r * cw), int(c * cw); cell = g[cy:int((r + 1) * cw), cx:int((c + 1) * cw)]; got = []
-                for ex, ey in L:
-                    T = g[int(2 * d * cw) + ey - R:int(2 * d * cw) + ey + R + 1, ex - R:ex + R + 1]; best = (0, 0, 0, False)
-                    for flip in ((False, True) if d else (False,)):   # a side row drawn the wrong way round still has the same eye, mirrored
+                for k_, (ex, ey) in enumerate(L):
+                    best = (0, 0, 0, False)   # the eye as drawn in the first idle frame, and in any other frames given (an eye drawn differently when walking)
+                    refs = [(2 * d, 0, ex, ey)] + [(rr, cc, *pts[k_]) for (rr, cc), pts in more.items() if rr // 2 == d]
+                    for rr, cc, ex, ey in refs:
+                      T = g[int(rr * cw) + ey - R:int(rr * cw) + ey + R + 1, int(cc * cw) + ex - R:int(cc * cw) + ex + R + 1]
+                      for flip in ((False, True) if d else (False,)):   # a side row drawn the wrong way round still has the same eye, mirrored
                         m = cv2.matchTemplate(cell, np.ascontiguousarray(T[:, ::-1] if flip else T), cv2.TM_CCOEFF_NORMED); _, sc, _, loc = cv2.minMaxLoc(m)
                         if sc > best[0]: best = (sc, loc[0] + R, loc[1] + R, flip)
                     if best[0] >= .68 and all(abs(best[1] - q[1]) > R for q in got): got.append(best)
