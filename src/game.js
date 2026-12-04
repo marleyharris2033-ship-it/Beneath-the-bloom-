@@ -2820,6 +2820,21 @@ function titleScreen() {
   const play = () => { removeEventListener('resize', lay); el.classList.add('out'); document.body.classList.remove('titling'); bootGame(); setTimeout(() => { el.style.display = 'none'; }, 700); };
   window._titlePlay = play;
 }
+// A test save for trying the Rootwood Fablemon: opening the game with #testmons on the end of the address puts a save holding all ten
+// into the first empty slot (or refreshes the test save if there already is one) and starts it. It never touches a real save.
+const testMons = () => { if (!location.hash.includes('testmons')) return;
+  try {
+    const mk = (sp, i) => ({ id: i + 2, sp, name: SPECIES[sp].name, lv: 5, xp: 0, hp: 20 + (MON_BASE.vit + 4) * 6, st: {}, pts: 12, bond: 0 });
+    const all = RW_LINES.map(L => L[0][0].toLowerCase()).map(mk), seen = {}; all.forEach(c => { seen[c.sp] = 1; });
+    const o = { v: 2, mapV: 2, intro: 'done', named: true, day: 3, time: 600, testMons: true, monSeq: 20, mon: Object.assign(all[0], { job: null }), team: all.slice(1, TEAM_MAX), ranch: all.slice(TEAM_MAX), seen };
+    const info = SLOT_KEYS.map(k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } });
+    let i = info.findIndex(q => q && q.testMons); if (i < 0) i = info.findIndex(q => !q);
+    history.replaceState(null, '', location.pathname + location.search);
+    if (i >= 0) { saveOff = true; localStorage.setItem(SLOT_KEYS[i], JSON.stringify(o)); useSlot(i); }
+    else setTimeout(() => openSlots('All three slots are in use. Delete one, then open the test link again.'), 600);
+  } catch (e) {}
+};
+testMons(); addEventListener('hashchange', testMons);   /* also when the game is already open in this tab */
 { let skip = location.hash.includes('play'); try { if (sessionStorage.getItem('fmNoTitle')) { skip = true; sessionStorage.removeItem('fmNoTitle'); } } catch (e) {}
   if (skip) { $('title').style.display = 'none'; bootGame(); } else titleScreen(); }
 // turning the phone: some phones report the new size a moment late, so lay everything out again a few times after a turn
