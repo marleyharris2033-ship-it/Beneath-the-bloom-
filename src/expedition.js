@@ -496,7 +496,7 @@ class Expedition extends Farm {
     for (const im of c.cage) this.tweens.add({ targets: im, alpha: 0, y: im.y + 6, duration: 400, onComplete: () => im.destroy() }); this.room.grid[C.y][C.x] = 0; this.tweens.killTweensOf(c.spr);
     this.fx(c.spr.x, c.spr.y - 14, 'level_up'); this.tweens.add({ targets: c.spr, y: c.spr.y - 8, duration: 160, yoyo: true, repeat: 2, onComplete: () => this.tweens.add({ targets: c.spr, alpha: 0, duration: 500, delay: 300, onComplete: () => c.spr.destroy() }) });
     save(); rwHud(true, this); useBtn();
-    modal(`<h2>${C.fabled ? 'A Fabled ' : ''}${P.name}!</h2><div style="display:flex;gap:12px;align-items:center"><div>${monPic(C.sp, 64)}</div><p style="margin:0">You pull the thorns apart and ${P.name} tumbles out: ${P.blurb}<br><small>${P.type} · ${ROLES[P.role].name} · Level ${lv} · Farm job: ${JOBS[P.type].name}${P.standin ? ' · its own picture is still to come' : ''}</small></p></div>
+    modal(`<h2>${C.fabled ? 'A Fabled ' : ''}${P.name}!</h2><div style="display:flex;gap:12px;align-items:center"><div>${monPic(C.sp, 64)}</div><p style="margin:0">You pull the thorns apart and ${P.name} tumbles out: ${P.blurb}<br><small>${P.type} · ${ROLES[P.role].name} · Level ${lv} · Farm job: ${JOBS[P.type].name}${P.standin ? ' · its walking sprite is still to come' : ''}</small></p></div>
       <div class="row" style="justify-content:flex-end"><button class="mbtn go" id="mClose">Welcome it</button></div>`, () => { $('mClose').onclick = () => { closeModal(); monGrant(mon); }; }); }
   freeBram() {
     if (!this.cleared) return toast('Deal with the goblins first!', 1200);

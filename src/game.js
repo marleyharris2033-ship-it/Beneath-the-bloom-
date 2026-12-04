@@ -1605,7 +1605,7 @@ function bagAnim(done) {
 function monPortrait(sp, cssH) { const src = ASSETS['pt_' + sp]; if (!src) return ''; const dpr = window.devicePixelRatio || 1, k = Math.max(1, Math.floor(cssH * 1.12 * dpr / 96)), h = 96 * k / dpr;
   return `<img class="mport" src="${src}" alt="" style="image-rendering:pixelated;width:${h}px;height:${h}px;max-width:none">`; }
 function monPic(sp, maxH) {   // the Fablemon's portrait, or its front-facing walk frame
-  if (ASSETS['pt_' + sp] && !SPECIES[sp].art) return monPortrait(sp, 92);
+  if (ASSETS['pt_' + sp]) return monPortrait(sp, 92);
   const sc = scene, k = monTex(sp); if (!sc || !sc.textures.exists(k)) return ''; const c = SPECIES[sp].cell, src = sc.textures.get(k).getSourceImage();
   let html = kPic(g => g.drawImage(src, c, 0, c, c, 0, 0, c, c), c, c, 1); const m = html.match(/height:calc\((\d+)\*/); const h = m ? +m[1] : c, s = Math.max(1, Math.min(3, Math.floor(maxH / h)));
   return html.replace(/calc\((\d+)\*var\(--u\)\)/g, (_, n) => `calc(${n * s}*var(--u))`);
