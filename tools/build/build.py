@@ -29,6 +29,7 @@ for n in ('flickit', 'knellum', 'skimble'):
 for n in ('cragbadger', 'acorrel', 'brookdart', 'fernhart', 'sootander', 'joltpick', 'timberusk', 'duskowl', 'whisperlynx', 'quartzstag'):
     f = os.path.join(ROOT, 'art', 'fablemon', n + '_sheet.png')
     if os.path.exists(f): A['mon_' + n] = uri(_I.open(f).convert('RGBA'))
+    else: A.pop('mon_' + n, None)   # no sheet yet: drop any old try left in the build, so the game uses the stand-in
 for k, f in (('bag_anim', 'hollis_bag_sheet.png'), ('o_hbag', 'hollis_bag_map.png')):   # Hollis's bag: the opening animation (4x2 frames of 96px) and the map prop
     A[k] = uri(_I.open(os.path.join(ROOT, 'art', 'opening', f)).convert('RGBA'))
 for k, f in (('dlg_l', 'chat_l.png'), ('dlg_m', 'chat_m.png'), ('dlg_r', 'chat_r.png'), ('dlg_next', 'chat_next.png'), ('dlg_hollis', 'hollis_faces.png'), ('dlg_bram', 'bram_faces.png')):   # the talk box and Hollis's faces (tools/art/cut_dialogue.py)
