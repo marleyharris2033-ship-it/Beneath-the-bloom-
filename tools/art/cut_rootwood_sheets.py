@@ -28,18 +28,20 @@ DARK = { 'sootander': 60 }    # how dark a colour must be to become the slate ou
 LOOSE = { 'sootander': (1200, 5), 'joltpick': (1200, 3) }  # (size, grow): drop loose bits smaller than this many source pixels before reducing (breath, sparks: effects the game draws itself); a smaller grow also trims thin bolts stuck to the body
 # Bolts and bursts stuck to the creature in a frame: in these source frames (row, column) bright yellow in the lowest part of the frame's art is rubbed out before reducing.
 BOLT = { 'joltpick': [(1, 2), (3, 2)] }
-CELLS = { 'fernhart': 48 }   # a slight creature drawn small in its frame gets a bigger cell, so its face keeps enough pixels (feet line = cell - 3)
+CELLS = {}   # a slight creature drawn small in its frame gets a bigger cell, so its face keeps enough pixels (feet line = cell - 3)
 EYES = {}   # name: (front, side) eyes showing, where the automatic finder should look for other than the usual (2, 1)
 # Eyes followed by sight. Where the automatic finder puts eyes in the wrong place (slanted eyes under a brow, green eyes, small soft
 # pictures), give each eye's spot once: its middle in the FIRST frame of that direction's idle row, in source pixels from the frame's
 # top-left (0 front, 1 left, 2 right). The tool then finds that same little picture of the eye in every other frame of the direction,
 # so the eye is drawn exactly where the artist drew it, frame by frame, and is left alone where it is shut or hidden.
 # name: (half-size of the eye picture, { direction: [(x, y), ...] }, eye shape). Shapes: 'dot' one white pixel over a dark one;
-# 'block' a 2 x 2 dark eye with the white in its upper outer corner; 'iris' a 2 x 2 coloured eye: its own colour on the outer side, a white glint over a dark pupil on the side nearer the beak; ('mini', size) the eye itself, shrunk: the size-pixel square of the picture around the eye is reduced on its own, lined up on the eye, so each game pixel holds its share of the eye (a quarter of it in a 2 x 2) instead of one flat stamp: it takes the colour that fills most of its share, and the glint keeps a pixel of its own. Best for a coloured eye on a small sprite; 'lid' a sleepy eye with no white: three pixels of its own colour under a dark lid.
+# 'block' a 2 x 2 dark eye with the white in its upper outer corner; 'iris' a 2 x 2 coloured eye: its own colour on the outer side, a white glint over a dark pupil on the side nearer the beak; ('mini', size) the eye itself, shrunk: the size-pixel square of the picture around the eye is reduced on its own, lined up on the eye, so each game pixel holds its share of the eye (a quarter of it in a 2 x 2) instead of one flat stamp: it takes the colour that fills most of its share, and the glint keeps a pixel of its own (a third item, { (direction, eye): { (row, column): 'W' glint, 'K' pupil or 'O' the eye's own colour } }, sets pixels by hand when the picture's own aren't clear). The little eye is made once per direction and reused in every frame. Best for a coloured eye on a small sprite; 'lid' a sleepy eye with no white: three pixels of its own colour under a dark lid.
 EYE_SRC = { 'brookdart': (9, { 0: [(70, 94), (100, 95)], 1: [(61, 84)], 2: [(120, 66)] }, 'dot'),
-            'fernhart': (6, { 0: [(53, 69), (75, 69)], 1: [(42, 63)], 2: [(87, 62)] }, 'block'),
+            'fernhart': (6, { 0: [(53, 69), (75, 69)], 1: [(42, 63)], 2: [(87, 62)] }, ('mini', 8, { (0, 0): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): 'O' }, (0, 1): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): 'O' },
+                                                                                                  (1, 0): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): 'O' }, (2, 0): { (0, 0): 'K', (0, 1): 'W', (1, 0): 'O', (1, 1): 'K' } })),
             'sootander': (8, { 0: [(57, 123), (98, 123)], 1: [(60, 116)], 2: [(108, 115)] }, 'lid'),
-            'joltpick': (8, { 0: [(64, 84), (93, 84)], 1: [(53, 73)], 2: [(104, 71)] }, ('mini', 12)) }
+            'joltpick': (8, { 0: [(64, 84), (93, 84)], 1: [(53, 73)], 2: [(104, 71)] }, ('mini', 12, { (0, 0): { (1, 1): 'W', (2, 1): 'K' }, (0, 1): { (1, 1): 'W', (2, 1): 'K', (2, 0): 'O', (1, 0): 'O', (1, 2): 'O', (2, 2): 'O' },
+                                                                                                    (1, 0): { (1, 0): 'W', (2, 0): 'K' }, (2, 0): { (1, 2): 'W', (2, 2): 'K', (1, 0): 'O', (1, 1): 'O', (2, 0): 'O', (2, 1): 'O' } })) }
 def follow(name):
     import cv2
     R, E, shape = EYE_SRC[name]; im = Image.open(os.path.join(SRC, name + '.png')).convert('RGBA'); bg = Image.new('RGBA', im.size, (83, 166, 93, 255)); bg.alpha_composite(im)
@@ -59,20 +61,27 @@ def follow(name):
                     own = tuple(int(v) for v in (np.median(vivid, 0) if shape == 'iris' else np.median(g[cy + y - 1:cy + y + 2, cx + x - 1:cx + x + 2].reshape(-1, 3), 0)))
                     out.append((cx + x, cy + y, d, flip, own, k))   # all of a direction's eyes or none: never a one-eyed face
     return out, shape, im.width / (CELL * N), g
+def mini(g, X, Y, n, f, glint=None):
+    h = n * f / 2; P = g[int(round(Y - h)):int(round(Y + h)), int(round(X - h)):int(round(X + h))]; q = Image.fromarray(P).quantize(4, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    idx = np.asarray(q); pal = np.array(q.getpalette()[:12]).reshape(4, 3); m = np.zeros((n, n, 3)); best = (0, None); ed = np.linspace(0, P.shape[0], n + 1).round().astype(int)
+    for j in range(n):
+        for i in range(n):   # each game pixel takes the colour that fills most of its share of the eye: crisp, not a muddy average
+            blk = idx[ed[j]:ed[j + 1], ed[i]:ed[i + 1]].ravel(); m[j, i] = pal[np.bincount(blk, minlength=4).argmax()]
+            wh = (P[ed[j]:ed[j + 1], ed[i]:ed[i + 1]].min(2) > 200).mean()
+            if wh > best[0]: best = (wh, (j, i))
+    m[m.max(2) < 85] = SLATE
+    if glint:   # pixels set by hand: 'W' the white glint, 'K' the dark pupil, 'O' the eye's own most vivid colour
+        F = P.reshape(-1, 3).astype(int); F = F[F.max(1) > 70]; own = np.median(F[np.argsort(F.max(1) - F.min(1))[-max(3, len(F) // 8):]], 0)
+        for cell, code in glint.items(): m[cell] = { 'W': (0xF8, 0xF8, 0xF8), 'K': SLATE, 'O': own }[code]
+    elif best[0] >= .1: m[best[1]] = (0xF8, 0xF8, 0xF8)   # the glint keeps its own pixel
+    return m
 def stamp(red, name):
-    eyes, shape, f, g = follow(name); px = red.load(); W, K = (0xF8, 0xF8, 0xF8, 255), SLATE + (255,); done = 0
+    eyes, shape, f, g = follow(name); px = red.load(); W, K = (0xF8, 0xF8, 0xF8, 255), SLATE + (255,); done = 0; minis = {}
     for X, Y, d, flip, own, k in eyes:
-        if shape[0] == 'mini':
-            n = max(2, int(round(shape[1] / f))); h = n * f / 2; x, y = int(round(X / f - n / 2)), int(round(Y / f - n / 2))
-            P = g[int(round(Y - h)):int(round(Y + h)), int(round(X - h)):int(round(X + h))]; q = Image.fromarray(P).quantize(4, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
-            idx = np.asarray(q); pal = np.array(q.getpalette()[:12]).reshape(4, 3); m = np.zeros((n, n, 3)); best = (0, None); ed = np.linspace(0, P.shape[0], n + 1).round().astype(int)
-            for j in range(n):
-                for i in range(n):   # each game pixel takes the colour that fills most of its share of the eye: crisp, not a muddy average
-                    blk = idx[ed[j]:ed[j + 1], ed[i]:ed[i + 1]].ravel(); m[j, i] = pal[np.bincount(blk, minlength=4).argmax()]
-                    wh = (P[ed[j]:ed[j + 1], ed[i]:ed[i + 1]].min(2) > 200).mean()
-                    if wh > best[0]: best = (wh, (j, i))
-            if best[0] >= .1: m[best[1]] = (0xF8, 0xF8, 0xF8)   # the glint keeps its own pixel
-            m[m.max(2) < 85] = SLATE
+        if shape[0] == 'mini':   # made once from the first idle frame of the direction and reused, so the eye is identical in every frame
+            n = max(2, int(round(shape[1] / f))); x, y = int(round(X / f - n / 2)), int(round(Y / f - n / 2))
+            if (d, k) not in minis: ex, ey = EYE_SRC[name][1][d][k]; minis[d, k] = mini(g, ex, int(2 * d * g.shape[1] / N) + ey, n, f, (shape[2] if len(shape) > 2 else {}).get((d, k)))
+            m = minis[d, k][:, ::-1] if flip else minis[d, k]
             dots = [(x + i, y + j, tuple(int(v) for v in m[j, i]) + (255,)) for j in range(n) for i in range(n)]
         elif shape == 'iris':
             x, y = int(round(X / f)) - 1, int(round(Y / f)) - 1; pc = (1 - k if d == 0 else (0 if d == 1 else 1)); pc = 1 - pc if flip else pc
