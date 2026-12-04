@@ -31,6 +31,8 @@ for k, f in (('dlg_l', 'chat_l.png'), ('dlg_m', 'chat_m.png'), ('dlg_r', 'chat_r
     A[k] = uri(_I.open(os.path.join(ROOT, 'art', 'ui_dialogue', f)).convert('RGBA'))
 A['h_room2'] = uri(_I.open(os.path.join(ROOT, 'art', 'house', 'room.png')).convert('RGBA')); A['ui_room'] = open(os.path.join(ROOT, 'art', 'house', 'room.json')).read()   # the farmhouse room (tools/art/cut_house.py)
 for k in ('i_hoe', 'i_pickaxe', 'i_scythe'): A[k] = uri(_I.open(os.path.join(ROOT, 'art', 'icons', k + '.png')).convert('RGBA'))   # our own tool icons, one matching set (tools/art/draw_tools.py); the hoe used to borrow the shovel's
+from item_pack import item_pack_assets
+A.update(item_pack_assets(uri))   # hoe, axe, pickaxe and scythe from the free 16x16 item pack (kept in art_private), over our own drawings
 pdir = os.path.join(ROOT, 'art', 'fablemon', 'portraits')   # 96px menu portraits (tools/art/cut_portraits.py)
 for f in sorted(os.listdir(pdir)) if os.path.isdir(pdir) else []:
     if f.endswith('.png'): A['pt_' + f[:-4]] = uri(_I.open(os.path.join(pdir, f)).convert('RGBA'))
