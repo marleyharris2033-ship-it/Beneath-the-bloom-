@@ -367,9 +367,8 @@ JP.set = {
       main = `<h3 class="jh3">Movement</h3>${jRow('', 'Joystick', 'Walk with the joystick. Hold attack to keep attacking; drag it to aim.', '')}
       ${jRow('', 'Pick the right tool for me', 'Switches to the axe at a tree, the hoe at soil, and so on.', jTog('auto', opts.autoTool))}
       <h3 class="jh3">Touch controls</h3>
-      <div class="jslide"><span>Size</span><input type="range" min="85" max="140" step="5" value="${Math.round((h.s || 1) * 100)}" data-in="csize" aria-label="Control size"><b>${Math.round((h.s || 1) * 100)}%</b></div>
       <div class="jslide"><span>Opacity</span><input type="range" min="35" max="100" step="5" value="${Math.round((opts.ctlOp || 1) * 100)}" data-in="cop" aria-label="Control opacity"><b>${Math.round((opts.ctlOp || 1) * 100)}%</b></div>
-      ${jRow(SVGI.frame, 'Move the controls', 'Drag the joystick and buttons where you like.', btn('hud', 'Move'))}
+      ${jRow(SVGI.frame, 'Customise the HUD', 'Move, resize, hide or show every part of the screen: joystick, action and dodge buttons, skills, hotbar, clock, quest box. Portrait and landscape are set separately.', btn('hud', 'Customise'))}
       ${jRow(SVGI.reset, 'Reset layout', 'Put the controls back where they started.', btn('hudreset', 'Reset'))}
       ${fine ? `<details class="jdet"><summary>Keyboard</summary><p class="jp">WASD or arrows to walk · Space to use · J attack · K dodge · 1–0 hotbar · Tab the journal · I the bag · M the map · Esc closes menus</p></details>` : ''}`; }
     if (st.t === 'disp') main = `<h3 class="jh3">Motion</h3>${jRow('', 'Reduce motion', 'Calmer menus: no page turns or sliding sheets.', jTog('rm', opts.reduceMotion))}
@@ -399,7 +398,7 @@ JP.set = {
     if (a === 'rm') { opts.reduceMotion = !opts.reduceMotion; saveOpts(); return J.draw(); }
     if (a === 'shake') { opts.noShake = !opts.noShake; saveOpts(); return J.draw(); }
     if (a === 'hud') return later(() => hudEdit(true));
-    if (a === 'hudreset') { opts.hud = null; opts.ctlOp = 1; document.body.style.setProperty('--ctlop', 1); applyHud(); saveOpts(); toast('Controls reset', 1000); return J.draw(); }
+    if (a === 'hudreset') { opts.hud = null; opts.hud2 = null; opts.ctlOp = 1; document.body.style.setProperty('--ctlop', 1); applyHud(); saveOpts(); toast('Controls reset', 1000); return J.draw(); }
     if (a === 'help') return later(info);
     if (a === 'ctlhelp') return jSheet('Controls', `<p class="jp"><b>Joystick</b> (bottom left): walk. Push further to run.</p><p class="jp"><b>Round button</b> (bottom right): use what you hold: dig, water, chop, attack. Hold it to keep going.</p><p class="jp"><b>Aiming:</b> attacks go the way you're moving. Press and drag the attack button to aim without moving.</p><p class="jp"><b>Dodge</b> (appears in a fight): dive the way you're pushing.</p><p class="jp"><b>Hotbar</b> (bottom): tap a slot to hold it. The bag button opens your backpack; the book opens this journal.</p>`);
     if (a === 'about') return jSheet('About the game', `<p class="jp"><b>Beneath the Bloom</b></p><p class="jp">Version ${BUILD}. Saves stay on this device, in this browser.</p><p class="jp dim">Made with Phaser. Code written with Claude; some art made with ChatGPT image generation and edited for the game.</p>`);

@@ -518,8 +518,8 @@ function skHud() { const K = skS(), box = $('ults'); if (!box) return; const key
   for (const el of box.children) { const id = K.ults[+el.dataset.u]; el.style.setProperty('--cd', Math.min(1, (K.cd[id] || 0) / (SK_ULT[id].cd * 1000)).toFixed(3)); } }
 // where a bow or staff points: a drag on the attack button first, then the way you last moved (any angle), then the way you face
 function heroAim(sc) { const a = aimPad || sc.aim || DV[sc.p.dir]; const n = Math.hypot(a[0], a[1]) || 1; return [a[0] / n, a[1] / n]; }
-// a small arrow at your feet shows where shots will go while you hold a bow, sling or staff
-function aimMark(sc) { const h = held(), Wp = h && WEAPONS[h.id], on = !!Wp && Wp.kind !== 'melee' && !sc.sleeping && !modalOpen();
+// a small arrow at your feet shows where your attack will go while you hold any weapon (4 Dec 2026: melee too, not only bows, slings and staffs)
+function aimMark(sc) { const h = held(), Wp = h && WEAPONS[h.id], on = !!Wp && !sc.sleeping && !modalOpen();
   if (!sc.aimG) sc.aimG = sc.add.graphics().setDepth(9990); const g = sc.aimG; g.clear(); if (!on) return;
   const [ax, ay] = heroAim(sc), cx = sc.p.x, cy = sc.p.y - 8, px = -ay, py = ax, r0 = 13, r1 = 21, hot = !!aimPad;
   g.fillStyle(0x3A3A50, .55); g.fillTriangle(cx + ax * (r1 + 1.5), cy + ay * (r1 + 1.5), cx + ax * r0 + px * 5, cy + ay * r0 + py * 5, cx + ax * r0 - px * 5, cy + ay * r0 - py * 5);
@@ -1292,33 +1292,49 @@ const opts = Object.assign({ controls: matchMedia('(pointer:coarse)').matches ? 
 opts.controls = 'joystick';   // Tap and Arrows were removed (4 Dec 2026): the joystick is the one way to move
 const saveOpts = () => { try { localStorage.setItem(OPTS_KEY, JSON.stringify(opts)); } catch (e) {} };
 const hudDef = () => ({ s: 1, sx: null, sy: null, bx: null, by: null });
+// ---- your own HUD (4 Dec 2026): every part of the screen can be moved, resized, hidden or shown, and the layout is kept
+// separately for portrait and landscape. opts.hud2 = { p: { part: { x, y, s, hide } }, l: { ... } }; x and y are how far
+// the part has been moved from its usual place, as fractions of the screen, so a layout survives a different screen size.
+const HUD_PARTS = [['stick', 'Joystick'], ['use', 'Action button'], ['dodge', 'Dodge button'], ['ults', 'Skill buttons'], ['hotbar', 'Hotbar'], ['clock', 'Clock and health'], ['quest', 'Quest box'], ['topR', 'Journal and bag']];
+const hudKey = () => innerWidth > innerHeight ? 'l' : 'p';
+const hudCfg = (id, make) => { if (make) { opts.hud2 = opts.hud2 || {}; const o = opts.hud2[hudKey()] = opts.hud2[hudKey()] || {}; return o[id] = o[id] || {}; } return ((opts.hud2 || {})[hudKey()] || {})[id] || {}; };
 function applyHud() {
-  const h = opts.hud || hudDef(), b = document.body; b.classList.toggle('dpad', opts.controls === 'dpad'); b.classList.toggle('tapmode', opts.controls === 'tap');
-  if (h.s && h.s < .85) h.s = .85; if ($('quest')) $('quest').classList.toggle('min', !!opts.qmin);   // the smallest size was raised to 85% (4 Dec 2026)
-  b.style.setProperty('--ctl', h.s || 1); setTimeout(() => typeof ctlClear === 'function' && ctlClear(), 50);
-  for (const [id, x, y] of [['stick', h.sx, h.sy], ['dpad', h.sx, h.sy], ['btns', h.bx, h.by]]) { const el = $(id); if (!el) continue;
-    if (x == null) { el.style.left = el.style.top = el.style.right = el.style.bottom = ''; el.classList.remove('moved'); }
-    else { el.classList.add('moved'); el.style.left = x * innerWidth + 'px'; el.style.top = y * innerHeight + 'px'; el.style.right = el.style.bottom = 'auto'; } }
+  const b = document.body; b.classList.toggle('dpad', opts.controls === 'dpad'); b.classList.toggle('tapmode', opts.controls === 'tap');
+  if ($('quest')) $('quest').classList.toggle('min', !!opts.qmin);
+  if (opts.hud && !opts.hud2) { const sz = Math.max(.85, opts.hud.s || 1); if (sz !== 1) { const one = () => ({ stick: { s: sz }, use: { s: sz }, dodge: { s: sz } }); opts.hud2 = { p: one(), l: one() }; } }   // the old single control size carries over
+  b.style.setProperty('--ctl', 1); for (const id of ['stick', 'dpad', 'btns']) { const el = $(id); if (el) { el.style.left = el.style.top = el.style.right = el.style.bottom = ''; el.classList.remove('moved'); } }
+  for (const [id] of HUD_PARTS) { const el = $(id); if (!el) continue; const c = hudCfg(id); el.style.transformOrigin = 'center';
+    el.style.translate = c.x || c.y ? `${Math.round((c.x || 0) * innerWidth)}px ${Math.round((c.y || 0) * innerHeight)}px` : ''; el.style.scale = c.s && c.s !== 1 ? c.s : ''; el.classList.toggle('hudHide', !!c.hide); }
 }
-addEventListener('resize', () => applyHud());
-// the joystick and the buttons never sit on top of the hotbar: lift them clear of it if they would
-function ctlClear() { const hb = $('hotbar'); if (!hb || document.body.classList.contains('bagopen')) return; const H = hb.getBoundingClientRect(); if (!H.height) return;
-  for (const id of ['btns', 'stick']) { const el = $(id); if (!el) continue; el.style.translate = ''; const r = el.getBoundingClientRect();
-    if (r.height && r.right > H.left && r.left < H.right && r.bottom > H.top - 10) el.style.translate = `0 ${-Math.ceil(r.bottom - H.top + 10)}px`; } }
-setTimeout(ctlClear, 600);
+addEventListener('resize', () => { applyHud(); if (window._hudDraw) window._hudDraw(); });
 function hudEdit(on) {
-  document.body.classList.toggle('hudEdit', on); $('hudBar').style.display = on ? 'flex' : 'none';
-  if (on) { opts.hud = opts.hud || hudDef(); $('hudSize').value = opts.hud.s || 1; } else { saveOpts(); toast('Controls saved', 1200); }
+  const old = $('hudEd'); if (old) old.remove(); window._hudDraw = null; document.body.classList.toggle('hudEdit', on);
+  if (!on) { saveOpts(); if (window.scene) scene.wasFighting = null; return toast('HUD saved', 1200); }
+  if (typeof battleUi === 'function') battleUi(false);   // makes sure the dodge button has its picture (the editor shows it even out of a fight)
+  const ed = document.createElement('div'); ed.id = 'hudEd'; document.body.appendChild(ed); let sel = 'use', top = false;
+  const rect = id => { const el = $(id); return el ? el.getBoundingClientRect() : null; };
+  const draw = () => { const name = Object.fromEntries(HUD_PARTS), c = hudCfg(sel), pc = Math.round((c.s || 1) * 100);
+    ed.innerHTML = HUD_PARTS.map(([id, nm]) => { const r = rect(id); if (!r || !r.width) return ''; const h = hudCfg(id).hide;
+      return `<i class="hb${id === sel ? ' on' : ''}${h ? ' off' : ''}" style="left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px"><u>${nm}${h ? ' (hidden)' : ''}</u></i>`; }).join('') +
+      `<div class="hbar${top ? ' top' : ''}"><b>${name[sel]}</b><label>Size <input type="range" min="50" max="200" step="5" value="${pc}" id="hbS"><span id="hbP">${pc}%</span></label>
+        <span class="hrow"><button id="hbH">${c.hide ? 'Show' : 'Hide'}</button><button id="hbR">Reset this</button><button id="hbA">Reset all</button><button id="hbF" aria-label="Move this bar">${top ? '▼' : '▲'}</button><button class="go" id="hbD">Done</button></span>
+        <small>Tap a part to choose it. Drag it where you want it. This layout is for ${hudKey() === 'p' ? 'portrait' : 'landscape'}.</small></div>`;
+    const bar = ed.querySelector('.hbar'); for (const ev of ['pointerdown', 'pointermove', 'pointerup']) bar.addEventListener(ev, e => e.stopPropagation());
+    $('hbS').oninput = e => { hudCfg(sel, 1).s = +e.target.value / 100; applyHud(); $('hbP').textContent = e.target.value + '%'; for (const q of ed.querySelectorAll('.hb')) q.remove(); }; $('hbS').onchange = draw;
+    $('hbH').onclick = () => { if (sel === 'topR' && !hudCfg(sel).hide) return toast('The journal button has to stay: it is the way back to these settings.', 2600); const k = hudCfg(sel, 1); k.hide = !k.hide; applyHud(); draw(); };
+    $('hbR').onclick = () => { const o = (opts.hud2 || {})[hudKey()]; if (o) delete o[sel]; applyHud(); draw(); };
+    $('hbA').onclick = () => { if (opts.hud2) delete opts.hud2[hudKey()]; applyHud(); draw(); };
+    $('hbF').onclick = () => { top = !top; draw(); }; $('hbD').onclick = () => hudEdit(false); };
+  window._hudDraw = draw;
+  let drag = null;
+  ed.addEventListener('pointerdown', e => { const hits = HUD_PARTS.map(([id]) => [id, rect(id)]).filter(([, r]) => r && r.width && e.clientX >= r.left - 6 && e.clientX <= r.right + 6 && e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6).sort((a, b) => a[1].width * a[1].height - b[1].width * b[1].height);
+    if (!hits.length) return; e.preventDefault(); sel = hits[0][0]; const c = hudCfg(sel, 1), r = hits[0][1]; drag = { x: e.clientX, y: e.clientY, cx: c.x || 0, cy: c.y || 0, r }; try { ed.setPointerCapture(e.pointerId); } catch (_) {} draw(); });
+  ed.addEventListener('pointermove', e => { if (!drag) return; const r = drag.r, dx = Math.max(-r.left, Math.min(innerWidth - r.right, e.clientX - drag.x)), dy = Math.max(-r.top, Math.min(innerHeight - r.bottom, e.clientY - drag.y));   // a part never leaves the screen
+    const c = hudCfg(sel, 1); c.x = drag.cx + dx / innerWidth; c.y = drag.cy + dy / innerHeight; applyHud(); const q = ed.querySelector('.hb.on'); if (q) { q.style.left = r.left + dx + 'px'; q.style.top = r.top + dy + 'px'; } });
+  for (const ev of ['pointerup', 'pointercancel']) ed.addEventListener(ev, () => { if (drag) { drag = null; draw(); } });
+  draw();
 }
 (() => {
-  const drag = (el, kx, ky) => el.addEventListener('pointerdown', e => { if (!document.body.classList.contains('hudEdit')) return; e.preventDefault(); e.stopPropagation();
-    const r = el.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top; el.setPointerCapture(e.pointerId);
-    const mv = ev => { opts.hud[kx] = Math.max(0, Math.min(.95, (ev.clientX - ox) / innerWidth)); opts.hud[ky] = Math.max(0, Math.min(.95, (ev.clientY - oy) / innerHeight)); applyHud(); };
-    const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); saveOpts(); };
-    el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); }, true);
-  drag($('stick'), 'sx', 'sy'); drag($('dpad'), 'sx', 'sy'); drag($('btns'), 'bx', 'by');
-  $('hudSize').oninput = e => { opts.hud.s = +e.target.value; applyHud(); };
-  $('hudDone').onclick = () => hudEdit(false); $('hudReset').onclick = () => { opts.hud = hudDef(); applyHud(); };
   // the arrow pad: eight directions from where your thumb is, so pressing between two arrows walks diagonally
   const el = $('dpad'); let id = null;
   const set = (cx, cy) => { const r = el.getBoundingClientRect(), dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
@@ -1381,7 +1397,7 @@ function useBtn() { const h = held(), ub = $('use'), sc = window.scene, ex = sc 
   ub.innerHTML = hand ? bl('act_interact', 'var(--au,1px)', 'act') : ex ? bl('act_attack', 'var(--au,1px)', 'act') : h ? `<img src="${ASSETS[ITEMS[h.id].icon]}">` : 'USE'; }
 function battleUi(on) { if (!$('dodge').dataset.k) { $('dodge').dataset.k = 1; $('dodge').innerHTML = bl('act_dodge', '1px', 'act') + '<i class="cd"></i>'; } $('battle').style.display = 'none'; for (const id of ['atk', 'run']) $(id).style.display = 'none'; $('dodge').style.display = on ? 'grid' : 'none'; }
 function btnCool() {}
-const modalOpen = () => !!document.getElementById('bagfx') || !!document.getElementById('bagpick') || $('modal').style.display === 'flex' || $('inv').classList.contains('show') || $('km').classList.contains('show') || $('jr').classList.contains('show');
+const modalOpen = () => document.body.classList.contains('hudEdit') || !!document.getElementById('bagfx') || !!document.getElementById('bagpick') || $('modal').style.display === 'flex' || $('inv').classList.contains('show') || $('km').classList.contains('show') || $('jr').classList.contains('show');
 const TALKERS = /^\s*<h2>(Hollis|Bram Ironwood)<\/h2>/;   // conversations show as a speech box at the bottom
 // ---- the talk box (4 Dec 2026): the user's wooden chat box and Hollis's twelve faces, rebuilt as pixel art (art/ui_dialogue).
 // Any pop-up that starts with a talker's name shows in it. Text is cut into pages that fit; tap to read on. A paragraph
