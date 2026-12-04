@@ -38,15 +38,32 @@ def pixelize(im, ncol, b=B):
     out = np.zeros((nh, nw, 4), np.uint8); m = kind >= 0; out[m, :3] = P[kind[m]]; out[m, 3] = 255
     return Image.fromarray(out, 'RGBA')
 
-def faces():
-    src = Image.open(os.path.join(D, 'source', 'hollis_faces.png')).convert('RGBA'); px = pixelize(src, 56); a = np.asarray(px)[..., 3] > 0
-    sheet = Image.new('RGBA', (96 * 6, 96 * 2)); cw, ch = a.shape[1] / 6, a.shape[0] / 2
-    for r in range(2):
-        for c in range(6):
-            x0, x1, y0, y1 = int(c * cw), int((c + 1) * cw), int(r * ch), int((r + 1) * ch); m = a[y0:y1, x0:x1]
-            ys, xs = np.where(m); bot = ys.max(); sh = np.where(m[bot - 6:bot + 1].any(0))[0]   # the shirt (bottom rows) anchors the bust
-            cell = px.crop((x0, y0, x1, y1)); sheet.alpha_composite(cell, (c * 96 + 4 - int(sh.min()), r * 96 + 95 - int(bot)))
-    sheet.save(os.path.join(D, 'hollis_faces.png')); print('faces', sheet.size)
+def faces(name='hollis', b=None):
+    """6x2 faces -> 6x2 cells of 96px. Rows and columns are found from the gaps between the pictures; the scale is set
+    so a bust is 92px tall (Hollis's sheet is the 3.75 reference)."""
+    src = Image.open(os.path.join(D, 'source', name + '_faces.png')).convert('RGBA'); A = np.asarray(src)[..., 3] >= 128
+    if A.all(): rgb = np.asarray(src)[..., :3]; A = rgb.min(2) < 236; src.putalpha(Image.fromarray((A * 255).astype(np.uint8)))
+    def runs(v, n):   # the n longest runs of filled lines, in order
+        r, s0 = [], None
+        for i, x in enumerate(list(v) + [False]):
+            if x and s0 is None: s0 = i
+            if not x and s0 is not None: r.append((s0, i)); s0 = None
+        return sorted(sorted(r, key=lambda t: t[0] - t[1])[:n])
+    rows = runs(A.any(1), 2)
+    if b is None: b = max(y1 - y0 for y0, y1 in rows) / 92
+    px = pixelize(src, 56, b); P = np.asarray(px); a = P[..., 3] > 0; sheet = Image.new('RGBA', (96 * 6, 96 * 2))
+    # each bust is one of the twelve biggest shapes; a loose mark (!, ?, a sweat drop) belongs to the nearest bust
+    lab, n = ndimage.label(a, np.ones((3, 3))); sz = ndimage.sum(a, lab, range(1, n + 1)); sl = ndimage.find_objects(lab)
+    busts = sorted(np.argsort(sz)[-12:] + 1, key=lambda k: (sl[k - 1][0].start > a.shape[0] / 2, sl[k - 1][1].start)); own = {k: [k] for k in busts}
+    ctr = lambda k: ((sl[k - 1][0].start + sl[k - 1][0].stop) / 2, (sl[k - 1][1].start + sl[k - 1][1].stop) / 2)
+    for k in range(1, n + 1):
+        if k in own or sz[k - 1] < 3: continue
+        cy, cx = ctr(k); own[min(busts, key=lambda q: abs(ctr(q)[0] - cy) * 3 + abs(ctr(q)[1] - cx))].append(k)
+    for i, k in enumerate(busts):
+        m = np.isin(lab, own[k]); ys, xs = np.where(m); cell = P.copy(); cell[~m] = 0; cell = Image.fromarray(cell, 'RGBA').crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
+        bm = lab[sl[k - 1]] == k; bot = sl[k - 1][0].stop - 1; left = sl[k - 1][1].start + int(np.where(bm[-7:].any(0))[0].min())   # the shirt (bottom rows) anchors the bust
+        sheet.alpha_composite(cell, ((i % 6) * 96 + 4 + int(xs.min()) - left if (i % 6) * 96 + 4 + int(xs.min()) - left >= 0 else 0, (i // 6) * 96 + 95 - bot + int(ys.min())))
+    sheet.save(os.path.join(D, name + '_faces.png')); print(name, 'faces', sheet.size, 'scale', round(b, 2))
 
 def box():
     src = Image.open(os.path.join(D, 'source', 'chat_box.png')).convert('RGBA'); a = np.asarray(src).copy()
@@ -60,4 +77,4 @@ def box():
     S.crop((0, 0, 300, S.height)).save(os.path.join(D, 'chat_l.png')); S.crop((300, 0, 301, S.height)).save(os.path.join(D, 'chat_m.png')); S.crop((S.width - 70, 0, S.width, S.height)).save(os.path.join(D, 'chat_r.png'))
     return S
 if __name__ == '__main__':
-    faces(); box()
+    faces('hollis', B); faces('bram'); box()

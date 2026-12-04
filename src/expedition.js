@@ -358,8 +358,8 @@ class Expedition extends Farm {
   freeBram() {
     if (!this.cleared) return toast('Deal with the goblins first!', 1200);
     const b = this.bram; b.free = true;
-    modal(`<h2>Bram Ironwood</h2><p>"Ha! Took you long enough... I'm joking, I'm joking. Bram Ironwood, blacksmith. Those goblins caught me trying to light my old forge."</p>
-      <p>"You came through the Rootgate? Then it's really awake. Come on, let's get out of here before more of them turn up. I saved my old forge from this place, and I'll put it to work for you."</p>${closeBtn}`, () => {
+    modal(`<h2>Bram Ironwood</h2><p>{laugh}"Ha! Took you long enough... I'm joking, I'm joking. Bram Ironwood, blacksmith. Those goblins caught me trying to light my old forge."</p>
+      <p>{shock}"You came through the Rootgate? Then it's really awake. Come on, let's get out of here before more of them turn up. I saved my old forge from this place, and I'll put it to work for you."</p>${closeBtn}`, () => {
       $('mClose').onclick = () => { closeModal(); S.villagers = S.villagers || {}; S.villagers.bram = 1; S.run.rescued = 1; save(); for (const c of b.cage) this.tweens.add({ targets: c, alpha: 0, y: c.y + 6, duration: 400, onComplete: () => c.destroy() });
         this.room.grid[this.room.rescue[1]][this.room.rescue[0]] = 0; this.fx(b.spr.x, b.spr.y - 20, 'level_up'); toast('Bram is safe! He heads back to the valley.', 2400);
         b.spr.play('b_walk_up'); this.tweens.add({ targets: b.spr, y: b.spr.y - 40, alpha: 0, duration: 1600, delay: 500, onComplete: () => b.spr.destroy() }); rwHud(true, this);
@@ -624,8 +624,8 @@ function rwUse(sc, fx, fy) {
     const L = S.intro === 'loop' && S.quest && QUESTS.loop[S.quest.i];
     if (L && L.goals.some(g => g[0] === 'talk_bram')) { S.quest.shown = 1; questEv('talk_bram'); return true; }
     if (L && L.who === 'Bram') { sc.guideTalk(L.talk, null, 'Bram'); return true; }
-    const lines = ["Morning! Well, whatever time it is. I'm still getting used to the light here.", "Bring me copper ore and coal from the Rootwood and that forge will turn out better gear than anything those goblins carry.", "Those goblins weren't the worst of it. Something bigger sits at the bottom of Rootwood. Be careful."];
-    modal(`<h2>Bram Ironwood</h2><p>"${lines[Math.floor(Math.random() * lines.length)]}"</p>${closeBtn}`, () => { $('mClose').onclick = closeModal; }); return true; }
+    const lines = ["{happy}Morning! Well, whatever time it is. I'm still getting used to the light here.", "{idea}Bring me copper ore and coal from the Rootwood and that forge will turn out better gear than anything those goblins carry.", "{worried}Those goblins weren't the worst of it. Something bigger sits at the bottom of Rootwood. Be careful."];
+    modal(`<h2>Bram Ironwood</h2><p>${lines[Math.floor(Math.random() * lines.length)].replace(/^(\{\w+\})?/, '$1"')}"</p>${closeBtn}`, () => { $('mClose').onclick = closeModal; }); return true; }
   return false;
 }
 function rwGateMenu() {

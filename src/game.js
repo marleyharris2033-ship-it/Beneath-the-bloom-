@@ -1250,7 +1250,7 @@ const stick = { x: 0, y: 0, id: null };
 
   for (const k of Object.keys(ASSETS)) if (k.startsWith('mk_') || (k.startsWith('ui_') && !k.startsWith('ui_title')) || k.startsWith('jk_')) document.documentElement.style.setProperty('--' + k.replace('_', '-'), `url(${ASSETS[k]})`);
   for (const k of Object.keys(ASSETS)) if (k.startsWith('bl_')) document.documentElement.style.setProperty('--' + k.replace(/_/g, '-'), `url(${ASSETS[k]})`);
-  for (const [v, k] of [['dl', 'dlg_l'], ['dm', 'dlg_m'], ['dr', 'dlg_r'], ['dn', 'dlg_next'], ['dh', 'dlg_hollis'], ['db', 'npc_bram']]) if (ASSETS[k]) document.documentElement.style.setProperty('--' + v, `url(${ASSETS[k]})`);   // the talk box
+  for (const [v, k] of [['dl', 'dlg_l'], ['dm', 'dlg_m'], ['dr', 'dlg_r'], ['dn', 'dlg_next'], ['dh', 'dlg_hollis'], ['dbf', 'dlg_bram'], ['db', 'npc_bram']]) if (ASSETS[k]) document.documentElement.style.setProperty('--' + v, `url(${ASSETS[k]})`);   // the talk box
   $('bJournal').innerHTML = bl('nav_journal', '2px', 'up') + bl('nav_journal_dn', '2px', 'dn');
   $('bJournal').addEventListener('click', () => { if (J && J.tab === 'bag') { J.close(); return setTimeout(() => openJournal('you'), 260); } openJournal(J ? J.tab : 'you'); }); $('top').appendChild($('quest')); $('quest').onclick = () => { opts.qmin = !opts.qmin; saveOpts(); $('quest').classList.toggle('min', !!opts.qmin); }; $('bBag').innerHTML = `<img src="${ASSETS.ui_bag0}" alt="Bag">`; $('bBag').addEventListener('click', openBag);  $('clock').style.cursor = 'pointer'; $('clock').addEventListener('click', () => { if (!modalOpen()) openCalendar(); });   
 })();
@@ -1364,7 +1364,7 @@ const FACES = { neutral: 0, happy: 1, laugh: 2, think: 3, shock: 4, worried: 5, 
 function dialog(html, wire) {
   const t = document.createElement('div'); t.innerHTML = html; const who = t.querySelector('h2').textContent, ps = [...t.querySelectorAll('p')], rest = [...t.children].filter(e => e.tagName !== 'H2' && e.tagName !== 'P');
   const M = $('modal'), box = $('mbox'); M.classList.remove('talk'); M.classList.add('dlgm');
-  const hollis = who === 'Hollis', face = hollis ? '<i class="face"></i>' : ASSETS.npc_bram ? '<i class="face bram"></i>' : '';
+  const hollis = who === 'Hollis' || !!ASSETS.dlg_bram, face = who === 'Hollis' ? '<i class="face"></i>' : ASSETS.dlg_bram ? '<i class="face fb"></i>' : ASSETS.npc_bram ? '<i class="face bram"></i>' : '';   // 'hollis' = this talker has a sheet of faces
   box.innerHTML = `<div class="dlgA"></div><div class="dlg"><i class="l"></i><i class="m"></i><i class="r"></i>${face}<b class="nm">${who.split(' ')[0]}</b><div class="tx"></div><i class="nx"></i></div>`;
   const acts = box.firstChild, D = box.lastChild, tx = D.querySelector('.tx'), F = D.querySelector('.face'), nx = D.querySelector('.nx'); for (const e of rest) acts.appendChild(e); acts.style.display = 'none'; M.style.display = 'flex';
   // pages: [mood, html]. Whole sentences are packed while they fit; a sentence too long for the box is packed by words.
@@ -1538,15 +1538,15 @@ const QUESTS = {
     { name: 'Meet Bram', who: 'Hollis', goals: [['talk_bram', 1, "Talk to Bram at Hollis's camp, down the road"]],
       talk: [["{laugh}You found someone! That's Bram Ironwood, the old blacksmith. I'd have known that beard anywhere. He's waiting at my camp down the road. Go and say hello."]] },
     { name: "Bram's forge", who: 'Bram', gift: { forge: 1, copper_ore: 3 }, goals: [['place_forge', 1, 'Place the forge: hold it and press the button on open ground']],
-      talk: [["You got me out of there, so here's the start of my thanks: my old forge. I dragged it out of the workshop. Put it down anywhere on open ground. Near your house is handy.",
-        "And take this copper ore. Three ore makes a bar."]] },
+      talk: [["{happy}You got me out of there, so here's the start of my thanks: my old forge. I dragged it out of the workshop. Put it down anywhere on open ground. Near your house is handy.",
+        "{idea}And take this copper ore. Three ore makes a bar."]] },
     { name: 'Smelt copper', who: 'Bram', goals: [['smelt', 1, 'Load the copper ore: face the forge and press the button']],
-      talk: [["Now feed it. Face the forge and press the button with the ore in your bag. It takes a couple of hours to come out as a bar."]] },
+      talk: [["{idea}Now feed it. Face the forge and press the button with the ore in your bag. It takes a couple of hours to come out as a bar."]] },
     { name: 'Food for the road', who: 'Hollis', goals: [['dig', 1, 'Dig soil with the hoe'], ['plant', 1, 'Plant seeds in it'], ['water', 1, 'Water them with the can']],
       talk: [["{think}While that heats up: you'll need food out there. Eating heals you, and whatever you don't eat you can sell in the bin by your house.",
         "Dig a patch with your hoe, plant your seeds and water them. They grow a day each night."]] },
     { name: 'Real gear', who: 'Bram', goals: [['bar', 1, 'Take the copper bar out of the forge'], ['craft_copper', 1, 'Make something with it: a dagger or a spear (journal, Crafting)']],
-      talk: [["Your bar should be about ready. Take it out of the forge, then make something proper with it. A dagger's quick, a spear has reach. Both want a bit of wood for the handle."]] },
+      talk: [["{wink}Your bar should be about ready. Take it out of the forge, then make something proper with it. A dagger's quick, a spear has reach. Both want a bit of wood for the handle."]] },
   ] };
 const QUEST_TITLE = { weapon: 'Before the Rootgate', loop: 'Home with Bram' };
 const questDone = ([k, n]) => ((S.quest && S.quest.n[k]) || 0) >= n;
