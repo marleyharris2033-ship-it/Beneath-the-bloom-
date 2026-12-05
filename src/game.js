@@ -266,6 +266,8 @@ const STATUS = {
   exposed: { el: 'Glow', name: 'Exposed', dur: 4, inc: 1.15, text: 'Takes 15% more damage.' },
   bleeding: { el: 'Wild', name: 'Bleeding', dur: 5, dot: .08, kind: 'phys', text: 'Bleeds for physical damage each second.' },
 };
+STATUS.frozen = { el: 'Frost', name: 'Frozen', dur: 1.2, move: 0, stun: 1, ctl: 1, text: 'Frozen solid: cannot move or act. Only made by the Freeze reaction.' };
+const stIcon = id => id === 'frozen' ? 'st_chilled' : 'st_' + id;   /* Frozen has no picture of its own yet: it shows Chilled's */
 const ST_CHANCE = .3, ST_CTL_REST = 6;   // a Fablemon's attack has this chance to leave its element's status; seconds an elite or guardian can't be controlled again
 // how tall a sprite's drawing really is above its feet (its cell has empty space over it): measured once per sheet from its first frame
 const SPR_TALL = {};
@@ -273,6 +275,36 @@ function sprTall(sc, spr) { const k = spr && spr.texture && spr.texture.key; if 
   try { const F = sc.textures.getFrame(k, spr.frame.name), c = document.createElement('canvas'); c.width = F.cutWidth; c.height = F.cutHeight; const x = c.getContext('2d'); x.drawImage(F.source.image, F.cutX, F.cutY, F.cutWidth, F.cutHeight, 0, 0, F.cutWidth, F.cutHeight);
     const d = x.getImageData(0, 0, c.width, c.height).data; let top = 0; scan: for (; top < c.height; top++) for (let i = 0; i < c.width; i++) if (d[(top * c.width + i) * 4 + 3] > 40) break scan;
     return SPR_TALL[k] = Math.max(8, Math.round(c.height * spr.originY - top)); } catch (e) { return SPR_TALL[k] = 24; } }
+// statuses on you and your Fablemon (combat phase 2, 5 Dec 2026): a foe's blow has this chance to leave its element's status on whoever it
+// hits; after anything that takes control away (rooted, shock, chilled, frozen) you can't be controlled again for this many seconds.
+const ST_FOE_CHANCE = .2, ST_SELF_REST = 4;
+const stStun = w => Object.entries((w && w.st) || {}).some(([id, s]) => s.t > 0 && STATUS[id].stun);
+// the six reactions (the brief's section 02): a status already on a foe, then a blow of the trigger element. One reaction per blow, each
+// on its own cooldown per foe, and reaction damage never sets off another reaction or leaves a status of its own. k: extra damage as a
+// share of the blow; 'eat': the setup status is used up.
+const REACT = [
+  { set: 'soaked', by: 'Spark', name: 'Conduct', k: .25, text: 'Soaked, then Spark: the Spark blow does 25% more.' },
+  { set: 'soaked', by: 'Frost', name: 'Freeze', eat: 1, text: 'Soaked, then Frost: frozen solid for a moment.' },
+  { set: 'rooted', by: 'Ember', name: 'Ignite', k: .6, eat: 1, text: 'Rooted, then Ember: the roots burn up in a burst of fire.' },
+  { set: 'burn', by: 'Gale', name: 'Wildfire', text: 'Burning, then Gale: the fire spreads to foes nearby.' },
+  { set: 'frozen', by: 'Stone', name: 'Shatter', k: .8, eat: 1, text: 'Frozen, then Stone: the ice shatters for big damage.' },
+  { set: 'withered', by: 'Glow', name: 'Purify', k: .5, eat: 1, text: 'Withered, then Glow: a burst of light that also hits foes nearby.' },
+];
+const RX_CD = 3;   // seconds before the same reaction can happen again on the same foe
+// Runestones (the brief's section 03): one socket per weapon, set at Bram's smithy. A stone adds a share of the weapon's hit as its element
+// (kept apart from the physical part, and the only part the type chart touches) and a chance of its status. Three of a kind and a fee
+// make one of the next rarity. Every number here is the brief's starting proposal.
+const RUNE_GEM = { Ember: 'Cinderstone', Tide: 'Tidalstone', Leaf: 'Verdantstone', Stone: 'Bedrockstone', Gale: 'Windstone', Spark: 'Stormstone', Frost: 'Rimestone', Shade: 'Hollowstone', Glow: 'Dawnstone', Wild: 'Fangstone' };
+const RUNE_RAR = [{ name: 'Common', pct: .1, ch: .1, fee: 100, sell: 20 }, { name: 'Uncommon', pct: .2, ch: .15, fee: 250, sell: 60 }, { name: 'Rare', pct: .3, ch: .2, fee: 500, sell: 180 },
+  { name: 'Epic', pct: .4, ch: .25, fee: 1000, sell: 540 }, { name: 'Legendary', pct: .5, ch: .3, fee: 0, sell: 1620 }];
+const RUNE_REGION = { rootwood: 'Leaf' }, RUNE_FIRST_R = 1, RUNE_REPEAT = .35, RUNE_ELITE = .08;   // first guardian win: an Uncommon stone of the region's element; later wins and elites: a chance of a Common
+const runeId = (el, r) => `rune_${el.toLowerCase()}_${r}`;
+const runeOf = id => { const m = /^rune_([a-z]+)_(\d)$/.exec(id || ''), el = m && EL.order.find(e => e.toLowerCase() === m[1]); return el ? { el, r: +m[2], ...RUNE_RAR[+m[2]] } : null; };
+for (const el of EL.order) for (let r = 0; r < 5; r++) { const R = RUNE_RAR[r]; ITEMS[runeId(el, r)] = { name: `${R.name} ${RUNE_GEM[el]}`, sell: R.sell, icon: 'i_' + runeId(el, r), rune: 1, stack: 99,
+  desc: `${el} Runestone. Set in a weapon at Bram's smithy: +${R.pct * 100}% of each hit as ${el} damage, and a ${R.ch * 100}% chance to leave ${STATUS[EL.status[el]].name}.` }; }
+const sockOf = wid => (S.sock || {})[wid] || null;   // S.sock (new save field): weapon id -> the Runestone set in it
+const wpnId = Wp => Object.keys(WEAPONS).find(k => WEAPONS[k] === Wp);
+const hasRune = () => S.inv.some(q => q && runeOf(q.id)) || Object.keys(S.sock || {}).length > 0;
 const stHas = (w, id) => !!(w.st && w.st[id] && w.st[id].t > 0);
 const stMul = (w, k) => { let m = 1; for (const [id, s] of Object.entries(w.st || {})) if (s.t > 0 && STATUS[id][k] != null) m = Math.min(m, STATUS[id][k]); return m; };
 const wEl = w => w ? (w.en ? w.en.el : (SPECIES[w.sp] || {}).type) || null : null;   // a foe's element
@@ -539,7 +571,7 @@ const monStat = k => MON_BASE[k] + ((S.mon.st || {})[k] || 0) + S.mon.lv - 1;
 const monMax = () => Math.round((20 + monStat('vit') * 6) * (1 + sk('mon_hp') / 100));
 const eqBonus = k => Object.values(S.equip || {}).reduce((a, id) => a + ((id && ARMOUR[id] && (ARMOUR[id][k] || (k === 'dex' && ARMOUR[id].agi))) || 0), 0);   // gear written as Agility counts as Dexterity
 const heroStat = k => HERO_BASE[k] + ((S.hero.st || {})[k] || 0) + eqBonus(k);
-const heroMax = () => Math.round((40 + heroStat('vit') * 8) * (1 + sk('hp') / 100)), heroDef = () => heroStat('end') + eqBonus('def');
+const heroMax = () => Math.round((40 + heroStat('vit') * 8) * (1 + sk('hp') / 100)), heroDef = () => (heroStat('end') + eqBonus('def')) * stMul((window.scene && scene.p) || {}, 'def');
 // ---------- skill trees (3 Dec 2026): six trees, permanent points, bought at home. Design: design/Skill_Tree_Design_v1.0.docx ----------
 // Every node is data. fx names the effect it feeds (read anywhere with sk('name')); fx null means the game has no such mechanic yet, so the node shows as "coming later" and can't take points.
 const SK_GATE = [0, 0, 2, 5, 9, 14, 18], SK_TIER = [0, 1, 2, 2, 3, 3, 3, 4, 4, 4, 4, 5, 6], SK_X = [0, 1.5, .75, 2.25, .25, 1.5, 2.75, 0, 1, 2, 3, 1.5, 1.5];
@@ -1108,6 +1140,7 @@ class Farm extends Phaser.Scene {
     if (p.step) { const st = p.step; st.t += dt / st.d; const k = Math.min(1, st.t); p.x = st.x0 + (st.x1 - st.x0) * k; p.y = st.y0 + (st.y1 - st.y0) * k;
       if (k >= 1) p.step = null; else return true; }
     if (!vx && !vy) { p.idleT += dt; p.turnT = 0; return false; }
+    const mv = stMul(p, 'move'); if (mv === 0 || stStun(p)) { p.idleT += dt; return false; }   /* rooted, frozen or stunned: you stay put */
     const want = this.dirOf(vx, vy, p.dir), light = !this.keys.LEFT.isDown && !this.keys.RIGHT.isDown && !this.keys.UP.isDown && !this.keys.DOWN.isDown && !this.keys.A.isDown && !this.keys.D.isDown && !this.keys.W.isDown && !this.keys.S.isDown && Math.hypot(vx, vy) < .6;
     if (want !== p.dir && p.idleT > .12) { p.dir = want; p.turnT = .15; p.idleT = 0; return false; }
     p.idleT = 0; if (p.turnT > 0) { p.turnT -= dt; return false; } if (light) { p.dir = want; return false; }
@@ -1117,7 +1150,7 @@ class Farm extends Phaser.Scene {
       const nx = p.tx + dx, ny = p.ty + dy;
       if (!this.passable(nx, ny) || (dx && dy && (!this.passable(p.tx + dx, p.ty) || !this.passable(p.tx, p.ty + dy)))) continue;
       p.dir = dx > 0 ? 'right' : dx < 0 ? 'left' : dy > 0 ? 'down' : 'up'; if (dx && dy) p.dir = want;
-      p.step = { x0: p.x, y0: p.y, x1: nx * T + 8, y1: ny * T + 14, t: 0, d: (dx && dy ? 1.41 : 1) * T / 96 / (S.paths[p.tx + ',' + p.ty] || S.paths[nx + ',' + ny] ? 1.25 : 1) }; p.tx = nx; p.ty = ny; return true;
+      p.step = { x0: p.x, y0: p.y, x1: nx * T + 8, y1: ny * T + 14, t: 0, d: (dx && dy ? 1.41 : 1) * T / 96 / (S.paths[p.tx + ',' + p.ty] || S.paths[nx + ',' + ny] ? 1.25 : 1) / mv }; p.tx = nx; p.ty = ny; return true;
     }
     p.dir = want; if (!p.step && this.bump) this.bump(p.tx + DV[want][0], p.ty + DV[want][1]); return false;
   }
@@ -1369,6 +1402,7 @@ class Farm extends Phaser.Scene {
   followMon(dt) {
     // walk the farmer's own path and stay about 32px behind it (the developer asked for 10px more room, 4 Dec 2026), so it never lands on top of the farmer
     const m = this.mon, p = this.p, tr = this.trail; let tx = m.x, ty = m.y;
+    if (stStun(m) || stMul(m, 'move') === 0) return this.idleMon(m, this.mspr);   /* rooted, frozen or stunned */
     if (Math.hypot(p.x - m.x, p.y - m.y) > 110) { m.x = p.x; m.y = p.y + 14; tx = m.x; ty = m.y; }
     let acc = 0;
     for (let i = tr.length - 1; i > 0; i--) { acc += Math.hypot(tr[i][0] - tr[i - 1][0], tr[i][1] - tr[i - 1][1]); if (acc >= 32) { tx = tr[i - 1][0]; ty = tr[i - 1][1]; break; } }
@@ -1615,8 +1649,8 @@ function useBtn() { const h = held(), ub = $('use'), sc = window.scene, ex = sc 
 // status icons under your health bar and your Fablemon's, in the same form foes carry them (st[id].t > 0, src/game.js STATUS).
 // Statuses on you and your Fablemon arrive with combat phase 2; until then nothing carries any and the rows stay empty.
 function hudSt() { const sc = window.scene; for (const [id, who] of [['heroSt', sc && sc.p], ['monSt', sc && sc.mon]]) { const el = $(id); if (!el) continue;
-    const on = Object.entries((who && who.st) || {}).filter(([k, v]) => v && v.t > 0 && ASSETS['st_' + k]).map(([k]) => k), key = on.join();
-    if (el.dataset.k !== key) { el.dataset.k = key; el.innerHTML = on.map(k => `<img src="${ASSETS['st_' + k]}" alt="${STATUS[k].name}" title="${STATUS[k].name}">`).join(''); } } }
+    const on = Object.entries((who && who.st) || {}).filter(([k, v]) => v && v.t > 0 && ASSETS[stIcon(k)]).map(([k]) => k), key = on.join();
+    if (el.dataset.k !== key) { el.dataset.k = key; el.innerHTML = on.map(k => `<img src="${ASSETS[stIcon(k)]}" alt="${STATUS[k].name}" title="${STATUS[k].name}">`).join(''); } } }
 function battleUi(on) { document.body.classList.toggle('fighting', !!on); if (!$('dodge').dataset.k) { $('dodge').dataset.k = 1; $('dodge').innerHTML = bl('act_dodge', '1px', 'act') + '<i class="cd"></i>'; } $('battle').style.display = 'none'; for (const id of ['atk', 'run']) $(id).style.display = 'none'; $('dodge').style.display = on ? 'grid' : 'none'; }
 function btnCool() {}
 const modalOpen = () => document.body.classList.contains('hudEdit') || !!document.getElementById('bagfx') || !!document.getElementById('bagpick') || $('modal').style.display === 'flex' || $('inv').classList.contains('show') || $('km').classList.contains('show') || $('jr').classList.contains('show');
@@ -1648,7 +1682,7 @@ function dialog(html, wire) {
   show(); if (wire) wire();
 }
 function modal(html, wire) { if (TALKERS.test(html) && ASSETS.dlg_l) return dialog(html, wire); $('modal').classList.remove('dlgm'); $('modal').classList.toggle('talk', TALKERS.test(html)); $('mbox').innerHTML = html; $('modal').style.display = 'flex'; if (wire) wire(); }
-function closeModal() { $('modal').style.display = 'none'; $('mbox').style.width = ''; }
+function closeModal() { $('modal').style.display = 'none'; $('mbox').style.width = ''; $('mbox').onclick = null; }
 // ---------- smooth scene changes: the dark sheet (#fade) goes up, the change happens behind it, and it only comes down again once the new
 // scene is really on screen (built, not handing on to another scene, and drawn for a few frames), so the bare green canvas never shows ----------
 function whenSettled(cb, t0) { t0 = t0 || performance.now(); const sc = window.scene, g = game;
@@ -1875,6 +1909,8 @@ function questUi() {
   if (S.intro === 'start' && S.bagDown) { q.style.display = 'block'; q.innerHTML = `<b>A knock at the door</b><div>Hollis's bag</div><small>• Look inside: face the bag and press the button</small>`; return; }
   if (S.intro === 'fight') { q.style.display = 'block'; q.innerHTML = `<b>A knock at the door</b><div>Drive off the wolf!</div><small>• Stay near ${S.mon.name} while it fights</small><small>• Tap dodge when a foe shows a !</small>`; return; }
   if (S.intro === 'gate') { q.style.display = 'block'; q.innerHTML = `<b>Into the roots</b><div>The Rootgate is awake</div><small>• Step into the hollow at its foot</small>`; return; }
+  if (!L && (S.runeQ === 'stone' || S.runeQ === 'socket')) { const has = hasRune(); q.style.display = 'block';   /* the Runestone quest, when nothing else is in the box */
+    q.innerHTML = `<b>Power Within the Stone</b><div>Bram's Runestones</div><small class="${has ? 'ok' : ''}">${has ? '✓' : '•'} Find a Runestone (the Rootwood's Chief carries one)</small><small>• ${S.runeQ === 'socket' ? 'Set it in a weapon at Bram\'s smithy' : 'Bring it to Bram at his smithy'}</small>`; return; }
   if (!L) { q.style.display = 'none'; return; }
   q.style.display = 'block';
   q.innerHTML = `<b>${QUEST_TITLE[S.intro]}${Q.length > 1 ? ` ${S.quest.i + 1}/${Q.length}` : ''}</b><div>${L.name}</div>${L.goals.map(g => `<small class="${questDone(g) ? 'ok' : ''}">${questDone(g) ? '✓' : '•'} ${g[2]}${g[1] > 1 ? ` (${Math.min(S.quest.n[g[0]] || 0, g[1])}/${g[1]})` : ''}</small>`).join('')}`;
@@ -1934,7 +1970,7 @@ const RESIDENTS = {
     lead: "{happy}Lead on, then. The town ground's east of your farm, past my camp. Talk to me when you've found the spot.",
     here: "{idea}Here? Let's see how she'd sit.", away: "{think}We're not on the town ground yet. It's the open land east of your farm.",
     building: "{happy}She'll be standing by morning. I'll not leave the site till she is.", open: "{happy}Fire's hot and the anvil's ready. What'll it be?",
-    service: ['Smithing', () => openSmithy()] },
+    service: ['Smithing', () => openSmithy()], runes: 1 },
 };
 const resRec = id => (S.res && S.res[id]) || null;
 const resState = id => { const r = resRec(id); return r && r.state ? r.state : RESIDENTS[id].ready() ? 'ready' : 'tutorial'; };
@@ -1972,8 +2008,9 @@ function resTalk(sc, id) { const R = RESIDENTS[id], B = TOWN_B[R.b], st = sc.res
       if ($('rHere')) $('rHere').onclick = () => { closeModal(); resPlace(sc, id); }; $('rKeep').onclick = closeModal;
       $('rBack').onclick = () => { closeModal(); resHome(sc, id); toast(`${R.first} heads back to camp. The offer stands.`, 2600); }; }); return true; }
   if (st === 'construction') { say(R.building, `<button class="mbtn" id="rTell">Tell me about ${R.service[0].toLowerCase()}</button><button class="mbtn go" id="mClose">OK</button>`, () => { $('rTell').onclick = tell; $('mClose').onclick = closeModal; }); return true; }
-  if (st === 'resident') { say(R.open, `<button class="mbtn go" id="rShop">${R.service[0]}</button><button class="mbtn" id="rTell">Tell me about ${R.service[0].toLowerCase()}</button><button class="mbtn" id="mClose">Goodbye</button>`, () => {
-      $('rShop').onclick = () => { closeModal(); R.service[1](); }; $('rTell').onclick = tell; $('mClose').onclick = closeModal; }); return true; }
+  if (st === 'resident') { if (R.runes && runeQuestTalk(sc)) return true; const rn = R.runes && (S.runeQ === 'socket' || S.runeQ === 'done');
+    say(R.open, `<button class="mbtn go" id="rShop">${R.service[0]}</button>${rn ? '<button class="mbtn go" id="rRune">Runestones</button>' : ''}<button class="mbtn" id="rTell">Tell me about ${R.service[0].toLowerCase()}</button><button class="mbtn" id="mClose">Goodbye</button>`, () => {
+      $('rShop').onclick = () => { closeModal(); R.service[1](); }; if ($('rRune')) $('rRune').onclick = () => { closeModal(); openRunes('socket'); }; $('rTell').onclick = tell; $('mClose').onclick = closeModal; }); return true; }
   return false; }
 // back to where rwValley stands them at camp (cancelling, or leaving the farm, costs nothing and builds nothing)
 function resHome(sc, id) { const R = RESIDENTS[id], v = sc[R.spr]; sc.resFollow = null; if (!v) return; const [cx, cy] = GUIDE.camp, x = (cx + 2) * T, y = cy * T + 2; v.setPosition(x, y).setDepth(y); if (sc.anims.exists(R.anim + 'idle_down')) v.play(R.anim + 'idle_down', true); }
@@ -1989,6 +2026,47 @@ function resPlace(sc, id) { const R = RESIDENTS[id], B = TOWN_B[R.b]; if (resRec
       (S.res = S.res || {})[id] = { state: 'construction', b: R.b, x: x0, y: y0, day: S.day }; sc.resFollow = null; save(); ui(); sc.drawSites(); townNpcs(sc);
       if (sc.p.tx >= x0 && sc.p.tx < x0 + B.w && sc.p.ty >= y0 && sc.p.ty < y0 + B.h) sc.setTile(x0 + B.door, y0 + B.h);   /* you are never walled in */
       toast(`${B.name} will be built overnight. ${R.first} is staying with it.`, 3400); } });
+}
+// ---------- Runestones at Bram's (combat phase 2, 5 Dec 2026) ----------
+// The quest "Power Within the Stone" (S.runeQ, a new save field: 'stone' find one, 'socket' set it in a weapon, 'done'). A guardian you beat
+// before the quest, or a stone you already hold, counts, so nothing blocks you; the first-win stone is only ever given once (S.runeFirst).
+function runeGift(region) { (S.runeFirst = S.runeFirst || {})[region] = 1; const id = runeId(RUNE_REGION[region], RUNE_FIRST_R); addItem(id, 1); return id; }
+function runeQuestTalk(sc) { const B = n => sc.guideTalk(n, () => questUi(), 'Bram');
+  if (!S.runeQ) { S.runeQ = 'stone'; const lines = [["{think}Steel alone won't always be enough against what's lurking down there. Bring me one of the stones from beneath the valley, and I'll show you how to bind its power to your weapon."]];
+    if (hasRune()) { S.runeQ = 'socket'; lines.push(["{happy}Wait, you've one already! Hand it here and pick a weapon."]); }
+    else if (skS().bosses.rootwood && !(S.runeFirst || {}).rootwood) { const id = runeGift('rootwood'); S.runeQ = 'socket'; lines.push([`{idea}You've beaten the Chief already? Then you'll have walked right past these. I picked this up on the way out of that place: a ${itemName(id)}. Pick a weapon and I'll set it.`]); }
+    save(); toast('New quest: Power Within the Stone', 2600); B(lines); return true; }
+  if (S.runeQ === 'stone' && hasRune()) { S.runeQ = 'socket'; save(); sc.guideTalk([["{happy}That's one of them all right. Feel how warm it is? Choose a weapon and I'll set it in."]], () => { questUi(); openRunes('socket'); }, 'Bram'); return true; }
+  if (S.runeQ === 'stone') { B([["{think}No stone yet? They gather where the Rootwood is oldest. The Chief at the bottom will have one, I'd wager."]]); return true; }
+  return false; }
+const runeDone = () => { if (S.runeQ !== 'socket') return; S.runeQ = 'done'; save(); questUi(); setTimeout(() => toast('Quest complete: Power Within the Stone. Bram can now refine your stones too.', 3400), 300); };
+const runeLine = id => { const g = runeOf(id); return g ? `+${g.pct * 100}% of each hit as ${g.el}, ${g.ch * 100}% ${STATUS[EL.status[g.el]].name}` : ''; };
+const runeImg = id => `<img src="${ASSETS[itemIcon(id)]}" alt="" style="width:36px;height:36px;image-rendering:pixelated">`;
+// the Runestones window: Socket (set, swap or take out a stone; the gem always comes back whole) and Refine (three alike and a fee make one
+// of the next rarity, nothing random). Every change checks first and then happens all at once, so nothing is lost on a full bag.
+function openRunes(tab, pickW) {
+  const refineOn = S.runeQ === 'done', tabs = `<div class="row" style="gap:6px;margin-bottom:8px"><button class="mbtn${tab === 'socket' ? ' go' : ''}" data-rt="socket">Socket</button><button class="mbtn${tab === 'refine' ? ' go' : ''}" data-rt="refine"${refineOn ? '' : ' disabled title="Finish Power Within the Stone first"'}>Refine</button></div>`;
+  const gems = [...new Set(S.inv.filter(q => q && runeOf(q.id)).map(q => q.id))].sort((a, b) => runeOf(b).r - runeOf(a).r || a.localeCompare(b));
+  let body = '';
+  if (tab === 'socket' && pickW) { const W = WEAPONS[pickW], cur = sockOf(pickW);
+    body = `<p>Choose a stone for your <b>${W.name}</b>${cur ? ` (it holds a ${itemName(cur)}, which comes back to your bag)` : ''}.</p>` + (gems.length ? gems.map(g => { const G = runeOf(g);
+      return `<div class="row shop">${runeImg(g)}<span>${itemName(g)} ×${invCount(g)}<br><small>${runeLine(g)}. With its ${W.atk} attack: +${Math.max(1, Math.round(W.atk * G.pct))} ${G.el} on each hit.</small></span><button class="mbtn go" data-set="${g}">Set</button></div>`; }).join('') : '<p style="opacity:.75">You have no Runestones in your bag.</p>') + '<div class="row"><button class="mbtn" data-back="1">Back</button></div>';
+  } else if (tab === 'socket') { const ws = [...new Set(S.inv.filter(q => q && ITEMS[q.id] && ITEMS[q.id].weapon).map(q => q.id))];
+    body = `<p style="font-size:13px">Each weapon has one socket. A stone adds its element to every hit and can leave its status. Stones can be swapped or taken out here at any time, and always come back whole.</p>` + (ws.length ? ws.map(w => { const cur = sockOf(w);
+      return `<div class="row shop"><img src="${ASSETS[itemIcon(w)]}" alt="" style="width:32px;height:32px;image-rendering:pixelated"><span><b>${WEAPONS[w].name}</b><br><small>${cur ? `${itemName(cur)}: ${runeLine(cur)}` : 'Empty socket'}</small></span>${cur ? runeImg(cur) : ''}<button class="mbtn go" data-pick="${w}">${cur ? 'Swap' : 'Set a stone'}</button>${cur ? `<button class="mbtn" data-out="${w}">Take out</button>` : ''}</div>`; }).join('') : '<p style="opacity:.75">Carry a weapon to set a stone in it.</p>');
+  } else { body = `<p style="font-size:13px">Three stones of the same element and rarity, and a fee, make one stone of the next rarity. Legendary is the highest.</p>` + (gems.length ? gems.map(g => { const G = runeOf(g), n = invCount(g), nx = G.r < 4 ? runeId(G.el, G.r + 1) : null;
+      const why = !nx ? 'Legendary is the highest' : n < 3 ? `Needs 3 (you have ${n})` : S.gold < G.fee ? `Needs ${G.fee}g` : '';
+      return `<div class="row shop">${runeImg(g)}<span>${itemName(g)} ×${n}<br><small>${nx ? `3 + ${G.fee}g → ${itemName(nx)}` : 'Cannot be refined further'}${why ? ` · ${why}` : ''}</small></span>${nx ? `<button class="mbtn go" data-ref="${g}"${why ? ' disabled' : ''}>Refine</button>` : ''}</div>`; }).join('') : '<p style="opacity:.75">You have no Runestones in your bag.</p>'); }
+  questUi(); modal(`<h2>Runestones</h2>${tabs}${body}${closeBtn}`, () => { $('mClose').onclick = closeModal;
+    $('mbox').onclick = e => { const t = e.target.closest('button'); if (!t || t.disabled) return; const d = t.dataset;
+      if (d.rt) return openRunes(d.rt); if (d.back) return openRunes('socket'); if (d.pick) return openRunes('socket', d.pick);
+      if (d.out) { const g = sockOf(d.out); if (!g) return; if (!invRoom(g)) return toast('Your backpack is full!'); delete S.sock[d.out]; addItem(g, 1); save(); ui(); toast(`Took the ${itemName(g)} out.`); return openRunes('socket'); }
+      if (d.set && pickW) { const g = d.set, old = sockOf(pickW); if (!invCount(g)) return;
+        if (old && invCount(g) > 1 && !invRoom(old)) return toast('Your backpack is full!');   /* if this was the last of that stone, its own slot frees up for the old one */
+        invRemove(g, 1); if (old) addItem(old, 1); (S.sock = S.sock || {})[pickW] = g; save(); ui(); toast(`${itemName(g)} set in your ${WEAPONS[pickW].name}.`, 2400); runeDone(); return openRunes('socket'); }
+      if (d.ref) { const g = d.ref, G = runeOf(g), nx = G && G.r < 4 && runeId(G.el, G.r + 1); if (!nx || invCount(g) < 3 || S.gold < G.fee) return;
+        if (!invRoom(nx) && invCount(g) > 3) return toast('Your backpack is full!');
+        invRemove(g, 3); S.gold -= G.fee; addItem(nx, 1); save(); ui(); toast(`Refined into a ${itemName(nx)}!`, 2400); return openRunes('refine'); } }; });
 }
 function openSmithy() { window._smith = 1; window._smithNext = 1; openJournal('craft'); }
 // coops and barns can go anywhere on open ground: the whole site (building, pen, manger and sign) moves together
@@ -2054,7 +2132,7 @@ function openBag() {
     if (tab !== 'all' && !cells) cells = '<div style="grid-column:1/-1;opacity:.7;font-size:calc(5.5px*var(--k));padding:calc(4px*var(--k))">Nothing here yet.</div>';
     const eq = EQ_SLOTS.map(([sl, nm]) => { const id = S.equip[sl]; return `<div class="islot" data-eq="${sl}" title="${nm}" style="--slot:${cssUrl(eqPick === sl ? 'ui_slot_sel' : id ? (rarity(id) ? 'ui_slot_' + rarity(id) : 'ui_slot') : ASSETS['ui_eq_' + sl] ? 'ui_eq_' + sl : 'ui_slot')}">${id ? `<img class="px" src="${ASSETS[ITEMS[id].icon]}">` : ''}</div>`; }).join('');
     const s = pick >= 0 ? S.inv[pick] : null, it = s ? ITEMS[s.id] : eqPick ? ITEMS[S.equip[eqPick]] : null;
-    const info = it ? `<span><b>${it.name}</b>: ${it.desc || ''}${it.sell ? ` (sells for ${it.sell}g)` : ''}</span>${s && it.eat ? '<button class="ib go" data-act="eat">Eat</button>' : ''}${s && it.armour ? '<button class="ib go" data-act="wear">Wear</button>' : ''}${eqPick ? '<button class="ib" data-act="off">Take off</button>' : ''}`
+    const info = it ? `<span><b>${it.name}</b>: ${it.desc || ''}${it.weapon && s && sockOf(s.id) ? ` <b>Runestone:</b> ${itemName(sockOf(s.id))} (+${runeOf(sockOf(s.id)).pct * 100}% ${runeOf(sockOf(s.id)).el}).` : ''}${it.sell ? ` (sells for ${it.sell}g)` : ''}</span>${s && it.eat ? '<button class="ib go" data-act="eat">Eat</button>' : ''}${s && it.armour ? '<button class="ib go" data-act="wear">Wear</button>' : ''}${eqPick ? '<button class="ib" data-act="off">Take off</button>' : ''}`
       : `<span style="opacity:.8">Tap an item, then tap another slot to move it, or drag it. ${tab === 'all' ? 'The row above the line is your hotbar. ' : ''} Drop things on the bin to throw them away.</span><button class="ib" data-act="sort">↕ Sort</button>`;
     pan.innerHTML = `<div class="top"><div class="plq">Backpack</div><div class="tabs">${BAG_TABS.map(([t, nm, ic]) => `<button class="tab${t === tab ? ' on' : ''}" data-tab="${t}" title="${nm}"><img class="px" src="${ASSETS[ic]}" alt="${nm}"></button>`).join('')}</div><button class="x" data-act="close" title="Close"></button></div>
       <div class="body"><div class="side"><div class="eq">${eq}</div><div class="gb"><div class="gold"><img class="px" src="${ASSETS.ui_pouch}" style="width:calc(16px*var(--k));height:calc(16px*var(--k))"><div class="gbar">${S.gold.toLocaleString()}g</div></div><div class="bin" data-trash="1" title="Throw away"></div></div></div>
@@ -2573,16 +2651,17 @@ Object.assign(Farm.prototype, {
   startBattle() {}, endBattle() {}, attack() {}, dodge() {},
   // the farmer's weapons: swords hit in front, the slingshot fires a pebble, the staff a bolt that bursts
   heroAttack(Wp) {
-    const p = this.p, now = this.time.now; if (p.act || (this.heroCd || 0) > now) return;
+    const p = this.p, now = this.time.now; if (p.act || (this.heroCd || 0) > now || stStun(p)) return;
     this.weaponFx(); questEv('swing'); const H = heroHit(Wp), quick = Wp.kind === 'melee' ? 0 : Math.min(40, sk(Wp.kind + '_interval')) / 100;
-    this.heroCd = now + Wp.cd * 1000 * Math.max(.5, 1 - heroStat('dex') * .02) * (1 - quick);
+    this.heroCd = now + Wp.cd * 1000 * Math.max(.5, 1 - heroStat('dex') * .02) * (1 - quick) / stMul(p, 'aspd');
+    const G = runeOf(sockOf(wpnId(Wp))), gem = G ? { el: G.el, add: H.atk * stMul(p, 'out') * G.pct, ch: G.ch } : null;   /* the Runestone in this weapon, if any */
     // every weapon works on the move and any way you aim: nothing here stops you walking. Standing still you see the swing or draw; running, you keep running.
-    const atk = H.atk, d = heroAim(this); p.dir = this.dirOf(d[0], d[1], p.dir);
+    const atk = H.atk * stMul(p, 'out'), d = heroAim(this); p.dir = this.dirOf(d[0], d[1], p.dir);
     const anim = 'f_' + (Wp.anim || { melee: 'sword', ranged: 'sling', magic: 'staff' }[Wp.kind]) + '_' + p.dir;
     { const A = this.anims.get(anim); p.shootT = now + Math.min(360, A ? A.duration : 320); this.pspr.play(anim); }   // the swing or draw shows even while you run
     if (Wp.kind === 'melee') {
       const reach = Wp.reach * (1 + sk('melee_reach') / 100), style = Wp.style || 'sweep', ang = Math.atan2(d[1], d[0]) * 180 / Math.PI;
-      const hit = (w, mul = 1) => { const c = Math.random() < H.crit + (Wp.crit || 0); this.hitWild(w, dmgCalc(atk * mul * (c ? H.mul : 1), wDef(w) * (1 - H.pen)), p, c);
+      const hit = (w, mul = 1) => { const c = Math.random() < H.crit + (Wp.crit || 0); this.hitWild(w, dmgCalc(atk * mul * (c ? H.mul : 1), wDef(w) * (1 - H.pen)), p, c, gem ? { gem: { ...gem, add: gem.add * mul } } : null);
         if (w.hp > 0) { if (Wp.kb) { const kx = w.x - p.x, ky = w.y - p.y, kd = Math.hypot(kx, ky) || 1; for (let i = 0; i < Wp.kb * 3; i++) this.moveBy(w, kx / kd * 3, ky / kd * 3); }
           if (Wp.daze) { w.t = Math.max(w.t || 0, Wp.daze + .4); if (w.act === 'wind') w.act = null; this.dazeMark(w, Wp.daze); } } };
       if (style === 'thrust') {   // the spear: a long narrow line, through everything on it
@@ -2594,11 +2673,12 @@ Object.assign(Farm.prototype, {
           for (const w of [...this.wilds]) if (w.hp > 0 && Math.hypot(w.x - cx, w.y - 8 - cy) < R) hit(w); });
       } else { const cx = p.x + d[0] * 14, cy = p.y - 6 + d[1] * 14, r = style === 'stab' ? reach : reach;
         const sl = this.fx(cx, cy, 'sword_slash', false); if (sl) { sl.setAngle(ang); if (d[0] < -.1) sl.setFlipY(true); if (style === 'stab') { sl.setScale(.6); sl.anims.timeScale = 1.6; } if (style === 'smash') sl.setScale(1.2); }
+        if (gem) { const ek = elFxKey(gem.el); if (ek) this.elFx(ek, 'melee', cx, cy - 2, p.dir).setScale(.75); }   /* a stone in the blade: its element's slash rides along */
         let any = false; for (const w of [...this.wilds]) if (w.hp > 0 && Math.hypot(w.x - cx, w.y - 8 - cy) < r) { hit(w); any = true; }
         if (style === 'smash' && any) { this.fx(cx, cy, 'rock_smash'); this.cam.shake(70, .004); } }
     } else this.time.delayedCall(140, () => { const x = p.x + d[0] * 8, y = p.y - 10 + d[1] * 6, img = 'pj_' + (Wp.proj || (Wp.kind === 'magic' ? 'leaf' : 'pebble')), tex = this.textures.exists(img) ? img : Wp.kind === 'magic' ? 'bolt' : 'fx_pebble';
-      if (Wp.kind === 'magic') this.shoot(x, y, d[0], d[1], { spd: Wp.pspd || 110, col: 0x9C7BE0, r: 3, dmg: atk * 1.2, splash: (Wp.splash == null ? 22 : Wp.splash) * (1 + sk('magic_area') / 100), from: 'hero', img: tex, rot: 1, fx: Wp.fx || (Wp.proj === 'fire' ? 'fire_claw' : Wp.proj === 'shard' ? 'spark_zap' : 'magic_burst'), H, kind: 'magic', chain: Wp.chain || 0, burn: Wp.burn || 0, trail: Wp.proj === 'fire' ? 0xF2B22B : Wp.proj === 'shard' ? 0x5BC9D2 : 0x7FBF40 });
-      else this.shoot(x, y, d[0], d[1], { spd: (Wp.pspd || 200) * (1 + sk('proj_speed') / 100), col: 0x978072, r: 2, dmg: atk, from: 'hero', img: tex, rot: 1, fx: Wp.proj === 'arrow' ? null : 'pebble_hit', H, kind: 'ranged', basic: 1, life: (Wp.range || 1.4) * (1 + sk('proj_range') / 100), splash: Wp.splash || 0, splashMul: .5, pierce: Wp.pierce || 0, kb: Wp.kb || 0 }); });
+      if (Wp.kind === 'magic') this.shoot(x, y, d[0], d[1], { spd: Wp.pspd || 110, col: 0x9C7BE0, r: 3, dmg: atk * 1.2, splash: (Wp.splash == null ? 22 : Wp.splash) * (1 + sk('magic_area') / 100), from: 'hero', img: tex, rot: 1, fx: Wp.fx || (Wp.proj === 'fire' ? 'fire_claw' : Wp.proj === 'shard' ? 'spark_zap' : 'magic_burst'), H, gem, kind: 'magic', chain: Wp.chain || 0, burn: Wp.burn || 0, trail: Wp.proj === 'fire' ? 0xF2B22B : Wp.proj === 'shard' ? 0x5BC9D2 : 0x7FBF40 });
+      else this.shoot(x, y, d[0], d[1], { spd: (Wp.pspd || 200) * (1 + sk('proj_speed') / 100), col: 0x978072, r: 2, dmg: atk, from: 'hero', img: tex, rot: 1, fx: Wp.proj === 'arrow' ? null : 'pebble_hit', H, gem, kind: 'ranged', basic: 1, life: (Wp.range || 1.4) * (1 + sk('proj_range') / 100), splash: Wp.splash || 0, splashMul: .5, pierce: Wp.pierce || 0, kb: Wp.kb || 0 }); });
   },
   // ---- bespoke weapon effects: drawn shots (arrow, iron shot, leaf bolt, crystal shard, fireball), the spear's streak, the hammer's ring, a daze mark ----
   weaponFx() { if (this.textures.exists('pj_arrow')) return;
@@ -2628,15 +2708,16 @@ Object.assign(Farm.prototype, {
     if (b.grp) { if (!w.vol || w.vol[0] !== b.grp) w.vol = [b.grp, 0]; if (w.vol[1] >= 2) return; w.vol[1]++; }
     if (!b.H) return this.hitWild(w, dmgCalc(b.dmg, wDef(w)), src, false, b.el ? { el: b.el, st: b.st } : null);
     const H = b.H, c = Math.random() < H.crit, far = b.kind === 'ranged' && Math.hypot(w.x - b.x0, w.y - b.y0) >= 5 * T ? 1 + sk('ranged_far') / 100 : 1;
-    this.hitWild(w, dmgCalc(b.dmg * far * (c ? H.mul : 1), wDef(w) * (1 - H.pen)), src, c);
+    if (b.dmg0 == null) b.dmg0 = b.dmg;   /* a splash or a chain hits for less, and so does its stone */
+    this.hitWild(w, dmgCalc(b.dmg * far * (c ? H.mul : 1), wDef(w) * (1 - H.pen)), src, c, b.gem ? { gem: { ...b.gem, add: b.gem.add * (b.dmg / (b.dmg0 || 1)) } } : null);
     if (b.basic && sk('unerring')) { this.rangedHits = (this.rangedHits || 0) + 1; if (this.rangedHits % 4 === 0 && !b.thru) b.thru = 1; }
   },
   heroDodge() {
-    const p = this.p, now = this.time.now; if ((p.act && !p.atk) || (this.dodgeCd || 0) > now || modalOpen() || this.sleeping) return;
+    const p = this.p, now = this.time.now; if ((p.act && !p.atk) || (this.dodgeCd || 0) > now || modalOpen() || this.sleeping || stStun(p) || stMul(p, 'move') === 0) return;
     if (p.atk) { p.act = null; p.atk = false; this.pspr.off('animationcomplete'); }   // a dodge cancels a swing
     { const v = stickVec(this); if (v[0] || v[1]) p.dir = this.dirOf(v[0], v[1], p.dir); }   // dive the way you're pushing
     this.dodgeLen = Math.max(500, 1200 - heroStat('dex') * 20); this.dodgeCd = now + this.dodgeLen; this.heroInv = now + 400;
-    const d = DV[p.dir]; let n = 0; while (n < 2 && this.passable(p.tx + d[0] * (n + 1), p.ty + d[1] * (n + 1))) n++;
+    const d = DV[p.dir], far = stHas(p, 'soaked') ? 1 : 2; let n = 0; while (n < far && this.passable(p.tx + d[0] * (n + 1), p.ty + d[1] * (n + 1))) n++;
     if (n) { p.step = { x0: p.x, y0: p.y, x1: (p.tx + d[0] * n) * T + 8, y1: (p.ty + d[1] * n) * T + 14, t: 0, d: .16 }; p.tx += d[0] * n; p.ty += d[1] * n; }
     this.pspr.setAlpha(.5); this.time.delayedCall(380, () => this.pspr.setAlpha(1));
   },
@@ -2649,14 +2730,32 @@ Object.assign(Farm.prototype, {
   // hit a wild Fablemon (it turns on whoever hit it)
   hitWild(w, dmg, from, crit, o) {   // o: { el: the attack's element (the whole blow is elemental), st: chance of that element's status }
     if (w.hp <= 0 || !w.spr || !w.spr.active) return;
-    if (o && o.el) { const k = elMult(o.el, wEl(w)); if (k !== 1) { dmg = Math.max(1, Math.round(dmg * k)); if ((w.elSaid || 0) < this.time.now) { w.elSaid = this.time.now + 1200; popNum(this, w.x, w.y - 42, k > 1 ? 'Strong!' : 'Resisted', k > 1 ? '#F8D239' : '#B9BCC8', 8, 800); } } }
+    // o.el: the whole blow is that element (a Fablemon's attack). o.gem: a weapon's Runestone adds o.gem.add of its element on top of the
+    // physical blow, and only that part meets the type chart.
+    const say = k => { if (k !== 1 && (w.elSaid || 0) < this.time.now) { w.elSaid = this.time.now + 1200; popNum(this, w.x, w.y - 42, k > 1 ? 'Strong!' : 'Resisted', k > 1 ? '#F8D239' : '#B9BCC8', 8, 800); } };
+    const el = o && (o.el || (o.gem && o.gem.el)), ch = o && (o.el ? o.st : o.gem ? o.gem.ch : 0);
+    if (o && o.el) { const k = elMult(o.el, wEl(w)); if (k !== 1) dmg = Math.max(1, Math.round(dmg * k)); say(k); }
+    if (o && o.gem) { const k = elMult(o.gem.el, wEl(w)); dmg += Math.max(1, Math.round(o.gem.add * k)); say(k); }
+    if (el) dmg = this.react(w, el, dmg);
     if (stHas(w, 'exposed')) dmg = Math.max(1, Math.round(dmg * STATUS.exposed.inc));
-    if (o && o.el && o.st && Math.random() < o.st) this.statusOn(w, EL.status[o.el], dmg);
+    if (el && ch && Math.random() < ch) this.statusOn(w, EL.status[el], dmg);
     w.hp = Math.max(0, w.hp - dmg); w.aggro = true; w.target = from === this.p ? 'hero' : 'mon';
     const kx = w.x - from.x, ky = w.y - from.y, kd = Math.hypot(kx, ky) || 1; for (let i = 0; i < 3; i++) this.moveBy(w, kx / kd * 3, ky / kd * 3);
     this.floatNum(w.x, w.y - 30, dmg, crit ? '#F8D239' : '#fff'); w.act = 'hit'; w.spr.play(w.spr.sp + '_hit'); w.spr.once('animationcomplete', () => { if (w.act === 'hit') w.act = null; });
     if (w.hp <= 0) this.defeat(w);
   },
+  // a reaction: a status already on the foe meets a blow of its trigger element. Returns the blow's new damage.
+  react(w, el, dmg) { const now = this.time.now, cd = w.rxCd = w.rxCd || {};
+    for (const R of REACT) { if (R.by !== el || !stHas(w, R.set) || (cd[R.name] || 0) > now) continue; cd[R.name] = now + RX_CD * 1000;
+      const col = '#' + EL.col[el].toString(16).padStart(6, '0'), set = w.st[R.set]; popNum(this, w.x, w.y - 58, R.name + '!', col, 12, 1100);
+      { const ek = elFxKey(el); if (ek) this.elFx(ek, 'burst', w.x, w.y + 2).setScale(1.25); }
+      if (R.eat) set.t = 0;
+      if (R.k) dmg = Math.round(dmg * (1 + R.k));
+      if (R.name === 'Freeze') this.time.delayedCall(0, () => this.statusOn(w, 'frozen', dmg));
+      if (R.name === 'Wildfire') for (const o of this.wilds) if (o !== w && o.hp > 0 && Math.hypot(o.x - w.x, o.y - w.y) < 48) { this.statusOn(o, 'burn', set.pow); const ek = elFxKey('Ember'); if (ek) this.elFx(ek, 'burst', o.x, o.y + 2).setScale(.8); }
+      if (R.name === 'Purify') for (const o of [...this.wilds]) if (o !== w && o.hp > 0 && Math.hypot(o.x - w.x, o.y - w.y) < 40) { const d = Math.max(1, Math.round(dmg * .3)); o.hp = Math.max(0, o.hp - d); o.aggro = true; this.floatNum(o.x, o.y - 30, d, col); if (o.hp <= 0) this.defeat(o); }
+      break; }
+    return dmg; },
   // a status lands on a foe: it is refreshed, never stacked. Elites and guardians shake off control in half the time and then can't be
   // controlled again for a few seconds, so nothing can pin them.
   statusOn(w, id, pow) { const D = STATUS[id]; if (!D || w.hp <= 0) return; const tough = w.en && (w.en.boss || w.en.elite), now = this.time.now;
@@ -2672,9 +2771,28 @@ Object.assign(Farm.prototype, {
       let n = 0; for (const id of live) { const s = w.st[id], D = STATUS[id]; s.t -= dt;
         if (D.dot) { s.tick -= dt; if (s.tick <= 0) { s.tick += 1; let d = Math.max(1, Math.round(s.pow * D.dot)); if (D.kind === 'el') d = Math.max(1, Math.round(d * elMult(D.el, wEl(w))));
           w.hp = Math.max(0, w.hp - d); popNum(this, w.x + rnd(-6, 6), w.y - 26, '-' + d, '#' + EL.col[D.el].toString(16).padStart(6, '0'), 8, 600); if (w.hp <= 0) { this.defeat(w); break; } } }
-        if (!im[id]) im[id] = this.textures.exists('st_' + id) ? this.add.image(0, 0, 'st_' + id).setDepth(9990) : this.add.rectangle(0, 0, 5, 5, EL.col[D.el]).setStrokeStyle(1, 0x3A3A50).setDepth(9990);
+        if (!im[id]) im[id] = this.textures.exists(stIcon(id)) ? this.add.image(0, 0, stIcon(id)).setDepth(9990) : this.add.rectangle(0, 0, 5, 5, EL.col[D.el]).setStrokeStyle(1, 0x3A3A50).setDepth(9990);
         im[id].setPosition(Math.round(w.x - (live.length - 1) * 7 + n * 14), Math.round(w.y - sprTall(this, w.spr) - 10)); n++; }
       if (w.hp <= 0) for (const id of Object.keys(im)) { im[id].destroy(); delete im[id]; } } },
+  // a status on you ('hero') or your Fablemon ('mon'): refreshed, never stacked; after a control effect you can't be controlled again for a bit
+  selfStOn(who, id, pow) { const o = who === 'hero' ? this.p : this.mon, D = STATUS[id], now = this.time.now; if (!D || !o) return;
+    if (D.ctl) { if ((o.ctlFree || 0) > now) return; o.ctlFree = now + (D.dur + ST_SELF_REST) * 1000; }
+    const was = stHas(o, id); (o.st = o.st || {})[id] = { t: D.dur, tick: 1, pow: Math.max(pow || 0, was ? o.st[id].pow || 0 : 0) };
+    if (!was) popNum(this, o.x, o.y - 48, D.name, '#' + EL.col[D.el].toString(16).padStart(6, '0'), 8, 900); hudSt(); },
+  foeStatus(who, el, dmg) { if (el && EL.status[el] && Math.random() < ST_FOE_CHANCE) this.selfStOn(who, EL.status[el], dmg); },
+  // statuses on you and your Fablemon run down; burns and bleeds bite once a second (they can bring you low but never knock you out); an
+  // icon over the head, and the same icons under the bar in the HUD
+  selfStTick(dt) {
+    for (const [who, o, spr] of [['hero', this.p, this.pspr], ['mon', this.mon, this.mspr]]) { if (!o || !o.st) continue; const im = o.stIm = o.stIm || {};
+      const here = who === 'hero' ? S.hero.hp > 0 : !S.mon.down && !S.mon.job && S.named, live = here ? Object.keys(o.st).filter(id => o.st[id].t > 0) : [];
+      for (const id of Object.keys(im)) if (!live.includes(id)) { im[id].destroy(); delete im[id]; }
+      let n = 0, hurt = false;
+      for (const id of live) { const s = o.st[id], D = STATUS[id]; s.t -= dt;
+        if (D.dot) { s.tick -= dt; if (s.tick <= 0) { s.tick += 1; let d = Math.max(1, Math.round(s.pow * D.dot)); if (D.kind === 'el' && who === 'mon') d = Math.max(1, Math.round(d * elMult(D.el, (SPECIES[monSp()] || {}).type)));
+          const H = who === 'hero' ? S.hero : S.mon; H.hp = Math.max(1, H.hp - d); hurt = true; popNum(this, o.x + rnd(-6, 6), o.y - 26, '-' + d, '#' + EL.col[D.el].toString(16).padStart(6, '0'), 8, 600); } }
+        if (!im[id]) im[id] = this.textures.exists(stIcon(id)) ? this.add.image(0, 0, stIcon(id)).setDepth(9990) : this.add.rectangle(0, 0, 5, 5, EL.col[D.el]).setStrokeStyle(1, 0x3A3A50).setDepth(9990);
+        im[id].setPosition(Math.round(o.x - (live.length - 1) * 7 + n * 14), Math.round(o.y - sprTall(this, spr) - 10)); n++; }
+      if (hurt) ui(); if (live.length !== (o.stN || 0) || live.some(id => o.st[id].t <= 0)) { o.stN = live.length; hudSt(); } } },
   floatNum(x, y, v, col) { popNum(this, x, y, (typeof v === 'number' ? '-' : '') + v, col, 12, 750); },
   defeat(w) {
     questEv('beat'); if (w.tut && this.tutWon) this.tutWon();
@@ -2689,8 +2807,9 @@ Object.assign(Farm.prototype, {
   },
   // you or your Fablemon take a hit
   hurtHero(dmg, from) {
-    if ((this.heroInv || 0) > this.time.now || this.sleeping) return; this.heroInv = this.time.now + 500; dmg = heroTaken(dmg);
+    if ((this.heroInv || 0) > this.time.now || this.sleeping) return; this.heroInv = this.time.now + 500; if (stHas(this.p, 'exposed')) dmg *= STATUS.exposed.inc; dmg = heroTaken(dmg);
     S.hero.hp = Math.max(0, S.hero.hp - dmg); this.floatNum(this.p.x, this.p.y - 34, dmg, '#ff8a8a'); this.cam.shake(80, .004); this.pspr.setTint(0xff9a9a); this.time.delayedCall(150, () => this.pspr.clearTint()); ui();
+    if (S.hero.hp > 0 && !this.tutW) this.foeStatus('hero', wEl(from), dmg);
     if (S.hero.hp <= 0 && this.tutW) S.hero.hp = 1;   // nobody is knocked out in the opening fight
     if (S.hero.hp <= 0) { for (const w of this.wilds) { w.aggro = false; w.cool = 4; } this.sleeping = true;
       fadeThen(() => { S.hero.hp = Math.round(heroMax() / 2); S.mon.hp = Math.max(S.mon.hp, Math.round(monMax() / 2)); S.mon.down = false; window._spawn = 'bed'; save(); this.scene.start('house'); }, () => toast('You were knocked out and woke up at home.', 2800)); }
@@ -2698,7 +2817,9 @@ Object.assign(Farm.prototype, {
   hurtMon(dmg, el) {   // el: the attacker's element; your Fablemon takes more from what it is weak to and less from what it resists
     const m = this.mon; if ((m.inv || 0) > this.time.now || S.mon.down) return; m.inv = this.time.now + 500;
     { const k = elMult(el, (SPECIES[monSp()] || {}).type); if (k !== 1) { dmg = Math.max(1, Math.round(dmg * k)); popNum(this, m.x, m.y - 42, k > 1 ? 'Weak!' : 'Resisted', k > 1 ? '#ff8a8a' : '#B9BCC8', 8, 800); } }
-    dmg = Math.max(1, Math.round(dmg * (1 - sk('mon_taken') / 100))); S.mon.hp = Math.max(0, S.mon.hp - Math.max(1, dmg - Math.round(monStat('def') * .5))); this.floatNum(m.x, m.y - 30, dmg, '#ffb08a');
+    if (stHas(m, 'exposed')) dmg *= STATUS.exposed.inc;
+    dmg = Math.max(1, Math.round(dmg * (1 - sk('mon_taken') / 100))); S.mon.hp = Math.max(0, S.mon.hp - Math.max(1, dmg - Math.round(monStat('def') * stMul(m, 'def') * .5))); this.floatNum(m.x, m.y - 30, dmg, '#ffb08a');
+    if (S.mon.hp > 0 && !this.tutW) this.foeStatus('mon', el, dmg);
     m.act = 'hit'; this.mspr.play(this.mspr.sp + '_hit'); this.mspr.once('animationcomplete', () => { if (m.act === 'hit') m.act = null; }); ui();
     if (S.mon.hp <= 0 && this.tutW) S.mon.hp = 1;
     if (S.mon.hp <= 0) { S.mon.down = true; m.act = 'faint'; this.mspr.play(this.mspr.sp + '_faint'); toast(`${S.mon.name} fainted. It'll be back on its feet in a minute.`, 2400);
@@ -2708,19 +2829,20 @@ Object.assign(Farm.prototype, {
   // the Fablemon fights by its role; returns true while it's busy fighting
   monFight(dt) {
     const m = this.mon, p = this.p; if (S.mon.down || m.act === 'hit' || m.act === 'faint') return false;
+    if (stStun(m)) { this.idleMon(m, this.mspr); return true; }   /* stunned or frozen: it stands still */
     const foes = this.wilds.filter(w => w.aggro && w.hp > 0 && Math.hypot(w.x - p.x, w.y - p.y) < 140);
     if (!foes.length) { if (m.act === 'atk') m.act = null; return false; }
     const f = foes.sort((a, b) => Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y))[0], dx = f.x - m.x, dy = f.y - m.y, d = Math.hypot(dx, dy) || 1, role = monRole();
-    const want = role === 'ranged' ? 70 : role === 'magic' ? 60 : 16, sp = 90 * dt * (1 + sk('mon_speed') / 100);
+    const want = role === 'ranged' ? 70 : role === 'magic' ? 60 : 16, sp = 90 * dt * (1 + sk('mon_speed') / 100) * stMul(m, 'move');
     if (!m.act) { m.dir = this.dirMon(dx, dy, m.dir);
       if (d > want + 6) { this.moveBy(m, dx / d * sp, dy / d * sp); this.mspr.play(this.mspr.sp + '_walk_' + m.dir, true); }
       else if (d < want - 14 && role !== 'melee' && role !== 'tank') { this.moveBy(m, -dx / d * sp, -dy / d * sp); this.mspr.play(this.mspr.sp + '_walk_' + m.dir, true); }
       else this.idleMon(m, this.mspr); }
     if (role === 'tank') for (const w of foes) if (Math.hypot(w.x - m.x, w.y - m.y) < 60) w.target = 'mon';
-    const now = this.time.now, cd = Math.max(600, (role === 'tank' ? 1300 : 1100) - monStat('spd') * 30);
+    const now = this.time.now, cd = Math.max(600, (role === 'tank' ? 1300 : 1100) - monStat('spd') * 30) / stMul(m, 'aspd');
     if (!m.act && (this.monCd || 0) < now && d <= want + 8) {
       this.monCd = now + cd; m.act = 'atk'; this.mspr.play(this.mspr.sp + '_atk_' + m.dir); this.time.delayedCall(420, () => { if (m.act === 'atk') m.act = null; });
-      const pow = monStat('pow') * monMul();
+      const pow = monStat('pow') * monMul() * stMul(m, 'out');
       if (role === 'melee' || role === 'tank') this.time.delayedCall(170, () => { if (f.hp > 0 && Math.hypot(f.x - m.x, f.y - m.y) < 30) {
         this.hitWild(f, dmgCalc(pow * (role === 'tank' ? .8 : 1.3), wDef(f)), m, false, { el: SPECIES[monSp()].type, st: ST_CHANCE });
         { const ek = elFxKey(SPECIES[monSp()].type), D = DV[m.dir]; if (ek) this.elFx(ek, 'melee', (m.x + f.x) / 2 + D[0] * 6, (m.y + f.y) / 2 - 12 + D[1] * 6, m.dir); else this.fx(f.x, f.y - 12, SPECIES[monSp()].fx, m.dir === 'left'); } if (role === 'tank') this.fx(m.x, m.y - 14, 'shield_taunt'); } });
@@ -2730,10 +2852,10 @@ Object.assign(Farm.prototype, {
   },
   // wild Fablemon: wander until you come close or hit them, then chase, wind up ("!") and strike
   combat(dt) {
-    const p = this.p, m = this.mon, now = this.time.now; this.statusTick(dt);
+    const p = this.p, m = this.mon, now = this.time.now; this.statusTick(dt); this.selfStTick(dt);
     for (const w of [...this.wilds]) {
       if (w.hp <= 0 || w.act === 'faint' || w.script) continue; if (w.cool > 0) w.cool -= dt;
-      if (stHas(w, 'shock')) { if (w.act !== 'strike' && w.act !== 'hit') this.idleMon(w, w.spr); continue; }   /* stunned */
+      if (stStun(w)) { if (w.act !== 'strike' && w.act !== 'hit') this.idleMon(w, w.spr); continue; }   /* stunned or frozen */
       const dp = Math.hypot(w.x - p.x, w.y - p.y);
       if (!w.aggro && w.cool <= 0 && dp < 56 && !this.sleeping) { w.aggro = true; w.target = 'hero'; }
       if (w.aggro && !w.en && (Math.hypot(w.x - w.home[0], w.y - w.home[1]) > 200 || dp > 220)) { w.aggro = false; w.hp = w.max; }

@@ -313,6 +313,7 @@ body.exped .hbar.en{display:none}
 .hbar.nb .bar{position:absolute;left:calc(var(--x)*1px);top:calc(var(--y)*1px);width:calc(var(--fw)*1px);height:calc(var(--fh)*1px);margin:0;min-width:0;box-shadow:none;border-radius:0;background:#4B4458;overflow:hidden}
 #bars .hbar.nb .bar i{display:block;position:relative;height:100%;background:var(--fill)}#bars .hbar.nb .bar i::after{content:'';position:absolute;right:4px;top:2px;width:6px;height:2px;background:rgba(255,255,255,.5)}
 .hbar.nb::after{content:'';position:absolute;inset:0;background:var(--img) 0 0/100% 100% no-repeat;image-rendering:pixelated;pointer-events:none}
+#modal .mbtn[disabled]{opacity:.45;filter:grayscale(.6);cursor:default}
 /* ==== the HUD (redesigned 5 Dec 2026 from the developer's brief): no cream panel. Top left: a small dark clock (weather, day, time; on a run the
    region and room instead) and the three bars floating under it. Top right: map, journal, satchel, then gold, then level with its experience bar.
    .hd is the one dark container: slate, a little see-through, a thin gold line inside, square pixel corners. ==== */

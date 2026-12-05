@@ -515,8 +515,9 @@ class Expedition extends Farm {
   }
   // ---- fighting: the run's own settlement on a knock-out, drops, and the room clearing ----
   hurtHero(dmg, from) {
-    if ((this.heroInv || 0) > this.time.now || this.sleeping) return; this.heroInv = this.time.now + 500; dmg = heroTaken(dmg);
+    if ((this.heroInv || 0) > this.time.now || this.sleeping) return; this.heroInv = this.time.now + 500; if (stHas(this.p, 'exposed')) dmg *= STATUS.exposed.inc; dmg = heroTaken(dmg);
     S.hero.hp = Math.max(0, S.hero.hp - dmg); this.floatNum(this.p.x, this.p.y - 34, dmg, '#ff8a8a'); this.cam.shake(80, .004); this.pspr.setTint(0xff9a9a); this.time.delayedCall(150, () => this.pspr.clearTint()); ui();
+    if (S.hero.hp > 0) this.foeStatus('hero', wEl(from), dmg);
     if (S.hero.hp <= 0) { this.sleeping = true; for (const w of this.wilds) { w.aggro = false; w.cool = 1e9; }
       S.hero.hp = Math.round(heroMax() / 2); S.mon.hp = Math.max(S.mon.hp, Math.round(monMax() / 2)); S.mon.down = false; rwGoHome('defeat'); }
   }
@@ -526,6 +527,10 @@ class Expedition extends Farm {
     if (w.en.boss) { add('amber', 2); add('iron_ore', 6); add('crystal', 2); add('copper_ore', 6); S.gold += 150; }
     else if (w.en.elite) { add('copper_ore', 3); if (r < .5) add('amber', 1); else add('iron_ore', 2); }
     else { if (r < .35) add('fiber', 1 + (Math.random() < .3 ? 1 : 0)); else if (r < .5) add(Math.random() < .5 ? 'acorn' : 'pine_cone', 1); else if (r < .6) add('wild_feather', 1); else if (r < .63 || (this.room.flav === 'danger' && r < .72)) add('amber', 1); }
+    // Runestones: the guardian's first defeat gives one of the region's element for sure (once ever), later defeats and elites a chance
+    if (w.en.boss) { if (!(S.runeFirst || {}).rootwood && !(skS().bosses.rootwood && S.runeQ)) { (S.runeFirst = S.runeFirst || {}).rootwood = 1; add(runeId(RUNE_REGION.rootwood, RUNE_FIRST_R), 1); this.time.delayedCall(1600, () => toast(`The Chief dropped a ${itemName(runeId(RUNE_REGION.rootwood, RUNE_FIRST_R))}! ${S.runeQ === 'stone' ? 'Take it to Bram.' : 'Bram might know what it is.'}`, 3200)); }
+      else if (Math.random() < RUNE_REPEAT) add(runeId(RUNE_REGION.rootwood, 0), 1); }
+    else if (w.en.elite && Math.random() < RUNE_ELITE) add(runeId(EL.order[Math.floor(Math.random() * EL.order.length)], 0), 1);
     const got = {}; for (const [id, n] of Object.entries(drops)) { const k = rwGain(id, n); if (k) got[id] = k; }
     if (Object.keys(got).length) this.pop(Math.floor(w.x / T), Math.floor((w.y - 4) / T), got);
     if (w.en.boss) { skBoss('rootwood'); return this.time.delayedCall(900, () => this.victory()); }
