@@ -50,7 +50,7 @@ function openJournal(tab = 'you', o = {}) {
       ${P.sum ? `<section class="jsum">${P.sum}</section>` : ''}${tabs}
       <section class="jcontent" aria-label="${P.title}">${P.main}</section>
       ${P.foot ? `<div class="jfoot">${P.foot}</div>` : ''}
-      <nav class="jnav" aria-label="Journal sections">${JSEC.map(([k, l, ic]) => `<button class="${k === J.tab ? 'on' : ''}" data-a="sec" data-s="${k}" ${k === J.tab ? 'aria-current="page"' : ''}>${jIcon('nav_' + ic + (k === J.tab ? '_sel' : ''), '2px')}<span>${l}</span></button>`).join('')}</nav></div>`;
+      <nav class="jnav" aria-label="Journal sections">${JSEC.map(([k, l, ic]) => `<button class="${k === J.tab ? 'on' : ''}${(k === 'you' && (S.hero.pts || 0) > 0) || (k === 'mon' && (S.mon.pts || 0) > 0) ? ' dot' : ''}" data-a="sec" data-s="${k}" ${k === J.tab ? 'aria-current="page"' : ''}>${jIcon('nav_' + ic + (k === J.tab ? '_sel' : ''), '2px')}<span>${l}</span></button>`).join('')}</nav></div>`;
     const c = bk.querySelector('.jcontent'); if (c && top) c.scrollTop = top;
     const t = bk.querySelector('.jtabs .on'); if (t && t.parentElement.classList.contains('chips')) t.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     if (after) after(s);

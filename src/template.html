@@ -802,6 +802,12 @@ body.bagopen #hotbar{z-index:24}
 #toast.tick{border:2px solid #3A3A50!important;border-image:none!important;background:rgba(246,236,210,.94)!important;border-radius:10px!important;box-shadow:0 2px 0 rgba(58,58,80,.35)!important;padding:4px 12px!important;font-size:13px!important}#toast.tick::before,#toast.tick::after{display:none}
 #modal.tbm #mbox{position:relative;padding:0 6px!important;width:min(calc(100vw - 80px),420px)!important;max-height:none!important}
 #modal.tbm #mbox h2{margin:0 0 6px}
+
+/* a dot where points are waiting to be spent: the journal button, the level badge, and the Character and Bloombeasts buttons in the journal */
+#bJournal.dot,#lvB.dot,.jnav button.dot{position:relative}
+#bJournal.dot::after,#lvB.dot::after,.jnav button.dot::after{content:'';position:absolute;top:2px;right:2px;width:10px;height:10px;border-radius:50%;background:#F2B22B;box-shadow:0 0 0 2px #3A3A50;pointer-events:none;animation:ptsDot 1.6s ease-in-out infinite}
+#lvB.dot::after{top:-4px;right:-4px}
+@keyframes ptsDot{50%{transform:scale(1.25)}}
 </style>
 </head>
 <body>

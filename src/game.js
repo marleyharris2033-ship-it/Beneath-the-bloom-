@@ -72,6 +72,11 @@ const ITEMS = {
   jacket_potato: { name: 'Jacket Potato', icon: 'i_jacket_potato', eat: 70, sell: 135, desc: 'Fluffy inside, crisp outside. Restores 70 energy.' },
   veg_soup: { name: 'Garden Soup', icon: 'i_veg_soup', eat: 100, sell: 280, desc: 'A warming bowl of turnip, carrot and potato. Restores 100 energy.' },
   corn_chowder: { name: 'Corn Chowder', icon: 'i_corn_chowder', eat: 140, sell: 630, desc: 'Creamy and filling. Restores 140 energy.' },
+  // Bloombeast food (the developer, 5 Dec 2026): mfood is the health it gives back to your Bloombeast; you can't eat it yourself. Cooked in the
+  // pot like meals. Icons are stand-ins (the ingredient with a paw, made at build time by tools/art/treat_icons.py) until drawn ones come.
+  kibble: { name: 'Crunchy Kibble', icon: 'i_kibble', mfood: 40, sell: 40, desc: 'Bloombeast food. Heals your Bloombeast 40 health.' },
+  veg_biscuit: { name: 'Veggie Biscuit', icon: 'i_veg_biscuit', mfood: 90, sell: 150, desc: 'Bloombeast food. Heals your Bloombeast 90 health.' },
+  glow_treat: { name: 'Glowroot Treat', icon: 'i_glow_treat', mfood: 160, sell: 260, desc: 'Bloombeast food, from a Rootwood crop. Heals your Bloombeast 160 health.' },
   pumpkin_pie: { name: 'Pumpkin Pie', icon: 'i_pumpkin_pie', eat: 220, sell: 650, desc: 'A proper autumn treat. Restores 220 energy.' },
   chest: { name: 'Chest', icon: 'chest2', place: 'obj', desc: 'Stores your things. Hit it with the axe to pick it up (empty it first).' },
   sprinkler: { name: 'Sprinkler', icon: 'sprinkler', place: 'obj', desc: 'Waters the 8 soil tiles all around it every morning, corners included.' },
@@ -120,6 +125,7 @@ const CRAFT_TABS = [
 const COOKING = [
   { out: 'roast_turnip', need: { turnip: 2 } }, { out: 'glazed_carrots', need: { carrot: 2, honey: 1 } }, { out: 'tomato_salad', need: { tomato: 2 } },
   { out: 'corn_chowder', need: { corn: 2, potato: 1 } }, { out: 'jacket_potato', need: { potato: 1, fiber: 1 } }, { out: 'veg_soup', need: { turnip: 1, carrot: 1, potato: 1 } }, { out: 'pumpkin_pie', need: { pumpkin: 1, honey: 1 } },
+  { out: 'kibble', need: { turnip: 1, fiber: 2 } }, { out: 'veg_biscuit', need: { carrot: 1, potato: 1 } }, { out: 'glow_treat', need: { glowroot: 1, turnip: 1 } },
 ];
 // coop and barn: the original prices, capacity 4; built overnight once paid for
 const SITES = {
@@ -270,6 +276,9 @@ const STATUS = {
 };
 STATUS.frozen = { el: 'Frost', name: 'Frozen', dur: 1.2, move: 0, stun: 1, ctl: 1, text: 'Frozen solid: cannot move or act. Only made by the Freeze reaction.' };
 const stIcon = id => id === 'frozen' ? 'st_chilled' : 'st_' + id;   /* Frozen has no picture of its own yet: it shows Chilled's */
+// a Bloombeast's blow by role, as a share of its power (balance check, 5 Dec 2026: melee was 1.3, magic 1.3 with splash, ranged 1.1); a melee
+// Bloombeast also takes MELEE_GUARD of what hits it, since it has to stand in the fight
+const MON_ROLE_MUL = { melee: 1.5, magic: 1.0, ranged: 1.25 }, MELEE_GUARD = .85;
 const ST_CHANCE = .3, ST_CTL_REST = 6, ST_FOE_REST = 2;   // a Fablemon's attack has this chance to leave its element's status; seconds an elite or guardian can't be controlled again
 // how tall a sprite's drawing really is above its feet (its cell has empty space over it): measured once per sheet from its first frame
 const SPR_TALL = {};
@@ -1700,6 +1709,7 @@ function ui() { teamUi();
   $('goldN').textContent = S.gold.toLocaleString() + 'g'; $('dateS').textContent = `${WEEK[(S.day - 1) % 7].toUpperCase()} · DAY ${S.day}`; $('timeT').textContent = timeStr();
   { const night = S.time >= 20 * 60 || S.time < 6 * 60, w = night && (S.weather || 'sun') === 'sun' ? 'night' : (S.weather || 'sun'), k = 'ui_hud_wx_' + w; $('wxI').style.backgroundImage = ASSETS[k] ? `url(${ASSETS[k]})` : ''; $('wxI').title = night && w === 'night' ? 'Night' : (WX[S.weather || 'sun'] || {}).name || ''; }
   $('enFill').style.width = (S.energy / MAX_EN * 100) + '%'; $('monRow').classList.toggle('down', !!S.mon.down); const monOn = S.named && !S.mon.job; $('monRow').style.display = monOn ? '' : 'none'; $('monSt').style.display = monOn ? '' : 'none';   /* no bar while no Fablemon is with you (not chosen yet, or out working) */
+  { const hp = (S.hero.pts || 0) > 0, mp = (S.mon.pts || 0) > 0; if ($('bJournal')) $('bJournal').classList.toggle('dot', hp || mp); if ($('lvB')) $('lvB').classList.toggle('dot', hp); }   /* points waiting to be spent (balance check, 5 Dec 2026) */
   $('heroHp').style.width = Math.max(0, S.hero.hp / heroMax() * 100) + '%'; $('monHp').style.width = Math.max(0, S.mon.hp / monMax() * 100) + '%'; $('heroLv').textContent = 'Lv. ' + S.hero.lv + (S.hero.pts ? ' ✦' : '');
   $('heroXp').style.width = Math.min(100, S.hero.xp / heroNext() * 100) + '%';
   if (ui.lv && S.hero.lv > ui.lv) { const b = $('lvB'); b.classList.remove('up'); void b.offsetWidth; b.classList.add('up'); setTimeout(() => b.classList.remove('up'), 1400); } ui.lv = S.hero.lv;   /* a level up: the level box pops gold */
@@ -1793,7 +1803,7 @@ function openShop() {
 // ---------- the backpack: the satchel flies out of its button and opens, then the inventory grows out of it ----------
 const BAG_TABS = [['all', 'All', 'ui_ic_all'], ['equip', 'Gear and tools', 'ui_ic_equip'], ['items', 'Items', 'ui_ic_items'], ['mats', 'Materials', 'ui_ic_mats'], ['food', 'Food', 'ui_ic_food']];
 const MAT_IDS = new Set(['ironbark_log', 'wood', 'stone', 'fiber', 'hay', 'grain', 'coal', 'crystal', 'copper_ore', 'iron_ore', 'gold_ore', 'copper_bar', 'iron_bar', 'gold_bar', 'wool', 'yarn', 'cloth', 'feather', 'fertiliser', 'wild_feather', 'pine_cone', 'acorn', 'amber', 'sea_shell', 'holly', 'daffodil', 'dandelion', 'snowdrop', 'seaweed', 'old_boot']);
-const itemTab = id => { const t = ITEMS[id]; if (t.weapon || t.armour || t.tool) return 'equip'; if (MAT_IDS.has(id)) return 'mats'; if (t.eat || CROPS[id] || FISH[id] || /milk|egg|cheese|butter|mayonnaise|honey|preserved_/.test(id)) return 'food'; return 'items'; };
+const itemTab = id => { const t = ITEMS[id]; if (t.weapon || t.armour || t.tool) return 'equip'; if (MAT_IDS.has(id)) return 'mats'; if (t.eat || t.mfood || CROPS[id] || FISH[id] || /milk|egg|cheese|butter|mayonnaise|honey|preserved_/.test(id)) return 'food'; return 'items'; };
 const rarity = id => /golden|^gold_|glowfin|treasure/.test(id) ? 'legend' : /crystal|ember_staff|ember_amulet|amber|lucky_charm/.test(id) ? 'epic' : /iron|chanterelle|silver/.test(id) ? 'rare' : /copper|leather|bark|stone_helm|wool_cloak|leaf_ring|flower_crown/.test(id) ? 'uncommon' : '';
 const EQ_SLOTS = [['head', 'Head'], ['body', 'Body'], ['feet', 'Feet'], ['hand', 'Shield'], ['charm', 'Necklace'], ['ring1', 'Ring I'], ['ring2', 'Ring II']];
 // which slot a piece of gear goes in. Rings (slot 'ring') go on Ring I or Ring II: the one asked for, else the first that's free.
@@ -2299,7 +2309,7 @@ function openBag() {
     if (tab !== 'all' && !cells) cells = '<div style="grid-column:1/-1;opacity:.7;font-size:calc(5.5px*var(--k));padding:calc(4px*var(--k))">Nothing here yet.</div>';
     const eq = EQ_SLOTS.map(([sl, nm]) => { const id = S.equip[sl]; return `<div class="islot" data-eq="${sl}" title="${nm}" style="--slot:${cssUrl(eqPick === sl ? 'ui_slot_sel' : id ? (rarity(id) ? 'ui_slot_' + rarity(id) : 'ui_slot') : ASSETS['ui_eq_' + sl] ? 'ui_eq_' + sl : 'ui_slot')}">${id ? `<img class="px" src="${ASSETS[ITEMS[id].icon]}">` : ''}</div>`; }).join('');
     const s = pick >= 0 ? S.inv[pick] : null, it = s ? ITEMS[s.id] : eqPick ? ITEMS[S.equip[eqPick]] : null;
-    const info = it ? `<span><b>${it.name}</b>: ${it.desc || ''}${it.weapon && s && sockOf(s.id) ? ` <b>Runestone:</b> ${itemName(sockOf(s.id))} (+${runeOf(sockOf(s.id)).pct * 100}% ${runeOf(sockOf(s.id)).el}).` : ''}${it.sell ? ` (sells for ${it.sell}g)` : ''}</span>${s && it.eat ? '<button class="ib go" data-act="eat">Eat</button>' : ''}${s && it.armour ? '<button class="ib go" data-act="wear">Wear</button>' : ''}${eqPick ? '<button class="ib" data-act="off">Take off</button>' : ''}`
+    const info = it ? `<span><b>${it.name}</b>: ${it.desc || ''}${it.weapon && s && sockOf(s.id) ? ` <b>Runestone:</b> ${itemName(sockOf(s.id))} (+${runeOf(sockOf(s.id)).pct * 100}% ${runeOf(sockOf(s.id)).el}).` : ''}${it.sell ? ` (sells for ${it.sell}g)` : ''}</span>${s && it.eat ? '<button class="ib go" data-act="eat">Eat</button>' : ''}${s && it.mfood ? '<button class="ib go" data-act="eat">Feed</button>' : ''}${s && it.armour ? '<button class="ib go" data-act="wear">Wear</button>' : ''}${eqPick ? '<button class="ib" data-act="off">Take off</button>' : ''}`
       : `<span style="opacity:.8">Tap an item, then tap another slot to move it, or drag it. ${tab === 'all' ? 'The row above the line is your hotbar. ' : ''} Drop things on the bin to throw them away.</span><button class="ib" data-act="sort">↕ Sort</button>`;
     pan.innerHTML = `<div class="top"><div class="plq">Backpack</div><div class="tabs">${BAG_TABS.map(([t, nm, ic]) => `<button class="tab${t === tab ? ' on' : ''}" data-tab="${t}" title="${nm}"><img class="px" src="${ASSETS[ic]}" alt="${nm}"></button>`).join('')}</div><button class="x" data-act="close" title="Close"></button></div>
       <div class="body"><div class="side"><div class="eq">${eq}</div><div class="gb"><div class="gold"><img class="px" src="${ASSETS.ui_pouch}" style="width:calc(16px*var(--k));height:calc(16px*var(--k))"><div class="gbar">${S.gold.toLocaleString()}g</div></div><div class="bin" data-trash="1" title="Throw away"></div></div></div>
@@ -2635,7 +2645,7 @@ Object.assign(Farm.prototype, {
     if (S.paths[fk] && tool === 'pickaxe') { const id = S.paths[fk] === 3 ? 'path' : 'dirt_path'; this.act('mine', 0, () => { delete S.paths[fk]; ter[fy][fx] = 0; this.repaint(fx, fy);
       const k2 = S.pathPair && S.pathPair[fk]; if (k2) { delete S.pathPair[fk]; delete S.pathPair[k2]; if (S.paths[k2]) { const [x2, y2] = k2.split(',').map(Number); delete S.paths[k2]; ter[y2][x2] = 0; this.repaint(x2, y2); } }   // its other half comes up with it
       addItem(id, 1); ui(); save(); }); return true; }
-    if (tool === 'item' && ITEMS[held().id].eat) { eatHeld(); return true; }
+    if (tool === 'item' && (ITEMS[held().id].eat || ITEMS[held().id].mfood)) { eatHeld(); return true; }
     if (tool === 'item' && (ITEMS[held().id].place || ITEMS[held().id].use) && !(S.soil[fk] && cropRipe(S.soil[fk].c))) return this.useHand(fx, fy) || true;
     return false;
   },
@@ -2819,8 +2829,8 @@ function openChest(k) {
 }
 function openCooking() {
   const need = r => ({ ...r.need, wood: 1 }), can = r => Object.entries(need(r)).every(([id, n]) => (S.bag[id] || 0) >= n);
-  modal(`<h2>Cooking Pot</h2><p style="font-size:13px;opacity:.8">Each meal uses 1 wood for the fire. Eat meals from your backpack, or hold one and press USE.</p>${COOKING.map((r, i) => {
-    const it = ITEMS[r.out]; return `<div class="row shop"><img src="${ASSETS[it.icon]}"><span>${it.name}<br><small>⚡ +${it.eat} energy · ${Object.entries(need(r)).map(([id, n]) => n + ' ' + itemName(id).toLowerCase()).join(', ')}</small></span><button class="mbtn" data-cook="${i}" ${can(r) ? '' : 'disabled'}>Cook</button></div>`; }).join('')}${closeBtn}`, () => {
+  modal(`<h2>Cooking Pot</h2><p style="font-size:13px;opacity:.8">Each meal uses 1 wood for the fire. Eat meals from your backpack, or hold one and press USE. Bloombeast food is for your Bloombeast: hold it and press USE to feed it.</p>${COOKING.map((r, i) => {
+    const it = ITEMS[r.out]; return `<div class="row shop"><img src="${ASSETS[it.icon]}"><span>${it.name}<br><small>${it.mfood ? `🐾 +${it.mfood} Bloombeast health` : `⚡ +${it.eat} energy`} · ${Object.entries(need(r)).map(([id, n]) => n + ' ' + itemName(id).toLowerCase()).join(', ')}</small></span><button class="mbtn" data-cook="${i}" ${can(r) ? '' : 'disabled'}>Cook</button></div>`; }).join('')}${closeBtn}`, () => {
     $('mClose').onclick = closeModal;
     for (const b of document.querySelectorAll('[data-cook]')) b.onclick = () => { const r = COOKING[+b.dataset.cook]; if (!can(r)) return; if (!invRoom(r.out)) return toast('Your backpack is full!');
       for (const [id, n] of Object.entries(need(r))) invRemove(id, n); addItem(r.out, 1); gainXP(3); save(); ui(); toast('Cooked ' + itemName(r.out)); openCooking(); };
@@ -2828,7 +2838,7 @@ function openCooking() {
 }
 const EAT_FIGHT_CD = 4;
 function eatHeld(slot = S.sel) {
-  const s = S.inv[slot], it = s && ITEMS[s.id]; if (!it || !it.eat) return false;
+  const s = S.inv[slot], it = s && ITEMS[s.id]; if (it && it.mfood) return feedMon(slot); if (!it || !it.eat) return false;
   if (S.energy >= MAX_EN && S.hero.hp >= heroMax()) { toast("You're not hungry right now."); return true; }
   const sc = window.scene, now = performance.now(), fight = !!(sc && sc.wasFighting);
   if (fight && (eatHeld.t || 0) > now) { toast(`Still eating: ready again in ${Math.ceil((eatHeld.t - now) / 1000)}s`, 1200); return true; }   /* in a fight, one meal every few seconds (balance audit, 5 Dec 2026) */
@@ -2836,6 +2846,18 @@ function eatHeld(slot = S.sel) {
   const gain = Math.min(it.eat, MAX_EN - S.energy), hp0 = S.hero.hp; S.energy += gain; S.hero.hp = Math.min(heroMax(), S.hero.hp + Math.round(it.eat / 2 * (1 + sk('heal_food') / 100))); s.n--; if (!s.n) S.inv[slot] = null; save(); ui();
   const healed = Math.round(S.hero.hp - hp0); toast(`Ate ${it.name}.${healed > 0 ? ` +${healed} health` : ''}${gain > 0 && !S.run ? ` +${gain} energy` : ''}`); return true;
 }
+// Bloombeast food: heals the Bloombeast with you (not one at work or knocked out); in a fight, one every EAT_FIGHT_CD seconds, apart from your own meals
+function feedMon(slot = S.sel) {
+  const s = S.inv[slot], it = s && ITEMS[s.id]; if (!it || !it.mfood) return false;
+  if (S.mon.job || !S.named) { toast(`${S.mon.name || 'Your Bloombeast'} isn't with you.`); return true; }
+  if (S.mon.down) { toast(`${S.mon.name} is knocked out. ${S.run ? 'It gets back up when the room is clear.' : 'It will be back on its feet soon.'}`, 2400); return true; }
+  if (S.mon.hp >= monMax()) { toast(`${S.mon.name} isn't hungry right now.`); return true; }
+  const sc = window.scene, now = performance.now(), fight = !!(sc && sc.wasFighting);
+  if (fight && (feedMon.t || 0) > now) { toast(`${S.mon.name} is still eating: ready again in ${Math.ceil((feedMon.t - now) / 1000)}s`, 1200); return true; }
+  if (fight) feedMon.t = now + EAT_FIGHT_CD * 1000;
+  const hp0 = S.mon.hp; S.mon.hp = Math.min(monMax(), S.mon.hp + it.mfood); s.n--; if (!s.n) S.inv[slot] = null; save(); ui();
+  if (sc && sc.mon && sc.floatNum) sc.floatNum(sc.mon.x, sc.mon.y - 30, '+' + Math.round(S.mon.hp - hp0), '#9BE07A');
+  toast(`${S.mon.name} ate the ${it.name}. +${Math.round(S.mon.hp - hp0)} health`); return true; }
 function openTrough(k) {
   const o = S.objs[k]; o.food = o.food || 0; const crops = Object.keys(CROPS).filter(id => S.bag[id]);
   modal(`<h2>Feeding Trough</h2><p>Food in the trough: <b>${o.food}</b>. Each night ${S.mon.name} eats 1 (when it's on the farm) and grows closer to you.</p>
@@ -3023,11 +3045,12 @@ Object.assign(Farm.prototype, {
     const m = this.mon; if ((m.inv || 0) > this.time.now || S.mon.down) return; m.inv = this.time.now + 500;
     { const k = elMult(el, (SPECIES[monSp()] || {}).type); if (k !== 1) { dmg = Math.max(1, Math.round(dmg * k)); popNum(this, m.x, m.y - 42, k > 1 ? 'Weak!' : 'Resisted', k > 1 ? '#ff8a8a' : '#B9BCC8', 8, 800); } }
     if (stHas(m, 'exposed')) dmg *= STATUS.exposed.inc;
+    if (monRole() === 'melee') dmg *= MELEE_GUARD;
     dmg = Math.max(1, Math.round(dmg * (1 - sk('mon_taken') / 100))); dmg += Math.round(monStat('def') * .5 * (1 - stMul(m, 'def'))); S.mon.hp = Math.max(0, S.mon.hp - Math.max(1, dmg));   /* its defence was already taken off by the blow (counted once since the balance audit, 5 Dec 2026); Fractured gives a fifth of it back */ this.floatNum(m.x, m.y - 30, dmg, '#ffb08a');
     if (S.mon.hp > 0 && !this.tutW) this.foeStatus('mon', el, dmg);
     m.act = 'hit'; this.mspr.play(this.mspr.sp + '_hit'); this.mspr.once('animationcomplete', () => { if (m.act === 'hit') m.act = null; }); ui();
     if (S.mon.hp <= 0 && this.tutW) S.mon.hp = 1;
-    if (S.mon.hp <= 0) { S.mon.down = true; m.act = 'faint'; this.mspr.play(this.mspr.sp + '_faint'); toast(`${S.mon.name} fainted. It'll be back on its feet in a minute.`, 2400);
+    if (S.mon.hp <= 0) { S.mon.down = true; m.act = 'faint'; this.mspr.play(this.mspr.sp + '_faint'); toast(`${S.mon.name} fainted. ${S.run ? "It'll get back up when the room is clear." : "It'll be back on its feet in a minute."}`, 2400);
       this.mspr.once('animationcomplete', () => { this.mspr.setAlpha(.5); m.act = null; });
       this.time.delayedCall(60000, () => { if (S.mon.down) { S.mon.down = false; S.mon.hp = Math.round(monMax() * .3); this.mspr.setAlpha(1); ui(); } }); }
   },
@@ -3049,9 +3072,9 @@ Object.assign(Farm.prototype, {
       this.monCd = now + cd; m.act = 'atk'; this.mspr.play(this.mspr.sp + '_atk_' + m.dir); this.time.delayedCall(420, () => { if (m.act === 'atk') m.act = null; });
       const pow = monStat('pow') * monMul() * stMul(m, 'out');
       if (role === 'melee' || role === 'tank') this.time.delayedCall(170, () => { if (f.hp > 0 && Math.hypot(f.x - m.x, f.y - m.y) < 30) {
-        this.hitWild(f, dmgCalc(pow * (role === 'tank' ? .8 : 1.3), wDef(f)), m, false, { el: SPECIES[monSp()].type, st: ST_CHANCE });
+        this.hitWild(f, dmgCalc(pow * (role === 'tank' ? .8 : MON_ROLE_MUL.melee), wDef(f)), m, false, { el: SPECIES[monSp()].type, st: ST_CHANCE });
         { const ek = elFxKey(SPECIES[monSp()].type), D = DV[m.dir]; if (ek) this.elFx(ek, 'melee', (m.x + f.x) / 2 + D[0] * 6, (m.y + f.y) / 2 - 12 + D[1] * 6, m.dir); else this.fx(f.x, f.y - 12, SPECIES[monSp()].fx, m.dir === 'left'); } if (role === 'tank') this.fx(m.x, m.y - 14, 'shield_taunt'); } });
-      else this.time.delayedCall(200, () => this.shoot(m.x, m.y - 12, f.x - m.x, f.y - 8 - (m.y - 12), role === 'magic' ? { spd: 120, col: EL.col[SPECIES[monSp()].type] || 0xF29A2B, r: 3, dmg: pow * 1.3, splash: 22, from: 'mon', fx: SPECIES[monSp()].fx, el: SPECIES[monSp()].type, st: ST_CHANCE, efx: elFxKey(SPECIES[monSp()].type), ekind: 'burst' } : { spd: 190, col: 0xF4E8CC, r: 2, dmg: pow * 1.1, from: 'mon', fx: SPECIES[monSp()].fx, el: SPECIES[monSp()].type, st: ST_CHANCE, efx: elFxKey(SPECIES[monSp()].type), ekind: 'fizz' }));
+      else this.time.delayedCall(200, () => this.shoot(m.x, m.y - 12, f.x - m.x, f.y - 8 - (m.y - 12), role === 'magic' ? { spd: 120, col: EL.col[SPECIES[monSp()].type] || 0xF29A2B, r: 3, dmg: pow * MON_ROLE_MUL.magic, splash: 22, from: 'mon', fx: SPECIES[monSp()].fx, el: SPECIES[monSp()].type, st: ST_CHANCE, efx: elFxKey(SPECIES[monSp()].type), ekind: 'burst' } : { spd: 190, col: 0xF4E8CC, r: 2, dmg: pow * MON_ROLE_MUL.ranged, from: 'mon', fx: SPECIES[monSp()].fx, el: SPECIES[monSp()].type, st: ST_CHANCE, efx: elFxKey(SPECIES[monSp()].type), ekind: 'fizz' }));
     }
     return true;
   },
@@ -3466,7 +3489,7 @@ class House extends Farm {
     if (pet) { const P = PETS[pet.k], d = myPets()[pet.k];
       if (d.petted !== S.day) { d.petted = S.day; d.love = Math.min(1000, (d.love || 0) + 20); save(); }
       const hrt = Math.floor((d.love || 0) / 200); return toast(`${P.name} ${P.mood[Math.floor(Math.random() * 3)]}. ${'♥'.repeat(hrt)}${'♡'.repeat(5 - hrt)}`); }
-    if (!f) { if (h && ITEMS[h.id].eat) return eatHeld(); return; }
+    if (!f) { if (h && (ITEMS[h.id].eat || ITEMS[h.id].mfood)) return eatHeld(); return; }
     const F = FURN[f.id];
     if (h && (h.id === 'axe' || h.id === 'pickaxe')) {
       if (f.id === 'f_bed' && S.furn.filter(g => g.id === 'f_bed').length < 2) return toast("Keep a bed: you'll need somewhere to sleep.");
@@ -3546,7 +3569,7 @@ class Shop extends House {
     if (this.p.act || this.p.step || this.sleeping) return; const I = this.I, [fx, fy] = this.front(this.p), h = held();
     if (fy === I.in[1] + 1 && this.p.dir === 'down') return this.leave();
     if ((fx === I.npc[0] && fy === I.npc[1]) || I.talk.some(([a, b]) => a === fx && b === fy)) return residentTalk(this, this.shopId);
-    if (h && ITEMS[h.id].eat) return eatHeld();
+    if (h && (ITEMS[h.id].eat || ITEMS[h.id].mfood)) return eatHeld();
   }
   update(_, ms) {
     const dt = Math.min(.05, ms / 1000), p = this.p, [vx, vy] = this.moveVec(); this.tickClock(dt);

@@ -429,6 +429,8 @@ class Expedition extends Farm {
     for (const g of this.room.gaps) if (!g.open) this.openGap(g);
     for (const nd of this.nodes) if (nd.lock) { nd.lock = false; if (!quiet) this.chips(nd.x * T + 8, nd.y * T + 4, 0xF2B22B); }
     if (this.room.extract && !this.stone) this.makeStone();
+    if (S.mon.down && !S.mon.job) { S.mon.down = false; S.mon.hp = Math.max(S.mon.hp, Math.round(monMax() * .3)); this.mspr.setAlpha(1); if (this.mon) this.mon.act = null; ui();   /* a knocked-out Bloombeast gets back up once the room is clear (balance check, 5 Dec 2026) */
+      if (!quiet) this.time.delayedCall(2300, () => toast(`${S.mon.name} is back on its feet.`, 2000)); }
     if (!quiet) { this.cam.flash(200, 220, 255, 220); toast(this.room.kind === 'guardian' ? 'The Bramble Chief falls!' : 'Clear! The thorns pull back.', 2200); save(); }
     if (this.room.kind !== 'guardian' && this.room.kind !== 'alcove' && RWM.en.wl_deer && Math.random() < .7) this.time.delayedCall(quiet ? 0 : 1500, () => rwWildlife(this));
     rwHud(true, this);

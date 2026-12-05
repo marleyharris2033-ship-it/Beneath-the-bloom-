@@ -46,6 +46,9 @@ for _n in ('health', 'energy', 'fablemon'): A['ui_hb_' + _n] = uri(_I.open(os.pa
 for _n in ('wx_sun', 'wx_cloud', 'wx_rain', 'wx_storm', 'wx_snow', 'wx_night', 'coin'): A['ui_hud_' + _n] = uri(_I.open(os.path.join(ROOT, 'art', 'ui_hud', _n + '.png')).convert('RGBA'))   # HUD glyphs (tools/art/hud_glyphs.py, stand-ins)
 A['ui_hudbars'] = open(os.path.join(ROOT, 'art', 'ui_hud', 'bars.json')).read()
 A['ti_blacksmith'] = uri(_I.open(os.path.join(ROOT, 'art', 'town', 'blacksmith_inside.png')).convert('RGBA'))   # the room inside (same tool)
+sys.path.insert(0, os.path.join(ROOT, 'tools', 'art'))
+from treat_icons import treat_icons
+A.update(treat_icons(A, uri))   # stand-in icons for Bloombeast food
 for _f in ('ui_tb', 'ui_tb_tl', 'ui_tb_br'):   # the plain text box and its leaves (tools/art/cut_textbox.py)
     A[_f] = uri(_I.open(os.path.join(ROOT, 'art', 'ui_textbox', _f + '.png')).convert('RGBA'))
 for _f in sorted(os.listdir(os.path.join(ROOT, 'art', 'camp'))):   # Hollis's camp: tent and props (tools/art/cut_camp.py)
