@@ -1449,8 +1449,8 @@ const stick = { x: 0, y: 0, id: null };
   for (const k of Object.keys(ASSETS)) if (k.startsWith('mk_') || (k.startsWith('ui_') && !k.startsWith('ui_title')) || k.startsWith('jk_')) document.documentElement.style.setProperty('--' + k.replace('_', '-'), `url(${ASSETS[k]})`);
   for (const k of Object.keys(ASSETS)) if (k.startsWith('bl_')) document.documentElement.style.setProperty('--' + k.replace(/_/g, '-'), `url(${ASSETS[k]})`);
   for (const [v, k] of [['dl', 'dlg_l'], ['dm', 'dlg_m'], ['dr', 'dlg_r'], ['dn', 'dlg_next'], ['dh', 'dlg_hollis'], ['dbf', 'dlg_bram'], ['db', 'npc_bram']]) if (ASSETS[k]) document.documentElement.style.setProperty('--' + v, `url(${ASSETS[k]})`);   // the talk box
-  $('bJournal').innerHTML = bl('nav_journal', '2px', 'up') + bl('nav_journal_dn', '2px', 'dn');
-  $('bMap').innerHTML = bl('nav_map', '2px');   /* straight to the journal's map; tap again to close it */
+  $('bJournal').innerHTML = ASSETS.hud_journal ? `<img src="${ASSETS.hud_journal}" alt="">` : bl('nav_journal', '2px', 'up') + bl('nav_journal_dn', '2px', 'dn');   /* the developer's own journal and map pictures (tools/art/cut_hud_icons.py), shown with no frame */
+  $('bMap').innerHTML = ASSETS.hud_map ? `<img src="${ASSETS.hud_map}" alt="">` : bl('nav_map', '2px');   /* straight to the journal's map; tap again to close it */
   $('bMap').addEventListener('click', () => { if (J && J.tab === 'map') return J.close(); if (J) { J.close(); return setTimeout(() => openJournal('map'), 260); } openJournal('map'); });
   $('bJournal').addEventListener('click', () => { if (J && J.tab === 'bag') { J.close(); return setTimeout(() => openJournal('you'), 260); } openJournal(J ? J.tab : 'you'); }); $('top').appendChild($('quest')); $('quest').onclick = () => { opts.qmin = !opts.qmin; saveOpts(); $('quest').classList.toggle('min', !!opts.qmin); }; $('bBag').innerHTML = `<img src="${ASSETS.ui_bag0}" alt="Bag">`; $('bBag').addEventListener('click', openBag);  $('clock').style.cursor = 'pointer'; $('clock').addEventListener('click', () => { if (!modalOpen()) openCalendar(); });   
 })();
