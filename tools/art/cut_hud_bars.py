@@ -14,7 +14,7 @@ import os, json, numpy as np
 from PIL import Image
 from scipy import ndimage
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); D = os.path.join(ROOT, 'art', 'ui_hud'); SLATE = (0x3A, 0x3A, 0x50)
-PX = 30.; NCOL = 16
+PX = 15.; NCOL = 20   # half of one of the pictures' own pixels: at a whole one the icons lost their shape (the paw's toes ran together; the developer: "I can't even tell what the beast one is"), so everything is cut at twice the detail and shown at its own size
 FILL = { 'health': 'health', 'fablemon': 'energy', 'energy': ['#FFD84A', '#F8C234', '#EBA624', '#D48E1C'] }   # whose drawn fill a bar uses, or colours top to bottom
 def classes(px, op):   # D dark line, F coloured fill, C cream, _ nothing
     return np.where(~op, '_', np.where(px.max(-1) < 90, 'D', np.where(px.max(-1) - px.min(-1) > 95, 'F', 'C')))
@@ -39,31 +39,30 @@ def cut(name):
     out = np.zeros((H, W, 4), np.uint8)
     for Y in range(H):
         for X in range(W):
-            cy0, cx0 = int(gy(Y)), int(gx(X)); cell = idx[max(0, cy0 + 4):max(1, int(gy(Y + 1)) - 4), max(0, cx0 + 4):max(1, int(gx(X + 1)) - 4)]
+            cy0, cx0 = int(gy(Y)), int(gx(X)); cell = idx[max(0, cy0 + 3):max(1, int(gy(Y + 1)) - 3), max(0, cx0 + 3):max(1, int(gx(X + 1)) - 3)]
             if not cell.size: continue
             k = np.bincount(cell.ravel(), minlength=NCOL + 1).argmax()
             if k < NCOL: out[Y, X] = (*(SLATE if P[k].max() < 90 else P[k]), 255)
     # the bar, band by band: from its rounded right end leftwards until the band meets the icon's outline in the full-size picture
-    Y = ra; win = [W, 0, 0, 0]
+    Y = ra; win = [W, 0, 0, 0]; offs = [0, rows[0], rows[0] + rows[1], rows[0] + rows[1] + rows[2]]; kind = 'DCD'
+    paint = lambda k: (*SLATE, 255) if k == 'D' else (*cream, 255) if k == 'C' else (0, 0, 0, 0)
     for bi, (b, n) in enumerate(zip(bands, rows)):
-        yc = (b[1] + b[2]) // 2; inset = min(bi, len(bands) - 1 - bi)   # 0 outline, 1 cream, 2 rim, 3 fill
+        yc = (b[1] + b[2]) // 2; L = min(bi, len(bands) - 1 - bi)   # 0 outline, 1 cream, 2 rim, 3 fill
         for r in range(n):
-            xr = W - inset - (1 if inset == 0 else 0)   # the outline's corners are cut
+            xr = W - (rows[0] if L == 0 else offs[L])   # the outline's corner is cut by its own thickness
             for X in range(xr - 1, -1, -1):
                 c = cls[yc, int(gx(X) + PX / 2)]
-                if c == '_' or (b[0] == 'D' and c != 'D') or (b[0] != 'D' and c == 'D'):
+                if X < xr - 10 and (c == '_' or (b[0] == 'D' and c != 'D') or (b[0] != 'D' and c == 'D')):
                     for X2 in range(X, -1, -1):   # a stray pixel of the band's old colour left between there and the icon's outline
                         if b[0] == 'D' or out[Y + r, X2, 3] == 0 or tuple(out[Y + r, X2, :3]) == SLATE: break
-                        out[Y + r, X2] = (*cream, 255) if b[0] == 'C' else (0, 0, 0, 0)
+                        out[Y + r, X2] = paint(b[0])
                         if b[0] == 'F': win[0] = min(win[0], X2)
                     break
-                out[Y + r, X] = (*SLATE, 255) if b[0] == 'D' else (*cream, 255) if b[0] == 'C' else (0, 0, 0, 0)
+                out[Y + r, X] = paint(b[0])
                 if b[0] == 'F': win[0] = min(win[0], X); win[2] = max(win[2], X + 1)
             if b[0] == 'F': win[1] = min(win[1] or Y + r, Y + r); win[3] = Y + r + 1
-            for i in range(inset + (1 if inset == 0 else 0), 0, -1):   # the right end: each band is closed by the ones outside it
-                X = W - i; o = i - 1 if inset else 0
-                if inset == 0: out[Y + r, X] = (0, 0, 0, 0)
-                else: out[Y + r, X] = (*SLATE, 255) if o in (0, 2) else (*cream, 255)
+            out[Y + r, xr:] = (0, 0, 0, 0)
+            for jn in range(L): out[Y + r, W - offs[jn + 1]:W - offs[jn]] = paint(kind[jn])   # the right end: each band is closed by the ones outside it
         Y += n
     fb = bands[3]; shades = ['#%02X%02X%02X' % tuple(int(v) for v in np.median(rgb[int(fb[1] + (fb[2] - fb[1]) * (i + .5) / rows[3]), xm - 300:xm + 300], 0)) for i in range(rows[3])]
     Image.fromarray(out, 'RGBA').save(os.path.join(D, 'bar_' + name + '.png')); print(name, W, 'x', H, 'rows', rows, 'window', win, shades)
