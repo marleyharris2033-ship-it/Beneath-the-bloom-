@@ -1561,6 +1561,7 @@ const stick = { x: 0, y: 0, id: null };
   ub.addEventListener('pointermove', e => { if (!ub0 || !actHeld) return; const dx = e.clientX - ub0[0], dy = e.clientY - ub0[1], d = Math.hypot(dx, dy); if (d > 14) aimPad = [dx / d, dy / d]; });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) ub.addEventListener(ev, () => { actHeld = false; ub0 = null; aimPad = null; });
   tap('dodge', () => scene.heroDodge && scene.heroDodge());
+  tap('heal', quickHeal);
   $('ults').addEventListener('pointerdown', e => { const u = e.target.closest('[data-u]'); if (u) { e.preventDefault(); skUse(+u.dataset.u); } });
 
   for (const k of Object.keys(ASSETS)) if (k.startsWith('mk_') || (k.startsWith('ui_') && !k.startsWith('ui_title')) || k.startsWith('jk_')) document.documentElement.style.setProperty('--' + k.replace('_', '-'), `url(${ASSETS[k]})`);
@@ -1592,8 +1593,8 @@ const hudDef = () => ({ s: 1, sx: null, sy: null, bx: null, by: null });
 // ---- your own HUD (4 Dec 2026): every part of the screen can be moved, resized, hidden or shown, and the layout is kept
 // separately for portrait and landscape. opts.hud2 = { p: { part: { x, y, s, hide } }, l: { ... } }; x and y are how far
 // the part has been moved from its usual place, as fractions of the screen, so a layout survives a different screen size.
-const HUD_PARTS = [['stick', 'Joystick'], ['use', 'Action button'], ['dodge', 'Dodge button'], ['ults', 'Skill buttons'], ['hotbar', 'Hotbar'], ['clock', 'Clock and bars'], ['quest', 'Quest box'], ['topR', 'Buttons, gold and level'], ['team', 'Team switcher']];
-const HUD_ORIGIN = { stick: 'left bottom', use: 'right bottom', dodge: 'right bottom', ults: 'right bottom', hotbar: 'center bottom', clock: 'left top', quest: 'left top', topR: 'right top', team: 'right top' };
+const HUD_PARTS = [['stick', 'Joystick'], ['use', 'Action button'], ['dodge', 'Dodge button'], ['heal', 'Heal button'], ['ults', 'Skill buttons'], ['hotbar', 'Hotbar'], ['clock', 'Clock and bars'], ['quest', 'Quest box'], ['topR', 'Buttons, gold and level'], ['team', 'Team switcher']];
+const HUD_ORIGIN = { stick: 'left bottom', use: 'right bottom', dodge: 'right bottom', heal: 'right bottom', ults: 'right bottom', hotbar: 'center bottom', clock: 'left top', quest: 'left top', topR: 'right top', team: 'right top' };
 const HUD_ZOOM = { clock: 1, topR: 1 };   // the quest box scales instead: zooming it would widen the clock above it
 const hudKey = () => innerWidth > innerHeight ? 'l' : 'p';
 const hudCfg = (id, make) => { if (make) { opts.hud2 = opts.hud2 || {}; const o = opts.hud2[hudKey()] = opts.hud2[hudKey()] || {}; return o[id] = o[id] || {}; } return ((opts.hud2 || {})[hudKey()] || {})[id] || {}; };
@@ -1709,6 +1710,7 @@ function ui() { teamUi();
   $('goldN').textContent = S.gold.toLocaleString() + 'g'; $('dateS').textContent = `${WEEK[(S.day - 1) % 7].toUpperCase()} · DAY ${S.day}`; $('timeT').textContent = timeStr();
   { const night = S.time >= 20 * 60 || S.time < 6 * 60, w = night && (S.weather || 'sun') === 'sun' ? 'night' : (S.weather || 'sun'), k = 'ui_hud_wx_' + w; $('wxI').style.backgroundImage = ASSETS[k] ? `url(${ASSETS[k]})` : ''; $('wxI').title = night && w === 'night' ? 'Night' : (WX[S.weather || 'sun'] || {}).name || ''; }
   $('enFill').style.width = (S.energy / MAX_EN * 100) + '%'; $('monRow').classList.toggle('down', !!S.mon.down); const monOn = S.named && !S.mon.job; $('monRow').style.display = monOn ? '' : 'none'; $('monSt').style.display = monOn ? '' : 'none';   /* no bar while no Fablemon is with you (not chosen yet, or out working) */
+  healUi();
   { const hp = (S.hero.pts || 0) > 0, mp = (S.mon.pts || 0) > 0; if ($('bJournal')) $('bJournal').classList.toggle('dot', hp || mp); if ($('lvB')) $('lvB').classList.toggle('dot', hp); }   /* points waiting to be spent (balance check, 5 Dec 2026) */
   $('heroHp').style.width = Math.max(0, S.hero.hp / heroMax() * 100) + '%'; $('monHp').style.width = Math.max(0, S.mon.hp / monMax() * 100) + '%'; $('heroLv').textContent = 'Lv. ' + S.hero.lv + (S.hero.pts ? ' ✦' : '');
   $('heroXp').style.width = Math.min(100, S.hero.xp / heroNext() * 100) + '%';
@@ -1737,6 +1739,16 @@ function hudSt() { const sc = window.scene; for (const [id, who] of [['heroSt', 
     if (el.dataset.k !== key) { el.dataset.k = key; el.innerHTML = on.map(k => `<img src="${ASSETS[stIcon(k)]}" alt="${STATUS[k].name}" title="${STATUS[k].name}">`).join(''); } } }
 function battleUi(on) { document.body.classList.toggle('fighting', !!on); if (!$('dodge').dataset.k) { $('dodge').dataset.k = 1; $('dodge').innerHTML = bl('act_dodge', '1px', 'act') + '<i class="cd"></i>'; } $('battle').style.display = 'none'; for (const id of ['atk', 'run']) $(id).style.display = 'none'; $('dodge').style.display = on ? 'grid' : 'none'; }
 function btnCool() {}
+// ---------- the heal button (the developer, 5 Dec 2026): one food you choose (yours or your Bloombeast's), eaten or fed with one tap.
+// S.quickHeal (new field): the item's id, '' when you emptied it, unset until the first food you carry is put on it for you.
+function quickHeal() { const id = S.quickHeal, i = id ? S.inv.findIndex(q => q && q.id === id) : -1;
+  if (i < 0) return toast(id ? `You have no ${itemName(id)} left. Choose another food from your satchel.` : 'Put a food on this button from your satchel.', 2400);
+  eatHeld(i); healUi(); }
+function healUi() { const b = $('heal'); if (!b) return;
+  if (S.quickHeal === undefined && S.named) { const q = S.inv.find(q => q && ITEMS[q.id] && (ITEMS[q.id].eat || ITEMS[q.id].mfood)); if (q) { S.quickHeal = q.id; setTimeout(() => toast(`${itemName(q.id)} is on your heal button. Change it from your satchel.`, 3200), 400); } }
+  const id = S.quickHeal, it = id && ITEMS[id]; if (!it || !S.named) { b.style.display = 'none'; return; }
+  const n = S.inv.reduce((a, q) => a + (q && q.id === id ? q.n : 0), 0); b.style.display = 'grid'; b.classList.toggle('none', !n); b.classList.toggle('beast', !!it.mfood);
+  if (b.dataset.id !== id || b.dataset.n !== String(n)) { b.dataset.id = id; b.dataset.n = n; b.innerHTML = `<img src="${ASSETS[it.icon] || ''}" alt=""><b>${n}</b><i class="cd"></i>`; } }
 const modalOpen = () => document.body.classList.contains('hudEdit') || !!document.getElementById('bagfx') || !!document.getElementById('bagpick') || $('modal').style.display === 'flex' || $('inv').classList.contains('show') || $('km').classList.contains('show') || $('jr').classList.contains('show');
 const TALKERS = /^\s*<h2>(Hollis|Bram Ironwood)<\/h2>/;   // conversations show as a speech box at the bottom
 // ---- the talk box (4 Dec 2026): the user's wooden chat box and Hollis's twelve faces, rebuilt as pixel art (art/ui_dialogue).
@@ -2309,7 +2321,7 @@ function openBag() {
     if (tab !== 'all' && !cells) cells = '<div style="grid-column:1/-1;opacity:.7;font-size:calc(5.5px*var(--k));padding:calc(4px*var(--k))">Nothing here yet.</div>';
     const eq = EQ_SLOTS.map(([sl, nm]) => { const id = S.equip[sl]; return `<div class="islot" data-eq="${sl}" title="${nm}" style="--slot:${cssUrl(eqPick === sl ? 'ui_slot_sel' : id ? (rarity(id) ? 'ui_slot_' + rarity(id) : 'ui_slot') : ASSETS['ui_eq_' + sl] ? 'ui_eq_' + sl : 'ui_slot')}">${id ? `<img class="px" src="${ASSETS[ITEMS[id].icon]}">` : ''}</div>`; }).join('');
     const s = pick >= 0 ? S.inv[pick] : null, it = s ? ITEMS[s.id] : eqPick ? ITEMS[S.equip[eqPick]] : null;
-    const info = it ? `<span><b>${it.name}</b>: ${it.desc || ''}${it.weapon && s && sockOf(s.id) ? ` <b>Runestone:</b> ${itemName(sockOf(s.id))} (+${runeOf(sockOf(s.id)).pct * 100}% ${runeOf(sockOf(s.id)).el}).` : ''}${it.sell ? ` (sells for ${it.sell}g)` : ''}</span>${s && it.eat ? '<button class="ib go" data-act="eat">Eat</button>' : ''}${s && it.mfood ? '<button class="ib go" data-act="eat">Feed</button>' : ''}${s && it.armour ? '<button class="ib go" data-act="wear">Wear</button>' : ''}${eqPick ? '<button class="ib" data-act="off">Take off</button>' : ''}`
+    const info = it ? `<span><b>${it.name}</b>: ${it.desc || ''}${it.weapon && s && sockOf(s.id) ? ` <b>Runestone:</b> ${itemName(sockOf(s.id))} (+${runeOf(sockOf(s.id)).pct * 100}% ${runeOf(sockOf(s.id)).el}).` : ''}${it.sell ? ` (sells for ${it.sell}g)` : ''}</span>${s && it.eat ? '<button class="ib go" data-act="eat">Eat</button>' : ''}${s && it.mfood ? '<button class="ib go" data-act="eat">Feed</button>' : ''}${s && (it.eat || it.mfood) ? `<button class="ib" data-act="qheal">${S.quickHeal === s.id ? 'Off heal button' : 'Heal button'}</button>` : ''}${s && it.armour ? '<button class="ib go" data-act="wear">Wear</button>' : ''}${eqPick ? '<button class="ib" data-act="off">Take off</button>' : ''}`
       : `<span style="opacity:.8">Tap an item, then tap another slot to move it, or drag it. ${tab === 'all' ? 'The row above the line is your hotbar. ' : ''} Drop things on the bin to throw them away.</span><button class="ib" data-act="sort">↕ Sort</button>`;
     pan.innerHTML = `<div class="top"><div class="plq">Backpack</div><div class="tabs">${BAG_TABS.map(([t, nm, ic]) => `<button class="tab${t === tab ? ' on' : ''}" data-tab="${t}" title="${nm}"><img class="px" src="${ASSETS[ic]}" alt="${nm}"></button>`).join('')}</div><button class="x" data-act="close" title="Close"></button></div>
       <div class="body"><div class="side"><div class="eq">${eq}</div><div class="gb"><div class="gold"><img class="px" src="${ASSETS.ui_pouch}" style="width:calc(16px*var(--k));height:calc(16px*var(--k))"><div class="gbar">${S.gold.toLocaleString()}g</div></div><div class="bin" data-trash="1" title="Throw away"></div></div></div>
@@ -2330,6 +2342,7 @@ function openBag() {
     const a = b.dataset.act;
     if (a === 'close') return closeBag();
     if (a === 'eat') { eatHeld(pick); if (!S.inv[pick]) pick = -1; }
+    if (a === 'qheal' && S.inv[pick]) { const id = S.inv[pick].id; S.quickHeal = S.quickHeal === id ? '' : id; save(); toast(S.quickHeal ? `${itemName(id)} is on your heal button.` : 'Your heal button is empty.', 2000); }
     if (a === 'wear') { wear(pick); pick = -1; } if (a === 'off') { takeOff(eqPick); eqPick = null; } if (a === 'sort') sortBag(); draw(); };
   pan.onpointerdown = e => { if (busy) return; const el = e.target.closest('.islot,.bin'); if (!el) return; e.preventDefault();
     if (el.dataset.trash) { if (pick >= 0) { trash(pick); pick = -1; draw(); } return; }
@@ -2844,7 +2857,9 @@ function eatHeld(slot = S.sel) {
   if (fight && (eatHeld.t || 0) > now) { toast(`Still eating: ready again in ${Math.ceil((eatHeld.t - now) / 1000)}s`, 1200); return true; }   /* in a fight, one meal every few seconds (balance audit, 5 Dec 2026) */
   if (fight) eatHeld.t = now + EAT_FIGHT_CD * 1000;
   const gain = Math.min(it.eat, MAX_EN - S.energy), hp0 = S.hero.hp; S.energy += gain; S.hero.hp = Math.min(heroMax(), S.hero.hp + Math.round(it.eat / 2 * (1 + sk('heal_food') / 100))); s.n--; if (!s.n) S.inv[slot] = null; save(); ui();
-  const healed = Math.round(S.hero.hp - hp0); toast(`Ate ${it.name}.${healed > 0 ? ` +${healed} health` : ''}${gain > 0 && !S.run ? ` +${gain} energy` : ''}`); return true;
+  const healed = Math.round(S.hero.hp - hp0);   /* just a + over your head: health in green, and energy in yellow when that's all it gave (the developer, 5 Dec 2026) */
+  if (sc && sc.p && sc.floatNum) { if (healed > 0) sc.floatNum(sc.p.x, sc.p.y - 38, '+' + healed, '#9BE07A'); else if (gain > 0) sc.floatNum(sc.p.x, sc.p.y - 38, '+' + gain, '#F8D239'); }
+  return true;
 }
 // Bloombeast food: heals the Bloombeast with you (not one at work or knocked out); in a fight, one every EAT_FIGHT_CD seconds, apart from your own meals
 function feedMon(slot = S.sel) {
@@ -2856,8 +2871,8 @@ function feedMon(slot = S.sel) {
   if (fight && (feedMon.t || 0) > now) { toast(`${S.mon.name} is still eating: ready again in ${Math.ceil((feedMon.t - now) / 1000)}s`, 1200); return true; }
   if (fight) feedMon.t = now + EAT_FIGHT_CD * 1000;
   const hp0 = S.mon.hp; S.mon.hp = Math.min(monMax(), S.mon.hp + it.mfood); s.n--; if (!s.n) S.inv[slot] = null; save(); ui();
-  if (sc && sc.mon && sc.floatNum) sc.floatNum(sc.mon.x, sc.mon.y - 30, '+' + Math.round(S.mon.hp - hp0), '#9BE07A');
-  toast(`${S.mon.name} ate the ${it.name}. +${Math.round(S.mon.hp - hp0)} health`); return true; }
+  if (sc && sc.mon && sc.floatNum) sc.floatNum(sc.mon.x, sc.mon.y - 34, '+' + Math.round(S.mon.hp - hp0), '#9BE07A');   /* just a + over its head (the developer, 5 Dec 2026) */
+  return true; }
 function openTrough(k) {
   const o = S.objs[k]; o.food = o.food || 0; const crops = Object.keys(CROPS).filter(id => S.bag[id]);
   modal(`<h2>Feeding Trough</h2><p>Food in the trough: <b>${o.food}</b>. Each night ${S.mon.name} eats 1 (when it's on the farm) and grows closer to you.</p>
@@ -3132,6 +3147,7 @@ Object.assign(Farm.prototype, {
     if (fighting !== this.wasFighting) { this.wasFighting = fighting; battleUi(fighting); if (!fighting) this.rangedHits = 0; }
     skTick(dt); aimMark(this);
     { const cd = Math.max(0, ((this.dodgeCd || 0) - now) / (this.dodgeLen || 1200)); if (cd !== this.cdShown) { this.cdShown = cd; $('dodge').style.setProperty('--cd', cd.toFixed(2)); } }
+    { const it = ITEMS[S.quickHeal], t = it && (it.mfood ? feedMon.t : eatHeld.t), hc = t ? Math.max(0, Math.min(1, (t - performance.now()) / (EAT_FIGHT_CD * 1000))) : 0; if (hc !== this.hcShown) { this.hcShown = hc; $('heal').style.setProperty('--cd', hc.toFixed(2)); } }
     // out of a fight you slowly get your breath back
     if (!fighting && S.hero.hp < heroMax() && (this.regenT = (this.regenT || 0) + dt) > 3) { this.regenT = 0; S.hero.hp = Math.min(heroMax(), S.hero.hp + 1); ui(); }
   },

@@ -808,6 +808,14 @@ body.bagopen #hotbar{z-index:24}
 #bJournal.dot::after,#lvB.dot::after,.jnav button.dot::after{content:'';position:absolute;top:2px;right:2px;width:10px;height:10px;border-radius:50%;background:#F2B22B;box-shadow:0 0 0 2px #3A3A50;pointer-events:none;animation:ptsDot 1.6s ease-in-out infinite}
 #lvB.dot::after{top:-4px;right:-4px}
 @keyframes ptsDot{50%{transform:scale(1.25)}}
+
+/* the heal button: the food you chose, how many you have, and the wait between meals in a fight */
+#heal{position:relative;min-width:58px;width:58px;height:58px;place-items:center;border:3px solid var(--ink);border-radius:50%;background:#C8784A;box-shadow:inset 0 3px 0 rgba(255,255,255,.22),inset 0 -4px 0 rgba(0,0,0,.18),0 4px 0 rgba(0,0,0,.3)}
+#heal.beast{background:#6FA24A}
+#heal img{width:32px;height:32px;image-rendering:pixelated;pointer-events:none}
+#heal b{position:absolute;right:-4px;bottom:-4px;min-width:20px;height:20px;padding:0 4px;border-radius:10px;background:#F6ECD2;border:2px solid var(--ink);font:700 12px/16px Fable,Georgia,serif;color:#3A3A50;text-align:center;pointer-events:none}
+#heal.none{filter:grayscale(1);opacity:.6}
+@media (orientation:portrait){#toast{bottom:calc(env(safe-area-inset-bottom) + 250px)!important}#heal{position:absolute;right:calc(100% + 12px);bottom:8px}}   /* the toast above the dodge and action buttons; the heal button beside the action button */
 </style>
 </head>
 <body>
@@ -823,7 +831,7 @@ body.bagopen #hotbar{z-index:24}
 <div id="battle"><div class="panel hp"><div id="myName">You</div><div class="bar"><i id="myHp"></i></div><div class="bar x"><i id="myXp"></i></div></div><div class="panel hp"><div id="foeName">Wild</div><div class="bar"><i id="foeHp"></i></div></div></div>
 <div id="hotbar" class="panel"></div>
 <div id="stick"><div id="knob"></div></div><div id="dpad"><i class="u">▲</i><i class="l">◀</i><i class="r">▶</i><i class="d">▼</i></div>
-<div id="btns"><div id="ults"></div><div id="run" class="btn" style="display:none">RUN</div><div id="dodge" class="btn" style="display:none">DODGE</div><div id="atk" class="btn" style="display:none">ATTACK</div><div id="use" class="btn">USE</div></div>
+<div id="btns"><div id="ults"></div><div id="run" class="btn" style="display:none">RUN</div><div id="heal" class="btn" style="display:none" title="Heal"></div><div id="dodge" class="btn" style="display:none">DODGE</div><div id="atk" class="btn" style="display:none">ATTACK</div><div id="use" class="btn">USE</div></div>
 <div id="toast"></div><div id="quest"></div>
 <div id="hudBar"><span>Drag the controls where you want them.</span><label>Size <input type="range" id="hudSize" min=".85" max="1.4" step=".05"></label><button id="hudReset">Reset</button><button class="go" id="hudDone">Done</button></div>
 <div id="pick"><span id="pickT"></span><button id="pickNo">Cancel</button><button class="go" id="pickGo">Place here</button></div>
