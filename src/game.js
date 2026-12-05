@@ -1452,11 +1452,13 @@ const stick = { x: 0, y: 0, id: null };
   $('bJournal').innerHTML = ASSETS.hud_journal ? `<img src="${ASSETS.hud_journal}" alt="">` : bl('nav_journal', '2px', 'up') + bl('nav_journal_dn', '2px', 'dn');   /* the developer's own journal and map pictures (tools/art/cut_hud_icons.py), shown with no frame */
   $('bMap').innerHTML = ASSETS.hud_map ? `<img src="${ASSETS.hud_map}" alt="">` : bl('nav_map', '2px');   /* straight to the journal's map; tap again to close it */
   { let HB = null; try { HB = JSON.parse(ASSETS.ui_hudbars || 'null'); } catch (e) {}   /* health red, energy yellow, your Fablemon green (the developer's choice) */
-    if (HB) for (const [q, k] of [['#clock .hbar:not(.en):not(.mn)', 'health'], ['#clock .hbar.en', 'energy'], ['#monRow', 'fablemon']]) { const el = document.querySelector(q), b = HB[k]; if (!el || !b || !ASSETS['ui_hb_' + k]) continue;
+    if (HB) for (const [q, k] of [['#bars .hbar.hh', 'health'], ['#bars .hbar.en', 'energy'], ['#monRow', 'fablemon']]) { const el = document.querySelector(q), b = HB[k]; if (!el || !b || !ASSETS['ui_hb_' + k]) continue;
       for (const v of ['w', 'h', 'x', 'y', 'fw', 'fh']) el.style.setProperty('--' + v, b[v]); el.style.setProperty('--img', `url(${ASSETS['ui_hb_' + k]})`);
-      el.style.setProperty('--fill', `linear-gradient(${b.fill.map((c, i) => `${c} ${i * 100 / b.fill.length}% ${(i + 1) * 100 / b.fill.length}%`).join(',')})`); el.classList.add('nb'); } }
+      el.style.setProperty('--fill', `linear-gradient(${b.fill.map((c, i) => `${c} ${i * 100 / b.fill.length}% ${(i + 1) * 100 / b.fill.length}%`).join(',')})`); el.classList.add('nb'); const st = el.nextElementSibling; if (st && st.classList.contains('sts')) st.style.setProperty('--sx', b.x); } }
   $('bMap').addEventListener('click', () => { if (J && J.tab === 'map') return J.close(); if (J) { J.close(); return setTimeout(() => openJournal('map'), 260); } openJournal('map'); });
-  $('bJournal').addEventListener('click', () => { if (J && J.tab === 'bag') { J.close(); return setTimeout(() => openJournal('you'), 260); } openJournal(J ? J.tab : 'you'); }); $('top').appendChild($('quest')); $('quest').onclick = () => { opts.qmin = !opts.qmin; saveOpts(); $('quest').classList.toggle('min', !!opts.qmin); }; $('bBag').innerHTML = `<img src="${ASSETS.hud_bag || ASSETS.ui_bag0}" alt="Bag">`; $('bBag').addEventListener('click', openBag);  $('clock').style.cursor = 'pointer'; $('clock').addEventListener('click', () => { if (!modalOpen()) openCalendar(); });   
+  $('bJournal').addEventListener('click', () => { if (J && J.tab === 'bag') { J.close(); return setTimeout(() => openJournal('you'), 260); } openJournal(J ? J.tab : 'you'); }); $('top').appendChild($('quest')); $('quest').onclick = () => { opts.qmin = !opts.qmin; saveOpts(); $('quest').classList.toggle('min', !!opts.qmin); }; $('bBag').innerHTML = `<img src="${ASSETS.hud_bag || ASSETS.ui_bag0}" alt="Bag">`; $('bBag').addEventListener('click', openBag);  $('ctime').addEventListener('click', () => { if (!modalOpen()) openCalendar(); }); $('lvB').addEventListener('click', () => { if (!modalOpen()) openJournal('you'); });
+  /* the HUD steps aside while someone is talking: the talk box is the pop-up in its 'dlgm' or 'talk' form */
+  new MutationObserver(() => { const M = $('modal'); document.body.classList.toggle('talking', M.style.display === 'flex' && (M.classList.contains('dlgm') || M.classList.contains('talk'))); }).observe($('modal'), { attributes: true, attributeFilter: ['style', 'class'] });   
 })();
 function stickVec(sc) {
   let x = stick.x, y = stick.y; const k = sc.keys;
@@ -1473,7 +1475,7 @@ const hudDef = () => ({ s: 1, sx: null, sy: null, bx: null, by: null });
 // ---- your own HUD (4 Dec 2026): every part of the screen can be moved, resized, hidden or shown, and the layout is kept
 // separately for portrait and landscape. opts.hud2 = { p: { part: { x, y, s, hide } }, l: { ... } }; x and y are how far
 // the part has been moved from its usual place, as fractions of the screen, so a layout survives a different screen size.
-const HUD_PARTS = [['stick', 'Joystick'], ['use', 'Action button'], ['dodge', 'Dodge button'], ['ults', 'Skill buttons'], ['hotbar', 'Hotbar'], ['clock', 'Clock and health'], ['quest', 'Quest box'], ['topR', 'Map, journal and bag'], ['team', 'Team switcher']];
+const HUD_PARTS = [['stick', 'Joystick'], ['use', 'Action button'], ['dodge', 'Dodge button'], ['ults', 'Skill buttons'], ['hotbar', 'Hotbar'], ['clock', 'Clock and bars'], ['quest', 'Quest box'], ['topR', 'Buttons, gold and level'], ['team', 'Team switcher']];
 const HUD_ORIGIN = { stick: 'left bottom', use: 'right bottom', dodge: 'right bottom', ults: 'right bottom', hotbar: 'center bottom', clock: 'left top', quest: 'left top', topR: 'right top', team: 'right top' };
 const HUD_ZOOM = { clock: 1, topR: 1 };   // the quest box scales instead: zooming it would widen the clock above it
 const hudKey = () => innerWidth > innerHeight ? 'l' : 'p';
@@ -1587,9 +1589,14 @@ function teamUi() { const el = $('team'); if (!el) return; const team = S.team |
   for (const b of el.querySelectorAll('.tm')) b.onclick = e => { e.stopPropagation(); const i = +b.dataset.i; if (i >= 0 && !document.body.classList.contains('hudEdit')) { monSwap(i); teamUi(); } }; }
 function ui() { teamUi();
   if (S.freeMats && S.gold < 999999) S.gold = 999999;   // test mode: money never runs out
-  $('goldN').textContent = S.gold.toLocaleString() + 'g'; $('dateT').textContent = WX[S.weather || 'sun'].icon + ' ' + dateStr(); $('timeT').textContent = timeStr();
-  $('enFill').style.width = (S.energy / MAX_EN * 100) + '%'; $('monRow').classList.toggle('down', !!S.mon.down); $('monRow').style.display = S.named ? '' : 'none';
-  $('heroHp').style.width = Math.max(0, S.hero.hp / heroMax() * 100) + '%'; $('monHp').style.width = Math.max(0, S.mon.hp / monMax() * 100) + '%'; $('heroLv').textContent = 'Lv ' + S.hero.lv + (S.hero.pts ? ' ✦' : '');
+  $('goldN').textContent = S.gold.toLocaleString() + 'g'; $('dateS').textContent = `${WEEK[(S.day - 1) % 7].toUpperCase()} · DAY ${S.day}`; $('timeT').textContent = timeStr();
+  { const night = S.time >= 20 * 60 || S.time < 6 * 60, w = night && (S.weather || 'sun') === 'sun' ? 'night' : (S.weather || 'sun'), k = 'ui_hud_wx_' + w; $('wxI').style.backgroundImage = ASSETS[k] ? `url(${ASSETS[k]})` : ''; $('wxI').title = night && w === 'night' ? 'Night' : (WX[S.weather || 'sun'] || {}).name || ''; }
+  $('enFill').style.width = (S.energy / MAX_EN * 100) + '%'; $('monRow').classList.toggle('down', !!S.mon.down); const monOn = S.named && !S.mon.job; $('monRow').style.display = monOn ? '' : 'none'; $('monSt').style.display = monOn ? '' : 'none';   /* no bar while no Fablemon is with you (not chosen yet, or out working) */
+  $('heroHp').style.width = Math.max(0, S.hero.hp / heroMax() * 100) + '%'; $('monHp').style.width = Math.max(0, S.mon.hp / monMax() * 100) + '%'; $('heroLv').textContent = 'Lv. ' + S.hero.lv + (S.hero.pts ? ' ✦' : '');
+  $('heroXp').style.width = Math.min(100, S.hero.xp / heroNext() * 100) + '%';
+  if (ui.lv && S.hero.lv > ui.lv) { const b = $('lvB'); b.classList.remove('up'); void b.offsetWidth; b.classList.add('up'); setTimeout(() => b.classList.remove('up'), 1400); } ui.lv = S.hero.lv;   /* a level up: the level box pops gold */
+  $('heroN').textContent = `${Math.max(0, Math.round(S.hero.hp))}/${heroMax()}`; $('enN').textContent = `${Math.round(S.energy)}/${MAX_EN}`; $('monN').textContent = `${Math.max(0, Math.round(S.mon.hp))}/${monMax()}`;
+  hudSt();
   document.documentElement.style.setProperty('--s', slotSize() + 'px');
   const hb = $('hotbar'); hb.classList.toggle('min', hbMin);
   hb.innerHTML = S.inv.slice(0, HOT).map((sl, i) => slotHTML(i, sl, i === S.sel ? 'on' : '')).join('') + `<button id="hbTab" aria-label="Hide or show the hotbar">${hbMin ? '▴' : '▾'}</button>`;
@@ -1605,7 +1612,12 @@ $('hotbar').addEventListener('pointerdown', e => {
 function useBtn() { const h = held(), ub = $('use'), sc = window.scene, ex = sc && sc.scene && sc.scene.key === 'rootwood', wpn = h && ITEMS[h.id] && ITEMS[h.id].weapon, hand = !!(sc && sc.facing);
   const key = hand ? 'hand' : ex ? 'atk' : h ? h.id : ''; if (ub.dataset.k === key) return; ub.dataset.k = key; ub.classList.toggle('hand', hand);
   ub.innerHTML = hand ? bl('act_interact', 'var(--au,1px)', 'act') : ex ? bl('act_attack', 'var(--au,1px)', 'act') : h ? `<img src="${ASSETS[ITEMS[h.id].icon]}">` : 'USE'; }
-function battleUi(on) { if (!$('dodge').dataset.k) { $('dodge').dataset.k = 1; $('dodge').innerHTML = bl('act_dodge', '1px', 'act') + '<i class="cd"></i>'; } $('battle').style.display = 'none'; for (const id of ['atk', 'run']) $(id).style.display = 'none'; $('dodge').style.display = on ? 'grid' : 'none'; }
+// status icons under your health bar and your Fablemon's, in the same form foes carry them (st[id].t > 0, src/game.js STATUS).
+// Statuses on you and your Fablemon arrive with combat phase 2; until then nothing carries any and the rows stay empty.
+function hudSt() { const sc = window.scene; for (const [id, who] of [['heroSt', sc && sc.p], ['monSt', sc && sc.mon]]) { const el = $(id); if (!el) continue;
+    const on = Object.entries((who && who.st) || {}).filter(([k, v]) => v && v.t > 0 && ASSETS['st_' + k]).map(([k]) => k), key = on.join();
+    if (el.dataset.k !== key) { el.dataset.k = key; el.innerHTML = on.map(k => `<img src="${ASSETS['st_' + k]}" alt="${STATUS[k].name}" title="${STATUS[k].name}">`).join(''); } } }
+function battleUi(on) { document.body.classList.toggle('fighting', !!on); if (!$('dodge').dataset.k) { $('dodge').dataset.k = 1; $('dodge').innerHTML = bl('act_dodge', '1px', 'act') + '<i class="cd"></i>'; } $('battle').style.display = 'none'; for (const id of ['atk', 'run']) $(id).style.display = 'none'; $('dodge').style.display = on ? 'grid' : 'none'; }
 function btnCool() {}
 const modalOpen = () => document.body.classList.contains('hudEdit') || !!document.getElementById('bagfx') || !!document.getElementById('bagpick') || $('modal').style.display === 'flex' || $('inv').classList.contains('show') || $('km').classList.contains('show') || $('jr').classList.contains('show');
 const TALKERS = /^\s*<h2>(Hollis|Bram Ironwood)<\/h2>/;   // conversations show as a speech box at the bottom

@@ -43,6 +43,7 @@ for _f in sorted(os.listdir(os.path.join(ROOT, 'art', 'combat'))):   # combat ic
     if _f.endswith('.png'): A[_f[:-4]] = uri(_I.open(os.path.join(ROOT, 'art', 'combat', _f)).convert('RGBA'))
 for _n in ('journal', 'map', 'bag'): A['hud_' + _n] = uri(_I.open(os.path.join(ROOT, 'art', 'ui_hud', _n + '.png')).convert('RGBA'))   # the top-right buttons (tools/art/cut_hud_icons.py)
 for _n in ('health', 'energy', 'fablemon'): A['ui_hb_' + _n] = uri(_I.open(os.path.join(ROOT, 'art', 'ui_hud', 'bar_' + _n + '.png')).convert('RGBA'))   # the bars by the clock (tools/art/cut_hud_bars.py): frame and icon with a window for the fill
+for _n in ('wx_sun', 'wx_cloud', 'wx_rain', 'wx_storm', 'wx_snow', 'wx_night', 'coin'): A['ui_hud_' + _n] = uri(_I.open(os.path.join(ROOT, 'art', 'ui_hud', _n + '.png')).convert('RGBA'))   # HUD glyphs (tools/art/hud_glyphs.py, stand-ins)
 A['ui_hudbars'] = open(os.path.join(ROOT, 'art', 'ui_hud', 'bars.json')).read()
 A['ti_blacksmith'] = uri(_I.open(os.path.join(ROOT, 'art', 'town', 'blacksmith_inside.png')).convert('RGBA'))   # the room inside (same tool)
 A['tb_blacksmith'] = uri(_I.open(os.path.join(ROOT, 'art', 'town', 'blacksmith.png')).convert('RGBA'))   # town buildings (tools/art/cut_town_building.py)

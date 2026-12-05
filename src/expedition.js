@@ -148,10 +148,12 @@ function rwHud(on, sc) {
   const R = S.run, room = sc.room, left = sc.wilds.filter(w => w.hp > 0 && w.en && !w.en.ambient).length;
   const goal = room.kind === 'alcove' ? 'A quiet shrine' : room.kind === 'guardian' ? (sc.won ? 'Step into the light to go home' : `Defeat ${EN.en_orc_chief.name}`) : sc.cleared ? (sc.crit && !sc.crit.free ? 'Free the trapped Fablemon' : room.dead ? 'A dead end: head back' : 'Find the way on') : room.creature && !room.creature.done ? 'Beat the captors' : sc.sealed ? 'Defeat every foe' : 'Explore the forest';
   q.dataset.rw = 1; q.style.display = 'block';
+  { const tot = R.tut ? 3 : RW_DEPTHS; $('rwR').textContent = R.tut ? 'INTO THE ROOTS' : 'ROOTWOOD'; $('rwD').textContent = `Room ${R.depth} / ${tot}`;   /* the clock's place on a run: region, room, a pip per room */
+    $('rwP').innerHTML = Array.from({ length: tot }, (_, i) => `<i class="${i + 1 < R.depth ? 'on' : i + 1 === R.depth ? 'here' : ''}"></i>`).join(''); }
   if (R.tut) { const tip = sc.cleared ? (room.rescue ? (sc.bram && sc.bram.free ? 'Bram is free!' : 'Face the cage and press the button') : 'Go on through the gap to the north')
       : ['Hold attack to swing as you run', 'Tap dodge to roll clear', "Goblins! Someone's shouting"][Math.min(2, R.depth - 1)];
-    q.innerHTML = `<b>Into the roots · ${R.depth} of 3</b><div>${sc.cleared ? (room.rescue ? 'The voice is coming from the cage' : 'Room clear') : 'Defeat every foe'}</div>${left && !sc.cleared ? `<small>• Foes left: ${left}</small>` : ''}<small>• ${tip}</small>`; return; }
-  q.innerHTML = `<b>Rootwood · depth ${R.depth} of ${RW_DEPTHS}</b><div>${goal}</div>${left && !sc.cleared ? `<small>• Foes left: ${left}</small>` : ''}${sc.cleared && room.extract ? '<small class="ok">• An extraction stone can take you home</small>' : ''}`;
+    q.innerHTML = `<b>${sc.cleared ? (room.rescue ? 'The voice is coming from the cage' : 'Room clear') : 'Defeat every foe'}</b>${left && !sc.cleared ? `<small>• Foes left: ${left}</small>` : ''}<small>• ${tip}</small>`; return; }
+  q.innerHTML = `<b>${goal}</b>${left && !sc.cleared ? `<small>• Foes left: ${left}</small>` : ''}${sc.cleared && room.extract ? '<small class="ok">• An extraction stone can take you home</small>' : ''}`;
 }
 
 // ---------- room generation ----------

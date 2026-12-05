@@ -305,14 +305,39 @@ body.titling #top,body.titling #topR,body.titling #hotbar,body.titling #stick,bo
 .bar{flex:1;height:8px;border:0;border-radius:0;background:var(--aged);box-shadow:0 0 0 2px var(--ink);margin:2px;overflow:hidden;min-width:60px}
 .bar i{background:var(--bl-fill-green) 0 0/2px 100%;transition:width .2s}.hb i{background-image:var(--bl-fill-red)}.eb i{background-image:var(--bl-fill-gold)}.mb i{background-image:var(--bl-fill-green)}.bar.x i{background-image:var(--bl-fill-blue)}
 #energy{display:none!important}
-body.exped #clock .cfarm,body.exped .hbar.en{display:none}
+body.exped .hbar.en{display:none}
 .sq{width:50px;height:50px;border-width:9px;padding:0}#topR .sq img{width:auto;height:auto;object-fit:contain}#topR #bBag img{width:32px;height:32px}.sq:active{filter:brightness(.88)}#bJournal .dn{display:none}#topR #bMap img{width:32px;height:32px}#bJournal img{pointer-events:none}
 @media(max-width:460px){.sq{width:50px;height:50px}}
 /* the bars by the clock are the developer's own pictures (5 Dec 2026): icon and frame on top, the fill drawn behind its window. Sizes come from art/ui_hud/bars.json, set on each row by the boot code */
 .hbar.nb{position:relative;display:block;width:calc(var(--w)*1px);height:calc(var(--h)*1px);margin-top:2px}.hbar.nb .ic{display:none}
 .hbar.nb .bar{position:absolute;left:calc(var(--x)*1px);top:calc(var(--y)*1px);width:calc(var(--fw)*1px);height:calc(var(--fh)*1px);margin:0;min-width:0;box-shadow:none;border-radius:0;background:#4B4458;overflow:hidden}
-#clock .hbar.nb .bar i{display:block;position:relative;height:100%;background:var(--fill)}#clock .hbar.nb .bar i::after{content:'';position:absolute;right:4px;top:2px;width:6px;height:2px;background:rgba(255,255,255,.5)}
+#bars .hbar.nb .bar i{display:block;position:relative;height:100%;background:var(--fill)}#bars .hbar.nb .bar i::after{content:'';position:absolute;right:4px;top:2px;width:6px;height:2px;background:rgba(255,255,255,.5)}
 .hbar.nb::after{content:'';position:absolute;inset:0;background:var(--img) 0 0/100% 100% no-repeat;image-rendering:pixelated;pointer-events:none}
+/* ==== the HUD (redesigned 5 Dec 2026 from the developer's brief): no cream panel. Top left: a small dark clock (weather, day, time; on a run the
+   region and room instead) and the three bars floating under it. Top right: map, journal, satchel, then gold, then level with its experience bar.
+   .hd is the one dark container: slate, a little see-through, a thin gold line inside, square pixel corners. ==== */
+#clock{padding:0!important;min-width:0!important;background:none!important;border:0!important;border-image:none!important;box-shadow:none!important;filter:none!important;display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:12px}
+.hd{background:rgba(42,40,58,.84);border:2px solid #1E1C2A;box-shadow:inset 0 0 0 1px #8C7448,0 2px 0 rgba(0,0,0,.28);color:#F4E8CC;padding:3px 8px 4px;image-rendering:pixelated;font-family:Fable,Georgia,serif}
+#ctime{cursor:pointer;display:flex;flex-direction:column;line-height:1.05;min-width:0}
+#dateT{display:flex;align-items:center;gap:5px;font:700 10px/1 Fable,Georgia,serif;letter-spacing:.06em;color:#E6D3AE}
+#wxI{width:22px;height:22px;flex:none;background:center/contain no-repeat;image-rendering:pixelated;margin:-5px -2px -5px -3px}
+#timeT{font:700 19px/1.1 Fable,Georgia,serif!important;color:#FFF3DA;margin-top:1px}
+#rwI{display:none;flex-direction:column;line-height:1.1}#rwR{font:700 10px/1 Fable,Georgia,serif;letter-spacing:.12em;color:#E6D3AE}#rwD{font:700 17px/1.15 Fable,Georgia,serif;color:#FFF3DA}
+#rwP{display:flex;gap:2px;margin-top:3px}#rwP i{width:7px;height:4px;background:#4B4458;box-shadow:0 0 0 1px #1E1C2A}#rwP i.on{background:#C6A46A}#rwP i.here{background:#FCE7A8}
+body.exped #ctime{display:none}body.exped #rwI{display:flex}
+#bars{display:flex;flex-direction:column;gap:2px;filter:drop-shadow(0 2px 0 rgba(0,0,0,.28))}#bars .hbar{margin:0}
+#bars .hbar .num{display:none;position:absolute;right:calc((var(--w) - var(--x) - var(--fw))*1px + 3px);top:calc(var(--y)*1px);height:calc(var(--fh)*1px);align-items:center;text-decoration:none;font:700 9px/1 Fable,Georgia,serif;color:#FFF3DA;text-shadow:1px 0 #1E1C2A,-1px 0 #1E1C2A,0 1px #1E1C2A,0 -1px #1E1C2A;z-index:2;pointer-events:none}
+body.fighting #bars .hbar .num{display:flex}
+.sts{display:none;gap:2px;margin:-1px 0 1px calc(var(--sx,13)*1px)}.sts:not(:empty){display:flex}.sts img{width:16px;height:16px;image-rendering:pixelated}
+#topR{flex-direction:column;align-items:flex-end;gap:5px!important}#topRb{display:flex;gap:8px;align-items:center}
+#purse{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+#goldB{display:flex;align-items:center;gap:5px;font:700 13px/1 Fable,Georgia,serif;padding:3px 8px 3px 6px}#goldB .coin{width:18px;height:18px;background:var(--ui-hud_coin) center/contain no-repeat;image-rendering:pixelated}
+#lvB{display:flex;align-items:center;gap:6px;cursor:pointer;padding:3px 7px}#heroLv{font:700 12px/1 Fable,Georgia,serif!important;color:#FFF3DA;white-space:nowrap}
+.xpb{width:44px;height:6px;background:#4B4458;box-shadow:0 0 0 1px #1E1C2A;overflow:hidden}.xpb i{display:block;height:100%;width:0;background:linear-gradient(#B29ADA 0 34%,#86739C 34% 67%,#6A5A82 67%);transition:width .5s}
+#lvB.up{animation:lvUp 1.3s}@keyframes lvUp{0%{transform:scale(1);box-shadow:inset 0 0 0 1px #8C7448}15%{transform:scale(1.25);box-shadow:inset 0 0 0 2px #FCE7A8,0 0 0 2px #F8D239}60%{transform:scale(1.05);box-shadow:inset 0 0 0 2px #FCE7A8,0 0 0 2px #F8D239}100%{transform:scale(1);box-shadow:inset 0 0 0 1px #8C7448}}
+#lvB.up #heroLv{color:#F8D239}
+body.talking #top,body.talking #topR{opacity:0;pointer-events:none}#top,#topR{transition:opacity .25s}
+@media(max-width:370px){#topRb{gap:4px}#timeT{font-size:17px!important}}
 /* the top-right buttons float with no frame behind them (the developer, 5 Dec 2026): each icon fills the old 50 px square */
 #topR{gap:8px;align-items:center}#topR .sq{width:auto;height:50px;border:0;border-image:none;background:none;box-shadow:none;padding:0;filter:drop-shadow(0 2px 0 rgba(0,0,0,.4))}
 #topR #bMap img,#topR #bJournal img,#topR #bBag img{width:auto;height:auto;margin:0}#topR .sq:active{filter:drop-shadow(0 1px 0 rgba(0,0,0,.4)) brightness(.9);transform:translateY(1px)}
@@ -763,8 +788,14 @@ body.bagopen #hotbar{z-index:24}
 </style>
 </head>
 <body>
-<div id="top"><div id="clock" class="panel"><div class="cfarm"><div id="dateT">Day 1</div><div class="ct"><span id="timeT">6:00 am</span><span class="gl"><i></i><span id="goldN">0</span></span></div></div><div class="hpr"><b id="heroLv">Lv 1</b></div><div class="hbar"><em class="ic h"></em><span class="bar hb"><i id="heroHp"></i></span></div><div class="hbar en"><em class="ic e"></em><span class="bar eb"><i id="enFill"></i></span></div><div class="hbar mn" id="monRow"><em class="ic m"></em><span class="bar mb"><i id="monHp"></i></span></div></div></div>
-<div id="team"></div><div id="topR"><div id="bMap" class="panel sq" title="Map"></div><div id="bJournal" class="panel sq" title="Journal (Tab)">J</div><div id="bBag" class="panel sq" title="Bag (I)">🎒</div></div>
+<div id="top"><div id="clock">
+<div id="ctime" class="hd"><div id="dateT"><i id="wxI"></i><span id="dateS">MON · DAY 1</span></div><div id="timeT">6:00 am</div></div>
+<div id="rwI" class="hd"><b id="rwR">ROOTWOOD</b><span id="rwD">Room 1 / 8</span><span id="rwP"></span></div>
+<div id="bars"><div class="hbar hh"><em class="ic h"></em><span class="bar hb"><i id="heroHp"></i></span><s class="num" id="heroN"></s></div><div class="sts" id="heroSt"></div>
+<div class="hbar en"><em class="ic e"></em><span class="bar eb"><i id="enFill"></i></span><s class="num" id="enN"></s></div>
+<div class="hbar mn" id="monRow"><em class="ic m"></em><span class="bar mb"><i id="monHp"></i></span><s class="num" id="monN"></s></div><div class="sts" id="monSt"></div></div>
+</div></div>
+<div id="team"></div><div id="topR"><div id="topRb"><div id="bMap" class="panel sq" title="Map"></div><div id="bJournal" class="panel sq" title="Journal (Tab)">J</div><div id="bBag" class="panel sq" title="Bag (I)">🎒</div></div><div id="purse"><div class="hd" id="goldB"><i class="coin"></i><span id="goldN">0g</span></div><div class="hd" id="lvB"><b id="heroLv">Lv 1</b><span class="xpb"><i id="heroXp"></i></span></div></div></div>
 <div id="energy"></div><div id="boss"><b id="bossN"></b><span class="bar"><i id="bossHp"></i></span></div>
 <div id="battle"><div class="panel hp"><div id="myName">You</div><div class="bar"><i id="myHp"></i></div><div class="bar x"><i id="myXp"></i></div></div><div class="panel hp"><div id="foeName">Wild</div><div class="bar"><i id="foeHp"></i></div></div></div>
 <div id="hotbar" class="panel"></div>
