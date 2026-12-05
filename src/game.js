@@ -463,7 +463,7 @@ for (const [id, [name, w, need]] of Object.entries(DECOR)) { ITEMS[id] = { name,
 CRAFT_TABS.push(['Village', Object.keys(DECOR)]);
 for (const it of Object.values(ITEMS)) if (!it.stack) it.stack = it.tool ? 1 : it.place === 'obj' ? 99 : 999; CRAFT_TABS.find(t => t[0] === 'Animals & machines')[1].push('forge');
 // an element's own attack effects for Fablemon: a slash (melee and tank), a shot (ranged) and a burst from the ground (magic). An element without a sheet keeps the old sparks.
-const EL_FX = { Ember: 'fxs_ember_b' };
+const EL_FX = { Ember: 'fxs_ember_b', Tide: 'fxs_tide_a' };
 const elFxKey = el => { const k = EL_FX[el]; return k && window.scene && window.scene.textures.exists(k) ? k : null; };
 const FX_ROWS = ['sword_slash', null, 'pebble_hit', 'magic_bolt', 'magic_burst', 'fire_claw', 'water_splash', 'leaf_whirl', 'rock_smash', 'wind_gust', 'spark_zap', 'shadow_puff', 'heal_sparkles', 'level_up', 'shield_taunt'];
 const DV = { right: [1, 0], left: [-1, 0], up: [0, -1], down: [0, 1] };
@@ -2616,7 +2616,7 @@ Object.assign(Farm.prototype, {
     this.pspr.setAlpha(.5); this.time.delayedCall(380, () => this.pspr.setAlpha(1));
   },
   shoot(x, y, dx, dy, o) { const n = Math.hypot(dx, dy) || 1; const b = { x, y, x0: x, y0: y, vx: dx / n * o.spd, vy: dy / n * o.spd, life: 1.4, ...o };
-    if (o.efx && o.ekind === 'fizz') { b.ang = Math.atan2(dy, dx); b.spr = this.add.sprite(x, y, o.efx, 8).setDepth(9985).setRotation(b.ang); b.spr.play(o.efx + '_grow'); b.spr.once('animationcomplete', () => b.spr.active && b.spr.play(o.efx + '_fly')); }
+    if (o.efx) { b.ang = Math.atan2(dy, dx); b.spr = this.add.sprite(x, y, o.efx, 8).setDepth(9985).setRotation(b.ang); b.spr.play(o.efx + '_grow'); b.spr.once('animationcomplete', () => b.spr.active && b.spr.play(o.efx + '_fly')); }
     else if (o.img === 'bolt') { b.spr = this.add.sprite(x, y, 'fx', 12).setDepth(9985).setScale(.75); b.spr.play({ key: 'fx_magic_bolt', repeat: -1 }); }
     else if (o.img) { b.spr = this.add.image(x, y, o.img).setDepth(9985); if (o.rot) b.spr.setRotation(Math.atan2(dy, dx)); }
     else b.spr = this.add.circle(x, y, o.r, o.col).setStrokeStyle(1, 0x3A3A50).setDepth(9985);
@@ -2699,7 +2699,7 @@ Object.assign(Farm.prototype, {
       if (role === 'melee' || role === 'tank') this.time.delayedCall(170, () => { if (f.hp > 0 && Math.hypot(f.x - m.x, f.y - m.y) < 30) {
         this.hitWild(f, dmgCalc(pow * (role === 'tank' ? .8 : 1.3), wDef(f)), m, false, { el: SPECIES[monSp()].type, st: ST_CHANCE });
         { const ek = elFxKey(SPECIES[monSp()].type), D = DV[m.dir]; if (ek) this.elFx(ek, 'melee', (m.x + f.x) / 2 + D[0] * 6, (m.y + f.y) / 2 - 12 + D[1] * 6, m.dir); else this.fx(f.x, f.y - 12, SPECIES[monSp()].fx, m.dir === 'left'); } if (role === 'tank') this.fx(m.x, m.y - 14, 'shield_taunt'); } });
-      else this.time.delayedCall(200, () => this.shoot(m.x, m.y - 12, f.x - m.x, f.y - 8 - (m.y - 12), role === 'magic' ? { spd: 120, col: 0xF29A2B, r: 3, dmg: pow * 1.3, splash: 22, from: 'mon', fx: SPECIES[monSp()].fx, el: SPECIES[monSp()].type, st: ST_CHANCE, efx: elFxKey(SPECIES[monSp()].type), ekind: 'burst' } : { spd: 190, col: 0xF4E8CC, r: 2, dmg: pow * 1.1, from: 'mon', fx: SPECIES[monSp()].fx, el: SPECIES[monSp()].type, st: ST_CHANCE, efx: elFxKey(SPECIES[monSp()].type), ekind: 'fizz' }));
+      else this.time.delayedCall(200, () => this.shoot(m.x, m.y - 12, f.x - m.x, f.y - 8 - (m.y - 12), role === 'magic' ? { spd: 120, col: EL.col[SPECIES[monSp()].type] || 0xF29A2B, r: 3, dmg: pow * 1.3, splash: 22, from: 'mon', fx: SPECIES[monSp()].fx, el: SPECIES[monSp()].type, st: ST_CHANCE, efx: elFxKey(SPECIES[monSp()].type), ekind: 'burst' } : { spd: 190, col: 0xF4E8CC, r: 2, dmg: pow * 1.1, from: 'mon', fx: SPECIES[monSp()].fx, el: SPECIES[monSp()].type, st: ST_CHANCE, efx: elFxKey(SPECIES[monSp()].type), ekind: 'fizz' }));
     }
     return true;
   },

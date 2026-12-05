@@ -4,16 +4,17 @@ a clear background: a melee slash, a ranged shot (flying right) and a magic burs
 at one scale, so every frame keeps its place in its cell; each loose piece goes to the cell its middle sits in; the colours are cut to
 one short palette for the whole sheet (so nothing flickers between frames) and the dark line becomes the game's slate outline.
 Out: art/combat/fxs_<element>_<a|b>.png, 8 x 3 cells of 32 px. The burst's ground line is the same in every frame (GROUND).
-ChatGPT draws; this reduces.   usage: cut_attack_fx.py ember_a [ember_b ...]"""
+ChatGPT draws; this reduces.   A sheet sent as a GIF of one column (Tide's) is first laid side by side into the same PNG.   usage: cut_attack_fx.py ember_b [tide_a ...]"""
 import os, sys, numpy as np
 from PIL import Image
 from scipy import ndimage
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); OUT = os.path.join(ROOT, 'art', 'combat')
 SLATE = (0x3A, 0x3A, 0x50); CELL = 32; COLS = 8; NCOL = 7; GROUND = 30
+WHITE = {'tide_a'}   # sheets whose white is drawn on purpose
 
 def main(name):
     a = np.asarray(Image.open(os.path.join(OUT, 'source', 'fx_' + name + '.png')).convert('RGBA')).astype(float); H, W = a.shape[:2]
-    ink = (a[..., 3] > 128) & (a[..., :3].min(2) < 236)   # soft pale haze round the flames is not kept
+    ink = (a[..., 3] > 128) & ((a[..., :3].min(2) < 236) | (name in WHITE))   # soft pale haze round the flames is not kept; white that is part of the drawing (foam) is
     rows = np.where(ndimage.binary_opening(ink).any(1))[0]; cuts = [0] + [int((rows[i] + rows[i + 1]) / 2) for i in range(len(rows) - 1) if rows[i + 1] - rows[i] > 24] + [H]
     assert len(cuts) == 4, ('rows found', len(cuts) - 1); pitch = W / COLS; k = pitch / CELL * 1.0
     widest = max((sl[1].stop - sl[1].start) for sl in ndimage.find_objects(ndimage.label(ink)[0])); k = max(k, widest / (CELL - 1))
