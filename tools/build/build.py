@@ -46,6 +46,8 @@ for _n in ('health', 'energy', 'fablemon'): A['ui_hb_' + _n] = uri(_I.open(os.pa
 for _n in ('wx_sun', 'wx_cloud', 'wx_rain', 'wx_storm', 'wx_snow', 'wx_night', 'coin'): A['ui_hud_' + _n] = uri(_I.open(os.path.join(ROOT, 'art', 'ui_hud', _n + '.png')).convert('RGBA'))   # HUD glyphs (tools/art/hud_glyphs.py, stand-ins)
 A['ui_hudbars'] = open(os.path.join(ROOT, 'art', 'ui_hud', 'bars.json')).read()
 A['ti_blacksmith'] = uri(_I.open(os.path.join(ROOT, 'art', 'town', 'blacksmith_inside.png')).convert('RGBA'))   # the room inside (same tool)
+for _f in sorted(os.listdir(os.path.join(ROOT, 'art', 'camp'))):   # Hollis's camp: tent and props (tools/art/cut_camp.py)
+    if _f.endswith('.png'): A[_f[:-4]] = uri(_I.open(os.path.join(ROOT, 'art', 'camp', _f)).convert('RGBA'))
 A['tb_blacksmith'] = uri(_I.open(os.path.join(ROOT, 'art', 'town', 'blacksmith.png')).convert('RGBA'))   # town buildings (tools/art/cut_town_building.py)
 # Rootwood's farm art (tools/art/cut_farm_rootwood.py): the Ironbark tree, its sapling and stump, Glowroot's growth stages and the icons
 for k, f in (('ironbark', 'ironbark'), ('sap_ironbark', 'sap_ironbark'), ('stump_ironbark', 'stump_ironbark'), ('crops_rw', 'crops_rootwood'), ('i_ironbark_log', 'i_ironbark_log'), ('i_ironbark_seed', 'i_ironbark_seed'), ('i_glowroot', 'i_glowroot'), ('i_s_glowroot', 'i_s_glowroot')):

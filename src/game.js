@@ -394,6 +394,7 @@ function monSwap(i) { const t = (S.team || [])[i]; if (!t) return; if (S.mon.job
   const sc = window.scene; if (sc && sc.mspr) { const sp = monSp(); sc.mspr.setTexture(monTex(sp), 1).setOrigin(.5, spOY(sp)); sc.mspr.sp = sp; sc.mspr.setAlpha(S.mon.down ? .4 : 1); sc.mon.act = null; sc.fx(sc.mon.x, sc.mon.y - 14, 'leaf_whirl'); }
   save(); ui(); toast(`${S.mon.name}, with me!`, 1600); }
 const STARTERS = ['flickit', 'knellum', 'skimble'];
+const starterOf = () => S.starter || (STARTERS.includes(S.mon.sp) ? S.mon.sp : ((typeof monAll === 'function' ? monAll() : []).map(m => m && m.sp).find(sp => STARTERS.includes(sp))) || 'flickit');   /* S.starter (new field, 5 Dec 2026) */
 const WILD_SP = ['cobbleshell', 'rippletail', 'mossgrunt', 'pipsprout', 'gloamfox'];
 // wild Fablemon by role: health, attack and defence multipliers, walking speed, how far away they like to fight
 const WILD_ROLE = { tank: { hp: 1.5, atk: .8, def: 1.6, spd: 34, want: 18 }, melee: { hp: 1, atk: 1.1, def: 1, spd: 50, want: 18 }, ranged: { hp: .8, atk: .9, def: .7, spd: 44, want: 64 }, magic: { hp: .8, atk: 1, def: .7, spd: 40, want: 58 } };
@@ -766,6 +767,17 @@ const DEB = []; const occ = Array.from({ length: H }, () => new Array(W).fill(-1
     if (r < .12) add('weeds', x, y); else if (r < .16) add('pebble', x, y); else if (r < .18) add('rocks', x, y); else if (r < .187) add('boulder', x, y);
     else if (r < .2) add('bush', x, y); else if (r < .21) add('stump', x, y); else if (r < .22) add(R() < .5 ? 'oak' : 'pine', x, y);
   } }
+// ---------- Hollis's camp (5 Dec 2026): the developer's tent and props (art/camp, tools/art/cut_camp.py) on the open ground east of the valley
+// road that the map always kept clear. Each prop: [picture, left tile, bottom tile, tiles wide, solid rows]; the picture stands centred on
+// its footprint. The crop patch is his: always ripe, never yours to pick. The two starters you didn't choose live here.
+const CAMP = { x0: 72, y0: 88, x1: 88, y1: 103, yard: [74, 94, 86, 100],
+  props: [['camp_tent', 77, 93, 6, 2], ['camp_worktable', 74, 92, 2, 1], ['camp_barrel', 84, 93, 1, 1], ['camp_campfire', 75, 96, 2, 1], ['camp_mapcase', 83, 96, 2, 1], ['camp_den', 85, 98, 2, 1]],
+  mat: [85, 99, 2], patch: [78, 98, 4, 2, ['turnip', 'carrot', 'tomato', 'corn', 'carrot', 'tomato', 'corn', 'turnip']],
+  glow: [[77 * T + 8, 94 * T - 41, 0xFFB040], [76 * T, 97 * T - 7, 0xFF8A30]] };   /* the lantern on the tent pole, the campfire */
+const inCamp = (x, y) => x >= CAMP.x0 && x <= CAMP.x1 && y >= CAMP.y0 && y <= CAMP.y1;
+for (let y = CAMP.y0; y <= CAMP.y1; y++) for (let x = CAMP.x0; x <= CAMP.x1; x++) if (occ[y][x] >= 0) DEB[occ[y][x]].gone = true;   /* picture only: S.cleared isn't touched */
+for (const [, x, y, w, h] of CAMP.props) rect(solid, x, y - h + 1, w, h, true);
+{ const [x, y, w, h] = CAMP.patch; rect(solid, x, y, w, h, true); }
 const debAt = (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return null; const i = occ[y][x]; if (i < 0) return null; const d = DEB[i]; return d && !d.gone ? d : null; };
 const inR = (x, y, [a, b, w, h]) => x >= a && x < a + w && y >= b && y < b + h;
 const penFence = k => { const st = SITES[k], P = st.pen, out = new Set(); for (let x = P.x0; x <= P.x1; x++) for (const y of [P.y0, P.y1]) out.add(x + ',' + y);
@@ -833,7 +845,7 @@ class Farm extends Phaser.Scene {
     furnTextures(this); if (!this.textures.exists('ground')) this.makeGround(); this.add.image(0, 0, 'ground').setOrigin(0).setDepth(-10);
     if (!this.anims.exists('f_idle_down')) this.makeAnims();
     this.makeProps();
-    for (const [x, y, k0] of S.extra) if (occ[y][x] < 0 || DEB[occ[y][x]].gone) { const k = k0 || 'weeds'; occ[y][x] = DEB.length; DEB.push({ k, x, y, hp: DEBRIS[k].hp, v: (x + y) % 4, extra: 1 }); }
+    for (const [x, y, k0] of S.extra) if ((occ[y][x] < 0 || DEB[occ[y][x]].gone) && !inCamp(x, y)) { const k = k0 || 'weeds'; occ[y][x] = DEB.length; DEB.push({ k, x, y, hp: DEBRIS[k].hp, v: (x + y) % 4, extra: 1 }); }
     for (const d of DEB) { d.spr = null; if (!d.gone) this.drawDeb(d); }
     // dug soil joins up: one picture for each mix of neighbours (up, right, down, left), built from the single soil patch so beds have no grass showing between tiles
     if (!this.textures.exists('soil_d_0')) { const src = tt.getSourceImage();
@@ -904,6 +916,31 @@ class Farm extends Phaser.Scene {
       else if (!V && !Hn) q(cx, cy, qx, qy); else if (!V) q(1, cy, qx, qy, 0, tV); else if (!Hn) q(cx, 1, qx, qy, tH, 0); else if (!dg) q(inner[0], inner[1], qx, qy); else q(1, 1, qx, qy); }
   }
   repaint(x, y) { const cv = this.textures.get('ground'); for (let j = y - 1; j <= y + 1; j++) for (let i = x - 1; i <= x + 1; i++) if (i >= 0 && j >= 0 && i < W && j < H) this.paintTile(cv.context, i, j); if (this.scene.key === 'farm') valleyGround(cv.context, x - 1, y - 1, x + 2, y + 2); cv.refresh(); }
+  // Hollis's camp: the tent and props, his always-ripe crop patch, the lantern and the fire, and the two starters you didn't choose
+  makeCamp() { if (!this.textures.exists('camp_tent')) return;
+    for (const [k, x, y, w] of CAMP.props) if (this.textures.exists(k)) this.add.image((x + w / 2) * T, (y + 1) * T, k).setOrigin(.5, 1).setDepth((y + 1) * T - 1);
+    { const [x, y, w] = CAMP.mat; if (this.textures.exists('camp_pawbed')) this.add.image((x + w / 2) * T, (y + 1) * T - 1, 'camp_pawbed').setOrigin(.5, 1).setDepth(-3); }   /* flat on the ground */
+    this.time.delayedCall(0, () => { const [x0, y0, w, h, kinds] = CAMP.patch, on = (i, j) => i >= x0 && i < x0 + w && j >= y0 && j < y0 + h ? 1 : 0;
+      for (let j = y0; j < y0 + h; j++) for (let i = x0; i < x0 + w; i++) { const m = on(i, j - 1) | on(i + 1, j) << 1 | on(i, j + 1) << 2 | on(i - 1, j) << 3, C = CROPS[kinds[(j - y0) * w + (i - x0)]];
+        if (this.textures.exists('soil_w_' + m)) this.add.image(i * T - 5, j * T - 5, 'soil_w_' + m).setOrigin(0).setDepth(-4);
+        if (C) this.add.sprite(i * T + 8, j * T + 15, 'crops', C.row * 7 + STAGE_FRAME[3]).setOrigin(.5, 1).setDepth(j * T + 12); } });
+    this.time.delayedCall(0, () => { for (const [x, y, c] of CAMP.glow) softGlow(this, x, y, c, y + 20); });   /* after create, so the night layer keeps them */
+    this.campMons(); }
+  // the two starters you didn't choose wander the camp yard (once you have chosen yours)
+  campMons() { for (const b of this.campBeasts || []) b.spr.destroy(); this.campBeasts = [];
+    if (!S.named) return; const mine = starterOf(), [x0, y0, x1, y1] = CAMP.yard;
+    STARTERS.filter(sp => sp !== mine).forEach((sp, i) => { if (!this.textures.exists(monTex(sp))) return; const x = (x0 + 2 + i * 6) * T + 8, y = (y0 + 2) * T + 8;
+      this.campBeasts.push({ sp, x, y, dir: 'down', t: 1 + i, to: null, spr: this.add.sprite(x, y, monTex(sp), 1).setOrigin(.5, spOY(sp)).setDepth(y) }); }); }
+  campTick(dt) { if (!this.campBeasts || !this.campBeasts.length) return; const [x0, y0, x1, y1] = CAMP.yard;
+    for (const b of this.campBeasts) {
+      if (!b.to) { b.t -= dt; if (b.t <= 0) { const tx = x0 + Math.floor(Math.random() * (x1 - x0 + 1)), ty = y0 + Math.floor(Math.random() * (y1 - y0 + 1)), px = tx * T + 8, py = ty * T + 12;
+          let ok = !blocked(tx, ty); for (let k = 1; ok && k < 8; k++) { const ix = Math.floor((b.x + (px - b.x) * k / 8) / T), iy = Math.floor((b.y - 2 + (py - b.y) * k / 8) / T); if (solid[iy][ix]) ok = false; }   /* only somewhere it can walk straight to */
+          if (ok) b.to = [px, py]; else b.t = .3; }
+        const k = b.sp + '_idle_' + b.dir; if (this.anims.exists(k)) b.spr.play(k, true); else { b.spr.stop(); } }
+      else { const dx = b.to[0] - b.x, dy = b.to[1] - b.y, d = Math.hypot(dx, dy), st = Math.min(d, 26 * dt);
+        if (d < 1) { b.to = null; b.t = 1.5 + Math.random() * 4; continue; }
+        b.x += dx / d * st; b.y += dy / d * st; b.dir = this.dirOf(dx, dy, b.dir); if (this.anims.exists(b.sp + '_walk_' + b.dir)) b.spr.play(b.sp + '_walk_' + b.dir, true); }
+      b.spr.setPosition(Math.round(b.x), Math.round(b.y)).setDepth(b.y); } }
   makeProps() {
     const prop = (key, tx, ty) => this.add.image((tx + .5) * T, (ty + 1) * T, key).setOrigin(.5, 1).setDepth((ty + 1) * T - 1);
     this.add.image(BIN.x * T, (BIN.y + 1) * T + 1, 'chest').setOrigin(0, 1).setDepth((BIN.y + 1) * T - 1);
@@ -914,6 +951,7 @@ class Farm extends Phaser.Scene {
     { const glow = this.add.ellipse((ROOTGATE.door[0] + .5) * T, (ROOTGATE.door[1] + .55) * T, 12, 5, 0x7FE0C8, .35).setDepth(-3); this.tweens.add({ targets: glow, alpha: .1, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); }
     if (!this.textures.exists('site_lantern_l')) for (const [x, y, k] of RUINS) this.add.image(x * T, (y + 1) * T, k).setOrigin(0, 1).setDepth((y + 1) * T - 1).setTint(0xC8C0B8);   // valley.js dresses the ancient site instead
     for (const [x, y, k] of BORDER) this.tallProps.push(prop(k, x, y));
+    this.makeCamp();
     const R = mulberry(77);
     for (let i = 0; i < 90; i++) { const x = Math.floor(R() * W), y = Math.floor(R() * H), k = 'tuft' + [1, 4, 5, 8, 9, 10, 11][Math.floor(R() * 7)]; if (ter[y][x] || solid[y][x] || occ[y][x] >= 0) continue; this.add.image(x * T + 8, y * T + 12, k).setDepth(-6); }
   }
@@ -1069,12 +1107,12 @@ class Farm extends Phaser.Scene {
   // a step of the opening quests: the speaker explains, hands over anything it needs, and its goals show on screen
   beginStep() { const Q = QUESTS[S.intro], L = Q && Q[S.quest.i]; if (!L) return this.endQuest(); questUi();
     if (L.reunion && !S.quest.shown) return this.reunion(() => { S.quest.shown = 1; save(); questUi(); questEv('check');
-      if (this.guide) this.guideWalk([[72, PLAZA.y + PLAZA.h + 1], [72, O.y + 19], GUIDE.camp], null); });
+      if (this.guide) this.guideWalk([[72, PLAZA.y + PLAZA.h + 1], [72, O.y + 19], [73.5, 95], GUIDE.camp], null); });
     talkSeq(this, [...(L.pre && !S.quest.pre ? [L.pre] : []), ...L.talk.map(pg => [L.who, pg])], () => { S.quest.shown = 1; S.quest.pre = 1; save();
       if (L.card && !S.quest.card) { S.quest.card = 1; save(); this.tutCard(L.card[0], L.card[1]); }
       if (L.gift && !S.quest.gift) { S.quest.gift = 1; for (const [id, n] of Object.entries(L.gift)) addItem(id, n); toast(Object.entries(L.gift).map(([id, n]) => `+${n} ${itemName(id)}`).join('  '), 2200); ui(); save(); }
       questEv('check');
-      if (S.intro === 'loop' && S.quest.i === 0 && this.guide && Math.hypot(this.guide.x - GUIDE.camp[0] * T, this.guide.y - GUIDE.camp[1] * T) > 3 * T) this.guideWalk([[72, PLAZA.y + PLAZA.h + 1], [72, O.y + 19], GUIDE.camp], null); }); }
+      if (S.intro === 'loop' && S.quest.i === 0 && this.guide && Math.hypot(this.guide.x - GUIDE.camp[0] * T, this.guide.y - GUIDE.camp[1] * T) > 3 * T) this.guideWalk([[72, PLAZA.y + PLAZA.h + 1], [72, O.y + 19], [73.5, 95], GUIDE.camp], null); }); }
   nextStep() { if (modalOpen()) return setTimeout(() => this.nextStep(), 400); const Q = QUESTS[S.intro]; S.quest = { i: S.quest.i + 1, n: {} }; save(); questUi();
     if (!Q[S.quest.i]) return this.endQuest();
     this.beginStep(); }
@@ -1197,7 +1235,7 @@ class Farm extends Phaser.Scene {
   canPlace(fx, fy, it) {
     if ((it.w || 1) > 1) { for (let i = 1; i < it.w; i++) if (!this.canPlace(fx + i, fy, { ...it, w: 1 })) return false; }
     if (it.grows && S.paths[fx + ',' + fy]) return false;
-    if (blocked(fx, fy) || ter[fy][fx] || S.soil[fx + ',' + fy]) return false;
+    if (blocked(fx, fy) || ter[fy][fx] || S.soil[fx + ',' + fy] || inCamp(fx, fy)) return false;
     if (this.animals.some(b => Math.hypot(b.x - fx * T - 8, b.y - fy * T - 12) < 12)) return false;
     return !it.water || nearWater(fx, fy);
   }
@@ -1266,6 +1304,7 @@ class Farm extends Phaser.Scene {
     if (tool === 'hoe') {
       if (s) return toast('This soil is already dug');
       if (blocked(fx, fy) || ter[fy][fx]) return toast("You can't dig there.");
+      if (inCamp(fx, fy)) return toast("That's Hollis's camp.");
       return this.act('dig', 2, () => { S.soil[k] = { w: S.rain, c: null }; this.drawSoil(k); save(); questEv('dig'); });
     }
     if (tool === 'pickaxe' && s && !s.c) return this.act('mine', 2, () => { delete S.soil[k]; this.drawSoil(k); save(); });
@@ -1331,9 +1370,9 @@ class Farm extends Phaser.Scene {
     farmNight();
     // a few weeds creep back onto open grass
     for (let n = 0, tries = 0; n < 4 && tries < 300; tries++) { const x = 3 + Math.floor(Math.random() * (W - 6)), y = 3 + Math.floor(Math.random() * (H - 6));
-      if (blocked(x, y) || ter[y][x] || S.soil[x + ',' + y] || inWild(x, y) || nearHome(x, y, 6) || S.extra.some(([a, b]) => a === x && b === y) || dynBlock(x, y) || S.paths[x + ',' + y]) continue;
+      if (blocked(x, y) || ter[y][x] || S.soil[x + ',' + y] || inWild(x, y) || nearHome(x, y, 6) || inCamp(x, y) || S.extra.some(([a, b]) => a === x && b === y) || dynBlock(x, y) || S.paths[x + ',' + y]) continue;
       S.extra.push([x, y]); n++; }
-    const openAt = (x, y) => !(blocked(x, y) || ter[y][x] || S.soil[x + ',' + y] || inWild(x, y) || nearHome(x, y, 6) || S.extra.some(([a, b]) => a === x && b === y) || dynBlock(x, y) || S.paths[x + ',' + y] || (occ[y][x] >= 0 && !DEB[occ[y][x]].gone));
+    const openAt = (x, y) => !(blocked(x, y) || inCamp(x, y) || ter[y][x] || S.soil[x + ',' + y] || inWild(x, y) || nearHome(x, y, 6) || S.extra.some(([a, b]) => a === x && b === y) || dynBlock(x, y) || S.paths[x + ',' + y] || (occ[y][x] >= 0 && !DEB[occ[y][x]].gone));
     const spot = (near) => { for (let t = 0; t < 300; t++) { const x = 3 + Math.floor(Math.random() * (W - 6)), y = 3 + Math.floor(Math.random() * (H - 6)); if (!openAt(x, y)) continue; if (near && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => ter[y + b] && ter[y + b][x + a] === 2)) continue; return [x, y]; } };
     if (S.extra.filter(e => ROCKS[e[2]]).length < 6) for (let i = 0; i < 2; i++) { let r = Math.random(), k = 'copper_rock'; for (const [rk, v] of Object.entries(ROCKS)) if ((r -= v[2]) <= 0) { k = rk; break; } const sp = spot(); if (sp) S.extra.push([...sp, k]); }
     { if (S.extra.filter(e => e[2] && DEBRIS[e[2]] && DEBRIS[e[2]].forage).length < 10) for (let i = 0; i < 3; i++) {
@@ -1432,7 +1471,7 @@ class Farm extends Phaser.Scene {
     for (const a of this.animals) this.animalWander(a, dt);
     this.rainG.clear(); if (S.rain || S.weather === 'snow') this.drawRain(dt);
     if (S.weather === 'storm' && Math.random() < dt * .25) { const f = $('flash'); f.style.opacity = .55; setTimeout(() => f.style.opacity = 0, 90); }
-    this.guideUpdate(dt); resFollowTick(this, dt); this.prologueCheck(); this.placeAll(); valleyTick(this, dt);
+    this.guideUpdate(dt); this.campTick(dt); resFollowTick(this, dt); this.prologueCheck(); this.placeAll(); valleyTick(this, dt);
   }
   followMon(dt) {
     // walk the farmer's own path and stay about 32px behind it (the developer asked for 10px more room, 4 Dec 2026), so it never lands on top of the farmer
@@ -2026,7 +2065,7 @@ Object.assign(Farm.prototype, {
       next => { const [dx, dy] = ROOTGATE.door; camLook(this, dx * T + 8, (dy - 3) * T, 3200, () => this.titleCard(next)); },
       next => camBack(this, next),
     ], () => { S.prologue = 'done'; save(); document.body.classList.remove('cine'); this.prologueBusy = 0; toast('Prologue complete.', 3000);
-      this.guideWalk([[fx - 1, fy + 4], GUIDE.camp], () => { g.dir = 'down'; }); townNpcs(this); }); },
+      this.guideWalk([[fx - 1, fy + 4], [87.5, 95], GUIDE.camp], () => { g.dir = 'down'; }); townNpcs(this); }); },
   // the title, over the Rootgate
   titleCard(done) { const o = document.createElement('div'); o.id = 'titleCard';
     o.innerHTML = '<div><b>BENEATH THE BLOOM</b><i>Every root leads somewhere.</i></div>'; document.body.appendChild(o);
@@ -2350,11 +2389,11 @@ function nameMon(done) {
     <button class="bpgo" id="mGo">Choose companion</button><i class="bpbase"><u></u></i></div>`;
   if (!old) { document.body.appendChild(o); requestAnimationFrame(() => o.classList.add('show')); }
   for (const b of o.querySelectorAll('[data-sp]')) b.onclick = () => { const was = SPECIES[S.mon.sp || 'flickit'].name, nm = $('mName').value.trim(); S.mon.sp = b.dataset.sp; if (!nm || nm === was) S.mon.name = SPECIES[S.mon.sp].name; else S.mon.name = nm.slice(0, 12); nameMon(done); };
-  $('mGo').onclick = () => { S.mon.name = ($('mName').value.trim() || SPECIES[monSp()].name).slice(0, 12); S.named = true; const sc = scene; if (sc && sc.mspr) { const sp = monSp(); sc.mspr.setTexture('mon_' + sp, 1).setOrigin(.5, spOY(sp)); sc.mspr.sp = sp; } save();
+  $('mGo').onclick = () => { S.mon.name = ($('mName').value.trim() || SPECIES[monSp()].name).slice(0, 12); S.named = true; S.starter = S.mon.sp || 'flickit'; if (scene && scene.campMons) scene.campMons(); const sc = scene; if (sc && sc.mspr) { const sp = monSp(); sc.mspr.setTexture('mon_' + sp, 1).setOrigin(.5, spOY(sp)); sc.mspr.sp = sp; } save();
     o.classList.remove('show'); setTimeout(() => { o.remove(); if (done) done(); else toast(dateStr()); }, 250); };
 }
 const GUIDE = {
-  camp: [73.5, 93.5],
+  camp: [79.5, 95],   /* at his tent's door (the camp, 5 Dec 2026) */
   hello: [   /* the revised opening (5 Dec 2026): the wolf keeps snapping at him while he talks, and he is frightened */
     ["{shock}Help! Oh, marvellous, someone's home!", "{worried}Would you believe this thing has followed me all the way down the hill? It won't stop biting!"],
     ["{worried}I've tried reasoning with it. Apparently, it's not much of a conversationalist! Ow! Oh, please, somebody make it stop..."],
