@@ -385,6 +385,12 @@ Object.assign(WEAPONS.wooden_club, { anim: 'hammer' }); Object.assign(WEAPONS.ha
 for (const [id, Wp] of Object.entries(WEAPONS)) { ITEMS[id] = { name: Wp.name, icon: 'i_' + id, weapon: 1, tool: 1, stack: 1, desc: `${Wp.desc} Attack ${Wp.atk}. Hold it and press USE.` }; RECIPES.push({ out: id, n: 1, need: Wp.need }); }
 for (const [id, Ar] of Object.entries(ARMOUR)) { ITEMS[id] = { name: Ar.name, icon: 'i_' + id, armour: Ar.slot, stack: 1, desc: `${Ar.desc} Defence +${Ar.def}. Wear it from your backpack or your page.` }; RECIPES.push({ out: id, n: 1, need: Ar.need }); }
 CRAFT_TABS.push(['Weapons & armour', [...Object.keys(WEAPONS), ...Object.keys(ARMOUR)]]);
+// Decent gear is made at Bram's smithy, not in your journal (the developer, 5 Dec 2026: "Only make simple items be craftable in our crafting
+// menu we should have to go here to craft anything decent"). A recipe that needs a bar or a crystal is smith-only, apart from the two
+// copper pieces Bram's own lesson has you make before he has a smithy (SMITH_FREE).
+const SMITH_MATS = ['copper_bar', 'iron_bar', 'gold_bar', 'crystal'], SMITH_FREE = ['dagger', 'spear'];
+for (const r of RECIPES) if ((WEAPONS[r.out] || ARMOUR[r.out]) && !SMITH_FREE.includes(r.out) && Object.keys(r.need).some(id => SMITH_MATS.includes(id))) r.smith = 1;
+const smithOpen = () => !!window._smith;
 // ---------- mining, foraging, fishing and village decor (batch 2 art, 1 Dec 2026) ----------
 Object.assign(ITEMS, {
   copper_ore: { name: 'Copper Ore', sell: 15, icon: 'i_copper_ore', desc: 'Smelt 3 in a forge for a copper bar.' }, iron_ore: { name: 'Iron Ore', sell: 25, icon: 'i_iron_ore', desc: 'Smelt 3 in a forge for an iron bar.' },
@@ -460,7 +466,8 @@ Object.defineProperty(S, 'bag', { enumerable: false, value: new Proxy({}, {
   ownKeys: () => [...new Set(S.inv.filter(Boolean).map(s => s.id).concat(S.freeMats ? FREE_MATS : []))],
   getOwnPropertyDescriptor: (_, id) => ({ enumerable: true, configurable: true, value: invCount(id) }),
 }) });
-S.hero = Object.assign({ lv: 1, xp: 0, pts: 0, st: {}, hp: 0 }, S.hero || {}); if (S.testMons && !S.testFarm1 && S.inv) { S.testFarm1 = 1; invAdd('seed_glowroot', 6); invAdd('glowroot', 3); invAdd('ironbark_seed', 2); invAdd('ironbark_log', 8); }   /* the test save gets Rootwood's crop and tree to try */ S.equip = Object.assign({ head: null, body: null, feet: null, hand: null, charm: null, legs: null, ring1: null, ring2: null }, S.equip || {});   // legs and rings added 4 Dec 2026
+S.hero = Object.assign({ lv: 1, xp: 0, pts: 0, st: {}, hp: 0 }, S.hero || {}); if (S.testMons && !S.testTown1 && S.inv) { S.testTown1 = 1; S.villagers = S.villagers || {}; S.villagers.bram = S.villagers.bram || 1; invAdd('copper_ore', 8); invAdd('copper_bar', 6); invAdd('iron_bar', 6); }   /* the test save can try Bram's smithy */
+if (S.testMons && !S.testFarm1 && S.inv) { S.testFarm1 = 1; invAdd('seed_glowroot', 6); invAdd('glowroot', 3); invAdd('ironbark_seed', 2); invAdd('ironbark_log', 8); }   /* the test save gets Rootwood's crop and tree to try */ S.equip = Object.assign({ head: null, body: null, feet: null, hand: null, charm: null, legs: null, ring1: null, ring2: null }, S.equip || {});   // legs and rings added 4 Dec 2026
 if (S.equip.charm === 'leaf_ring') { S.equip.charm = null; S.equip[S.equip.ring1 ? 'ring2' : 'ring1'] = 'leaf_ring'; }   // the Leaf Ring was filed as a necklace by mistake; it moves to a ring slot
 // seven attributes (3 Dec 2026): points once put in Defence now count as Endurance and Agility as Dexterity. The old fields stay in the save untouched.
 if (!S.hero.attrV) { const t = S.hero.st; if (t.def) t.end = (t.end || 0) + t.def; if (t.agi) t.dex = (t.dex || 0) + t.agi; S.hero.attrV = 2; }
@@ -695,6 +702,7 @@ const PEN_FENCE = { coop: penFence('coop'), barn: penFence('barn') };
 const fenceAt = (x, y) => !!((S.fences[x + ',' + y] && S.fences[x + ',' + y] !== 'o') || Object.keys(SITES).some(k => S[k] && S[k].built && PEN_FENCE[k].has(x + ',' + y)));
 function dynBlock(x, y) {
   const k = x + ',' + y; if (S.objs[k] || fenceAt(x, y)) return true;
+  for (const r of Object.values(S.res || {})) { const B = r.x != null && TOWN_B[r.b]; if (B && x >= r.x && x < r.x + B.w && y >= r.y && y < r.y + B.h) return true; }   /* a resident's building in the town */
   for (const [id, st] of Object.entries(SITES)) {
     if (S[id] && S[id].built) { if (inR(x, y, st.solid) || (y === st.manger[1] && (x === st.manger[0] || x === st.manger[0] + 1))) return true; }
     else if (x === st.sign[0] && y === st.sign[1]) return true;
@@ -1182,6 +1190,7 @@ class Farm extends Phaser.Scene {
   newDay(passedOut) {
     let paid = 0; for (const [id, n] of Object.entries(S.ship)) paid += itemSell(id) * n; S.ship = {}; S.gold += paid; if (paid) gainXP(Math.min(25, Math.ceil(paid / 50)), true);
     S.day++; S.time = 360; S.energy = passedOut ? Math.round(MAX_EN * .75) : MAX_EN; S.mon.hp = monMax(); S.hero.hp = heroMax(); S.mon.down = false;
+    for (const r of Object.values(S.res || {})) if (r.state === 'construction' && S.day > r.day) { r.state = 'resident'; r.fresh = 1; }   /* a resident's building is finished overnight */
     const newSeason = false; let died = 0;
     for (const s of Object.values(S.soil)) {
       if (s.c && s.w && !cropRipe(s.c)) { s.c.g++;
@@ -1304,7 +1313,7 @@ class Farm extends Phaser.Scene {
     for (const a of this.animals) this.animalWander(a, dt);
     this.rainG.clear(); if (S.rain || S.weather === 'snow') this.drawRain(dt);
     if (S.weather === 'storm' && Math.random() < dt * .25) { const f = $('flash'); f.style.opacity = .55; setTimeout(() => f.style.opacity = 0, 90); }
-    this.guideUpdate(dt); this.placeAll(); valleyTick(this, dt);
+    this.guideUpdate(dt); resFollowTick(this, dt); this.placeAll(); valleyTick(this, dt);
   }
   followMon(dt) {
     // walk the farmer's own path and stay about 32px behind it (the developer asked for 10px more room, 4 Dec 2026), so it never lands on top of the farmer
@@ -1836,6 +1845,76 @@ function chooseWorkArea() {
   sc.pickSpot({ w: n, h: n, title: `Choose where ${S.mon.name} works: tap or drag the square, then Place.`, bad: (x, y) => false, done: (x0, y0) => {
     S.mon.job = { x: x0 - lo, y: y0 - lo }; save(); ui(); toast(`${S.mon.name} will work here: ${JOBS[SPECIES[monSp()].type].name}`); sc.showArea && sc.showArea(); questEv('job'); } });
 }
+// ---------- the town: rescued people set up shop where you choose (design/Town_Restoration_v1.0.docx, 5 Dec 2026) ----------
+// Every rescued villager teaches their trade, then offers to set up shop: talk to them, they follow you into the town ground, you choose
+// the spot for their building, and they stay there. One registry of buildings (TOWN_B) and one of residents (RESIDENTS); nothing below
+// is about Bram in particular. Saved in S.res[id] = { state: 'construction' | 'resident', b, x, y, day } (a new field). The states before
+// that are worked out, not saved: tutorial until ready() is true, then ready; following lives only in the scene, so a reload, going
+// indoors or leaving on an expedition puts them back at camp, ready to be asked again. Costs are balance: the developer approved these.
+const TOWN_B = {   // w x h: the solid footprint in tiles (the picture is taller and stands on its bottom row); door: its column; stand: where the resident stands, from the top-left
+  blacksmith: { name: "Bram's Smithy", img: 'tb_blacksmith', w: 8, h: 4, door: 3, stand: [5, 4], cost: { gold: 250, wood: 50, stone: 30, copper_ore: 5 } },
+};
+const RESIDENTS = {
+  bram: { name: 'Bram Ironwood', first: 'Bram', b: 'blacksmith', spr: 'bramV', anim: 'b_', what: 'blacksmith', ready: () => !!(S.villagers && S.villagers.bram) && S.intro === 'done',
+    offer: "{happy}Not bad at all! You've learned the basics of smithing. Now I need somewhere to set up shop. Reckon you could find me a spot in town?",
+    tell: [["{idea}Smithing's simple enough once you've the knack. Ore goes in your forge and comes out as bars: three ore to a bar.", "Bars are what real gear is made of. Copper first, then iron from deeper in the Rootwood, and gold and crystal beyond that."],
+      ["{think}Wood and stone things you can knock together yourself, and a copper dagger or spear at a pinch. Anything better wants a proper anvil, and that means my smithy.", "{wink}Keep your own forge for the smelting. Bring me the bars and we'll make something worth carrying."]],
+    lead: "{happy}Lead on, then. The town ground's east of your farm, past my camp. Talk to me when you've found the spot.",
+    here: "{idea}Here? Let's see how she'd sit.", away: "{think}We're not on the town ground yet. It's the open land east of your farm.",
+    building: "{happy}She'll be standing by morning. I'll not leave the site till she is.", open: "{happy}Fire's hot and the anvil's ready. What'll it be?",
+    service: ['Smithing', () => openSmithy()] },
+};
+const resRec = id => (S.res && S.res[id]) || null;
+const resState = id => { const r = resRec(id); return r && r.state ? r.state : RESIDENTS[id].ready() ? 'ready' : 'tutorial'; };
+const inTownXY = (x, y) => x >= TOWN.x0 && x <= TOWN.x1 && y >= TOWN.y0 && y <= TOWN.y1;
+const costText = c => Object.entries(c).map(([k, n]) => k === 'gold' ? n + 'g' : `${n} ${itemName(k).toLowerCase()}`).join(', ');
+const costLack = c => Object.entries(c).filter(([k, n]) => k === 'gold' ? S.gold < n : invCount(k) < n).map(([k, n]) => k === 'gold' ? `${n - S.gold}g` : `${n - invCount(k)} ${itemName(k).toLowerCase()}`);
+function townDoorOf(x, y) { for (const [id, r] of Object.entries(S.res || {})) { const B = r.x != null && TOWN_B[r.b]; if (B && x === r.x + B.door && y === r.y + B.h - 1) return id; } return null; }
+// the buildings: drawn with the farm's own sites, so they fade when you walk behind them. One still being built is drawn dim and blue.
+function townDraw(sc) { for (const r of Object.values(S.res || {})) { const B = r.x != null && TOWN_B[r.b]; if (!B || !sc.textures.exists(B.img)) continue;
+    const im = sc.add.image(r.x * T, (r.y + B.h) * T, B.img).setOrigin(0, 1).setDepth((r.y + B.h) * T - 1); if (r.state === 'construction') im.setTint(0x8798C4); sc.siteSpr.push(im); } }
+// residents stand at their building once it is placed; before that they wait at Hollis's camp (where rwValley puts them)
+function townNpcs(sc) { for (const [id, R] of Object.entries(RESIDENTS)) { const v = sc[R.spr], r = resRec(id), B = r && r.x != null && TOWN_B[r.b]; if (!v || !B) continue;
+    const x = (r.x + B.stand[0]) * T + 8, y = (r.y + B.stand[1]) * T + 14; v.setPosition(x, y).setDepth(y); if (sc.anims.exists(R.anim + 'idle_down')) v.play(R.anim + 'idle_down', true);
+    if (r.fresh) { delete r.fresh; save(); toast(`${B.name} is open!`, 3200); } } }
+// the one who is following you keeps a little way behind, and is never left stuck behind a tree
+function resFollowTick(sc, dt) { const id = sc.resFollow; if (!id) return; const R = RESIDENTS[id], v = sc[R.spr]; if (!v || !v.scene) { sc.resFollow = null; return; }
+  const dx = sc.p.x - v.x, dy = sc.p.y - v.y, d = Math.hypot(dx, dy);
+  if (d > 26) { const sp = (d > 80 ? 130 : 84) * dt, o = { x: v.x, y: v.y }; sc.moveBy(o, dx / d * sp, dy / d * sp); if (o.x === v.x && o.y === v.y) { o.x += dx / d * sp; o.y += dy / d * sp; }
+    v.setPosition(o.x, o.y).setDepth(o.y); v.rdir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'; if (sc.anims.exists(R.anim + 'walk_' + v.rdir)) v.play(R.anim + 'walk_' + v.rdir, true); }
+  else if (sc.anims.exists(R.anim + 'idle_' + (v.rdir || 'down'))) v.play(R.anim + 'idle_' + (v.rdir || 'down'), true);
+  if (!sc.resTold && inTownXY(sc.p.tx, sc.p.ty)) { sc.resTold = 1; toast(`This is the town ground. Talk to ${R.first} when you've found the spot.`, 3400); } }
+// talking to a villager who has a trade: the offer, the choice of spot, the wait while it's built, and their shop
+function resTalk(sc, id) { const R = RESIDENTS[id], B = TOWN_B[R.b], st = sc.resFollow === id ? 'following' : resState(id);
+  const say = (p, btns, wire) => modal(`<h2>${R.name}</h2><p>${p}</p><div class="row" style="flex-direction:column;align-items:stretch;gap:6px">${btns}</div>`, wire), tell = () => { closeModal(); sc.guideTalk(R.tell, null, R.first); };
+  if (st === 'ready') { say(R.offer, `<button class="mbtn go" id="rGo">Find a place for your ${R.what}</button><button class="mbtn" id="rTell">Tell me about ${R.service[0].toLowerCase()}</button><button class="mbtn" id="rNo">Not right now</button>`, () => {
+      $('rGo').onclick = () => { closeModal(); sc.resFollow = id; sc.resTold = 0; toast(`${R.first} is following you. Find a spot on the town ground, then talk to ${R.first}.`, 3600); sc.guideTalk([[R.lead]], null, R.first); };
+      $('rTell').onclick = tell; $('rNo').onclick = closeModal; }); return true; }
+  if (st === 'following') { const here = inTownXY(sc.p.tx, sc.p.ty), lack = costLack(B.cost);
+    say(`${here ? R.here : R.away}</p><p style="font-size:13px">${B.name} costs ${costText(B.cost)}, and is built overnight.${lack.length ? ` <b>You still need ${lack.join(', ')}.</b>` : ''}`,
+      `${here ? `<button class="mbtn go" id="rHere"${lack.length ? ' disabled' : ''}>Choose the spot</button>` : ''}<button class="mbtn" id="rKeep">Keep looking</button><button class="mbtn" id="rBack">Go back to camp for now</button>`, () => {
+      if ($('rHere')) $('rHere').onclick = () => { closeModal(); resPlace(sc, id); }; $('rKeep').onclick = closeModal;
+      $('rBack').onclick = () => { closeModal(); resHome(sc, id); toast(`${R.first} heads back to camp. The offer stands.`, 2600); }; }); return true; }
+  if (st === 'construction') { say(R.building, `<button class="mbtn" id="rTell">Tell me about ${R.service[0].toLowerCase()}</button><button class="mbtn go" id="mClose">OK</button>`, () => { $('rTell').onclick = tell; $('mClose').onclick = closeModal; }); return true; }
+  if (st === 'resident') { say(R.open, `<button class="mbtn go" id="rShop">${R.service[0]}</button><button class="mbtn" id="rTell">Tell me about ${R.service[0].toLowerCase()}</button><button class="mbtn" id="mClose">Goodbye</button>`, () => {
+      $('rShop').onclick = () => { closeModal(); R.service[1](); }; $('rTell').onclick = tell; $('mClose').onclick = closeModal; }); return true; }
+  return false; }
+// back to where rwValley stands them at camp (cancelling, or leaving the farm, costs nothing and builds nothing)
+function resHome(sc, id) { const R = RESIDENTS[id], v = sc[R.spr]; sc.resFollow = null; if (!v) return; const [cx, cy] = GUIDE.camp, x = (cx + 2) * T, y = cy * T + 2; v.setPosition(x, y).setDepth(y); if (sc.anims.exists(R.anim + 'idle_down')) v.play(R.anim + 'idle_down', true); }
+// choosing the spot: the building's footprint and a row in front of its door must be clear, open ground inside the town. Weeds and
+// loose stones in the way are cleared as it goes up; trees, boulders, water, paths, soil, fences and anything you have placed are not.
+function resPlace(sc, id) { const R = RESIDENTS[id], B = TOWN_B[R.b]; if (resRec(id) && resRec(id).x != null) return;
+  const light = d => d && !DEBRIS[d.k].tree && DEBRIS[d.k].hp <= 2;
+  sc.pickSpot({ w: B.w, h: B.h + 1, img: [B.img, 0, B.h], title: `Choose where ${B.name} goes: tap or drag, then Place. Costs ${costText(B.cost)}.`, why: 'It needs clear, open ground inside the town (the red squares are in the way)',
+    bad: (x, y) => { const k = x + ',' + y, d = debAt(x, y); return !inTownXY(x, y) || solid[y][x] || !!ter[y][x] || (d && !light(d)) || !!S.objs[k] || !!S.soil[k] || !!S.fences[k] || !!S.paths[k] || dynBlock(x, y); },
+    done: (x0, y0) => { if (resRec(id) && resRec(id).x != null) return; if (costLack(B.cost).length) return toast('You no longer have what it costs.');
+      for (const [k, n] of Object.entries(B.cost)) { if (k === 'gold') S.gold -= n; else if (!freeMat(k)) invRemove(k, n); }
+      for (let j = 0; j < B.h + 1; j++) for (let i = 0; i < B.w; i++) { const d = debAt(x0 + i, y0 + j); if (!d) continue; d.gone = true; if (d.spr) { d.spr.destroy(); d.spr = null; } if (d.extra) S.extra = S.extra.filter(([x, y]) => x !== d.x || y !== d.y); else S.cleared[d.x + ',' + d.y] = 'gone'; }
+      (S.res = S.res || {})[id] = { state: 'construction', b: R.b, x: x0, y: y0, day: S.day }; sc.resFollow = null; save(); ui(); sc.drawSites(); townNpcs(sc);
+      if (sc.p.tx >= x0 && sc.p.tx < x0 + B.w && sc.p.ty >= y0 && sc.p.ty < y0 + B.h) sc.setTile(x0 + B.door, y0 + B.h);   /* you are never walled in */
+      toast(`${B.name} will be built overnight. ${R.first} is staying with it.`, 3400); } });
+}
+function openSmithy() { window._smith = 1; window._smithNext = 1; openJournal('craft'); }
 // coops and barns can go anywhere on open ground: the whole site (building, pen, manger and sign) moves together
 function chooseSiteSpot(id, done) {
   const sc = scene; if (!sc || sc.scene.key !== 'farm') return;
@@ -2117,7 +2196,7 @@ Object.assign(Farm.prototype, {
       this.fenceSpr.push(this.add.image(x * T + 8, (y + 1) * T, 'fences', t[1] * 32 + t[0]).setOrigin(.5, 1).setDepth((y + 1) * T - 3)); }
   },
   drawSites() {
-    for (const o of this.siteSpr || []) o.destroy(); this.siteSpr = [];
+    for (const o of this.siteSpr || []) o.destroy(); this.siteSpr = []; townDraw(this);
     for (const [id, st] of Object.entries(SITES)) {
       if (S[id] && S[id].built) {
         this.siteSpr.push(this.add.image(st.x * T, (st.y + st.h) * T, st.img).setOrigin(0, 1).setDepth((st.y + st.h) * T - 1));
@@ -2151,6 +2230,7 @@ Object.assign(Farm.prototype, {
     if (fy === BIN.y && fx >= BIN.x && fx <= BIN.x + 1) return true;
     if (fx === ROOTGATE.door[0] && fy === ROOTGATE.door[1]) return true;
     if (this.atBag(fx, fy)) return true;
+    if (townDoorOf(fx, fy)) return true;
     if (near(this.bramV, 2, 18) || (S.intro !== 'start' && S.intro !== 'fight' && near(this.guide, 2, 18))) return true;
     if (objAt(k)[1]) return true;
     for (const [id, st] of Object.entries(SITES)) { const b = S[id] && S[id].built;

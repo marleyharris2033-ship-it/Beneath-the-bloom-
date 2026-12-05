@@ -32,6 +32,7 @@ const tierOf = id => /iron/.test(id) ? 'Iron' : /copper/.test(id) ? 'Copper' : /
 
 // ---- the shell ----
 function openJournal(tab = 'you', o = {}) {
+  if (!window._smithNext) window._smith = 0; window._smithNext = 0;   /* the smithy's recipes show only when the journal is opened at Bram's */
   if (tab === 'bag') return openBag();
   if (!JP[tab]) tab = 'you';
   if (modalOpen() && !o.fromBag) return; if (jrOpen()) return J.go(tab);
@@ -282,13 +283,14 @@ const craftState = r => craftCan(r) ? 'ready' : Object.entries(r.need).some(([id
 const craftShort = () => { const seen = new Set(); return CRAFT_TABS.map(([nm]) => { const [a, b] = nm.split(' & '); let l = a; if (seen.has(l) && b) l = b[0].toUpperCase() + b.slice(1); if (seen.has(l)) l = nm; seen.add(l); return l; }); };
 JP.craft = {
   render(st) { const q = st.q.trim().toLowerCase(), short = craftShort();
-    let list = RECIPES.map((r, i) => [r, i]).filter(([r]) => ITEMS[r.out] && (q ? itemName(r.out).toLowerCase().includes(q) : CRAFT_TABS[st.cat][1].includes(r.out)));
+    const smith = smithOpen(), gearTab = CRAFT_TABS[st.cat][0] === 'Weapons & armour';
+    let list = RECIPES.map((r, i) => [r, i]).filter(([r]) => ITEMS[r.out] && (smith ? r.smith && (!q || itemName(r.out).toLowerCase().includes(q)) : !r.smith && (q ? itemName(r.out).toLowerCase().includes(q) : CRAFT_TABS[st.cat][1].includes(r.out))));
     if (st.only) list = list.filter(([r]) => craftCan(r));
     const LBL = { ready: 'Ready', part: 'Some materials', miss: 'Missing materials' };
     const cards = list.map(([r, i]) => { const s = craftState(r); return `<button class="jrec" data-a="rec" data-i="${i}"><span class="pic"><img src="${ASSETS[itemIcon(r.out)]}" alt=""></span><b>${itemName(r.out)}${r.n > 1 ? ' ×' + r.n : ''}</b><small class="st ${s}"><i></i>${LBL[s]}</small></button>`; }).join('');
-    const head = q ? `${list.length} result${list.length === 1 ? '' : 's'} for “${st.q.trim()}”` : `${CRAFT_TABS[st.cat][0]}${st.only ? ' · craftable now' : ''}`;
-    return { title: 'Crafting', sum: `<label class="jsearch">${SVGI.search}<input type="search" data-in="q" placeholder="Search recipes" value="${st.q.replace(/"/g, '&quot;')}" autocomplete="off" enterkeyhint="search"></label><button class="jicon${st.only ? ' on' : ''}" data-a="filter" aria-label="Filter recipes">${SVGI.filter}</button>`,
-      tabs: CRAFT_TABS.map(([nm, ids], i) => { const id = ids.find(x => ITEMS[x]); return [String(i), short[i], id ? `<img src="${ASSETS[itemIcon(id)]}" alt="">` : '']; }), chips: true, tab: q ? '' : String(st.cat),
+    const head = smith ? `Made at the anvil${st.only ? ' · craftable now' : ''}` : q ? `${list.length} result${list.length === 1 ? '' : 's'} for “${st.q.trim()}”` : `${CRAFT_TABS[st.cat][0]}${st.only ? ' · craftable now' : ''}${gearTab ? " · better gear is made at Bram's smithy" : ''}`;
+    return { title: smith ? "Bram's Smithy" : 'Crafting', sum: `<label class="jsearch">${SVGI.search}<input type="search" data-in="q" placeholder="Search recipes" value="${st.q.replace(/"/g, '&quot;')}" autocomplete="off" enterkeyhint="search"></label><button class="jicon${st.only ? ' on' : ''}" data-a="filter" aria-label="Filter recipes">${SVGI.filter}</button>`,
+      tabs: smith ? [] : CRAFT_TABS.map(([nm, ids], i) => { const id = ids.find(x => ITEMS[x]); return [String(i), short[i], id ? `<img src="${ASSETS[itemIcon(id)]}" alt="">` : '']; }), chips: true, tab: q || smith ? '' : String(st.cat),
       main: `<small class="jcount">${head}</small><div class="jgrid3">${cards || `<p class="jhint" style="grid-column:1/-1">${st.only ? 'Nothing here you can make right now.' : 'Nothing matches.'}</p>`}</div>`, cls: 'craft' }; },
   tab(st, t) { st.cat = craftTab = +t; st.q = ''; },
   input(k, el, st) { st.q = el.value; J.draw('content'); },

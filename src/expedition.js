@@ -772,12 +772,15 @@ function rwValley(sc) {
   if (window._spawn === 'rootgate') { window._spawn = null; sc.setTile(ROOTGATE.door[0], ROOTGATE.door[1] + 1); sc.p.dir = 'down'; if (sc.trail) sc.trail = Array.from({ length: 20 }, () => [sc.p.x, sc.p.y]); sc.mon.x = sc.p.x; sc.mon.y = sc.p.y + 14; }
   if (S.villagers && S.villagers.bram && sc.textures.exists('npc_bram')) { rwAnims(sc); const [cx, cy] = GUIDE.camp, x = (cx + 2) * T, y = cy * T + 2;
     sc.bramV = sc.add.sprite(x, y, 'npc_bram', 75).setOrigin(.5, 1).setDepth(y); if (sc.anims.exists('b_idle_down')) sc.bramV.play('b_idle_down'); }
+  townNpcs(sc);   /* anyone with a building stands at it */
 }
 function rwUse(sc, fx, fy) {
+  { const at = townDoorOf(fx, fy); if (at && resTalk(sc, at)) return true; }   /* the door of a resident's building */
   if (sc.bramV && Math.hypot(sc.bramV.x - (fx * T + 8), sc.bramV.y - (fy * T + 14)) < 18) {
     const L = S.intro === 'loop' && S.quest && QUESTS.loop[S.quest.i];
     if (L && L.goals.some(g => g[0] === 'talk_bram')) { S.quest.shown = 1; questEv('talk_bram'); return true; }
     if (L && L.who === 'Bram') { sc.guideTalk(L.talk, null, 'Bram'); return true; }
+    if (resTalk(sc, 'bram')) return true;   /* his offer to set up shop, the choice of spot, and the smithy once it stands */
     const lines = ["{happy}Morning! Well, whatever time it is. I'm still getting used to the light here.", "{idea}Bring me copper ore and coal from the Rootwood and that forge will turn out better gear than anything those goblins carry.", "{worried}Those goblins weren't the worst of it. Something bigger sits at the bottom of Rootwood. Be careful."];
     modal(`<h2>Bram Ironwood</h2><p>${lines[Math.floor(Math.random() * lines.length)].replace(/^(\{\w+\})?/, '$1"')}"</p>${closeBtn}`, () => { $('mClose').onclick = closeModal; }); return true; }
   return false;
