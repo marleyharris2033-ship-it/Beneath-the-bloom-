@@ -462,6 +462,9 @@ const DECOR = { mailbox: ['Mailbox', 1, { wood: 8, stone: 2 }], signpost: ['Sign
 for (const [id, [name, w, need]] of Object.entries(DECOR)) { ITEMS[id] = { name, icon: 'o_' + id, place: 'obj', w, stack: 99, desc: `Decoration, ${w} tile${w > 1 ? 's' : ''} wide. Hit it with the axe to pick it up.` }; RECIPES.push({ out: id, n: 1, need }); }
 CRAFT_TABS.push(['Village', Object.keys(DECOR)]);
 for (const it of Object.values(ITEMS)) if (!it.stack) it.stack = it.tool ? 1 : it.place === 'obj' ? 99 : 999; CRAFT_TABS.find(t => t[0] === 'Animals & machines')[1].push('forge');
+// an element's own attack effects for Fablemon: a slash (melee and tank), a shot (ranged) and a burst from the ground (magic). An element without a sheet keeps the old sparks.
+const EL_FX = { Ember: 'fxs_ember_b' };
+const elFxKey = el => { const k = EL_FX[el]; return k && window.scene && window.scene.textures.exists(k) ? k : null; };
 const FX_ROWS = ['sword_slash', null, 'pebble_hit', 'magic_bolt', 'magic_burst', 'fire_claw', 'water_splash', 'leaf_whirl', 'rock_smash', 'wind_gust', 'spark_zap', 'shadow_puff', 'heal_sparkles', 'level_up', 'shield_taunt'];
 const DV = { right: [1, 0], left: [-1, 0], up: [0, -1], down: [0, 1] };
 let actHeld = false, aimPad = null;
@@ -772,7 +775,7 @@ class Farm extends Phaser.Scene {
       else if (k === 'crops' || k === 'crops_rw') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 32 });
       else if (k.startsWith('ar_')) { if (armourWorn(k)) this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 }); }   // 7 MB each: only what you're wearing (armourLoad fetches the rest when you put it on)
       else if (k.startsWith('mon_')) { const c = SPECIES[k.slice(4)].cell; this.load.spritesheet(k, v, { frameWidth: c, frameHeight: c }); }
-      else if (k === 'fx') this.load.spritesheet(k, v, { frameWidth: 32, frameHeight: 32 });
+      else if (k === 'fx' || k.startsWith('fxs_')) this.load.spritesheet(k, v, { frameWidth: 32, frameHeight: 32 });   /* fxs_<element>: an element's attack effects, three rows of eight (tools/art/cut_attack_fx.py) */
       else if (/^farmer_(sword|sling|staff|spear|hammer|bow|boomerang|wand|orb)$/.test(k)) this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 });
       else this.load.image(k, v);
     }
@@ -896,6 +899,9 @@ class Farm extends Phaser.Scene {
     for (const [w, tex] of [['sword', 'farmer_sword'], ['sling', 'farmer_sling'], ['staff', 'farmer_staff'], ...['spear', 'hammer', 'bow', 'boomerang', 'wand', 'orb'].map(n => [n, 'farmer_' + n])]) for (const d of Object.keys(DIR))
       if (!A.exists('f_' + w + '_' + d)) A.create({ key: 'f_' + w + '_' + d, frames: Array.from({ length: 10 }, (_, i) => ({ key: tex, frame: DIR[d] * 10 + i })), frameRate: 26, repeat: 0 });
     FX_ROWS.forEach((n, r) => { if (n && !A.exists('fx_' + n)) A.create({ key: 'fx_' + n, frames: [0, 1, 2, 3].map(i => ({ key: 'fx', frame: r * 4 + i })), frameRate: 14, repeat: 0 }); });
+    for (const k of Object.values(EL_FX)) if (this.textures.exists(k) && !A.exists(k + '_melee')) { const fr = (l) => l.map(i => ({ key: k, frame: i }));
+      A.create({ key: k + '_melee', frames: fr([0, 1, 2, 3, 4, 5, 6, 7]), frameRate: 22, repeat: 0 }); A.create({ key: k + '_grow', frames: fr([8, 9, 10, 11]), frameRate: 18, repeat: 0 }); A.create({ key: k + '_fly', frames: fr([12, 11]), frameRate: 10, repeat: -1 });
+      A.create({ key: k + '_fizz', frames: fr([13, 14, 15]), frameRate: 16, repeat: 0 }); A.create({ key: k + '_burst', frames: fr([16, 17, 18, 19, 20, 21, 22, 23]), frameRate: 15, repeat: 0 }); }
   }
   drawDeb(d) {
     const D = DEBRIS[d.k], key = d.tex || D.tex[d.v % D.tex.length];
@@ -1057,6 +1063,11 @@ class Farm extends Phaser.Scene {
     this.mtoy.setTexture(Y.tex).setVisible(true).setAlpha(sp.alpha).setPosition(sp.x + at[0], Math.round(sp.y + at[1] - Y.hop * up)).setDepth(m.y + .4).setAngle(up * 40 * (at[0] < 0 ? -1 : 1)); }
   monSprite() { const sp = monSp(), o = this.add.sprite(0, 0, monTex(sp), 1).setOrigin(.5, spOY(sp)); o.sp = sp; return o; }
   // play a 4-frame combat effect from the effects sheet
+  // one of an element's attack effects. kind: melee (turned to the way the blow goes), fizz (a shot going out), burst (feet on y)
+  elFx(k, kind, x, y, dir, ang) { const o = this.add.sprite(x, y, k, 0).setDepth(kind === 'burst' ? y + 1 : 9987);
+    if (kind === 'melee') { if (dir === 'left') o.setFlipX(true); else if (dir === 'down') o.setAngle(90); else if (dir === 'up') o.setAngle(-90); }
+    else if (kind === 'burst') o.setOrigin(.5, 30 / 32); else if (ang != null) o.setRotation(ang);
+    o.play(k + '_' + kind); o.once('animationcomplete', () => o.destroy()); return o; }
   fx(x, y, name, flip) { if (!this.anims.exists('fx_' + name)) return; this._fxn = this._fxn || 0; if (this._fxn > 36) return; this._fxn++;   // at most 36 sparks at once
      const o = this.add.sprite(x, y, 'fx', 0).setDepth(9987).setFlipX(!!flip); o.play('fx_' + name); o.once('destroy', () => this._fxn--); o.once('animationcomplete', () => o.destroy()); return o; }
   // Emberkin's line grows into its next form when it reaches the level
@@ -2605,7 +2616,8 @@ Object.assign(Farm.prototype, {
     this.pspr.setAlpha(.5); this.time.delayedCall(380, () => this.pspr.setAlpha(1));
   },
   shoot(x, y, dx, dy, o) { const n = Math.hypot(dx, dy) || 1; const b = { x, y, x0: x, y0: y, vx: dx / n * o.spd, vy: dy / n * o.spd, life: 1.4, ...o };
-    if (o.img === 'bolt') { b.spr = this.add.sprite(x, y, 'fx', 12).setDepth(9985).setScale(.75); b.spr.play({ key: 'fx_magic_bolt', repeat: -1 }); }
+    if (o.efx && o.ekind === 'fizz') { b.ang = Math.atan2(dy, dx); b.spr = this.add.sprite(x, y, o.efx, 8).setDepth(9985).setRotation(b.ang); b.spr.play(o.efx + '_grow'); b.spr.once('animationcomplete', () => b.spr.active && b.spr.play(o.efx + '_fly')); }
+    else if (o.img === 'bolt') { b.spr = this.add.sprite(x, y, 'fx', 12).setDepth(9985).setScale(.75); b.spr.play({ key: 'fx_magic_bolt', repeat: -1 }); }
     else if (o.img) { b.spr = this.add.image(x, y, o.img).setDepth(9985); if (o.rot) b.spr.setRotation(Math.atan2(dy, dx)); }
     else b.spr = this.add.circle(x, y, o.r, o.col).setStrokeStyle(1, 0x3A3A50).setDepth(9985);
     (this.shots = this.shots || []).push(b); },
@@ -2686,8 +2698,8 @@ Object.assign(Farm.prototype, {
       const pow = monStat('pow') * monMul();
       if (role === 'melee' || role === 'tank') this.time.delayedCall(170, () => { if (f.hp > 0 && Math.hypot(f.x - m.x, f.y - m.y) < 30) {
         this.hitWild(f, dmgCalc(pow * (role === 'tank' ? .8 : 1.3), wDef(f)), m, false, { el: SPECIES[monSp()].type, st: ST_CHANCE });
-        this.fx(f.x, f.y - 12, SPECIES[monSp()].fx, m.dir === 'left'); if (role === 'tank') this.fx(m.x, m.y - 14, 'shield_taunt'); } });
-      else this.time.delayedCall(200, () => this.shoot(m.x, m.y - 12, f.x - m.x, f.y - 8 - (m.y - 12), role === 'magic' ? { spd: 120, col: 0xF29A2B, r: 3, dmg: pow * 1.3, splash: 22, from: 'mon', fx: SPECIES[monSp()].fx, el: SPECIES[monSp()].type, st: ST_CHANCE } : { spd: 190, col: 0xF4E8CC, r: 2, dmg: pow * 1.1, from: 'mon', fx: SPECIES[monSp()].fx, el: SPECIES[monSp()].type, st: ST_CHANCE }));
+        { const ek = elFxKey(SPECIES[monSp()].type), D = DV[m.dir]; if (ek) this.elFx(ek, 'melee', (m.x + f.x) / 2 + D[0] * 6, (m.y + f.y) / 2 - 12 + D[1] * 6, m.dir); else this.fx(f.x, f.y - 12, SPECIES[monSp()].fx, m.dir === 'left'); } if (role === 'tank') this.fx(m.x, m.y - 14, 'shield_taunt'); } });
+      else this.time.delayedCall(200, () => this.shoot(m.x, m.y - 12, f.x - m.x, f.y - 8 - (m.y - 12), role === 'magic' ? { spd: 120, col: 0xF29A2B, r: 3, dmg: pow * 1.3, splash: 22, from: 'mon', fx: SPECIES[monSp()].fx, el: SPECIES[monSp()].type, st: ST_CHANCE, efx: elFxKey(SPECIES[monSp()].type), ekind: 'burst' } : { spd: 190, col: 0xF4E8CC, r: 2, dmg: pow * 1.1, from: 'mon', fx: SPECIES[monSp()].fx, el: SPECIES[monSp()].type, st: ST_CHANCE, efx: elFxKey(SPECIES[monSp()].type), ekind: 'fizz' }));
     }
     return true;
   },
@@ -2729,7 +2741,8 @@ Object.assign(Farm.prototype, {
       const hitW = this.wilds.find(w => w.hp > 0 && w !== b.skip && !(b.hits && b.hits.includes(w)) && Math.hypot(w.x - b.x, w.y - 10 - b.y) < 10);
       if (hitW || b.life <= 0 || this.solidAt(Math.floor(b.x / T), Math.floor((b.y + 8) / T)) && !hitW && b.life < 1.3) {
         const src = b.from === 'hero' ? p : m;
-        if (b.fx) this.fx(hitW ? hitW.x : b.x, hitW ? hitW.y - 10 : b.y, b.fx);
+        let eo = null; if (b.efx) { if (b.ekind === 'burst') eo = this.elFx(b.efx, 'burst', hitW ? hitW.x : b.x, hitW ? hitW.y + 2 : b.y + 10); else this.elFx(b.efx, 'fizz', b.x, b.y, null, b.ang); }
+        else if (b.fx) this.fx(hitW ? hitW.x : b.x, hitW ? hitW.y - 10 : b.y, b.fx);
         if (b.splash) { const cx = hitW ? hitW.x : b.x, cy = hitW ? hitW.y : b.y + 10;
           const d0 = b.dmg; for (const w of [...this.wilds]) if (w.hp > 0 && Math.hypot(w.x - cx, w.y - cy) < b.splash) { b.dmg = d0 * (w === hitW || !b.splashMul ? 1 : b.splashMul); this.shotHit(b, w, src);
             if (w.hp > 0 && b.burn) this.burnOn(w, d0, b.burn, src);
@@ -2737,6 +2750,7 @@ Object.assign(Farm.prototype, {
         else if (hitW) { this.shotHit(b, hitW, src); if (b.chain) this.chainHit(b, hitW, src);
           if (b.pierce > 0) { b.pierce--; b.dmg *= .8; (b.hits = b.hits || []).push(hitW); this.fx(hitW.x, hitW.y - 10, 'pebble_hit'); continue; }   // an arrow flies on, a little weaker each time
           if (b.thru === 1) { b.thru = 2; b.skip = hitW; continue; } }
+        if (eo && hitW) eo.setPosition(hitW.x, hitW.y + 2).setDepth(hitW.y + 3);   /* the burst stays under a foe the blow has knocked back */
         b.spr.destroy(); this.shots.splice(this.shots.indexOf(b), 1); } }
     const fighting = this.wilds.some(w => w.aggro && w.hp > 0 && Math.hypot(w.x - p.x, w.y - p.y) < 140);
     if (fighting !== this.wasFighting) { this.wasFighting = fighting; battleUi(fighting); if (!fighting) this.rangedHits = 0; }
