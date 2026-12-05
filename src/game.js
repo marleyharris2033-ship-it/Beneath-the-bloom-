@@ -148,7 +148,7 @@ const JOBS = {
   Leaf: { name: 'Gardener', desc: 'Each morning it plants seeds from a chest in its area onto empty dug soil there (if they grow this season), and clears the weeds.' },
   Wild: { name: 'Lumberjack', desc: 'Chops trees and stumps in its area.' },
   Stone: { name: 'Rock Collector', desc: 'Breaks up rocks in its area, and chips away at any Mine there.' },
-  Ember: { name: 'Cook', desc: "Each day it warms the growing crops in its area so they grow faster. With a Cooking Pot and a chest in its area, it also cooks the best meal it can from the chest's ingredients (1 wood each) and puts the dish back in the chest." },
+  Ember: { name: 'Cook', desc: "Each day it warms the growing crops in its area so they grow faster, and it keeps any forge in its area hot, so smelting there takes a third less time. With a Cooking Pot and a chest in its area, it also cooks the best meal it can from the chest's ingredients (1 wood each) and puts the dish back in the chest." },
   Gale: { name: 'Harvester', desc: 'Picks ripe crops, and collects from beehives, compost bins, fishing huts and machines in its area.' },
   Spark: { name: 'Charger', desc: 'Charges compost bins, beehives and machines in its area so they finish sooner.' },
   Shade: { name: 'Night Forager', desc: 'Works after 7pm, finding berries in its area.' },
@@ -156,6 +156,8 @@ const JOBS = {
 const jobLv = () => Math.min(5, Math.floor(Math.sqrt((S.mon.jobXP || 0) / 20)));
 // work area: first forms 7x7, second forms 9x9, third forms 12x12 (lo..hi tiles from where it stands)
 const jobBox = () => { const st = SPECIES[monSp()].stage; return st >= 3 ? [-5, 6] : st === 2 ? [-4, 4] : [-3, 3]; }, jobSize = () => jobBox()[1] - jobBox()[0] + 1;
+// an Ember worker keeps a fire machine (a forge, flagged fire in MACH) in its work area hot: batches take EMBER_FIRE of the time (the developer, 5 Dec 2026; the same boost it gives crops)
+const EMBER_FIRE = 2 / 3, emberFire = (t, x, y) => !!(MACH[t] && MACH[t].fire && S.mon.job && SPECIES[monSp()].type === 'Ember' && [0, 1].some(i => inJob(S.mon.job, x + i, y)));
 const inJob = (j, i, k) => { const [lo, hi] = jobBox(); return i - j.x >= lo && i - j.x <= hi && k - j.y >= lo && k - j.y <= hi; };
 const jobR = () => 3;
 // machines (from the original game): what goes in, what comes out, how many minutes it takes
@@ -486,7 +488,7 @@ const FISH = { minnow: ['Minnow', 30, 60], brook_trout: ['Brook Trout', 90, 30],
   pike: ['Pike', 220, 8], salmon: ['Salmon', 260, 8, [2]], eel: ['Eel', 180, 8, [1, 2]], catfish: ['Catfish', 200, 8, [0, 2]], rainbow_trout: ['Rainbow Trout', 160, 10, [1]],
   glowfin: ['Glowfin', 600, 1.5], seaweed: ['Seaweed', 15, 6], old_boot: ['Old Boot', 1, 4], treasure_chest: ['Treasure Chest', 750, .6] };
 for (const [id, [name, sell]] of Object.entries(FISH)) ITEMS[id] = Object.assign(ITEMS[id] || {}, { name, sell, icon: 'i_' + id, stack: 999, desc: id === 'treasure_chest' ? 'A little chest of old coins. Sell it for 750g.' : id === 'old_boot' ? 'Somebody lost this.' : `Sells for ${sell}g.` });
-MACH.forge = { name: 'Forge', tex: 'o_forge', need: { stone: 40, copper_ore: 10, coal: 5 }, verb: 'Smelt', ins: { copper_ore: ['copper_bar', 1, 120, 3], iron_ore: ['iron_bar', 1, 180, 3], gold_ore: ['gold_bar', 1, 240, 3] }, desc: 'Smelts 3 ore into a bar: copper takes 2 hours, iron 3 and gold 4.' };
+MACH.forge = { name: 'Forge', tex: 'o_forge', fire: 1, need: { stone: 40, copper_ore: 10, coal: 5 }, verb: 'Smelt', ins: { copper_ore: ['copper_bar', 1, 120, 3], iron_ore: ['iron_bar', 1, 180, 3], gold_ore: ['gold_bar', 1, 240, 3] }, desc: 'Smelts 3 ore into a bar: copper takes 2 hours, iron 3 and gold 4.' };
 ITEMS.forge = { name: 'Forge', icon: 'o_forge', place: 'obj', mach: 1, w: 2, stack: 99, desc: MACH.forge.desc }; RECIPES.push({ out: 'forge', n: 1, need: MACH.forge.need });
 const DECOR = { mailbox: ['Mailbox', 1, { wood: 8, stone: 2 }], signpost: ['Signpost', 1, { wood: 6 }], noticeboard: ['Noticeboard', 2, { wood: 15 }], well_bucket: ['Bucket', 1, { wood: 4 }],
   bunting: ['Bunting', 3, { fiber: 10, wood: 4 }], market_umbrella: ['Market Umbrella', 2, { wood: 10, cloth: 1 }], produce_crates: ['Produce Crates', 2, { wood: 15 }], shop_counter: ['Shop Counter', 3, { wood: 25 }],
@@ -2631,8 +2633,9 @@ Object.assign(Farm.prototype, {
         <div class="mprog"><i style="width:${pc}%"></i><b>${pc}%</b></div>${closeBtn}`, () => { $('mClose').onclick = closeModal; }); }
     const maxOf = id => M.ins[id][0][0] === '@' ? 1 : Math.floor((S.bag[id] || 0) / (M.ins[id][3] || 1));
     const start = (id, q = 1) => { const r = M.ins[id], need = (r[3] || 1) * q; if ((S.bag[id] || 0) < need) return toast(`That needs ${need} ${itemName(id)}.`);
-      invRemove(id, need); o.out = { id: r[0], n: r[1] }; o.q = o.q0 = q; o.per = r[2]; o.t0 = nowMin(); o.done = o.t0 + r[2]; this.drawObj(k); ui(); save(); closeModal(); questEv('load', o.t);
-      toast(`${M.verb}: ${q > 1 ? q * r[1] + ' ' : ''}${itemName(r[0]).replace(/^a /, '')}${q > 1 ? `, one every ${fmtMins(r[2])}. All done` : ' ready'} in ${machLeft(o)} (at ${clockAt(o.done + (q - 1) * r[2])}).`, 3600); };
+      const hot = emberFire(o.t, ...k.split(',').map(Number)), per = hot ? Math.round(r[2] * EMBER_FIRE) : r[2];
+      invRemove(id, need); o.out = { id: r[0], n: r[1] }; o.q = o.q0 = q; o.per = per; o.t0 = nowMin(); o.done = o.t0 + per; this.drawObj(k); ui(); save(); closeModal(); questEv('load', o.t);
+      toast(`${M.verb}: ${q > 1 ? q * r[1] + ' ' : ''}${itemName(r[0]).replace(/^a /, '')}${q > 1 ? `, one every ${fmtMins(per)}. All done` : ' ready'} in ${machLeft(o)} (at ${clockAt(o.done + (q - 1) * per)}).${hot ? ` ${S.mon.name}'s fire keeps it hot: a third quicker.` : ''}`, 3600); };
     if (h && M.ins[h.id] && maxOf(h.id) === 1) return start(h.id);
     const have = Object.keys(M.ins).filter(id => (S.bag[id] || 0) >= (M.ins[id][3] || 1));
     modal(`<h2>${M.name}</h2><p>${M.desc}</p>${have.length ? have.map(id => `<div class="row shop"><img src="${ASSETS[itemIcon(id)]}"><span>${itemName(id)}${(M.ins[id][3] || 1) > 1 ? ' ×' + M.ins[id][3] : ''}<br><small>You have ${S.bag[id]} · makes ${M.ins[id][1] > 1 ? M.ins[id][1] + ' ' : ''}${M.ins[id][0][0] === '@' ? 'a chick' : itemName(M.ins[id][0])} in ${fmtMins(M.ins[id][2])}</small>${maxOf(id) > 1 ? `<br><span class="mqty"><button class="mbtn" data-q="${id}" data-d="-1">−</button><b data-qn="${id}">1</b><button class="mbtn" data-q="${id}" data-d="1">+</button><button class="mbtn" data-q="${id}" data-d="max">All ${maxOf(id)}</button></span>` : ''}</span><button class="mbtn go" data-m="${id}">${M.verb}</button></div>`).join('')

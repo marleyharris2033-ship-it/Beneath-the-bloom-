@@ -40,6 +40,7 @@ Before any art work (prompts, cutting, cleaning, recolouring, importing or repla
 
 - Balance audit (5 Dec 2026, project doc `btb-balance-audit-5-dec`), all applied with the developer's yes: your attribute counts per hit in proportion to the weapon's speed (`STAT_SPEED`), a Runestone's status chance is scaled by weapon speed, ordinary foes rest `ST_FOE_REST` seconds after a control effect, one meal every `EAT_FIGHT_CD` seconds in a fight, your Fablemon's defence is counted once (in the blow, not again in `hurtMon`), a dodge breaks Rooted, Pumpkin sells for 280, Milk 150 and Large Milk 230, Runestone drops 50% from repeat Chief wins and 15% from elites.
 
+- Fire speeds up furnaces (the developer, 5 Dec 2026): a Bloombeast with the Ember (Cook) farm job keeps any machine flagged `fire` in `MACH` (the forge so far; give a future kiln or furnace the flag) inside its work area hot, so each batch loaded there takes `EMBER_FIRE` (2/3) of the time, the same boost it gives crops (`emberFire` in src/game.js, checked when the batch is loaded).
 - Continuing a save (5 Dec 2026): every `save()` records where you stand in `S.at` (new field: farm, house or a shop, tile and facing), and loading puts you back there (`_resume` in `Farm.create`, `_spawn = 'at'` in the house and shop). Only once the opening is past the first fight; quitting in the middle of a run puts you at the Rootgate.
 
 ## Standing rules from the developer
