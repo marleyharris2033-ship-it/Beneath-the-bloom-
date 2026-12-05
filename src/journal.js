@@ -441,7 +441,11 @@ JP.set = {
     if (a === 'restore') return jConfirm('Restore a backup?', `The backup will <b>replace everything in slot ${SLOT + 1}</b>. Your other slots are untouched.`, 'Choose backup', () => later(restoreSave), { danger: true });
     if (a === 'menu') return jConfirm('Go to the main menu?', 'Your game is saved first.', 'Main menu', () => { save(); try { sessionStorage.removeItem('fmNoTitle'); } catch (e) {} location.replace(location.pathname + location.search); });
     if (a === 'wipe') return jConfirm('Start over?', `This wipes <b>slot ${SLOT + 1}</b> for good: farm, monsters, items, everything. Your other slots are untouched. This can't be undone.`, 'Wipe and start over', () => { saveOff = true; localStorage.removeItem(SAVE); location.reload(); }, { danger: true });
-    if (a === 'free') { S.freeMats = !S.freeMats; save(); ui(); toast(S.freeMats ? 'Unlimited wood, stone, fibre and money' : 'Back to normal'); return J.draw(); }
+    if (a === 'free') {   /* turning it on remembers your real gold (S.freeGold0, a new save field); turning it off gives that back. A save that turned it on before this was kept goes back to the starting 500g */
+      S.freeMats = !S.freeMats; let note = 'Unlimited wood, stone, fibre and money';
+      if (S.freeMats) S.freeGold0 = S.gold;
+      else { const had = typeof S.freeGold0 === 'number'; S.gold = had ? S.freeGold0 : 500; delete S.freeGold0; note = `Back to normal: ${S.gold.toLocaleString()}g${had ? '' : ' (your gold from before was not recorded, so you have the starting purse)'}`; }
+      save(); ui(); toast(note, 3200); return J.draw(); }
     if (a === 'auto') { opts.autoTool = !opts.autoTool; saveOpts(); return J.draw(); }
     if (a === 'rm') { opts.reduceMotion = !opts.reduceMotion; saveOpts(); return J.draw(); }
     if (a === 'shake') { opts.noShake = !opts.noShake; saveOpts(); return J.draw(); }
