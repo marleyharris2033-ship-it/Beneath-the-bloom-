@@ -10,8 +10,8 @@ from scipy import ndimage
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cut_satchel import clean_edges, SLATE
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-WIDE = { 'blacksmith': 8 }     # tiles across (the farmhouse and the barn are 8)
-NCOL = { 'blacksmith': 48 }
+WIDE = { 'blacksmith': 8, 'blacksmith_inside': 12 }     # tiles across (the farmhouse and the barn are 8; a room is as wide as its floor needs)
+NCOL = { 'blacksmith': 48, 'blacksmith_inside': 64 }
 
 def cut(name):
     a = np.asarray(Image.open(os.path.join(ROOT, 'art', 'town', 'source', name + '.png')).convert('RGBA')).astype(float)

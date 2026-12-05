@@ -41,6 +41,7 @@ A['h_room2'] = uri(_I.open(os.path.join(ROOT, 'art', 'house', 'room.png')).conve
 for _k in [k for k in A if k.startswith('fxs_') and not os.path.exists(os.path.join(ROOT, 'art', 'combat', k + '.png'))]: A.pop(_k)   # an attack-effect sheet that was tried and not chosen
 for _f in sorted(os.listdir(os.path.join(ROOT, 'art', 'combat'))):   # combat icons (tools/art/cut_combat_icons.py): st_<status>, gem_<element>, rar_<rarity>
     if _f.endswith('.png'): A[_f[:-4]] = uri(_I.open(os.path.join(ROOT, 'art', 'combat', _f)).convert('RGBA'))
+A['ti_blacksmith'] = uri(_I.open(os.path.join(ROOT, 'art', 'town', 'blacksmith_inside.png')).convert('RGBA'))   # the room inside (same tool)
 A['tb_blacksmith'] = uri(_I.open(os.path.join(ROOT, 'art', 'town', 'blacksmith.png')).convert('RGBA'))   # town buildings (tools/art/cut_town_building.py)
 # Rootwood's farm art (tools/art/cut_farm_rootwood.py): the Ironbark tree, its sapling and stump, Glowroot's growth stages and the icons
 for k, f in (('ironbark', 'ironbark'), ('sap_ironbark', 'sap_ironbark'), ('stump_ironbark', 'stump_ironbark'), ('crops_rw', 'crops_rootwood'), ('i_ironbark_log', 'i_ironbark_log'), ('i_ironbark_seed', 'i_ironbark_seed'), ('i_glowroot', 'i_glowroot'), ('i_s_glowroot', 'i_s_glowroot')):

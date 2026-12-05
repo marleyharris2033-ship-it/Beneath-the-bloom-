@@ -1903,7 +1903,10 @@ function chooseWorkArea() {
 // that are worked out, not saved: tutorial until ready() is true, then ready; following lives only in the scene, so a reload, going
 // indoors or leaving on an expedition puts them back at camp, ready to be asked again. Costs are balance: the developer approved these.
 const TOWN_B = {   // w x h: the solid footprint in tiles (the picture is taller and stands on its bottom row); door: its column; stand: where the resident stands, from the top-left
-  blacksmith: { name: "Bram's Smithy", img: 'tb_blacksmith', w: 8, h: 4, door: 3, stand: [5, 4], cost: { gold: 250, wood: 50, stone: 30, copper_ore: 5 } },
+  blacksmith: { name: "Bram's Smithy", img: 'tb_blacksmith', w: 8, h: 4, door: 3, stand: [5, 4], cost: { gold: 250, wood: 50, stone: 30, copper_ore: 5 },
+    /* the room behind the door (one picture, art/town/blacksmith_inside.png): W = floor you can walk on; in: where you come in; npc: where its owner stands; talk: tiles you can speak across (the anvil, the bucket); glow: [x, y, radius, colour] of each light, in pixels */
+    inside: { img: 'ti_blacksmith', w: 12, h: 14, in: [5, 12], npc: [9, 6], talk: [[9, 7], [8, 7], [7, 7]], glow: [[141, 88, 24, 0xff8a3a], [20, 80, 12, 0xffc070], [66, 58, 12, 0xffc070], [34, 150, 12, 0xffc070]],
+      map: ['............', '............', '............', '............', '............', '............', '...W.WW.....', '...WWWW.....', '..WWWWWWWWW.', '...WWW......', '....WW......', '....WWWWW...', '.....WW.....', '............'] } },
 };
 const RESIDENTS = {
   bram: { name: 'Bram Ironwood', first: 'Bram', b: 'blacksmith', spr: 'bramV', anim: 'b_', what: 'blacksmith', ready: () => !!(S.villagers && S.villagers.bram) && S.intro === 'done',
@@ -1920,12 +1923,16 @@ const resState = id => { const r = resRec(id); return r && r.state ? r.state : R
 const inTownXY = (x, y) => x >= TOWN.x0 && x <= TOWN.x1 && y >= TOWN.y0 && y <= TOWN.y1;
 const costText = c => Object.entries(c).map(([k, n]) => k === 'gold' ? n + 'g' : `${n} ${itemName(k).toLowerCase()}`).join(', ');
 const costLack = c => Object.entries(c).filter(([k, n]) => k === 'gold' ? S.gold < n : invCount(k) < n).map(([k, n]) => k === 'gold' ? `${n - S.gold}g` : `${n - invCount(k)} ${itemName(k).toLowerCase()}`);
+// going in at the door of a resident's building that has a room (once it is built)
+function shopOf(id) { const r = resRec(id), B = r && TOWN_B[r.b]; return r && r.state === 'resident' && B && B.inside && window.scene && scene.textures.exists(B.inside.img) ? B : null; }
+function enterShop(sc, id) { if (sc.going || sc.sleeping || !shopOf(id)) return false; sc.going = true; fadeThen(() => { sc.going = false; window._shop = id; save(); sc.scene.start('shop'); }); return true; }
 function townDoorOf(x, y) { for (const [id, r] of Object.entries(S.res || {})) { const B = r.x != null && TOWN_B[r.b]; if (B && x === r.x + B.door && y === r.y + B.h - 1) return id; } return null; }
 // the buildings: drawn with the farm's own sites, so they fade when you walk behind them. One still being built is drawn dim and blue.
 function townDraw(sc) { for (const r of Object.values(S.res || {})) { const B = r.x != null && TOWN_B[r.b]; if (!B || !sc.textures.exists(B.img)) continue;
     const im = sc.add.image(r.x * T, (r.y + B.h) * T, B.img).setOrigin(0, 1).setDepth((r.y + B.h) * T - 1); if (r.state === 'construction') im.setTint(0x8798C4); sc.siteSpr.push(im); } }
 // residents stand at their building once it is placed; before that they wait at Hollis's camp (where rwValley puts them)
 function townNpcs(sc) { for (const [id, R] of Object.entries(RESIDENTS)) { const v = sc[R.spr], r = resRec(id), B = r && r.x != null && TOWN_B[r.b]; if (!v || !B) continue;
+    if (shopOf(id)) { v.setPosition(-999, -999).setVisible(false); if (r.fresh) { delete r.fresh; save(); toast(`${B.name} is open!`, 3200); } continue; }   /* indoors, at work */
     const x = (r.x + B.stand[0]) * T + 8, y = (r.y + B.stand[1]) * T + 14; v.setPosition(x, y).setDepth(y); if (sc.anims.exists(R.anim + 'idle_down')) v.play(R.anim + 'idle_down', true);
     if (r.fresh) { delete r.fresh; save(); toast(`${B.name} is open!`, 3200); } } }
 // the one who is following you keeps a little way behind, and is never left stuck behind a tree
@@ -2877,7 +2884,7 @@ Object.assign(Farm.prototype, {
     while (this.clockAcc >= .7) { this.clockAcc -= .7; S.time++; if (S.time % 2 === 0 && this.machTick) this.machTick(); if (S.time % 10 === 0) { ui(); this.light && this.light(); if (S.time % 60 === 0) { save(); if (S.mon.job && this.cookJob && this.scene.key === 'farm') this.cookJob(); } }
       if (S.time >= 26 * 60) { this.sleep(true); break; } }
   },
-  bump(x, y) { if (y === DOOR.y && (x === DOOR.x || x === DOOR.x - 1) && this.p.dir === 'up') this.enterHouse(); },
+  bump(x, y) { if (y === DOOR.y && (x === DOOR.x || x === DOOR.x - 1) && this.p.dir === 'up') this.enterHouse(); else if (this.scene.key === 'farm' && this.p.dir === 'up') { const at = townDoorOf(x, y); if (at) enterShop(this, at); } },
   enterHouse() { if (this.sleeping || this.going) return; this.going = true; fadeThen(() => { this.going = false; window._spawn = 'door'; save(); this.scene.start('house'); }); },
 });
 // ---------- the opening dream (the developer, 4 Dec 2026): before the knock, you dream of the town as it was when you were small, in a
@@ -3022,7 +3029,7 @@ class Dream extends Phaser.Scene {
     this.time.delayedCall(1950, () => { document.body.classList.remove('dreaming'); const done = this.done; done && done(); this.tweens.add({ targets: cam, alpha: 0, duration: 450, onComplete: () => this.scene.stop() }); }); }
 }
 class House extends Farm {
-  constructor() { super('house'); }
+  constructor(key = 'house') { super(key); }
   create() {
     window.scene = this; this.sleeping = false; this.going = false;
     if (!this.anims.exists('f_idle_down')) this.makeAnims();
@@ -3155,6 +3162,46 @@ class House extends Farm {
     q.spr.play('pet_' + q.k + '_idle_' + q.dir, true);
   }
 }
+// ---------- inside a resident's building: one picture, its owner at work, and the door back out ----------
+class Shop extends House {
+  constructor() { super('shop'); }
+  create() {
+    window.scene = this; this.sleeping = false; this.going = false; const id = this.shopId = window._shop || 'bram', R = RESIDENTS[id], B = TOWN_B[R.b], I = this.I = B.inside;
+    if (!this.anims.exists('f_idle_down')) this.makeAnims(); if (typeof rwAnims === 'function') rwAnims(this);
+    this.add.rectangle(-1500, -1500, I.w * T + 3000, I.h * T + 3000, 0x120d0a).setOrigin(0).setDepth(-11); this.add.image(0, 0, I.img).setOrigin(0).setDepth(-10);
+    for (const [x, y, r, col] of I.glow || []) { const g = this.add.circle(x, y, r, col, .15).setBlendMode(Phaser.BlendModes.ADD).setDepth(9001); this.tweens.add({ targets: g, alpha: .08, scale: .92, duration: 420 + r * 14, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }); }
+    this.furnSpr = []; this.block = new Set(); this.glows = []; this.pets = [];
+    this.p = { dir: 'up', act: null, step: null, turnT: 0, idleT: 1 }; this.setTile(...I.in);
+    this.pspr = this.add.sprite(0, 0, 'farmer', 0).setOrigin(.5, 1); this.makeGear(); this.trail = []; this.wilds = []; this.animals = [];
+    this.mon = { x: this.p.x, y: this.p.y + 4, dir: 'up', act: null, inv: 0, t: 0 }; this.mspr = this.monSprite().setVisible(!S.mon.job && !!S.named);
+    const nx = I.npc[0] * T + 8, ny = I.npc[1] * T + 14; this.npc = this.textures.exists('npc_bram') ? this.add.sprite(nx, ny, 'npc_bram', 75).setOrigin(.5, 1).setDepth(ny) : null; this[R.spr] = this.npc;
+    if (this.npc && this.anims.exists(R.anim + 'idle_down')) this.npc.play(R.anim + 'idle_down');
+    this.makeGhost(); this.cam = this.cameras.main; this.cam.setBounds(-1400, -1400, I.w * T + 2800, I.h * T + 2800); this.cam.setRoundPixels(true); this.wireTap();
+    this.night = this.add.rectangle(0, 0, 10, 10, 0x1a1f4a).setOrigin(0).setScrollFactor(0).setDepth(9000).setAlpha(0); this.applyZoom();
+    this.keys = this.input.keyboard.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D,SPACE,E');
+    this.input.keyboard.on('keydown', ev => { if (modalOpen()) return; const n = '1234567890-='.indexOf(ev.key); if (n >= 0) select(n); });
+    this.clockAcc = 0; battleUi(false); ui(); this.light(); this.placeAll();
+  }
+  passable(x, y) { const I = this.I; return y >= 0 && y < I.h && I.map[y][x] === 'W' && !(x === I.npc[0] && y === I.npc[1]); }
+  applyZoom() { const I = this.I, w = this.scale.width, h = this.scale.height, dpr = window.devicePixelRatio || 1;
+    const z = Math.max(1, Math.min(Math.round(Math.min(w, h) / (T * 13)), Math.floor(w / (I.w * T + 4)), Math.floor((h - 76 * dpr) / (I.h * T - 8)))); this.cam.setZoom(z); this.night.setSize(w, h); this.cam.centerOn(I.w * T / 2, I.h * T / 2 + (h > w ? 6 : 22)); }
+  bump(x, y) { const I = this.I; if (y === I.in[1] + 1 && this.p.dir === 'down') this.leave(); }
+  leave() { if (this.going || this.sleeping) return; this.going = true; fadeThen(() => { this.going = false; window._spawn = 'town:' + this.shopId; save(); this.scene.start('farm'); }); }
+  use() {
+    if (this.p.act || this.p.step || this.sleeping) return; const I = this.I, [fx, fy] = this.front(this.p), h = held();
+    if (fy === I.in[1] + 1 && this.p.dir === 'down') return this.leave();
+    if ((fx === I.npc[0] && fy === I.npc[1]) || I.talk.some(([a, b]) => a === fx && b === fy)) return residentTalk(this, this.shopId);
+    if (h && ITEMS[h.id].eat) return eatHeld();
+  }
+  update(_, ms) {
+    const dt = Math.min(.05, ms / 1000), p = this.p, [vx, vy] = this.moveVec(); this.tickClock(dt);
+    if (!p.act) { const moving = this.walk(dt, vx, vy); this.pspr.play((moving ? 'f_walk_' : 'f_idle_') + p.dir, true); }
+    const useDown = actHeld || this.keys.SPACE.isDown || this.keys.E.isDown;
+    if (!useDown) this.useLock = false; else if (!this.useLock && !p.act && !p.step && !modalOpen() && !this.sleeping) { this.use(); if (!p.act) this.useLock = true; }
+    const last = this.trail[this.trail.length - 1]; if (!last || Math.hypot(p.x - last[0], p.y - last[1]) >= 1) { this.trail.push([p.x, p.y]); if (this.trail.length > 120) this.trail.shift(); }
+    if (!S.mon.job) this.followMon(dt); this.ghostRect.setVisible(false); this.ghostImg.setVisible(false); this.sprinkRect.setVisible(false); this.placeAll();
+  }
+}
 function openFurnChest(f) { f.items = f.items || {}; openChest(f); }
 function forecastText() {
   const w = S.tomorrow || 'sun', lines = { sun: "Clear skies and plenty of sunshine. Don't forget to water your crops!", rain: 'Rain is rolling in. Your crops will get a good soaking, so leave the watering can at home.', storm: 'Thunderstorms expected. Stay safe out there, though your crops will be watered.', snow: 'Snow is on the way. Bundle up!' };
@@ -3197,7 +3244,7 @@ function bootGame() { if (game) return; { const f = $('fade'); f.classList.add('
   game = new Phaser.Game({
   type: Phaser.AUTO, backgroundColor: '#47975a', pixelArt: true, roundPixels: true,
   scale: { mode: Phaser.Scale.NONE, width: Math.round(innerWidth * DPR()), height: Math.round(innerHeight * DPR()), zoom: 1 / DPR() },
-  scene: [Farm, House, Dream],
+  scene: [Farm, House, Dream, Shop],
 });
   // if the phone takes the graphics memory back mid-fight, save and offer a reload instead of leaving a frozen screen
   document.addEventListener('webglcontextlost', e => { if (e.target !== game.canvas) return; e.preventDefault(); try { save(); } catch (_) {}

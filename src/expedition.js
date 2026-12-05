@@ -772,13 +772,20 @@ function rwValley(sc) {
   if (S.run) { const html = rwEnd('lost'); toast('You found your way back from Rootwood with everything you gathered.', 3200); }
   rwHud(false);
   if (window._spawn === 'rootgate') { window._spawn = null; sc.setTile(ROOTGATE.door[0], ROOTGATE.door[1] + 1); sc.p.dir = 'down'; if (sc.trail) sc.trail = Array.from({ length: 20 }, () => [sc.p.x, sc.p.y]); sc.mon.x = sc.p.x; sc.mon.y = sc.p.y + 14; }
+  if (/^town:/.test(window._spawn || '')) { const r = resRec(window._spawn.slice(5)), B = r && TOWN_B[r.b]; window._spawn = null; if (B) { sc.setTile(r.x + B.door, r.y + B.h); sc.p.dir = 'down'; if (sc.trail) sc.trail = Array.from({ length: 20 }, () => [sc.p.x, sc.p.y]); sc.mon.x = sc.p.x; sc.mon.y = sc.p.y + 14; } }   /* stepping back out of a resident's building */
   if (S.villagers && S.villagers.bram && sc.textures.exists('npc_bram')) { rwAnims(sc); const [cx, cy] = GUIDE.camp, x = (cx + 2) * T, y = cy * T + 2;
     sc.bramV = sc.add.sprite(x, y, 'npc_bram', 75).setOrigin(.5, 1).setDepth(y); if (sc.anims.exists('b_idle_down')) sc.bramV.play('b_idle_down'); }
   townNpcs(sc);   /* anyone with a building stands at it */
 }
 function rwUse(sc, fx, fy) {
-  { const at = townDoorOf(fx, fy); if (at && resTalk(sc, at)) return true; }   /* the door of a resident's building */
-  if (sc.bramV && Math.hypot(sc.bramV.x - (fx * T + 8), sc.bramV.y - (fy * T + 14)) < 18) {
+  { const at = townDoorOf(fx, fy); if (at && (enterShop(sc, at) || resTalk(sc, at))) return true; }   /* the door of a resident's building */
+  if (sc.bramV && Math.hypot(sc.bramV.x - (fx * T + 8), sc.bramV.y - (fy * T + 14)) < 18) return residentTalk(sc, 'bram');
+  return false;
+}
+// speaking to a resident, wherever they are standing (at camp, by their building, or inside it)
+function residentTalk(sc, id) {
+  if (id !== 'bram') return resTalk(sc, id);
+  {
     const L = S.intro === 'loop' && S.quest && QUESTS.loop[S.quest.i];
     if (L && L.goals.some(g => g[0] === 'talk_bram')) { S.quest.shown = 1; questEv('talk_bram'); return true; }
     if (L && L.who === 'Bram') { sc.guideTalk(L.talk, null, 'Bram'); return true; }
