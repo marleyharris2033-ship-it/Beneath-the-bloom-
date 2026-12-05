@@ -29,8 +29,8 @@ KMEANS = { 'quartzstag': 4, 'skimble': 4, 'knellum': 4 }
 # Quartzstag (sheet regridded first by tools/art/regrid_sheet.py): the side frames wrapped in a crystal swirl use the frame after them.
 # Skimble (regridded first): the front throw has the stone and its splash joined to the body; the wind-up before it stands in.
 # Knellum (regridded first): only its front idle and attack are drawn, so standing still or attacking it faces the front whichever way it was going.
-SWAP = { 'knellum': { **{ (r, c): (r % 2, c, False) for r in (2, 3, 4, 5) for c in range(4) }, **{ (r, c): (r % 2, c, False) for r in (6, 7) for c in range(8) } },   # and the back is the front for now
-         'skimble': { (1, 3): (1, 2, False), (7, 3): (7, 2, False) },
+SWAP = { 'knellum': { **{ (r, c): (r % 2, c, False) for r in (2, 3, 4, 5) for c in range(4) }, **{ (7, c): (1, c, False) for c in range(4, 8) } },   # no back faint is drawn: the front's
+         'skimble': { (1, 3): (1, 2, False) },
          'quartzstag': { (3, 2): (3, 3, False), (5, 2): (5, 3, False) },
          'whisperlynx': { **{ (r, c): (r + 2, c, False) for r in (2, 3) for c in range(8) }, **{ (r, c): (r - 2, c, False) for r in (4, 5) for c in range(8) },
                            (1, 2): (1, 1, False), (1, 3): (1, 1, False), (3, 2): (5, 1, False), (3, 3): (5, 1, False), (5, 2): (3, 1, False), (5, 3): (3, 1, False) },
@@ -227,7 +227,7 @@ def settle(red, found):
 # The stone itself is reduced separately into art/fablemon/<name>_toy.png, and the game bounces that. Nothing is redrawn.
 # name: (test on a full-size pixel's r, g, b; for each direction front/left/right/back the part of the frame, as fractions x0, y0, x1, y1,
 #        where the toy sits; how many pixels to widen by for its outline)
-TOY = { 'skimble': (lambda r, g, b: (b > 195) & (b - r > 70) & (g > 140), [(.55, .45, 1, .85), (.55, .4, 1, .85), (0, .4, .45, .85), (.55, .45, 1, .85)], 7) }
+TOY = { 'skimble': (lambda r, g, b: (b > 195) & (b - r > 70) & (g > 140), [(.55, .45, 1, .85), (.55, .4, 1, .85), (0, .4, .45, .85), (0, 0, 0, 0)], 7) }   # from behind the stone sits in front of the body: it stays in the picture (lifting it would leave a hole)
 def lift_toy(name, a, op):
     """Takes the toy out of the idle frames of the full-size sheet (op is changed in place). Returns where it was in each direction's
     first idle frame (sheet pixels) and the toy's own full-size picture."""

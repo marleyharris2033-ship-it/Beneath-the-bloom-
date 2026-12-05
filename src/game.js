@@ -308,7 +308,7 @@ const bl = (n, u = 'var(--u)', cls = '') => BL[n] ? `<img class="bli ${cls}" src
 Object.assign(SPECIES, {
   flickit: { name: 'Flickit', type: 'Ember', role: 'melee', move: 'Ember Pounce', fx: 'fire_claw', cell: 32, base: 29, idle: 10, glow: { color: 0xFFB030, r: 11, at: { down: [0, -25], left: [9, -21], right: [-9, -21], up: [0, -17] } }, stage: 1, evo: ['cinderclaw', 20], blurb: 'a fox cub whose ember tail flicks up just before it pounces.' },
   knellum: { name: 'Knellum', type: 'Leaf', role: 'magic', move: 'Root Knock', fx: 'leaf_whirl', cell: 40, base: 37, idle: 10, stage: 1, evo: ['leafskiff', 20], blurb: 'a little elm spirit: it knocks on the ground and roots burst up under its target and everything near it.' },
-  skimble: { name: 'Skimble', type: 'Tide', role: 'ranged', move: 'Skipping Stone', fx: 'water_splash', cell: 40, base: 37, idle: 10, toy: { tex: 'toy_skimble', hop: 11, at: { down: [9, -11], left: [10, -12], right: [-11, -12], up: [9, -11] } }, stage: 1, evo: ['sailray', 20], blurb: 'an otter pup that skips stones with its tail, hitting foes from a long way off.' },
+  skimble: { name: 'Skimble', type: 'Tide', role: 'ranged', move: 'Skipping Stone', fx: 'water_splash', cell: 40, base: 37, idle: 10, toy: { tex: 'toy_skimble', hop: 11, at: { down: [9, -11], left: [10, -12], right: [-11, -12] } }, stage: 1, evo: ['sailray', 20], blurb: 'an otter pup that skips stones with its tail, hitting foes from a long way off.' },
 });
 // ---------- the ten Rootwood Fablemon you can rescue (design/Rootwood_Fablemon_v1.0, 4 Dec 2026) ----------
 // [base, Lv 20 form, Lv 40 form], type, role, the three signature attacks, effect, the sprite standing in until its own art is drawn, what it is
@@ -1057,7 +1057,7 @@ class Farm extends Phaser.Scene {
   // A Fablemon that plays with something while it stands idle (toy in its species record: Skimble bounces its stone on its tail). The idle
   // frames are drawn without the stone (tools/art/cut_rootwood_sheets.py lifts it off); here it hops up from where it rests and lands again.
   monToy(m) { const sp = this.mspr, Y = SPECIES[sp.sp] && SPECIES[sp.sp].toy, an = sp.anims && sp.anims.currentAnim, idle = an && an.key.includes('_idle_');
-    if (!Y || !idle || !sp.visible || S.mon.down || !this.textures.exists(Y.tex)) { if (this.mtoy && this.mtoy.scene) this.mtoy.setVisible(false); return; }
+    if (!Y || !idle || !sp.visible || S.mon.down || !this.textures.exists(Y.tex) || !Y.at[m.dir]) {   /* a direction with no spot: the toy is part of that view's picture (Skimble from behind) */ if (this.mtoy && this.mtoy.scene) this.mtoy.setVisible(false); return; }
     if (!this.mtoy || !this.mtoy.scene) this.mtoy = this.add.image(0, 0, Y.tex);
     const at = Y.at[m.dir] || Y.at.down, ph = (this.time.now % 620) / 620, up = 4 * ph * (1 - ph);   // one hop every 0.62 s: quick up, hang, quick down
     this.mtoy.setTexture(Y.tex).setVisible(true).setAlpha(sp.alpha).setPosition(sp.x + at[0], Math.round(sp.y + at[1] - Y.hop * up)).setDepth(m.y + .4).setAngle(up * 40 * (at[0] < 0 ? -1 : 1)); }
