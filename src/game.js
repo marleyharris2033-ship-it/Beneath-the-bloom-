@@ -2621,13 +2621,17 @@ Object.assign(Farm.prototype, {
     const was = stHas(w, id); (w.st = w.st || {})[id] = { t: D.ctl && tough ? D.dur / 2 : D.dur, tick: 1, pow: Math.max(pow || 0, was ? w.st[id].pow || 0 : 0) };
     if (!was) popNum(this, w.x, w.y - 50, D.name, '#' + EL.col[D.el].toString(16).padStart(6, '0'), 8, 900);
     if (D.stun && w.act === 'wind') { w.act = null; w.t = .4; } },
-  // every frame: statuses run down, burns and bleeds bite once a second, and a pip of each status's colour shows over the foe
-  statusTick(dt) { const g = this.stGfx && this.stGfx.scene ? this.stGfx : (this.stGfx = this.add.graphics().setDepth(9990)); g.clear();
-    for (const w of [...this.wilds]) { if (!w.st || w.hp <= 0) continue; let n = 0; const ids = Object.keys(w.st).filter(id => w.st[id].t > 0);
-      for (const id of ids) { const s = w.st[id], D = STATUS[id]; s.t -= dt;
+  // every frame: statuses run down, burns and bleeds bite once a second, and each status's icon sits over the foe (st_<id>, 16 px; a
+  // square of the element's colour if the picture is missing). Icons belong to the foe and go when the status or the foe does.
+  statusTick(dt) {
+    for (const w of [...this.wilds]) { if (!w.st) continue; const im = w.stIm = w.stIm || {}, live = w.hp > 0 ? Object.keys(w.st).filter(id => w.st[id].t > 0) : [];
+      for (const id of Object.keys(im)) if (!live.includes(id)) { im[id].destroy(); delete im[id]; }
+      let n = 0; for (const id of live) { const s = w.st[id], D = STATUS[id]; s.t -= dt;
         if (D.dot) { s.tick -= dt; if (s.tick <= 0) { s.tick += 1; let d = Math.max(1, Math.round(s.pow * D.dot)); if (D.kind === 'el') d = Math.max(1, Math.round(d * elMult(D.el, wEl(w))));
           w.hp = Math.max(0, w.hp - d); popNum(this, w.x + rnd(-6, 6), w.y - 26, '-' + d, '#' + EL.col[D.el].toString(16).padStart(6, '0'), 8, 600); if (w.hp <= 0) { this.defeat(w); break; } } }
-        g.fillStyle(0x3A3A50, 1).fillRect(Math.round(w.x - ids.length * 3 + n * 6) - 1, Math.round(w.y - 40) - 1, 6, 6); g.fillStyle(EL.col[D.el], 1).fillRect(Math.round(w.x - ids.length * 3 + n * 6), Math.round(w.y - 40), 4, 4); n++; } } },
+        if (!im[id]) im[id] = this.textures.exists('st_' + id) ? this.add.image(0, 0, 'st_' + id).setDepth(9990) : this.add.rectangle(0, 0, 5, 5, EL.col[D.el]).setStrokeStyle(1, 0x3A3A50).setDepth(9990);
+        im[id].setPosition(Math.round(w.x - (live.length - 1) * 7 + n * 14), Math.round(w.y - 34)); n++; }
+      if (w.hp <= 0) for (const id of Object.keys(im)) { im[id].destroy(); delete im[id]; } } },
   floatNum(x, y, v, col) { popNum(this, x, y, (typeof v === 'number' ? '-' : '') + v, col, 12, 750); },
   defeat(w) {
     questEv('beat'); if (w.tut && this.tutWon) this.tutWon();
