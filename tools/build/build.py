@@ -65,6 +65,15 @@ if hs is not None:   # Hollis wears his own hat now, so he has no gear anchors (
     A['npc_guide'] = uri(hs); g = json.loads(A['ui_gear']); g.pop('npc_guide', None); A['ui_gear'] = json.dumps(g)
 
 def b64(p): return base64.b64encode(open(p, 'rb').read()).decode()
+# every Fablemon's map sheet gets softer dark lines, to sit beside the LimeZu people (tools/art/soften_outline.py). Always from the sheet as
+# it was cut (art/fablemon/<name>_sheet.png), never from the copy in the last build, so building twice changes nothing.
+import io as _io, base64 as _b64
+sys.path.insert(0, os.path.join(ROOT, 'tools', 'art')); from soften_outline import soften as _soften
+for _k in [k for k in A if k.startswith('mon_')]:
+    _f = os.path.join(ROOT, 'art', 'fablemon', _k[4:] + '_sheet.png')
+    if not os.path.exists(_f): continue
+    _im = _I.open(_f).convert('RGBA')
+    if _im.size == _I.open(_io.BytesIO(_b64.b64decode(A[_k].split(',', 1)[1]))).size: A[_k] = uri(_soften(_im))
 html = open(os.path.join(ROOT, 'src', 'template.html'), encoding='utf-8').read()
 html = html.replace('__PHASER__', open(os.path.join(ROOT, 'src', 'vendor', 'phaser.min.js'), encoding='utf-8').read())
 html = html.replace('__ASSETS__', json.dumps(A)).replace('__GAME__', open(os.path.join(ROOT, 'src', 'game.js'), encoding='utf-8').read() + '\n' + open(os.path.join(ROOT, 'src', 'valley.js'), encoding='utf-8').read() + '\n' + open(os.path.join(ROOT, 'src', 'rooms.js'), encoding='utf-8').read() + '\n' + open(os.path.join(ROOT, 'src', 'expedition.js'), encoding='utf-8').read() + '\n' + open(os.path.join(ROOT, 'src', 'journal.js'), encoding='utf-8').read())
