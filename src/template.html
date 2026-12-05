@@ -308,6 +308,11 @@ body.titling #top,body.titling #topR,body.titling #hotbar,body.titling #stick,bo
 body.exped #clock .cfarm,body.exped .hbar.en{display:none}
 .sq{width:50px;height:50px;border-width:9px;padding:0}#topR .sq img{width:auto;height:auto;object-fit:contain}#topR #bBag img{width:32px;height:32px}.sq:active{filter:brightness(.88)}#bJournal .dn{display:none}#topR #bMap img{width:32px;height:32px}#bJournal img{pointer-events:none}
 @media(max-width:460px){.sq{width:50px;height:50px}}
+/* the bars by the clock are the developer's own pictures (5 Dec 2026): icon and frame on top, the fill drawn behind its window. Sizes come from art/ui_hud/bars.json, set on each row by the boot code */
+.hbar.nb{position:relative;display:block;width:calc(var(--w)*2px);height:calc(var(--h)*2px);margin-top:2px}.hbar.nb .ic{display:none}
+.hbar.nb .bar{position:absolute;left:calc(var(--x)*2px);top:calc(var(--y)*2px);width:calc(var(--fw)*2px);height:calc(var(--fh)*2px);margin:0;min-width:0;box-shadow:none;border-radius:0;background:#4B4458}
+#clock .hbar.nb .bar i{display:block;height:100%;background:var(--fill)}
+.hbar.nb::after{content:'';position:absolute;inset:0;background:var(--img) 0 0/100% 100% no-repeat;image-rendering:pixelated;pointer-events:none}
 /* the top-right buttons float with no frame behind them (the developer, 5 Dec 2026): each icon fills the old 50 px square */
 #topR{gap:8px;align-items:center}#topR .sq{width:auto;height:50px;border:0;border-image:none;background:none;box-shadow:none;padding:0;filter:drop-shadow(0 2px 0 rgba(0,0,0,.4))}
 #topR #bMap img,#topR #bJournal img,#topR #bBag img{width:auto;height:auto;margin:0}#topR .sq:active{filter:drop-shadow(0 1px 0 rgba(0,0,0,.4)) brightness(.9);transform:translateY(1px)}
