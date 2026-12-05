@@ -148,11 +148,11 @@ function rwHud(on, sc) {
   const R = S.run, room = sc.room, left = sc.wilds.filter(w => w.hp > 0 && w.en && !w.en.ambient).length;
   const goal = room.kind === 'alcove' ? 'A quiet shrine' : room.kind === 'guardian' ? (sc.won ? 'Step into the light to go home' : `Defeat ${EN.en_orc_chief.name}`) : sc.cleared ? (sc.crit && !sc.crit.free ? 'Free the trapped Fablemon' : room.dead ? 'A dead end: head back' : 'Find the way on') : room.creature && !room.creature.done ? 'Beat the captors' : sc.sealed ? 'Defeat every foe' : 'Explore the forest';
   q.dataset.rw = 1; q.style.display = 'block';
-  { const tot = R.tut ? 3 : RW_DEPTHS; $('rwR').textContent = R.tut ? 'INTO THE ROOTS' : 'ROOTWOOD'; $('rwD').textContent = `Room ${R.depth} / ${tot}`;   /* the clock's place on a run: region, room, a pip per room */
+  { const tot = R.tut ? 3 : RW_DEPTHS; $('rwR').textContent = 'ROOTWOOD'; $('rwD').textContent = `Room ${R.depth} / ${tot}`;   /* the clock's place on a run: region, room, a pip per room */
     $('rwP').innerHTML = Array.from({ length: tot }, (_, i) => `<i class="${i + 1 < R.depth ? 'on' : i + 1 === R.depth ? 'here' : ''}"></i>`).join(''); }
-  if (R.tut) { const tip = sc.cleared ? (room.rescue ? (sc.bram && sc.bram.free ? 'Bram is free!' : 'Face the cage and press the button') : 'Go on through the gap to the north')
-      : ['Hold attack to swing as you run', 'Tap dodge to roll clear', "Goblins! Someone's shouting"][Math.min(2, R.depth - 1)];
-    q.innerHTML = `<b>${sc.cleared ? (room.rescue ? 'The voice is coming from the cage' : 'Room clear') : 'Defeat every foe'}</b>${left && !sc.cleared ? `<small>• Foes left: ${left}</small>` : ''}<small>• ${tip}</small>`; return; }
+  if (R.tut) { const b = sc.bram, tip = sc.cleared ? (room.rescue ? (b && b.free ? 'Bram is free!' : b && b.met ? 'Face the cage and press the button to open it' : 'Face the cage and press the button') : 'Go on through the gap to the north')
+      : ['Hold attack to swing as you run', 'Tap dodge to roll clear', "Someone's shouting from a cage!"][Math.min(2, R.depth - 1)];
+    q.innerHTML = `<b>${sc.cleared ? (room.rescue ? (b && b.met && !b.free ? 'Free Bram' : 'The voice is coming from the cage') : 'Room clear') : room.rescue ? 'Defeat the goblins' : 'Defeat every foe'}</b>${left && !sc.cleared ? `<small>• Foes left: ${left}</small>` : ''}<small>• ${tip}</small>`; return; }
   q.innerHTML = `<b>${goal}</b>${left && !sc.cleared ? `<small>• Foes left: ${left}</small>` : ''}${sc.cleared && room.extract ? '<small class="ok">• An extraction stone can take you home</small>' : ''}`;
 }
 
@@ -369,7 +369,10 @@ class Expedition extends Farm {
     if (this.cleared) this.afterClear(true);
     this.clockAcc = 0; this.placeAll(); battleUi(false); ui(); this.light(); rwHud(true, this);
     this.cam.fadeIn(500, 0, 0, 0);
-    if (arrive === 'start') toast('Rootwood · depth 1', 2000); else if (!alcove && arrive !== 'side') toast(this.cleared ? `Back at depth ${R.depth}` : `Depth ${R.depth}${room.flav ? ' · ' + RW_FLAV[room.flav].name : ''}`, 1600);
+    if (R.tut && R.depth === 1 && arrive === 'start') this.time.delayedCall(700, () => this.tutCard('ROOTWOOD', ['<i>Beyond the ancient roots lies a forest reclaimed by the wild.</i>'],
+      () => this.tutCard('Expedition combat', ['Defeat enemies to clear rooms and unlock the way forward.', `Your Fablemon will fight alongside you.`, 'Use your equipped weapon to attack (hold the attack button to keep swinging as you move) and <b>dodge</b> to avoid dangerous strikes.'])));
+    if (R.tut && room.rescue && this.bram && !this.cleared) ["Hello?! Is someone out there?", "Mind the goblins!", "And if you've come to rescue me, I'd appreciate you making it quick!"].forEach((t, i) => this.time.delayedCall(900 + i * 2300, () => this.cageSay(t)));
+    if (arrive === 'start' && !R.tut) toast('Rootwood · depth 1', 2000); else if (!alcove && arrive !== 'side') toast(this.cleared ? `Back at depth ${R.depth}` : `Depth ${R.depth}${room.flav ? ' · ' + RW_FLAV[room.flav].name : ''}`, 1600);
     save();
   }
   addFoe(k, tx, ty) {
@@ -503,16 +506,24 @@ class Expedition extends Farm {
     save(); rwHud(true, this); useBtn();
     modal(`<h2>${C.fabled ? 'A Fabled ' : ''}${P.name}!</h2><div style="display:flex;gap:12px;align-items:center"><div>${monPic(C.sp, 64)}</div><p style="margin:0">You pull the thorns apart and ${P.name} tumbles out: ${P.blurb}<br><small>${P.type} · ${ROLES[P.role].name} · Level ${lv} · Farm job: ${JOBS[P.type].name}${P.standin ? ' · its walking sprite is still to come' : ''}</small></p></div>
       <div class="row" style="justify-content:flex-end"><button class="mbtn go" id="mClose">Welcome it</button></div>`, () => { $('mClose').onclick = () => { closeModal(); monGrant(mon); }; }); }
+  // words from inside Bram's cage, over his head
+  cageSay(t) { const b = this.bram; if (!b || b.free || !b.spr || !b.spr.active) return; if (b.say && b.say.active) b.say.destroy();
+    const x = this.add.text(b.spr.x, b.spr.y + 6, t, { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '8px', color: '#FCE7A8', stroke: '#3A3A50', strokeThickness: 3, align: 'center', wordWrap: { width: 112 } }).setOrigin(.5, 0).setResolution(4).setDepth(9999); b.say = x;
+    this.tweens.add({ targets: x, alpha: 0, y: x.y - 6, delay: 1900, duration: 400, onComplete: () => x.destroy() }); }
+  // scene 12: Bram introduces himself through the thorns; pressing again opens the cage
   freeBram() {
     if (!this.cleared) return toast('Deal with the goblins first!', 1200);
-    const b = this.bram; b.free = true;
-    modal(`<h2>Bram Ironwood</h2><p>{laugh}"Ha! Took you long enough... I'm joking, I'm joking. Bram Ironwood, blacksmith. Those goblins caught me trying to light my old forge."</p>
-      <p>{shock}"You came through the Rootgate? Then it's really awake. Come on, let's get out of here before more of them turn up. I saved my old forge from this place, and I'll put it to work for you."</p>${closeBtn}`, () => {
-      $('mClose').onclick = () => { closeModal(); S.villagers = S.villagers || {}; S.villagers.bram = 1; S.run.rescued = 1; save(); for (const c of b.cage) this.tweens.add({ targets: c, alpha: 0, y: c.y + 6, duration: 400, onComplete: () => c.destroy() });
-        this.room.grid[this.room.rescue[1]][this.room.rescue[0]] = 0; this.fx(b.spr.x, b.spr.y - 20, 'level_up'); toast('Bram is safe! He heads back to the valley.', 2400);
+    const b = this.bram;
+    if (!b.met) return this.guideTalk([["{shock}Well, I'll be!", "{laugh}An actual person! I was beginning to think I'd have to teach these goblins how to hold a proper conversation."], ["{happy}Bram Ironwood. Blacksmith.", "{think}I'd shake your hand, but there's a slight problem."]],
+      () => { b.met = 1; rwHud(true, this); toast('Free Bram: face the cage and press the button', 2400); }, 'Bram');
+    b.free = true; for (const c of b.cage) this.tweens.add({ targets: c, alpha: 0, y: c.y + 6, duration: 400, onComplete: () => c.destroy() });
+    this.room.grid[this.room.rescue[1]][this.room.rescue[0]] = 0; this.fx(b.spr.x, b.spr.y - 20, 'level_up'); rwHud(true, this);
+    this.time.delayedCall(600, () => this.guideTalk([["{happy}That's better!", "{think}Now, where exactly did you come from?"], ["{happy}A fine-looking Fablemon you've got there.", "{shock}Wait. You came through the Rootgate?", "{happy}It's open again?", "{laugh}Well, what are we standing around for? I've got a workshop to get back to!"]], () => {
+        S.villagers = S.villagers || {}; S.villagers.bram = 1; S.run.rescued = 1; save(); toast('Bram Ironwood rescued!', 2400);
         b.spr.play('b_walk_up'); this.tweens.add({ targets: b.spr, y: b.spr.y - 40, alpha: 0, duration: 1600, delay: 500, onComplete: () => b.spr.destroy() }); rwHud(true, this);
-        if (S.run.tut) { S.intro = 'loop'; S.quest = { i: 0, n: {} }; save(); this.time.delayedCall(2200, () => { toast('The Rootgate pulls you both home', 2000); this.time.delayedCall(900, () => rwGoHome('extract')); }); } }; });
+        if (S.run.tut) { S.intro = 'loop'; S.quest = { i: 0, n: {} }; save(); this.time.delayedCall(2200, () => { toast('The Rootgate pulls you both home', 2000); this.time.delayedCall(900, () => rwGoHome('extract')); }); } }, 'Bram'));
   }
+
   // ---- fighting: the run's own settlement on a knock-out, drops, and the room clearing ----
   hurtHero(dmg, from) {
     if ((this.heroInv || 0) > this.time.now || this.sleeping) return; this.heroInv = this.time.now + 500; if (stHas(this.p, 'exposed')) dmg *= STATUS.exposed.inc; dmg = heroTaken(dmg);
@@ -797,7 +808,7 @@ function residentTalk(sc, id) {
     if (L && L.goals.some(g => g[0] === 'talk_bram')) { S.quest.shown = 1; questEv('talk_bram'); return true; }
     if (L && L.who === 'Bram') { sc.guideTalk(L.talk, null, 'Bram'); return true; }
     if (resTalk(sc, 'bram')) return true;   /* his offer to set up shop, the choice of spot, and the smithy once it stands */
-    const lines = ["{happy}Morning! Well, whatever time it is. I'm still getting used to the light here.", "{idea}Bring me copper ore and coal from the Rootwood and that forge will turn out better gear than anything those goblins carry.", "{worried}Those goblins weren't the worst of it. Something bigger sits at the bottom of Rootwood. Be careful."];
+    const lines = RESIDENTS.bram.chat;
     modal(`<h2>Bram Ironwood</h2><p>${lines[Math.floor(Math.random() * lines.length)].replace(/^(\{\w+\})?/, '$1"')}"</p>${closeBtn}`, () => { $('mClose').onclick = closeModal; }); return true; }
   return false;
 }
