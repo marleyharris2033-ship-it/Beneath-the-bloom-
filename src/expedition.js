@@ -12,20 +12,22 @@
 const RWM = JSON.parse(ASSETS.ui_rw || 'null');
 const RW_DEPTHS = 8, RW_EXTRACT = [4, 7], RW_BRANCH = [2, 4, 6], RW_SHRINE = [2, 6];
 // enemy kinds: role as for wild Fablemon (WILD_ROLE), multipliers for hp/atk/def/speed, budget weight w
+// el: each foe's element (design/Combat_Expansion_v2.0.docx): what your Fablemon's attacks are strong or weak against, and what its own
+// blows are to your Fablemon. These pairings are a first proposal, taken from what each creature is; balance, to tune with the developer.
 const EN = {
-  en_slime: { name: 'Moss Slime', role: 'melee', hp: .7, atk: .7, def: .5, spd: .7, fx: 'leaf_whirl', w: 1 },
-  en_slime_b: { name: 'Dew Slime', role: 'magic', hp: .7, atk: .75, def: .5, spd: .7, fx: 'water_splash', w: 2 },
-  en_wolf: { name: 'Briar Wolf', role: 'melee', hp: .85, atk: .95, def: .8, spd: 1.35, fx: 'shadow_puff', w: 1 },
-  en_boar: { name: 'Tusk Boar', role: 'tank', hp: 1.15, atk: 1, def: 1, spd: 1.1, fx: 'rock_smash', w: 3 },
-  en_stag: { name: 'Wild Stag', role: 'melee', hp: 1, atk: 1.1, def: .9, spd: 1.2, fx: 'wind_gust', w: 2 },
-  en_bear: { name: 'Bramble Bear', role: 'tank', hp: 1.5, atk: 1.25, def: 1.1, spd: .9, fx: 'rock_smash', w: 3 },
-  en_gob_thief: { name: 'Goblin Cutpurse', role: 'melee', hp: .8, atk: .9, def: .8, spd: 1.25, fx: 'sword_slash', w: 1 },
-  en_gob_mace: { name: 'Goblin Basher', role: 'melee', hp: 1, atk: 1.05, def: 1, spd: 1, fx: 'rock_smash', w: 1 },
-  en_gob_spear: { name: 'Goblin Spearman', role: 'melee', hp: 1, atk: 1.1, def: 1, spd: 1, fx: 'sword_slash', w: 2 },
-  en_gob_archer: { name: 'Goblin Archer', role: 'ranged', hp: .75, atk: .95, def: .7, spd: 1, fx: 'pebble_hit', w: 2 },
-  en_orc_archer: { name: 'Orc Hunter', role: 'ranged', hp: 1.05, atk: 1.15, def: .9, spd: .95, fx: 'pebble_hit', w: 2 },
-  en_orc_grunt: { name: 'Orc Brute', role: 'tank', hp: 2.4, atk: 1.35, def: 1.3, spd: .95, fx: 'rock_smash', w: 5, elite: 1 },
-  en_orc_chief: { name: 'The Bramble Chief', role: 'tank', hp: 7, atk: 1.5, def: 1.4, spd: 1, fx: 'rock_smash', w: 0, boss: 1 },
+  en_slime: { name: 'Moss Slime', el: 'Leaf', role: 'melee', hp: .7, atk: .7, def: .5, spd: .7, fx: 'leaf_whirl', w: 1 },
+  en_slime_b: { name: 'Dew Slime', el: 'Tide', role: 'magic', hp: .7, atk: .75, def: .5, spd: .7, fx: 'water_splash', w: 2 },
+  en_wolf: { name: 'Briar Wolf', el: 'Shade', role: 'melee', hp: .85, atk: .95, def: .8, spd: 1.35, fx: 'shadow_puff', w: 1 },
+  en_boar: { name: 'Tusk Boar', el: 'Wild', role: 'tank', hp: 1.15, atk: 1, def: 1, spd: 1.1, fx: 'rock_smash', w: 3 },
+  en_stag: { name: 'Wild Stag', el: 'Gale', role: 'melee', hp: 1, atk: 1.1, def: .9, spd: 1.2, fx: 'wind_gust', w: 2 },
+  en_bear: { name: 'Bramble Bear', el: 'Wild', role: 'tank', hp: 1.5, atk: 1.25, def: 1.1, spd: .9, fx: 'rock_smash', w: 3 },
+  en_gob_thief: { name: 'Goblin Cutpurse', el: 'Shade', role: 'melee', hp: .8, atk: .9, def: .8, spd: 1.25, fx: 'sword_slash', w: 1 },
+  en_gob_mace: { name: 'Goblin Basher', el: 'Stone', role: 'melee', hp: 1, atk: 1.05, def: 1, spd: 1, fx: 'rock_smash', w: 1 },
+  en_gob_spear: { name: 'Goblin Spearman', el: 'Wild', role: 'melee', hp: 1, atk: 1.1, def: 1, spd: 1, fx: 'sword_slash', w: 2 },
+  en_gob_archer: { name: 'Goblin Archer', el: 'Gale', role: 'ranged', hp: .75, atk: .95, def: .7, spd: 1, fx: 'pebble_hit', w: 2 },
+  en_orc_archer: { name: 'Orc Hunter', el: 'Gale', role: 'ranged', hp: 1.05, atk: 1.15, def: .9, spd: .95, fx: 'pebble_hit', w: 2 },
+  en_orc_grunt: { name: 'Orc Brute', el: 'Stone', role: 'tank', hp: 2.4, atk: 1.35, def: 1.3, spd: .95, fx: 'rock_smash', w: 5, elite: 1 },
+  en_orc_chief: { name: 'The Bramble Chief', el: 'Leaf', role: 'tank', hp: 7, atk: 1.5, def: 1.4, spd: 1, fx: 'rock_smash', w: 0, boss: 1 },
 };
 const RW_POOL = {
   1: ['en_slime', 'en_slime', 'en_wolf', 'en_gob_thief'], 2: ['en_slime', 'en_slime_b', 'en_wolf', 'en_gob_thief', 'en_boar'],
@@ -542,8 +544,8 @@ class Expedition extends Farm {
       if (w.slam <= 0 && !w.act) { w.slam = rnd(5, 7); const tx = p.x, ty = p.y - 4, ring = this.add.graphics().setDepth(-1); let k = 0;
         const tick = this.time.addEvent({ delay: 30, repeat: 33, callback: () => { k++; ring.clear(); ring.fillStyle(0xCB2A2A, .12 + k / 33 * .2).fillEllipse(tx, ty, 76 * k / 33, 30 * k / 33); ring.lineStyle(1, 0xFCE7A8, .8).strokeEllipse(tx, ty, 76, 30);
           if (k >= 33) { ring.destroy(); this.fx(tx, ty - 6, 'rock_smash'); this.fx(tx - 18, ty - 2, 'rock_smash'); this.fx(tx + 18, ty - 2, 'rock_smash'); this.cam.shake(220, .008);
-            if (w.hp > 0 && Math.hypot((p.x - tx) / 38, (p.y - 4 - ty) / 15) < 1) this.hurtHero(dmgCalc(w.atk * 1.4, heroDef()), w);
-            if (!S.mon.down && !S.mon.job && Math.hypot((this.mon.x - tx) / 38, (this.mon.y - 4 - ty) / 15) < 1) this.hurtMon(dmgCalc(w.atk, monStat('def'))); } } });
+            if (w.hp > 0 && Math.hypot((p.x - tx) / 38, (p.y - 4 - ty) / 15) < 1) this.hurtHero(dmgCalc(wAtk(w) * 1.4, heroDef()), w);
+            if (!S.mon.down && !S.mon.job && Math.hypot((this.mon.x - tx) / 38, (this.mon.y - 4 - ty) / 15) < 1) this.hurtMon(dmgCalc(wAtk(w), monStat('def')), wEl(w)); } } });
         w.spr.play(w.sp + '_atk_' + w.dir); w.act = 'strike'; w.spr.once('animationcomplete', () => { if (w.act === 'strike') w.act = null; }); }
       if (!w.called && w.hp < w.max / 2) { w.called = true; toast('The Chief roars for help!', 1800); for (const [dx, dy] of [[-4, 2], [4, 2]]) { const f = this.addFoe('en_wolf', Math.round(w.x / T) + dx, Math.round(w.y / T) + dy); f.cool = 0; f.aggro = true; f.target = 'hero'; this.fx(f.x, f.y - 10, 'shadow_puff'); } } }
     // foes keep their distance from each other instead of piling onto one spot

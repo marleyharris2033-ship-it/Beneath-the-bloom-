@@ -237,6 +237,40 @@ const DEBRIS = {
 };
 const MAX_EN = 270, CAN_MAX = 40;
 // ---------- RPG (1 Dec 2026): you fight with weapons, wear armour, and spend stat points; Fablemon fight on their own by role ----------
+// ---------- elements and status effects (design/Combat_Expansion_v2.0.docx, 5 Dec 2026): THE one table. The fight, the journal's guide and
+// every menu read it; nothing else may write a strength down. Ten elements; each is strong against exactly two. What an element is weak
+// to, and what it resists, are worked out from the strengths: an attack is strong (1.5x) if its element is strong against the
+// defender's; otherwise it is resisted (0.75x) if it is the same element, or the defender's element is strong against it; otherwise 1x.
+// (Shade and Glow are strong against each other: strong wins.) Only elemental damage is touched: a plain weapon blow is always 1x.
+// Every number here and in STATUS is the brief's starting proposal: balance, to be tuned with the developer.
+const EL = {
+  order: ['Ember', 'Tide', 'Leaf', 'Stone', 'Gale', 'Spark', 'Frost', 'Shade', 'Glow', 'Wild'], STRONG: 1.5, RESIST: .75,
+  strong: { Ember: ['Leaf', 'Frost'], Tide: ['Ember', 'Stone'], Leaf: ['Tide', 'Stone'], Stone: ['Spark', 'Ember'], Gale: ['Leaf', 'Wild'], Spark: ['Tide', 'Gale'], Frost: ['Gale', 'Wild'], Shade: ['Spark', 'Glow'], Glow: ['Frost', 'Shade'], Wild: ['Shade', 'Glow'] },
+  status: { Ember: 'burn', Tide: 'soaked', Leaf: 'rooted', Stone: 'fractured', Gale: 'offbalance', Spark: 'shock', Frost: 'chilled', Shade: 'withered', Glow: 'exposed', Wild: 'bleeding' },
+  col: { Ember: 0xF2702B, Tide: 0x4A9BD8, Leaf: 0x64B63B, Stone: 0xA08C78, Gale: 0x7FD0C0, Spark: 0xF8D239, Frost: 0x9FD8F0, Shade: 0x8A6AB8, Glow: 0xFCE7A8, Wild: 0xCB2A2A },
+};
+const elMult = (att, def) => !att || !def || !EL.strong[att] || !EL.strong[def] ? 1 : EL.strong[att].includes(def) ? EL.STRONG : att === def || EL.strong[def].includes(att) ? EL.RESIST : 1;
+const elWeakTo = el => EL.order.filter(a => elMult(a, el) > 1), elResists = el => EL.order.filter(a => elMult(a, el) < 1);
+// status effects: one per element, each useful by itself. dur in seconds; move/aspd/out/def multiply; inc multiplies what the target takes;
+// dot is damage every second as a share of the blow that caused it ('el' is elemental, 'phys' is not); stun stops it acting; ctl marks the
+// ones that take control away (halved on elites and guardians, who then can't be controlled again for a while).
+const STATUS = {
+  burn: { el: 'Ember', name: 'Burn', dur: 5, dot: .08, kind: 'el', text: 'Burns for elemental damage each second.' },
+  soaked: { el: 'Tide', name: 'Soaked', dur: 6, move: .85, dodge: .7, text: 'Moves 15% slower and dodges 30% less far.' },
+  rooted: { el: 'Leaf', name: 'Rooted', dur: 1.5, move: 0, ctl: 1, text: 'Cannot move, but can still attack.' },
+  fractured: { el: 'Stone', name: 'Fractured', dur: 5, def: .8, text: 'Defence is 20% lower.' },
+  offbalance: { el: 'Gale', name: 'Off-balance', dur: 4, aspd: .8, text: 'Attacks 20% less often.' },
+  shock: { el: 'Spark', name: 'Shock', dur: .6, stun: 1, ctl: 1, text: 'Interrupted and stunned for a moment.' },
+  chilled: { el: 'Frost', name: 'Chilled', dur: 4, move: .6, ctl: 1, text: 'Moves 40% slower.' },
+  withered: { el: 'Shade', name: 'Withered', dur: 5, out: .8, text: 'Deals 20% less damage.' },
+  exposed: { el: 'Glow', name: 'Exposed', dur: 4, inc: 1.15, text: 'Takes 15% more damage.' },
+  bleeding: { el: 'Wild', name: 'Bleeding', dur: 5, dot: .08, kind: 'phys', text: 'Bleeds for physical damage each second.' },
+};
+const ST_CHANCE = .3, ST_CTL_REST = 6;   // a Fablemon's attack has this chance to leave its element's status; seconds an elite or guardian can't be controlled again
+const stHas = (w, id) => !!(w.st && w.st[id] && w.st[id].t > 0);
+const stMul = (w, k) => { let m = 1; for (const [id, s] of Object.entries(w.st || {})) if (s.t > 0 && STATUS[id][k] != null) m = Math.min(m, STATUS[id][k]); return m; };
+const wEl = w => w ? (w.en ? w.en.el : (SPECIES[w.sp] || {}).type) || null : null;   // a foe's element
+const wDef = w => w.def * stMul(w, 'def'), wAtk = w => w.atk * stMul(w, 'out');
 const ROLES = {
   tank: { name: 'Tank', desc: 'Gets in close and draws enemies onto itself, soaking up hits so you can attack.' },
   melee: { name: 'Melee', desc: 'Runs in and strikes up close.' },
@@ -2506,7 +2540,7 @@ Object.assign(Farm.prototype, {
     { const A = this.anims.get(anim); p.shootT = now + Math.min(360, A ? A.duration : 320); this.pspr.play(anim); }   // the swing or draw shows even while you run
     if (Wp.kind === 'melee') {
       const reach = Wp.reach * (1 + sk('melee_reach') / 100), style = Wp.style || 'sweep', ang = Math.atan2(d[1], d[0]) * 180 / Math.PI;
-      const hit = (w, mul = 1) => { const c = Math.random() < H.crit + (Wp.crit || 0); this.hitWild(w, dmgCalc(atk * mul * (c ? H.mul : 1), w.def * (1 - H.pen)), p, c);
+      const hit = (w, mul = 1) => { const c = Math.random() < H.crit + (Wp.crit || 0); this.hitWild(w, dmgCalc(atk * mul * (c ? H.mul : 1), wDef(w) * (1 - H.pen)), p, c);
         if (w.hp > 0) { if (Wp.kb) { const kx = w.x - p.x, ky = w.y - p.y, kd = Math.hypot(kx, ky) || 1; for (let i = 0; i < Wp.kb * 3; i++) this.moveBy(w, kx / kd * 3, ky / kd * 3); }
           if (Wp.daze) { w.t = Math.max(w.t || 0, Wp.daze + .4); if (w.act === 'wind') w.act = null; this.dazeMark(w, Wp.daze); } } };
       if (style === 'thrust') {   // the spear: a long narrow line, through everything on it
@@ -2550,9 +2584,9 @@ Object.assign(Farm.prototype, {
   // a shot landing on a foe: your own shots carry crits, armour piercing and the ranger's distance and fourth-shot skills
   shotHit(b, w, src) {
     if (b.grp) { if (!w.vol || w.vol[0] !== b.grp) w.vol = [b.grp, 0]; if (w.vol[1] >= 2) return; w.vol[1]++; }
-    if (!b.H) return this.hitWild(w, dmgCalc(b.dmg, w.def), src);
+    if (!b.H) return this.hitWild(w, dmgCalc(b.dmg, wDef(w)), src, false, b.el ? { el: b.el, st: b.st } : null);
     const H = b.H, c = Math.random() < H.crit, far = b.kind === 'ranged' && Math.hypot(w.x - b.x0, w.y - b.y0) >= 5 * T ? 1 + sk('ranged_far') / 100 : 1;
-    this.hitWild(w, dmgCalc(b.dmg * far * (c ? H.mul : 1), w.def * (1 - H.pen)), src, c);
+    this.hitWild(w, dmgCalc(b.dmg * far * (c ? H.mul : 1), wDef(w) * (1 - H.pen)), src, c);
     if (b.basic && sk('unerring')) { this.rangedHits = (this.rangedHits || 0) + 1; if (this.rangedHits % 4 === 0 && !b.thru) b.thru = 1; }
   },
   heroDodge() {
@@ -2570,12 +2604,30 @@ Object.assign(Farm.prototype, {
     else b.spr = this.add.circle(x, y, o.r, o.col).setStrokeStyle(1, 0x3A3A50).setDepth(9985);
     (this.shots = this.shots || []).push(b); },
   // hit a wild Fablemon (it turns on whoever hit it)
-  hitWild(w, dmg, from, crit) {
-    if (w.hp <= 0 || !w.spr || !w.spr.active) return; w.hp = Math.max(0, w.hp - dmg); w.aggro = true; w.target = from === this.p ? 'hero' : 'mon';
+  hitWild(w, dmg, from, crit, o) {   // o: { el: the attack's element (the whole blow is elemental), st: chance of that element's status }
+    if (w.hp <= 0 || !w.spr || !w.spr.active) return;
+    if (o && o.el) { const k = elMult(o.el, wEl(w)); if (k !== 1) { dmg = Math.max(1, Math.round(dmg * k)); if ((w.elSaid || 0) < this.time.now) { w.elSaid = this.time.now + 1200; popNum(this, w.x, w.y - 42, k > 1 ? 'Strong!' : 'Resisted', k > 1 ? '#F8D239' : '#B9BCC8', 8, 800); } } }
+    if (stHas(w, 'exposed')) dmg = Math.max(1, Math.round(dmg * STATUS.exposed.inc));
+    if (o && o.el && o.st && Math.random() < o.st) this.statusOn(w, EL.status[o.el], dmg);
+    w.hp = Math.max(0, w.hp - dmg); w.aggro = true; w.target = from === this.p ? 'hero' : 'mon';
     const kx = w.x - from.x, ky = w.y - from.y, kd = Math.hypot(kx, ky) || 1; for (let i = 0; i < 3; i++) this.moveBy(w, kx / kd * 3, ky / kd * 3);
     this.floatNum(w.x, w.y - 30, dmg, crit ? '#F8D239' : '#fff'); w.act = 'hit'; w.spr.play(w.spr.sp + '_hit'); w.spr.once('animationcomplete', () => { if (w.act === 'hit') w.act = null; });
     if (w.hp <= 0) this.defeat(w);
   },
+  // a status lands on a foe: it is refreshed, never stacked. Elites and guardians shake off control in half the time and then can't be
+  // controlled again for a few seconds, so nothing can pin them.
+  statusOn(w, id, pow) { const D = STATUS[id]; if (!D || w.hp <= 0) return; const tough = w.en && (w.en.boss || w.en.elite), now = this.time.now;
+    if (D.ctl && tough) { if ((w.ctlFree || 0) > now) return; w.ctlFree = now + (D.dur / 2 + ST_CTL_REST) * 1000; }
+    const was = stHas(w, id); (w.st = w.st || {})[id] = { t: D.ctl && tough ? D.dur / 2 : D.dur, tick: 1, pow: Math.max(pow || 0, was ? w.st[id].pow || 0 : 0) };
+    if (!was) popNum(this, w.x, w.y - 50, D.name, '#' + EL.col[D.el].toString(16).padStart(6, '0'), 8, 900);
+    if (D.stun && w.act === 'wind') { w.act = null; w.t = .4; } },
+  // every frame: statuses run down, burns and bleeds bite once a second, and a pip of each status's colour shows over the foe
+  statusTick(dt) { const g = this.stGfx && this.stGfx.scene ? this.stGfx : (this.stGfx = this.add.graphics().setDepth(9990)); g.clear();
+    for (const w of [...this.wilds]) { if (!w.st || w.hp <= 0) continue; let n = 0; const ids = Object.keys(w.st).filter(id => w.st[id].t > 0);
+      for (const id of ids) { const s = w.st[id], D = STATUS[id]; s.t -= dt;
+        if (D.dot) { s.tick -= dt; if (s.tick <= 0) { s.tick += 1; let d = Math.max(1, Math.round(s.pow * D.dot)); if (D.kind === 'el') d = Math.max(1, Math.round(d * elMult(D.el, wEl(w))));
+          w.hp = Math.max(0, w.hp - d); popNum(this, w.x + rnd(-6, 6), w.y - 26, '-' + d, '#' + EL.col[D.el].toString(16).padStart(6, '0'), 8, 600); if (w.hp <= 0) { this.defeat(w); break; } } }
+        g.fillStyle(0x3A3A50, 1).fillRect(Math.round(w.x - ids.length * 3 + n * 6) - 1, Math.round(w.y - 40) - 1, 6, 6); g.fillStyle(EL.col[D.el], 1).fillRect(Math.round(w.x - ids.length * 3 + n * 6), Math.round(w.y - 40), 4, 4); n++; } } },
   floatNum(x, y, v, col) { popNum(this, x, y, (typeof v === 'number' ? '-' : '') + v, col, 12, 750); },
   defeat(w) {
     questEv('beat'); if (w.tut && this.tutWon) this.tutWon();
@@ -2596,8 +2648,9 @@ Object.assign(Farm.prototype, {
     if (S.hero.hp <= 0) { for (const w of this.wilds) { w.aggro = false; w.cool = 4; } this.sleeping = true;
       fadeThen(() => { S.hero.hp = Math.round(heroMax() / 2); S.mon.hp = Math.max(S.mon.hp, Math.round(monMax() / 2)); S.mon.down = false; window._spawn = 'bed'; save(); this.scene.start('house'); }, () => toast('You were knocked out and woke up at home.', 2800)); }
   },
-  hurtMon(dmg) {
+  hurtMon(dmg, el) {   // el: the attacker's element; your Fablemon takes more from what it is weak to and less from what it resists
     const m = this.mon; if ((m.inv || 0) > this.time.now || S.mon.down) return; m.inv = this.time.now + 500;
+    { const k = elMult(el, (SPECIES[monSp()] || {}).type); if (k !== 1) { dmg = Math.max(1, Math.round(dmg * k)); popNum(this, m.x, m.y - 42, k > 1 ? 'Weak!' : 'Resisted', k > 1 ? '#ff8a8a' : '#B9BCC8', 8, 800); } }
     dmg = Math.max(1, Math.round(dmg * (1 - sk('mon_taken') / 100))); S.mon.hp = Math.max(0, S.mon.hp - Math.max(1, dmg - Math.round(monStat('def') * .5))); this.floatNum(m.x, m.y - 30, dmg, '#ffb08a');
     m.act = 'hit'; this.mspr.play(this.mspr.sp + '_hit'); this.mspr.once('animationcomplete', () => { if (m.act === 'hit') m.act = null; }); ui();
     if (S.mon.hp <= 0 && this.tutW) S.mon.hp = 1;
@@ -2622,28 +2675,29 @@ Object.assign(Farm.prototype, {
       this.monCd = now + cd; m.act = 'atk'; this.mspr.play(this.mspr.sp + '_atk_' + m.dir); this.time.delayedCall(420, () => { if (m.act === 'atk') m.act = null; });
       const pow = monStat('pow') * monMul();
       if (role === 'melee' || role === 'tank') this.time.delayedCall(170, () => { if (f.hp > 0 && Math.hypot(f.x - m.x, f.y - m.y) < 30) {
-        this.hitWild(f, dmgCalc(pow * (role === 'tank' ? .8 : 1.3), f.def), m);
+        this.hitWild(f, dmgCalc(pow * (role === 'tank' ? .8 : 1.3), wDef(f)), m, false, { el: SPECIES[monSp()].type, st: ST_CHANCE });
         this.fx(f.x, f.y - 12, SPECIES[monSp()].fx, m.dir === 'left'); if (role === 'tank') this.fx(m.x, m.y - 14, 'shield_taunt'); } });
-      else this.time.delayedCall(200, () => this.shoot(m.x, m.y - 12, f.x - m.x, f.y - 8 - (m.y - 12), role === 'magic' ? { spd: 120, col: 0xF29A2B, r: 3, dmg: pow * 1.3, splash: 22, from: 'mon', fx: SPECIES[monSp()].fx } : { spd: 190, col: 0xF4E8CC, r: 2, dmg: pow * 1.1, from: 'mon', fx: SPECIES[monSp()].fx }));
+      else this.time.delayedCall(200, () => this.shoot(m.x, m.y - 12, f.x - m.x, f.y - 8 - (m.y - 12), role === 'magic' ? { spd: 120, col: 0xF29A2B, r: 3, dmg: pow * 1.3, splash: 22, from: 'mon', fx: SPECIES[monSp()].fx, el: SPECIES[monSp()].type, st: ST_CHANCE } : { spd: 190, col: 0xF4E8CC, r: 2, dmg: pow * 1.1, from: 'mon', fx: SPECIES[monSp()].fx, el: SPECIES[monSp()].type, st: ST_CHANCE }));
     }
     return true;
   },
   // wild Fablemon: wander until you come close or hit them, then chase, wind up ("!") and strike
   combat(dt) {
-    const p = this.p, m = this.mon, now = this.time.now;
+    const p = this.p, m = this.mon, now = this.time.now; this.statusTick(dt);
     for (const w of [...this.wilds]) {
       if (w.hp <= 0 || w.act === 'faint' || w.script) continue; if (w.cool > 0) w.cool -= dt;
+      if (stHas(w, 'shock')) { if (w.act !== 'strike' && w.act !== 'hit') this.idleMon(w, w.spr); continue; }   /* stunned */
       const dp = Math.hypot(w.x - p.x, w.y - p.y);
       if (!w.aggro && w.cool <= 0 && dp < 56 && !this.sleeping) { w.aggro = true; w.target = 'hero'; }
       if (w.aggro && !w.en && (Math.hypot(w.x - w.home[0], w.y - w.home[1]) > 200 || dp > 220)) { w.aggro = false; w.hp = w.max; }
       if (!w.aggro) { this.wander(w, dt, w.zone || MEADOW, 22); continue; }
       if (w.act === 'hit') continue;
       const tgt = w.target === 'mon' && !S.mon.down && !S.mon.job ? m : p, dx = tgt.x - w.x, dy = tgt.y - w.y, d = Math.hypot(dx, dy) || 1;
-      w.t -= dt;
-      const SPw = w.en || SPECIES[w.sp], RL = WILD_ROLE[SPw.role], far = SPw.role === 'ranged' || SPw.role === 'magic', spd = RL.spd * (SPw.spd || 1);
+      w.t -= dt * stMul(w, 'aspd');
+      const SPw = w.en || SPECIES[w.sp], RL = WILD_ROLE[SPw.role], far = SPw.role === 'ranged' || SPw.role === 'magic', spd = RL.spd * (SPw.spd || 1) * stMul(w, 'move');
       if (w.act === 'wind') { if (w.t <= 0) { w.act = 'strike'; w.spr.play(w.spr.sp + '_atk_' + w.dir);
-        if (far) this.time.delayedCall(170, () => { if (w.hp > 0) this.shoot(w.x, w.y - 12, tgt.x - w.x, tgt.y - 8 - (w.y - 12), SPw.role === 'magic' ? { spd: 95, col: 0x3A93B0, r: 3, dmg: w.atk, splash: 20, from: 'wild', src: w, fx: SPw.fx } : { spd: 150, col: 0x64B63B, r: 2, dmg: w.atk, from: 'wild', src: w, fx: 'pebble_hit' }); });
-        else this.time.delayedCall(170, () => { if (w.hp > 0 && Math.hypot(tgt.x - w.x, tgt.y - w.y) < 26) { const dmg = dmgCalc(w.atk, tgt === p ? heroDef() : monStat('def')); this.fx(tgt.x, tgt.y - 12, SPw.fx, w.dir === 'left'); if (tgt === p) this.hurtHero(dmg, w); else this.hurtMon(dmg); } });
+        if (far) this.time.delayedCall(170, () => { if (w.hp > 0) this.shoot(w.x, w.y - 12, tgt.x - w.x, tgt.y - 8 - (w.y - 12), SPw.role === 'magic' ? { spd: 95, col: 0x3A93B0, r: 3, dmg: wAtk(w), splash: 20, from: 'wild', src: w, fx: SPw.fx } : { spd: 150, col: 0x64B63B, r: 2, dmg: wAtk(w), from: 'wild', src: w, fx: 'pebble_hit' }); });
+        else this.time.delayedCall(170, () => { if (w.hp > 0 && Math.hypot(tgt.x - w.x, tgt.y - w.y) < 26) { const dmg = dmgCalc(wAtk(w), tgt === p ? heroDef() : monStat('def')); this.fx(tgt.x, tgt.y - 12, SPw.fx, w.dir === 'left'); if (tgt === p) this.hurtHero(dmg, w); else this.hurtMon(dmg, wEl(w)); } });
         w.spr.once('animationcomplete', () => { if (w.act === 'strike') { w.act = null; w.t = rnd(.8, 1.3); } }); } continue; }
       if (w.act === 'strike') continue;
       w.dir = this.dirOf(dx, dy, w.dir);
@@ -2658,8 +2712,8 @@ Object.assign(Farm.prototype, {
       if (b.from === 'wild') { // a wild Fablemon's shot: hits you or your Fablemon
         const onP = Math.hypot(p.x - b.x, p.y - 10 - b.y) < 9, onM = !S.mon.down && !S.mon.job && Math.hypot(m.x - b.x, m.y - 10 - b.y) < 9;
         if (onP || onM || b.life <= 0) { const cx = b.x, cy = b.y + 10; if (b.fx) this.fx(b.x, b.y, b.fx);
-          if (b.splash) { if (Math.hypot(p.x - cx, p.y - cy) < b.splash) this.hurtHero(dmgCalc(b.dmg, heroDef()), b.src); if (!S.mon.job && Math.hypot(m.x - cx, m.y - cy) < b.splash) this.hurtMon(dmgCalc(b.dmg, monStat('def'))); }
-          else if (onP) this.hurtHero(dmgCalc(b.dmg, heroDef()), b.src); else if (onM) this.hurtMon(dmgCalc(b.dmg, monStat('def')));
+          if (b.splash) { if (Math.hypot(p.x - cx, p.y - cy) < b.splash) this.hurtHero(dmgCalc(b.dmg, heroDef()), b.src); if (!S.mon.job && Math.hypot(m.x - cx, m.y - cy) < b.splash) this.hurtMon(dmgCalc(b.dmg, monStat('def')), wEl(b.src)); }
+          else if (onP) this.hurtHero(dmgCalc(b.dmg, heroDef()), b.src); else if (onM) this.hurtMon(dmgCalc(b.dmg, monStat('def')), wEl(b.src));
           b.spr.destroy(); this.shots.splice(this.shots.indexOf(b), 1); }
         continue; }
       const hitW = this.wilds.find(w => w.hp > 0 && w !== b.skip && !(b.hits && b.hits.includes(w)) && Math.hypot(w.x - b.x, w.y - 10 - b.y) < 10);

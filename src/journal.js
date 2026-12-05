@@ -218,6 +218,27 @@ function nodeSheet(st) { const n = SKILLS[st.node]; if (!n) return; const r = sk
 const monChain = () => { const out = []; let sp = S.mon.sp || 'emberkin', lv = 1; while (sp && SPECIES[sp] && out.length < 4) { out.push([sp, lv]); const e = SPECIES[sp].evo; if (!e) break; sp = e[0]; lv = e[1]; } return out; };
 const monJob = () => S.mon.job ? 'farm' : 'party';
 const MON_MORE = { pow: 'Each point makes its attacks and spells hit harder.', vit: 'Each point adds 6 to its maximum health.', def: 'Each point makes hits on it do less damage.', spd: 'Each point makes it attack a little more often.' };
+// The Elemental Guide (design/Combat_Expansion_v2.0.docx): all ten elements and the whole chart, open from the start. Everything it shows
+// is read from EL and STATUS in src/game.js, the same table the fight uses; nothing is written down twice.
+function elGuide(pick, chart) { J.elg = { el: pick || (J.elg && J.elg.el) || SPECIES[monSp()].type || 'Ember', chart: chart == null ? !!(J.elg && J.elg.chart) : chart }; const E = J.elg.el, hex = c => '#' + c.toString(16).padStart(6, '0');
+  const chip = (t, x) => `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px 2px 4px;border-radius:7px;background:#E4D4B0;font-weight:700;font-size:13px;white-space:nowrap">${jIcon(elBadge(t))}${t}${x ? ` <small style="opacity:.75">${x}</small>` : ''}</span>`;
+  const list = (ts, x) => ts.length ? `<span style="display:flex;flex-wrap:wrap;gap:6px">${ts.map(t => chip(t, x)).join('')}</span>` : '<small>None</small>';
+  const picker = `<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:10px">${EL.order.map(t => `<button class="jopt${t === E ? ' on' : ''}" data-a="elpick" data-k="${t}" style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;min-height:48px">${jIcon(elBadge(t))}<small style="font-size:11.5px">${t}</small></button>`).join('')}</div>`;
+  let body;
+  if (!J.elg.chart) { const D = STATUS[EL.status[E]], who = Object.values(SPECIES).filter(Q => Q.type === E && Q.stage === 1).map(Q => Q.name);
+    body = picker + `<div class="jcard on" style="border-left:6px solid ${hex(EL.col[E])}"><b style="font-size:18px;display:flex;align-items:center;gap:6px">${jIcon(elBadge(E))}${E}</b>
+      <small style="display:block;margin:8px 0 3px"><b>Strong against</b> (its attacks do ${EL.STRONG}×)</small>${list(EL.strong[E], EL.STRONG + '×')}
+      <small style="display:block;margin:8px 0 3px"><b>Weak against</b> (it takes ${EL.STRONG}× from these)</small>${list(elWeakTo(E), EL.STRONG + '×')}
+      <small style="display:block;margin:8px 0 3px"><b>Resists</b> (it takes ${EL.RESIST}× from these)</small>${list(elResists(E), EL.RESIST + '×')}
+      <small style="display:block;margin:10px 0 3px"><b>Status: ${D.name}</b> · ${D.dur}s</small><small style="display:block">${D.text}</small>
+      ${who.length ? `<small style="display:block;margin-top:8px;opacity:.8">${E} Fablemon: ${who.join(', ')}</small>` : `<small style="display:block;margin-top:8px;opacity:.8">No ${E} Fablemon found yet.</small>`}</div>
+      <p class="jhint">Only elemental damage is changed: a Fablemon's attack is all its own element, a plain weapon blow is always 1×. A Fablemon's attack has a ${Math.round(ST_CHANCE * 100)}% chance to leave its status.</p>`; }
+  else { const cell = v => `<td style="text-align:center;padding:3px 0;font-size:11px;font-weight:700;border:1px solid #CDBB93;background:${v > 1 ? '#BFDDA0' : v < 1 ? '#E9B4A6' : '#F4E8CC'};color:#3A3A50">${v > 1 ? '▲' : v < 1 ? '▼' : ''}${v}</td>`, hd = t => `<span title="${t}" style="display:inline-flex">${jIcon(elBadge(t))}</span>`;
+    body = `<p class="jhint" style="margin-top:0">Rows attack, columns defend. ▲ ${EL.STRONG} strong · ▼ ${EL.RESIST} resisted · 1 even.</p><div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;min-width:300px;table-layout:fixed"><tr><th></th>${EL.order.map(t => `<th style="padding:2px 0">${hd(t)}</th>`).join('')}</tr>
+      ${EL.order.map(a => `<tr><th style="padding:2px 0">${hd(a)}</th>${EL.order.map(d => cell(elMult(a, d))).join('')}</tr>`).join('')}</table></div>
+      <p class="jhint">${EL.order.map(t => `${t}`).join(' · ')}: in that order, across and down.</p>`; }
+  jSheet('Elemental Guide', body, `<button class="jbtn" data-a="elchart">${J.elg.chart ? 'One element at a time' : 'Full chart'}</button>`); }
+const elGuideAct = (a, el) => { if (a === 'elguide') return elGuide(el.dataset.k || null, false), true; if (a === 'elpick') return elGuide(el.dataset.k, false), true; if (a === 'elchart') return elGuide(null, !(J.elg && J.elg.chart)), true; return false; };
 JP.mon = {
   render(st) { const sp = monSp(), P = SPECIES[sp], R = ROLES[monRole()], job = monJob(), named = S.named;
     if (!named) return { title: 'Monsters', main: '<p class="jhint">You haven\'t met your partner yet.</p>' };
@@ -230,10 +251,10 @@ JP.mon = {
         <span class="badges"><span title="${Q.type}">${jIcon(elBadge(Q.type))}</span><span title="${ROLES[Q.role].name}">${jIcon('role_' + Q.role)}</span></span><small class="job">${where}</small></button>`; };
     const team = S.team || [], ranch = S.ranch || [], total = 1 + team.length + ranch.length;
     if (!st.view && J.tall) { const show = st.f === 'all' || st.f === job, cards = (show ? card() : '') + (st.f === 'all' || st.f === 'party' ? team.map(c => other(c, 'In your team')).join('') : '') + (st.f === 'all' || st.f === 'none' ? ranch.map(c => other(c, 'Resting at home')).join('') : '');
-      return { title: 'Monsters', sub: total === 1 ? '1 partner' : `${total} Fablemon`, tabs: filters, chips: true, tab: st.f, main: `<div class="jgrid2 mons">${cards || `<p class="jhint" style="grid-column:1/-1">No monsters here yet.${st.f === 'town' ? ' Town defenders come with the town.' : ''}</p>`}</div><p class="jhint">Free trapped Fablemon deep in the Rootwood and they join you. Up to ${TEAM_MAX} travel together; the rest wait at home.</p>` }; }
+      return { title: 'Monsters', sub: total === 1 ? '1 partner' : `${total} Fablemon`, tabs: filters, chips: true, tab: st.f, main: `<button class="jbtn" data-a="elguide" style="width:100%;margin-bottom:8px">Elemental Guide: strengths, weaknesses and statuses</button><div class="jgrid2 mons">${cards || `<p class="jhint" style="grid-column:1/-1">No monsters here yet.${st.f === 'town' ? ' Town defenders come with the town.' : ''}</p>`}</div><p class="jhint">Free trapped Fablemon deep in the Rootwood and they join you. Up to ${TEAM_MAX} travel together; the rest wait at home.</p>` }; }
     // a monster's profile (and, in landscape, the profile is shown straight away beside the journal's left column)
     const sum = `<div class="jport sm">${monPic(sp, 60)}</div><div class="jsd"><b>${S.mon.name} · Lv ${S.mon.lv}</b><span class="badges row">${jIcon(elBadge(P.type))}<small>${P.type}</small>${jIcon('role_' + monRole())}<small>${R.name}</small></span>
-      ${S.mon.down ? '<small class="lack">Fainted: back on its feet soon</small>' : jMeter('HP', S.mon.hp, monMax(), 'hp')}${jMeter('XP', S.mon.xp, monNext(), 'xp')}<small>Special: <b>${P.move}</b></small></div>`;
+      ${S.mon.down ? '<small class="lack">Fainted: back on its feet soon</small>' : jMeter('HP', S.mon.hp, monMax(), 'hp')}${jMeter('XP', S.mon.xp, monNext(), 'xp')}<small>Special: <b>${P.move}</b></small><button class="jbtn" data-a="elguide" data-k="${P.type}" style="margin-top:6px;padding:4px 10px;font-size:13px">Elemental Guide</button></div>`;
     let main = '', foot = '';
     if (st.t === 'grow') { const pts = S.mon.pts || 0, p = st.pend, left = pts - pendSum(p);
       main = `<div class="jpts">${pts ? `<b>${left}</b> point${left === 1 ? '' : 's'} to spend` : 'No points to spend. It gets 3 each level.'}</div>${Object.keys(MON_STATS).map(k => jStatRow(jIcon('st_' + MSK[k]), MON_STATS[k][0], monStat(k), p[k] || 0, pts ? left > 0 : null, k, 'm')).join('')}`;
@@ -259,6 +280,7 @@ JP.mon = {
     return r; },
   tab(st, t) { if (!st.view && J.tall) st.f = t; else st.t = t; },
   act(a, el, st) { const p = st.pend, k = el.dataset.k, pts = S.mon.pts || 0;
+    if (elGuideAct(a, el)) return;
     if (a === 'prof') { st.view = 'prof'; J.dir = 1; return J.draw('sec'); }
     if (a === 'team') { st.view = 'prof'; st.t = 'team'; J.dir = 1; return J.draw('sec'); }
     if (a === 'tswap') { monSwap(+k); return J.draw(); }
