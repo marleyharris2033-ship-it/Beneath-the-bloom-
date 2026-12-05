@@ -2,13 +2,13 @@
 """The buttons at the top right of the screen (the developer's ChatGPT pictures, 5 Dec 2026: art/ui_hud/source/<name>.png, one big
 pixel drawing each on a clear background). Each is found, cut to a short palette, reduced to WIDE game pixels across (its own pixels are
 about 25 source px; each game pixel takes the colour that fills most of it), and its near-black line becomes the slate outline. Out: art/ui_hud/<name>.png, shown at
-twice size with no frame behind it (the developer: "standalone without the square background ... enlarged icons that float").
+its own size with no frame behind it (the developer: "standalone without the square background ... enlarged icons that float").
 ChatGPT draws; this reduces."""
 import os, sys, numpy as np
 from PIL import Image
 from scipy import ndimage
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); D = os.path.join(ROOT, 'art', 'ui_hud'); SLATE = (0x3A, 0x3A, 0x50)
-WIDE = { 'journal': 27, 'map': 27 }; NCOL = 14
+WIDE = { 'map': 56, 'journal': 56, 'bag': 54 }; NCOL = 24; DARK = 72   # the second, matching set (bag, journal, map) is drawn finer than the first two were: about 16 source px to a game pixel at this size
 
 def cut(name):
     a = np.asarray(Image.open(os.path.join(D, 'source', name + '.png')).convert('RGBA')).astype(float); op = (a[..., 3] > 128) & (a[..., :3].min(2) < 238)
@@ -23,7 +23,7 @@ def cut(name):
         for x in range(w):
             cell = idx[int(y * H0 / h) + 2:max(int(y * H0 / h) + 3, int((y + 1) * H0 / h) - 2), int(x * W0 / w) + 2:max(int(x * W0 / w) + 3, int((x + 1) * W0 / w) - 2)]; k = np.bincount(cell.ravel(), minlength=NCOL + 1).argmax()
             if k < NCOL: sol[y, x] = True; q[y, x] = P[k]
-    q[sol & (q.max(2) < 96)] = SLATE
+    q[sol & (q.max(2) < DARK)] = SLATE
     Image.fromarray(np.dstack([q * sol[..., None], sol * 255]).astype(np.uint8), 'RGBA').save(os.path.join(D, name + '.png')); print(name, w, 'x', h)
 
 if __name__ == '__main__':
