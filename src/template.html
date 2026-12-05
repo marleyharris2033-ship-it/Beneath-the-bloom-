@@ -790,6 +790,18 @@ body.bagopen #hotbar{z-index:24}
 #jb.wide .jpaper.tr .jtabs{grid-column:2;grid-row:2;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;overflow:visible}
 #jb.wide .jpaper.tr .jtabs button{justify-content:center}
 #jb.wide .jpaper.tr .jcontent{grid-row:3}
+
+/* the plain text box (5 Dec 2026, the developer's frame: art/ui_textbox, tools/art/cut_textbox.py): a nine-slice at the talk box's scale
+   (C = 27 px), with the two sprigs of leaves drawn over its top-left and bottom-right corners (offsets from art/ui_textbox/textbox.json).
+   Used for words that aren't someone talking: the messages that pop up, the dream's story and the tutorial panels. */
+#toast,#dreamT,#modal.tbm #mbox{background:none!important;border:27px solid transparent!important;border-image:var(--ui-tb) 27 fill/27px!important;border-radius:0!important;box-shadow:none!important;filter:none!important;image-rendering:pixelated;overflow:visible!important}
+#toast::before,#dreamT::before,#modal.tbm #mbox::before{content:'';position:absolute;pointer-events:none;left:-39px;top:-50px;width:92px;height:53px;background:var(--ui-tb_tl) no-repeat;image-rendering:pixelated;z-index:1}
+#toast::after,#dreamT::after,#modal.tbm #mbox::after{content:'';position:absolute;pointer-events:none;right:-33px;bottom:-35px;width:52px;height:41px;background:var(--ui-tb_br) no-repeat;image-rendering:pixelated;z-index:1}
+#toast{padding:0 4px!important;font-size:14px!important;line-height:1.3;color:#3A3A50;max-width:min(86vw,460px)!important;width:max-content}
+#dreamT{padding:0 6px!important}
+#toast.tick{border:2px solid #3A3A50!important;border-image:none!important;background:rgba(246,236,210,.94)!important;border-radius:10px!important;box-shadow:0 2px 0 rgba(58,58,80,.35)!important;padding:4px 12px!important;font-size:13px!important}#toast.tick::before,#toast.tick::after{display:none}
+#modal.tbm #mbox{position:relative;padding:0 6px!important;width:min(calc(100vw - 80px),420px)!important;max-height:none!important}
+#modal.tbm #mbox h2{margin:0 0 6px}
 </style>
 </head>
 <body>

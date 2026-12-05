@@ -1097,7 +1097,7 @@ class Farm extends Phaser.Scene {
   // a dodge that made the wolf miss: Hollis is impressed (once)
   tutDodged() { if (this.tutDodgeSaid) return; this.tutDodgeSaid = 1; this.guideBark("Beautifully done! I'd have done exactly the same.", 2000); this.time.delayedCall(2600, () => this.guideBark('Well, perhaps with a little less grace.', 1800)); }
   tutCard(title, lines, then) { this.tutHold = true;
-    modal(`<h2>${title}</h2>${lines.map(t => `<p>${t}</p>`).join('')}<div class="row" style="justify-content:flex-end"><button class="mbtn go" id="mNext">OK</button></div>`, () => { $('mNext').onclick = () => { closeModal(); this.tutHold = false; if (this.mon.act !== 'faint') this.mon.act = null; if (then) then(); }; }); }
+    modal(`<h2>${title}</h2>${lines.map(t => `<p>${t}</p>`).join('')}<div class="row" style="justify-content:flex-end"><button class="mbtn go" id="mNext">OK</button></div>`, () => { $('modal').classList.add('tbm'); $('mNext').onclick = () => { closeModal(); this.tutHold = false; if (this.mon.act !== 'faint') this.mon.act = null; if (then) then(); }; }); }
   tutFight() { const w = this.tutW; if (!w) return this.tutWon(); questUi();
     this.tutCard('Fighting alongside your Bloombeast', [`Your Bloombeast automatically attacks nearby enemies. Stay close to <b>${S.mon.name}</b> and work together to defeat your opponent.`, `Your health and your companion's health are shown by the bars at the top left: the red heart is yours, the green paw is ${S.mon.name}'s.`],
       () => { w.script = false; w.act = null; w.aggro = true; w.target = 'mon'; w.cool = 0; w.t = 1.2; this.tutBarkT = 2.5;
@@ -1675,7 +1675,7 @@ function restoreSave() {
 
 // ---------- UI ----------
 let toastT;
-function toast(t, ms = 1800) { const el = $('toast'); el.textContent = t; el.classList.toggle('fight', !!(window.scene && scene.wasFighting)); el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), ms); }
+function toast(t, ms = 1800) { const el = $('toast'); el.textContent = t; el.classList.toggle('tick', /^\s*[+✓\-−]/.test(t));   /* things you got or did (+11 Wood, ✓ a goal) keep the small plain box; other messages get the text box (the developer, 5 Dec 2026) */ el.classList.toggle('fight', !!(window.scene && scene.wasFighting)); el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), ms); }
 function dateStr() { return `${WEEK[(S.day - 1) % 7]}, Day ${S.day}`; }
 function timeStr() { const t = S.time % (24 * 60), h = Math.floor(t / 60), m = t % 60; return `${(h + 11) % 12 + 1}:${String(m - m % 10).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; }
 function slotSize() { return Math.max(24, Math.min(40, Math.floor((Math.min(innerWidth, 640) - 96) / 12))); }
@@ -1755,8 +1755,8 @@ function dialog(html, wire) {
   D.onclick = () => { if (i < pages.length - 1) { i++; show(); } else if (only) only.click(); };
   show(); if (wire) wire();
 }
-function modal(html, wire) { if (TALKERS.test(html) && ASSETS.dlg_l) return dialog(html, wire); $('modal').classList.remove('dlgm'); $('modal').classList.toggle('talk', TALKERS.test(html)); $('mbox').innerHTML = html; $('modal').style.display = 'flex'; if (wire) wire(); }
-function closeModal() { $('modal').style.display = 'none'; $('mbox').style.width = ''; $('mbox').onclick = null; }
+function modal(html, wire) { $('modal').classList.remove('tbm'); if (TALKERS.test(html) && ASSETS.dlg_l) return dialog(html, wire); $('modal').classList.remove('dlgm'); $('modal').classList.toggle('talk', TALKERS.test(html)); $('mbox').innerHTML = html; $('modal').style.display = 'flex'; if (wire) wire(); }
+function closeModal() { $('modal').classList.remove('tbm'); $('modal').style.display = 'none'; $('mbox').style.width = ''; $('mbox').onclick = null; }
 // ---------- smooth scene changes: the dark sheet (#fade) goes up, the change happens behind it, and it only comes down again once the new
 // scene is really on screen (built, not handing on to another scene, and drawn for a few frames), so the bare green canvas never shows ----------
 function whenSettled(cb, t0) { t0 = t0 || performance.now(); const sc = window.scene, g = game;
