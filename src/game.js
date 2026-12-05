@@ -267,6 +267,12 @@ const STATUS = {
   bleeding: { el: 'Wild', name: 'Bleeding', dur: 5, dot: .08, kind: 'phys', text: 'Bleeds for physical damage each second.' },
 };
 const ST_CHANCE = .3, ST_CTL_REST = 6;   // a Fablemon's attack has this chance to leave its element's status; seconds an elite or guardian can't be controlled again
+// how tall a sprite's drawing really is above its feet (its cell has empty space over it): measured once per sheet from its first frame
+const SPR_TALL = {};
+function sprTall(sc, spr) { const k = spr && spr.texture && spr.texture.key; if (!k) return 24; if (SPR_TALL[k] != null) return SPR_TALL[k];
+  try { const F = sc.textures.getFrame(k, spr.frame.name), c = document.createElement('canvas'); c.width = F.cutWidth; c.height = F.cutHeight; const x = c.getContext('2d'); x.drawImage(F.source.image, F.cutX, F.cutY, F.cutWidth, F.cutHeight, 0, 0, F.cutWidth, F.cutHeight);
+    const d = x.getImageData(0, 0, c.width, c.height).data; let top = 0; scan: for (; top < c.height; top++) for (let i = 0; i < c.width; i++) if (d[(top * c.width + i) * 4 + 3] > 40) break scan;
+    return SPR_TALL[k] = Math.max(8, Math.round(c.height * spr.originY - top)); } catch (e) { return SPR_TALL[k] = 24; } }
 const stHas = (w, id) => !!(w.st && w.st[id] && w.st[id].t > 0);
 const stMul = (w, k) => { let m = 1; for (const [id, s] of Object.entries(w.st || {})) if (s.t > 0 && STATUS[id][k] != null) m = Math.min(m, STATUS[id][k]); return m; };
 const wEl = w => w ? (w.en ? w.en.el : (SPECIES[w.sp] || {}).type) || null : null;   // a foe's element
@@ -2630,7 +2636,7 @@ Object.assign(Farm.prototype, {
         if (D.dot) { s.tick -= dt; if (s.tick <= 0) { s.tick += 1; let d = Math.max(1, Math.round(s.pow * D.dot)); if (D.kind === 'el') d = Math.max(1, Math.round(d * elMult(D.el, wEl(w))));
           w.hp = Math.max(0, w.hp - d); popNum(this, w.x + rnd(-6, 6), w.y - 26, '-' + d, '#' + EL.col[D.el].toString(16).padStart(6, '0'), 8, 600); if (w.hp <= 0) { this.defeat(w); break; } } }
         if (!im[id]) im[id] = this.textures.exists('st_' + id) ? this.add.image(0, 0, 'st_' + id).setDepth(9990) : this.add.rectangle(0, 0, 5, 5, EL.col[D.el]).setStrokeStyle(1, 0x3A3A50).setDepth(9990);
-        im[id].setPosition(Math.round(w.x - (live.length - 1) * 7 + n * 14), Math.round(w.y - 34)); n++; }
+        im[id].setPosition(Math.round(w.x - (live.length - 1) * 7 + n * 14), Math.round(w.y - sprTall(this, w.spr) - 10)); n++; }
       if (w.hp <= 0) for (const id of Object.keys(im)) { im[id].destroy(); delete im[id]; } } },
   floatNum(x, y, v, col) { popNum(this, x, y, (typeof v === 'number' ? '-' : '') + v, col, 12, 750); },
   defeat(w) {
