@@ -64,7 +64,7 @@ const ITEMS = {
   pot: { name: 'Cooking Pot', icon: 'o_pot', place: 'obj', desc: 'A pot over a little fire. Press USE on it to cook meals from your crops. Each meal uses 1 wood for the fire.' },
   mine: { name: 'Mine', icon: 'o_mine', place: 'obj', w: 3, desc: 'A small quarry, 3 tiles wide. Slow going: 4 pickaxe hits per stone.' },
   well: { name: 'Well', icon: 'well_stone', place: 'obj', desc: 'Face it with your watering can and press USE to fill the can. Saves a trip to the pond.' },
-  trough: { name: 'Feeding Trough', icon: 'trough_f', place: 'obj', w: 2, desc: 'Fill it with crops. Each night your Fablemon eats one (if it is on the farm) and grows closer to you. 2 tiles wide.' },
+  trough: { name: 'Feeding Trough', icon: 'trough_f', place: 'obj', w: 2, desc: 'Fill it with crops. Each night your Bloombeast eats one (if it is on the farm) and grows closer to you. 2 tiles wide.' },
   apple_sapling: { name: 'Apple Sapling', icon: 'sap_apple', place: 'obj', grows: 'apple', desc: 'Plant it on grass. Grows into an apple tree in 7 days.' },
   roast_turnip: { name: 'Roasted Turnip', icon: 'i_roast_turnip', eat: 45, sell: 105, desc: 'Crispy and golden. Restores 45 energy.' },
   glazed_carrots: { name: 'Honey Carrots', icon: 'i_glazed_carrots', eat: 80, sell: 280, desc: 'Sweet, sticky and shiny. Restores 80 energy.' },
@@ -1050,7 +1050,7 @@ class Farm extends Phaser.Scene {
   tutCard(title, lines, then) { this.tutHold = true;
     modal(`<h2>${title}</h2>${lines.map(t => `<p>${t}</p>`).join('')}<div class="row" style="justify-content:flex-end"><button class="mbtn go" id="mNext">OK</button></div>`, () => { $('mNext').onclick = () => { closeModal(); this.tutHold = false; if (this.mon.act !== 'faint') this.mon.act = null; if (then) then(); }; }); }
   tutFight() { const w = this.tutW; if (!w) return this.tutWon(); questUi();
-    this.tutCard('Fighting alongside your Fablemon', [`Your Fablemon automatically attacks nearby enemies. Stay close to <b>${S.mon.name}</b> and work together to defeat your opponent.`, `Your health and your companion's health are shown by the bars at the top left: the red heart is yours, the green paw is ${S.mon.name}'s.`],
+    this.tutCard('Fighting alongside your Bloombeast', [`Your Bloombeast automatically attacks nearby enemies. Stay close to <b>${S.mon.name}</b> and work together to defeat your opponent.`, `Your health and your companion's health are shown by the bars at the top left: the red heart is yours, the green paw is ${S.mon.name}'s.`],
       () => { w.script = false; w.act = null; w.aggro = true; w.target = 'mon'; w.cool = 0; w.t = 1.2; this.tutBarkT = 2.5;
         const g = this.guide; if (g) this.guideWalk([[DOOR.x - 1.5, DOOR.y + 1.6]], () => { g.dir = 'down'; this.guideBark(`Come on, ${S.mon.name}! You've got this!`, 1800); }); }); }
   tutWon() { this.tutW = null; S.mon.hp = monMax(); S.hero.hp = heroMax(); ui();
@@ -1085,7 +1085,7 @@ class Farm extends Phaser.Scene {
   guideUpdate(dt) {
     const g = this.guide; if (!g) return; const p = this.p, far = Math.hypot(p.x - g.x, p.y - g.y);
     if (S.intro === 'weapon') { const h = held(); if (h && ITEMS[h.id].weapon) questEv('hold_weapon'); }
-    g.tag.setVisible((S.intro === 'gate' || S.intro === 'start') && (!g.path.length || g.wait)).setPosition(g.x, g.y - 34 + Math.sin(this.time.now / 200) * 2);
+    g.tag.setVisible((S.intro === 'gate' || S.intro === 'start') && (!g.path.length || g.wait) && !modalOpen()).setPosition(g.x, g.y - 34 + Math.sin(this.time.now / 200) * 2);
     if (S.intro === 'weapon' && !g.path.length && !g.then) { if (!modalOpen()) this.guideFollow(dt); }
     else if (g.path.length && !modalOpen()) {
       g.wait = g.follow && far > 6 * T;
@@ -1621,7 +1621,7 @@ function backupSave() { save(); const txt = btoa(unescape(encodeURIComponent(loc
 function restoreSave() {
   modal(`<h2>Restore</h2><p>Paste a backed-up save. It replaces the game you're playing now.</p><textarea id="mSave" style="width:100%;height:110px;font:12px monospace;user-select:text;-webkit-user-select:text"></textarea>
     <div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Cancel</button><button class="mbtn go" id="mLoad">Restore</button></div>`, () => {
-    $('mClose').onclick = closeModal; $('mLoad').onclick = () => { try { const s = decodeURIComponent(escape(atob($('mSave').value.trim()))), o = JSON.parse(s); if (!o || o.v !== 2) throw 0; localStorage.setItem(SAVE, s); location.reload(); } catch (e) { toast("That doesn't look like a Fablemon save"); } }; }); }
+    $('mClose').onclick = closeModal; $('mLoad').onclick = () => { try { const s = decodeURIComponent(escape(atob($('mSave').value.trim()))), o = JSON.parse(s); if (!o || o.v !== 2) throw 0; localStorage.setItem(SAVE, s); location.reload(); } catch (e) { toast("That doesn't look like a Beneath the Bloom save"); } }; }); }
 
 // ---------- UI ----------
 let toastT;
@@ -1915,7 +1915,7 @@ const QUESTS = {   /* the revised opening (5 Dec 2026). A step may have: title (
       pre: ['Bram', ["{happy}Ah, the sound of a working forge!", "{think}Give it a couple of hours. Good metal takes patience."]],
       talk: [["{happy}Would you listen to that? Hammering, smelting, people wandering about...", "{laugh}The valley's practically bustling already!"],
         ["{think}While Bram's busy with his favourite lump of metal, how about we get your farm started?", "{happy}This land might look a little wild, but the soil here has always been wonderful."],
-        ["{idea}Grow yourself some crops, and you'll have food for your adventures and something to sell when you're short on gold.", "{happy}And your Fablemon can help around the farm, too!", "{laugh}Some of them are considerably better gardeners than I am. Though that isn't saying much."],
+        ["{idea}Grow yourself some crops, and you'll have food for your adventures and something to sell when you're short on gold.", "{happy}And your Bloombeast can help around the farm, too!", "{laugh}Some of them are considerably better gardeners than I am. Though that isn't saying much."],
         ["{idea}Let's start with something simple. A few seeds, a little water and some patience."]],
       card: ['Farming', ['Dig soil with your <b>hoe</b>, plant seeds in it and water them with your <b>watering can</b>.', 'Crops grow a stage each night when they have been watered.', 'Harvested crops can be eaten, cooked, used in crafting or sold through the shipping bin by your house.']] },
     { name: 'Your first metal weapon', title: 'Real Gear', who: 'Bram', goals: [['bar', 1, 'Collect the copper bar from the forge'], ['craft_copper', 1, 'Craft a copper dagger or spear (journal, Crafting)']],
@@ -2007,9 +2007,9 @@ Object.assign(Farm.prototype, {
       ['Bram', ["{laugh}You're a strange man."]],
       ['Hollis', ["{laugh}And you've missed me terribly."]],
       next => { g.dir = this.dirOf(this.p.x - g.x, this.p.y - g.y, g.dir); this.time.delayedCall(700, next); },
-      ['Hollis', [`{think}You know, ${nm}, I used to walk through here every morning.`, "{happy}I'd imagine the shops opening again. The paths full of people. Fablemon wandering about, getting under everyone's feet.", "{think}Never quite managed to make it happen."]],
+      ['Hollis', [`{think}You know, ${nm}, I used to walk through here every morning.`, "{happy}I'd imagine the shops opening again. The paths full of people. Bloombeasts wandering about, getting under everyone's feet.", "{think}Never quite managed to make it happen."]],
       ['Hollis', ["{happy}But look at us now!", "{happy}One workshop. One familiar face. A farm with something growing in it.", "{think}Not a bad beginning, wouldn't you say?"]],
-      ['Hollis', ["{worried}And if Bram survived beyond the Rootgate, perhaps others did too.", "{happy}There are extraordinary things waiting to be discovered out there. People to find, Fablemon to meet, and places neither of us has ever seen."]],
+      ['Hollis', ["{worried}And if Bram survived beyond the Rootgate, perhaps others did too.", "{happy}There are extraordinary things waiting to be discovered out there. People to find, Bloombeasts to meet, and places neither of us has ever seen."]],
       ['Hollis', ["{laugh}I'd come with you, of course, but I suspect I'd spend most of the journey running in the opposite direction.", "{happy}So I'll look after things here.", "{happy}You decide what comes next. Explore, grow your farm, make some friends. There's no wrong way to build a home."]],
       ['Hollis', ["{think}The valley's been waiting a long time for someone like you.", `{happy}Welcome home, ${nm}.`]],
       next => { const [dx, dy] = ROOTGATE.door; camLook(this, dx * T + 8, (dy - 3) * T, 3200, () => this.titleCard(next)); },
@@ -2347,7 +2347,7 @@ const GUIDE = {
   hello: [   /* the revised opening (5 Dec 2026): the wolf keeps snapping at him while he talks, and he is frightened */
     ["{shock}Help! Oh, marvellous, someone's home!", "{worried}Would you believe this thing has followed me all the way down the hill? It won't stop biting!"],
     ["{worried}I've tried reasoning with it. Apparently, it's not much of a conversationalist! Ow! Oh, please, somebody make it stop..."],
-    ["{idea}My satchel! Of course!", "{worried}I found three young Fablemon near the old tree this morning. Poor things were frightened half to death. They're not the only ones!"],
+    ["{idea}My satchel! Of course!", "{worried}I found three young Bloombeasts near the old tree this morning. Poor things were frightened half to death. They're not the only ones!"],
     ["{shock}One of them might be willing to help us. Open the bag, quickly! Please!"],
   ],
   rascals: [["{happy}There you are, you little rascals!", "{laugh}Wouldn't come out for me, would you? Typical!", "{worried}Ow! Quickly now, choose one. My ankles can't take much more of this!"]],
@@ -2357,7 +2357,7 @@ const GUIDE = {
     ["{happy}Ha! That's the spirit!", "{laugh}Between the two of you, I might actually survive the rest of the morning!"],
     ["{happy}Goodness, where are my manners? Hollis! Keeper of the Rootgate, occasional gardener and, as you've just witnessed, absolutely dreadful at fighting.", `{think}And you're ${S.hero.name || 'Farmer'}, are you? It's wonderful to meet you properly.`],
     ["{happy}I haven't seen anyone living in this old place for years. It's lovely to see a light in the windows again.", "{think}You've come back to the valley, then?", "{happy}Well, welcome home!"],
-    ["{happy}Fablemon, we call them. Wonderful creatures, every one of them.", "{idea}Some breathe fire, some command the wind, and others can coax life from the very soil beneath your feet.", "{laugh}Although some are considerably better at getting into trouble than anything else.", `{happy}Look after ${S.mon.name}, and I'm sure you'll have a friend for life.`],
+    ["{happy}Bloombeasts, we call them. Wonderful creatures, every one of them.", "{idea}Some breathe fire, some command the wind, and others can coax life from the very soil beneath your feet.", "{laugh}Although some are considerably better at getting into trouble than anything else.", `{happy}Look after ${S.mon.name}, and I'm sure you'll have a friend for life.`],
     ["{think}Now, I suppose you're wondering where that rather unpleasant wolf came from.", "{worried}The Rootgate opened last night.", "{happy}After all these years! Can you imagine?", "{think}I'd almost forgotten what its light looked like."],
     ["{worried}But something isn't quite right. The creatures coming through aren't behaving as they should.", "{think}And when I went to investigate, I heard something else.", "{worried}A voice. Someone was calling for help from the other side."],
     ["{think}Everyone who disappeared when the Rootgate closed... I'd always hoped some of them might still be alive.", "{happy}And now, for the first time in years, we have a chance to find out!"],
@@ -2378,16 +2378,16 @@ const GUIDE = {
      "{wink}I'll be at my camp if you need me. The valley's yours."],
   ],
   basics: [
-    ["Good pick. They'll fight beside you, and back home they can work your farm: give them a job from their page in your journal, top right. Fablemon only work the farm, mind. The shops will need people."],
+    ["Good pick. They'll fight beside you, and back home they can work your farm: give them a job from their page in your journal, top right. Bloombeasts only work the farm, mind. The shops will need people."],
     ["The farm keeps you going. Dig soil with the hoe, plant seeds, water them, and they grow overnight. Put anything you want to sell in the bin by your house and you're paid in the morning. Talk to me at my camp down the road for seeds and animals."],
     ["Clear the land for wood, stone and fibre, and make what you need from the Crafting pages of your journal: tools, fences, machines, weapons and armour.",
-     "Fight with whatever's in your hand. You and your Fablemon both get stronger as you level up: spend your points in your journal. Everything you carry is in your satchel, and you can put armour on from there."],
+     "Fight with whatever's in your hand. You and your Bloombeast both get stronger as you level up: spend your points in your journal. Everything you carry is in your satchel, and you can put armour on from there."],
     ["Get to bed before 2am, or you'll keel over wherever you're stood."],
   ],
   tree: [
     ["The Rootgate's roots run under the whole world. Step into the hollow at its foot and you're in the Rootwood."],
     ["Every trip is somewhere new: new rooms every time. Shrines and waystones can bring you home with everything you've found. Get knocked out and you keep half.",
-     "You'll find loot and materials out there, and Fablemon and people who never made it home. Bring them back."],
+     "You'll find loot and materials out there, and Bloombeasts and people who never made it home. Bring them back."],
   ],
   town: [
     ["This is where the town stood. It's all grass and stones now, but there's room for everything here."],
@@ -2405,7 +2405,7 @@ const HOLLIS = {   /* what Hollis says once the opening is over (the revised scr
     "{worried}Take something to eat before you go exploring. I worry about you wandering off on an empty stomach.", `{happy}I think the valley suits you, ${S.hero.name || 'Farmer'}. I'm glad you came home.`],
   farm: [["{happy}There's something rather wonderful about growing things, isn't there?", "{idea}You can find all sorts of unusual seeds beyond the Rootgate. Bring them home, plant them, and see what grows."],
     ["{happy}Some crops make excellent meals, and others are worth a pretty penny.", "{laugh}And if you grow anything particularly delicious, remember your dear old friend Hollis!"]],
-  mon: [["{happy}Ah, my favourite subject!", "{idea}Every Fablemon has its own talents. Some are fierce fighters, some are wonderful farmhands, and some are a little bit of both.", "{think}Their elemental affinities can make an enormous difference in battle."],
+  mon: [["{happy}Ah, my favourite subject!", "{idea}Every Bloombeast has its own talents. Some are fierce fighters, some are wonderful farmhands, and some are a little bit of both.", "{think}Their elemental affinities can make an enormous difference in battle."],
     ["{happy}Have a look through the Elemental Guide in your journal. I've made sure there's plenty of useful information in there.", "{think}Most importantly, though, treat your companions well. They're rather remarkable little souls."]],
   gate: [["{think}The Rootgate is older than anything else in this valley. Nobody quite knows who discovered it, or why its roots reach so far.", "{idea}The lands beyond it seem to shift between visits. Familiar places, unfamiliar paths.", "{happy}There's always something new to discover!"],
     ["{worried}Just remember to return through a safe extraction point when you've had enough. No treasure is worth losing yourself over."]],
@@ -2414,14 +2414,14 @@ const HOLLIS = {   /* what Hollis says once the opening is over (the revised scr
   hello: [["{happy}Oh! Well, hello!", "{laugh}Lovely of you to stop by. People don't do enough of that, you know."]],
 };
 function askHollis(sc) { const c = HOLLIS.chat(), hi = Math.random() < .5 ? HOLLIS.hi() : c[Math.floor(Math.random() * c.length)];
-  modal(`<h2>Hollis</h2><p>${hi}</p><div class="row" style="flex-wrap:wrap;gap:6px"><button class="mbtn go" id="hSeeds">Shop</button><button class="mbtn go" id="hAnimals">Animals and feed</button></div><div class="row" style="flex-wrap:wrap;gap:6px"><button class="mbtn" data-h="farm">Ask about farming</button><button class="mbtn" data-h="mon">Ask about Fablemon</button><button class="mbtn" data-h="gate">Ask about the Rootgate</button><button class="mbtn" data-h="town">Ask about restoring the town</button><button class="mbtn" data-h="hello">Just saying hello</button></div>${closeBtn}`, () => {
+  modal(`<h2>Hollis</h2><p>${hi}</p><div class="row" style="flex-wrap:wrap;gap:6px"><button class="mbtn go" id="hSeeds">Shop</button><button class="mbtn go" id="hAnimals">Animals and feed</button></div><div class="row" style="flex-wrap:wrap;gap:6px"><button class="mbtn" data-h="farm">Ask about farming</button><button class="mbtn" data-h="mon">Ask about Bloombeasts</button><button class="mbtn" data-h="gate">Ask about the Rootgate</button><button class="mbtn" data-h="town">Ask about restoring the town</button><button class="mbtn" data-h="hello">Just saying hello</button></div>${closeBtn}`, () => {
     $('mClose').onclick = closeModal; $('hSeeds').onclick = () => openShop(); $('hAnimals').onclick = () => openAnimalStall(); for (const b of document.querySelectorAll('[data-h]')) b.onclick = () => sc.guideTalk(HOLLIS[b.dataset.h]); });
 }
 window.skipIntro = () => { S.named = true; S.intro = 'done'; S.quest = null; closeModal(); questUi(); if (scene && scene.scene.key === 'house') { save(); scene.sleeping = false; return scene.scene.start('farm'); } if (scene && scene.guide) { scene.guide.path = []; scene.guide.then = null; scene.guide.x = GUIDE.camp[0] * T; scene.guide.y = GUIDE.camp[1] * T; } if (scene && scene.mspr) scene.mspr.setVisible(true); save(); };
 function openRootgate() {
   if (typeof rwGateMenu === 'function' && ASSETS.ui_rw) return rwGateMenu();
   modal(`<h2>The Rootgate</h2><p>The oldest tree in the valley. Its roots run under the whole world, and through the hollow at its foot you can feel cool air from somewhere far away.</p>
-    <p>One day this is how you'll travel: each journey takes you to a different land, every room of it new, full of loot, materials and Fablemon to rescue.</p>
+    <p>One day this is how you'll travel: each journey takes you to a different land, every room of it new, full of loot, materials and Bloombeasts to rescue.</p>
     <p style="opacity:.75;font-size:13px">Expeditions are coming soon.</p>${closeBtn}`, () => { $('mClose').onclick = closeModal; });
 }
 function info() {
@@ -2430,7 +2430,7 @@ function info() {
     <p><b>Making things:</b> the Crafting pages of your journal (top right) craft fences, paths, chests, sprinklers, scarecrows, compost bins, beehives, saplings and fishing huts from wood, stone and fiber. Hold one and press USE to place it; hit it with the axe or pickaxe to pick it back up.</p>
     <p><b>Animals:</b> use the signs by the house to build a coop and a barn, and choose where they go. Buy hens, cows and hay from Hollis at his camp down the valley road. Fill the manger, pet them once a day, and collect eggs and milk in the morning.</p>
     <p><b>Days:</b> each swing uses 2 energy (the scythe is free). Go to bed before 2am. Watered crops grow one day each night. Rain waters everything for you.</p>
-    <p><b>${S.mon.name}:</b> open its page in your journal, choose Work here and pick the patch it looks after; press USE facing it to call it back. There are no wild Fablemon in the valley: you fight beyond the Rootgate, and when raiders come.</p>
+    <p><b>${S.mon.name}:</b> open its page in your journal, choose Work here and pick the patch it looks after; press USE facing it to call it back. There are no wild Bloombeasts in the valley: you fight beyond the Rootgate, and when raiders come.</p>
     <p><b>The valley:</b> the open ground east of your farm is where your town will grow. The Rootgate, the great tree at the top of the valley, will one day open the way to other lands.</p>
     <p style="font-size:13px">Farm, character and animal art: <b>Modern Farm</b> by LimeZu (limezu.itch.io).</p>
     <div class="row" style="justify-content:flex-end"><button class="mbtn go" id="mClose">Close</button></div>`, () => {
@@ -2760,7 +2760,7 @@ Farm.prototype.makeAnimalsAgain = function () { for (const b of this.animals) { 
 function openChest(k) {
   const o = typeof k === 'string' ? S.objs[k] : k; o.items = o.items || {};
   const grid = (src, attr) => { const ids = Object.keys(src).filter(id => src[id] > 0); return ids.length ? '<div class="grid">' + ids.map(id => `<div class="cell" ${attr}="${id}"><img src="${ASSETS[itemIcon(id)]}">${itemName(id)} ×${src[id]}</div>`).join('') + '</div>' : '<p style="opacity:.7">Empty.</p>'; };
-  modal(`<h2>${typeof k === 'string' ? 'Chest' : FURN[k.id].name}</h2><p style="font-size:13px;opacity:.8">Tap to move a whole stack.</p><p><b>In the chest</b></p>${grid(o.items, 'data-out')}${typeof k === 'string' ? `<p style="font-size:12px"><label><input type="checkbox" id="mCook" ${o.noCook ? '' : 'checked'}> Your Fablemon may cook from this chest</label></p>` : ''}<p><b>Your bag</b></p>${grid(S.bag, 'data-in')}${closeBtn}`, () => {
+  modal(`<h2>${typeof k === 'string' ? 'Chest' : FURN[k.id].name}</h2><p style="font-size:13px;opacity:.8">Tap to move a whole stack.</p><p><b>In the chest</b></p>${grid(o.items, 'data-out')}${typeof k === 'string' ? `<p style="font-size:12px"><label><input type="checkbox" id="mCook" ${o.noCook ? '' : 'checked'}> Your Bloombeast may cook from this chest</label></p>` : ''}<p><b>Your bag</b></p>${grid(S.bag, 'data-in')}${closeBtn}`, () => {
     $('mClose').onclick = closeModal; if ($('mCook')) $('mCook').onchange = e => { o.noCook = !e.target.checked; save(); };
     for (const c of document.querySelectorAll('[data-in]')) c.onclick = () => { const id = c.dataset.in; o.items[id] = (o.items[id] || 0) + S.bag[id]; delete S.bag[id]; save(); ui(); openChest(k); };
     for (const c of document.querySelectorAll('[data-out]')) c.onclick = () => { const id = c.dataset.out; addItem(id, o.items[id]); delete o.items[id]; save(); ui(); openChest(k); };
@@ -3081,7 +3081,7 @@ const FURN = {
   f_bookcase: { name: 'Bookcase', w: 2, h: 1, use: 'journal', c: 0x7A4E34, desc: 'Full of books.' },
   f_desk: { name: 'Field-Journal Desk', w: 2, h: 1, use: 'weather', c: 0x8A5A3C, desc: "A writing desk with an almanac: it has tomorrow's weather." },
   f_fern: { name: 'Potted Fern', w: 1, h: 1, c: 0x4F8F46, desc: 'A fern in a painted pot.' },
-  f_basket: { name: 'Cushioned Fablemon Basket', w: 1, h: 1, use: 'basket', c: 0xC9A06A, desc: 'A cosy woven bed for a small Fablemon.' },
+  f_basket: { name: 'Cushioned Bloombeast Basket', w: 1, h: 1, use: 'basket', c: 0xC9A06A, desc: 'A cosy woven bed for a small Bloombeast.' },
   f_lamp: { name: 'Brass Standing Lantern', w: 1, h: 1, glow: true, c: 0xC9A040, desc: 'A tall brass lantern that lights the room.' },
   f_sofa: { name: 'Sage Sofa', w: 2, h: 1, c: 0x6E9A5A, desc: 'A deep green sofa with leaf cushions and a checked throw.' },
   f_coffeetable: { name: 'Oak Coffee Table', w: 1, h: 1, c: 0xA0683F, desc: 'A low round table with painted leaves.' },
@@ -3190,7 +3190,7 @@ const DREAM_LINES = [   /* the revised opening (5 Dec 2026); a mood of '' leaves
   ['The smell of freshly baked bread drifting through the market. The sound of hammers ringing from the workshops. Children playing alongside creatures both wonderful and strange.', ''],
   ['And watching over it all stood an ancient tree, its branches forever in bloom. The Rootgate.', 'glow'],
   ['Through its hollow lay extraordinary lands, each connected by roots that stretched further than anyone could imagine.', ''],
-  ['The people of the valley explored these lands alongside their faithful companions, the Fablemon. For generations, the valley flourished.', ''],
+  ['The people of the valley explored these lands alongside their faithful companions, the Bloombeasts. For generations, the valley flourished.', ''],
   ['Until one night, the light within the tree disappeared.', 'dark'],
   ['Those who had ventured beyond its roots never returned. The townsfolk waited for their loved ones.', ''],
   ['Days became months. Months became years. Eventually, there was nobody left to wait.', 'leave'],
@@ -3426,7 +3426,7 @@ class House extends Farm {
     if (F.use === 'cook') return openCooking();
     if (F.use === 'craft') return openCraft();
     if (F.use === 'weather') return toast(forecastText());
-    if (F.use === 'journal') return toast(`${S.mon.name} the Emberkin, level ${S.mon.lv}. More Fablemon to meet in the full game.`);
+    if (F.use === 'journal') return toast(`${S.mon.name} the Emberkin, level ${S.mon.lv}. More Bloombeasts to meet in the full game.`);
     if (F.use === 'basket') return toast(S.mon.job ? `${S.mon.name} is out working.` : `${S.mon.name} curls up in the basket for a moment.`);
     toast(F.desc);
   }

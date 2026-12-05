@@ -126,7 +126,7 @@ function rwSummary(kind) {
   const head = { victory: 'Rootwood cleared!', extract: 'Back in the valley', defeat: 'Knocked out in Rootwood' }[kind];
   const lead = R.tut && R.rescued ? { extract: 'You came home through the Rootgate, and Bram came with you.' }[kind] || '' : { victory: `You beat ${EN.en_orc_chief.name} and came home through the Rootgate.`, extract: `You came home from depth ${R.depth} of ${RW_DEPTHS}.`, defeat: `You woke up at home. You kept half of what you'd gathered (rounded up), plus your gear, XP and gold.${R.tut ? ' Step into the Rootgate again when you\'re ready.' : ''}` }[kind];
   const list = got.length ? got.map(([id, n]) => `<span class="rwi"><img src="${ASSETS[itemIcon(id)]}">${n} ${itemName(id)}</span>`).join('') : '<i>Nothing gathered this time.</i>';
-  return `<h2>${head}</h2><p>${lead}</p><p style="font-size:13px">Foes beaten: <b>${R.kills}</b> · Gold: <b>+${gold}g</b>${R.rescued ? ' · Rescued: <b>Bram</b>' : ''}${(R.freed || []).length ? ` · Fablemon freed: <b>${R.freed.map(f => f.name).join(', ')}</b>` : ''}</p><div class="rwlist">${list}</div>`;
+  return `<h2>${head}</h2><p>${lead}</p><p style="font-size:13px">Foes beaten: <b>${R.kills}</b> · Gold: <b>+${gold}g</b>${R.rescued ? ' · Rescued: <b>Bram</b>' : ''}${(R.freed || []).length ? ` · Bloombeasts freed: <b>${R.freed.map(f => f.name).join(', ')}</b>` : ''}</p><div class="rwlist">${list}</div>`;
 }
 // end the run: 'victory' or 'extract' keep everything; 'defeat' keeps half the gathered things; 'lost' = the page closed mid-run
 function rwEnd(kind) {
@@ -146,7 +146,7 @@ function rwHud(on, sc) {
   const q = $('quest'); if (!q) return; document.body.classList.toggle('exped', !!on);
   if (!on) { $('boss').style.display = 'none'; if (q.dataset.rw) { q.dataset.rw = ''; q.style.display = 'none'; } if (window.scene) scene.facing = false; useBtn(); return; }
   const R = S.run, room = sc.room, left = sc.wilds.filter(w => w.hp > 0 && w.en && !w.en.ambient).length;
-  const goal = room.kind === 'alcove' ? 'A quiet shrine' : room.kind === 'guardian' ? (sc.won ? 'Step into the light to go home' : `Defeat ${EN.en_orc_chief.name}`) : sc.cleared ? (sc.crit && !sc.crit.free ? 'Free the trapped Fablemon' : room.dead ? 'A dead end: head back' : 'Find the way on') : room.creature && !room.creature.done ? 'Beat the captors' : sc.sealed ? 'Defeat every foe' : 'Explore the forest';
+  const goal = room.kind === 'alcove' ? 'A quiet shrine' : room.kind === 'guardian' ? (sc.won ? 'Step into the light to go home' : `Defeat ${EN.en_orc_chief.name}`) : sc.cleared ? (sc.crit && !sc.crit.free ? 'Free the trapped Bloombeast' : room.dead ? 'A dead end: head back' : 'Find the way on') : room.creature && !room.creature.done ? 'Beat the captors' : sc.sealed ? 'Defeat every foe' : 'Explore the forest';
   q.dataset.rw = 1; q.style.display = 'block';
   { const tot = R.tut ? 3 : RW_DEPTHS; $('rwR').textContent = 'ROOTWOOD'; $('rwD').textContent = `Room ${R.depth} / ${tot}`;   /* the clock's place on a run: region, room, a pip per room */
     $('rwP').innerHTML = Array.from({ length: tot }, (_, i) => `<i class="${i + 1 < R.depth ? 'on' : i + 1 === R.depth ? 'here' : ''}"></i>`).join(''); }
@@ -370,7 +370,7 @@ class Expedition extends Farm {
     this.clockAcc = 0; this.placeAll(); battleUi(false); ui(); this.light(); rwHud(true, this);
     this.cam.fadeIn(500, 0, 0, 0);
     if (R.tut && R.depth === 1 && arrive === 'start') this.time.delayedCall(700, () => this.tutCard('ROOTWOOD', ['<i>Beyond the ancient roots lies a forest reclaimed by the wild.</i>'],
-      () => this.tutCard('Expedition combat', ['Defeat enemies to clear rooms and unlock the way forward.', `Your Fablemon will fight alongside you.`, 'Use your equipped weapon to attack (hold the attack button to keep swinging as you move) and <b>dodge</b> to avoid dangerous strikes.'])));
+      () => this.tutCard('Expedition combat', ['Defeat enemies to clear rooms and unlock the way forward.', `Your Bloombeast will fight alongside you.`, 'Use your equipped weapon to attack (hold the attack button to keep swinging as you move) and <b>dodge</b> to avoid dangerous strikes.'])));
     if (R.tut && room.rescue && this.bram && !this.cleared) ["Hello?! Is someone out there?", "Mind the goblins!", "And if you've come to rescue me, I'd appreciate you making it quick!"].forEach((t, i) => this.time.delayedCall(900 + i * 2300, () => this.cageSay(t)));
     if (arrive === 'start' && !R.tut) toast('Rootwood · depth 1', 2000); else if (!alcove && arrive !== 'side') toast(this.cleared ? `Back at depth ${R.depth}` : `Depth ${R.depth}${room.flav ? ' · ' + RW_FLAV[room.flav].name : ''}`, 1600);
     save();
@@ -518,7 +518,7 @@ class Expedition extends Farm {
       () => { b.met = 1; rwHud(true, this); toast('Free Bram: face the cage and press the button', 2400); }, 'Bram');
     b.free = true; for (const c of b.cage) this.tweens.add({ targets: c, alpha: 0, y: c.y + 6, duration: 400, onComplete: () => c.destroy() });
     this.room.grid[this.room.rescue[1]][this.room.rescue[0]] = 0; this.fx(b.spr.x, b.spr.y - 20, 'level_up'); rwHud(true, this);
-    this.time.delayedCall(600, () => this.guideTalk([["{happy}That's better!", "{think}Now, where exactly did you come from?"], ["{happy}A fine-looking Fablemon you've got there.", "{shock}Wait. You came through the Rootgate?", "{happy}It's open again?", "{laugh}Well, what are we standing around for? I've got a workshop to get back to!"]], () => {
+    this.time.delayedCall(600, () => this.guideTalk([["{happy}That's better!", "{think}Now, where exactly did you come from?"], ["{happy}A fine-looking Bloombeast you've got there.", "{shock}Wait. You came through the Rootgate?", "{happy}It's open again?", "{laugh}Well, what are we standing around for? I've got a workshop to get back to!"]], () => {
         S.villagers = S.villagers || {}; S.villagers.bram = 1; S.run.rescued = 1; save(); toast('Bram Ironwood rescued!', 2400);
         b.spr.play('b_walk_up'); this.tweens.add({ targets: b.spr, y: b.spr.y - 40, alpha: 0, duration: 1600, delay: 500, onComplete: () => b.spr.destroy() }); rwHud(true, this);
         if (S.run.tut) { S.intro = 'loop'; S.quest = { i: 0, n: {} }; save(); this.time.delayedCall(2200, () => { toast('The Rootgate pulls you both home', 2000); this.time.delayedCall(900, () => rwGoHome('extract')); }); } }, 'Bram'));

@@ -2,7 +2,7 @@
 // One book that fills the screen: a header, an optional summary, section tabs, one scrolling content area, an action bar,
 // and the five sections along the bottom. Details open as bottom sheets. In landscape the summary and tabs move to a left column.
 // The bag keeps its own satchel (openBag); nothing here touches it.
-const JSEC = [['you', 'Character', 'character'], ['mon', 'Monsters', 'monsters'], ['craft', 'Crafting', 'crafting'], ['map', 'Map', 'map'], ['set', 'Settings', 'settings']];
+const JSEC = [['you', 'Character', 'character'], ['mon', 'Bloombeasts', 'monsters'], ['craft', 'Crafting', 'crafting'], ['map', 'Map', 'map'], ['set', 'Settings', 'settings']];
 let J = null;
 const jrOpen = () => $('jr').classList.contains('show');
 const jMotion = () => !(opts.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -233,8 +233,8 @@ function elGuide(pick, chart) { J.elg = { el: pick || (J.elg && J.elg.el) || SPE
       <small style="display:flex;align-items:center;gap:6px;margin:10px 0 3px">${ASSETS['st_' + EL.status[E]] ? `<img src="${ASSETS['st_' + EL.status[E]]}" alt="" style="width:32px;height:32px;image-rendering:pixelated">` : ''}<span><b>Status: ${D.name}</b> · ${D.dur}s</span></small><small style="display:block">${D.text}</small>
       ${(() => { const rx = REACT.filter(R => R.by === E || STATUS[R.set].el === E); return rx.length ? `<small style="display:block;margin:10px 0 3px"><b>Reactions</b></small>${rx.map(R => `<small style="display:block"><b>${R.name}:</b> ${R.text}</small>`).join('')}` : ''; })()}
       <small style="display:block;margin-top:8px"><b>Runestone:</b> ${RUNE_GEM[E]}, set in a weapon at Bram's smithy</small>
-      ${who.length ? `<small style="display:block;margin-top:8px;opacity:.8">${E} Fablemon: ${who.join(', ')}</small>` : `<small style="display:block;margin-top:8px;opacity:.8">No ${E} Fablemon found yet.</small>`}</div>
-      <p class="jhint">Only elemental damage is changed: a Fablemon's attack is all its own element, a plain weapon blow is always 1×. A Fablemon's attack has a ${Math.round(ST_CHANCE * 100)}% chance to leave its status; a weapon with a Runestone adds that stone's element on top of the blow. Foes' blows can leave their status on you and your Fablemon too.</p>`; }
+      ${who.length ? `<small style="display:block;margin-top:8px;opacity:.8">${E} Bloombeasts: ${who.join(', ')}</small>` : `<small style="display:block;margin-top:8px;opacity:.8">No ${E} Bloombeasts found yet.</small>`}</div>
+      <p class="jhint">Only elemental damage is changed: a Bloombeast's attack is all its own element, a plain weapon blow is always 1×. A Bloombeast's attack has a ${Math.round(ST_CHANCE * 100)}% chance to leave its status; a weapon with a Runestone adds that stone's element on top of the blow. Foes' blows can leave their status on you and your Bloombeast too.</p>`; }
   else { const cell = v => `<td style="text-align:center;padding:3px 0;font-size:11px;font-weight:700;border:1px solid #CDBB93;background:${v > 1 ? '#BFDDA0' : v < 1 ? '#E9B4A6' : '#F4E8CC'};color:#3A3A50">${v > 1 ? '▲' : v < 1 ? '▼' : ''}${v}</td>`, hd = t => `<span title="${t}" style="display:inline-flex">${jIcon(elBadge(t))}</span>`;
     body = `<p class="jhint" style="margin-top:0">Rows attack, columns defend. ▲ ${EL.STRONG} strong · ▼ ${EL.RESIST} resisted · 1 even.</p><div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;min-width:300px;table-layout:fixed"><tr><th></th>${EL.order.map(t => `<th style="padding:2px 0">${hd(t)}</th>`).join('')}</tr>
       ${EL.order.map(a => `<tr><th style="padding:2px 0">${hd(a)}</th>${EL.order.map(d => cell(elMult(a, d))).join('')}</tr>`).join('')}</table></div>
@@ -243,7 +243,7 @@ function elGuide(pick, chart) { J.elg = { el: pick || (J.elg && J.elg.el) || SPE
 const elGuideAct = (a, el) => { if (a === 'elguide') return elGuide(el.dataset.k || null, false), true; if (a === 'elpick') return elGuide(el.dataset.k, false), true; if (a === 'elchart') return elGuide(null, !(J.elg && J.elg.chart)), true; return false; };
 JP.mon = {
   render(st) { const sp = monSp(), P = SPECIES[sp], R = ROLES[monRole()], job = monJob(), named = S.named;
-    if (!named) return { title: 'Monsters', main: '<p class="jhint">You haven\'t met your partner yet.</p>' };
+    if (!named) return { title: 'Bloombeasts', main: '<p class="jhint">You haven\'t met your partner yet.</p>' };
     const filters = [['all', 'All'], ['party', 'Companions'], ['farm', 'Farm workers'], ['town', 'Defenders'], ['none', 'Unassigned']];
     const card = () => `<button class="jmon" data-a="prof"><span class="mp">${monPic(sp, 56)}</span><b>${S.mon.name}</b><small>Lv ${S.mon.lv} · ${P.name}</small>
         <span class="badges"><span title="${P.type}">${jIcon(elBadge(P.type))}</span><span title="${R.name}">${jIcon('role_' + monRole())}</span></span>
@@ -253,7 +253,7 @@ JP.mon = {
         <span class="badges"><span title="${Q.type}">${jIcon(elBadge(Q.type))}</span><span title="${ROLES[Q.role].name}">${jIcon('role_' + Q.role)}</span></span><small class="job">${where}</small></button>`; };
     const team = S.team || [], ranch = S.ranch || [], total = 1 + team.length + ranch.length;
     if (!st.view && J.tall) { const show = st.f === 'all' || st.f === job, cards = (show ? card() : '') + (st.f === 'all' || st.f === 'party' ? team.map(c => other(c, 'In your team')).join('') : '') + (st.f === 'all' || st.f === 'none' ? ranch.map(c => other(c, 'Resting at home')).join('') : '');
-      return { title: 'Monsters', sub: total === 1 ? '1 partner' : `${total} Fablemon`, tabs: filters, chips: true, tab: st.f, main: `<button class="jbtn" data-a="elguide" style="width:100%;margin-bottom:8px">Elemental Guide: strengths, weaknesses and statuses</button><div class="jgrid2 mons">${cards || `<p class="jhint" style="grid-column:1/-1">No monsters here yet.${st.f === 'town' ? ' Town defenders come with the town.' : ''}</p>`}</div><p class="jhint">Free trapped Fablemon deep in the Rootwood and they join you. Up to ${TEAM_MAX} travel together; the rest wait at home.</p>` }; }
+      return { title: 'Bloombeasts', sub: total === 1 ? '1 partner' : `${total} Bloombeasts`, tabs: filters, chips: true, tab: st.f, main: `<button class="jbtn" data-a="elguide" style="width:100%;margin-bottom:8px">Elemental Guide: strengths, weaknesses and statuses</button><div class="jgrid2 mons">${cards || `<p class="jhint" style="grid-column:1/-1">No monsters here yet.${st.f === 'town' ? ' Town defenders come with the town.' : ''}</p>`}</div><p class="jhint">Free trapped Bloombeasts deep in the Rootwood and they join you. Up to ${TEAM_MAX} travel together; the rest wait at home.</p>` }; }
     // a monster's profile (and, in landscape, the profile is shown straight away beside the journal's left column)
     const sum = `<div class="jport sm">${monPic(sp, 60)}</div><div class="jsd"><b>${S.mon.name} · Lv ${S.mon.lv}</b><span class="badges row">${jIcon(elBadge(P.type))}<small>${P.type}</small>${jIcon('role_' + monRole())}<small>${R.name}</small></span>
       ${S.mon.down ? '<small class="lack">Fainted: back on its feet soon</small>' : jMeter('HP', S.mon.hp, monMax(), 'hp')}${jMeter('XP', S.mon.xp, monNext(), 'xp')}<small>Special: <b>${P.move}</b></small><button class="jbtn" data-a="elguide" data-k="${P.type}" style="margin-top:6px;padding:4px 10px;font-size:13px">Elemental Guide</button></div>`;
@@ -276,7 +276,7 @@ JP.mon = {
     if (st.t === 'team') { const home = !S.run, row = (c, where, btns) => { const f = formAt(c.sp, c.lv), Q = SPECIES[f]; return `<div class="jcard"><div style="display:flex;gap:10px;align-items:center"><span>${monPic(f, 40)}</span><div style="flex:1"><b style="display:block">${c.name}${c.fabled ? ' ★ Fabled' : ''}</b><small style="display:block">Lv ${c.lv} · ${Q.name} · ${Q.type} · ${ROLES[Q.role].name}</small><small style="display:block">${where}${Q.standin ? ' · walking sprite to come' : ''}</small></div></div>${btns ? `<div class="row" style="justify-content:flex-end;gap:6px;margin-top:6px">${btns}</div>` : ''}</div>`; };
       main = `<h3 class="jh3">With you (${1 + team.length} of ${TEAM_MAX})</h3>` + row(S.mon, job === 'farm' ? 'Working on the farm' : 'Beside you now', '') +
         team.map((c, i) => row(c, 'In your team', `<button class="jbtn go" data-a="tswap" data-k="${i}">Send out</button>${home ? `<button class="jbtn" data-a="thome" data-k="${i}">Send home</button>` : ''}`)).join('') +
-        `<h3 class="jh3">At home (${ranch.length})</h3>` + (ranch.length ? ranch.map((c, i) => row(c, 'Resting in the valley', home ? (1 + team.length < TEAM_MAX ? `<button class="jbtn go" data-a="tjoin" data-k="${i}">Add to team</button>` : '<small>Team full</small>') : '')).join('') : '<p class="jhint">Nobody yet. A trapped Fablemon waits somewhere around depth 6 or 7 of every expedition.</p>') +
+        `<h3 class="jh3">At home (${ranch.length})</h3>` + (ranch.length ? ranch.map((c, i) => row(c, 'Resting in the valley', home ? (1 + team.length < TEAM_MAX ? `<button class="jbtn go" data-a="tjoin" data-k="${i}">Add to team</button>` : '<small>Team full</small>') : '')).join('') : '<p class="jhint">Nobody yet. A trapped Bloombeast waits somewhere around depth 6 or 7 of every expedition.</p>') +
         (home ? '' : '<p class="jhint">You can change who is at home once you are back in the valley.</p>'); }
     const r = { title: S.mon.name, sub: P.name, back: J.tall, sum, tabs: [['grow', 'Growth'], ['abil', 'Abilities'], ['job', 'Job'], ['team', 'Team']], tab: st.t, main, foot };
     return r; },
@@ -442,7 +442,7 @@ JP.set = {
     if (a === 'backup') return later(backupSave);
     if (a === 'restore') return jConfirm('Restore a backup?', `The backup will <b>replace everything in slot ${SLOT + 1}</b>. Your other slots are untouched.`, 'Choose backup', () => later(restoreSave), { danger: true });
     if (a === 'menu') return jConfirm('Go to the main menu?', 'Your game is saved first.', 'Main menu', () => { save(); try { sessionStorage.removeItem('fmNoTitle'); } catch (e) {} location.replace(location.pathname + location.search); });
-    if (a === 'wipe') return jConfirm('Start over?', `This wipes <b>slot ${SLOT + 1}</b> for good: farm, monsters, items, everything. Your other slots are untouched. This can't be undone.`, 'Wipe and start over', () => { saveOff = true; localStorage.removeItem(SAVE); location.reload(); }, { danger: true });
+    if (a === 'wipe') return jConfirm('Start over?', `This wipes <b>slot ${SLOT + 1}</b> for good: farm, Bloombeasts, items, everything. Your other slots are untouched. This can't be undone.`, 'Wipe and start over', () => { saveOff = true; localStorage.removeItem(SAVE); location.reload(); }, { danger: true });
     if (a === 'free') {   /* turning it on remembers your real gold (S.freeGold0, a new save field); turning it off gives that back. A save that turned it on before this was kept goes back to the starting 500g */
       S.freeMats = !S.freeMats; let note = 'Unlimited wood, stone, fibre and money';
       if (S.freeMats) S.freeGold0 = S.gold;
