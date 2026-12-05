@@ -821,7 +821,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '05 Dec 04:14';
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '05 Dec 04:30';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -841,7 +841,7 @@ const CROPS = {
   carrot: { row: 1, name: 'Carrot', days: 5, seed: 35, sell: 80 },
   tomato: { row: 2, name: 'Tomato', days: 7, seed: 50, sell: 125 },
   corn: { row: 3, name: 'Corn', days: 10, seed: 80, sell: 220 },
-  pumpkin: { row: 4, name: 'Pumpkin', days: 10, seed: 100, sell: 380 },
+  pumpkin: { row: 4, name: 'Pumpkin', days: 10, seed: 100, sell: 280 },
   potato: { row: 5, name: 'Potato', days: 6, seed: 50, sell: 110, sf: [0, 1, 3, 4] },
   cabbage: { row: 6, name: 'Cabbage', days: 8, seed: 60, sell: 160, sf: [0, 1, 3, 4] },
   strawberry: { row: 7, name: 'Strawberry', days: 8, seed: 100, sell: 240, sf: [0, 1, 3, 4] },
@@ -854,7 +854,7 @@ const CROPS = {
 const ITEMS = {
   wood: { name: 'Wood', sell: 2, icon: 'i_wood' }, stone: { name: 'Stone', sell: 2, icon: 'i_stone' }, fiber: { name: 'Fiber', sell: 1, icon: 'i_fiber' },
   hay: { name: 'Hay', sell: 15, icon: 'i_hay', desc: 'Animals eat one a day from the manger.' },
-  egg: { name: 'Egg', sell: 50, icon: 'i_egg' }, milk: { name: 'Milk', sell: 125, icon: 'i_milk' }, large_milk: { name: 'Large Milk', sell: 190, icon: 'i_milk_can' },
+  egg: { name: 'Egg', sell: 50, icon: 'i_egg' }, milk: { name: 'Milk', sell: 150, icon: 'i_milk' }, large_milk: { name: 'Large Milk', sell: 230, icon: 'i_milk_can' },
   honey: { name: 'Honey', sell: 80, icon: 'i_honey', desc: 'Sweet golden honey. Sells for 80g, or cook with it.' },
   fertiliser: { name: 'Fertiliser', sell: 5, icon: 'i_fertiliser', use: 1, desc: 'Use it on dug soil. The next crop there grows a day faster.' },
   minnow: { name: 'Minnow', sell: 30, icon: 'i_minnow' }, brook_trout: { name: 'Brook Trout', sell: 90, icon: 'i_brook_trout' }, silver_perch: { name: 'Silver Perch', sell: 170, icon: 'i_silver_perch' },
@@ -1000,7 +1000,7 @@ Object.assign(ITEMS, {
   shears: { name: 'Shears', icon: 'i_shears', tool: 1, stack: 1, desc: 'Hold them and use them on a sheep with a full fleece.' },
   brush: { name: 'Animal Brush', icon: 'i_brush', tool: 1, stack: 1, desc: 'Hold it and use it on any animal once a day. They love it.' },
 });
-ITEMS.milk.icon = 'i_milk_can'; ITEMS.large_milk.icon = 'i_milk2'; ITEMS.milk.desc = "Fresh cow's milk. Sells for 125g, or churn it into butter or press it into cheese."; ITEMS.large_milk.desc = 'A big jug from a cow who loves you. Makes two butters or two cheeses.';
+ITEMS.milk.icon = 'i_milk_can'; ITEMS.large_milk.icon = 'i_milk2'; ITEMS.milk.desc = "Fresh cow's milk. Sells for 150g, or churn it into butter or press it into cheese."; ITEMS.large_milk.desc = 'A big jug from a cow who loves you. Makes two butters or two cheeses.';
 ITEMS.egg.desc = 'A fresh white egg. Sells for 50g, or make mayonnaise.';
 for (const [id, c] of Object.entries(CROPS)) { const pid = 'preserved_' + id; ITEMS[pid] = { name: 'Preserved ' + c.name, sell: Math.round(c.sell * 2 + 40), icon: 'i_jar', desc: `A jar of ${c.name.toLowerCase()} put up for the winter.` }; MACH.preserves_jar.ins[id] = [pid, 1, 1200]; }
 for (const [id, M] of Object.entries(MACH)) { ITEMS[id] = { name: M.name, icon: M.tex, place: 'obj', mach: 1, desc: M.desc }; RECIPES.push({ out: id, n: 1, need: M.need }); }
@@ -1082,7 +1082,7 @@ const STATUS = {
 };
 STATUS.frozen = { el: 'Frost', name: 'Frozen', dur: 1.2, move: 0, stun: 1, ctl: 1, text: 'Frozen solid: cannot move or act. Only made by the Freeze reaction.' };
 const stIcon = id => id === 'frozen' ? 'st_chilled' : 'st_' + id;   /* Frozen has no picture of its own yet: it shows Chilled's */
-const ST_CHANCE = .3, ST_CTL_REST = 6;   // a Fablemon's attack has this chance to leave its element's status; seconds an elite or guardian can't be controlled again
+const ST_CHANCE = .3, ST_CTL_REST = 6, ST_FOE_REST = 2;   // a Fablemon's attack has this chance to leave its element's status; seconds an elite or guardian can't be controlled again
 // how tall a sprite's drawing really is above its feet (its cell has empty space over it): measured once per sheet from its first frame
 const SPR_TALL = {};
 function sprTall(sc, spr) { const k = spr && spr.texture && spr.texture.key; if (!k) return 24; if (SPR_TALL[k] != null) return SPR_TALL[k];
@@ -1111,7 +1111,7 @@ const RX_CD = 3;   // seconds before the same reaction can happen again on the s
 const RUNE_GEM = { Ember: 'Cinderstone', Tide: 'Tidalstone', Leaf: 'Verdantstone', Stone: 'Bedrockstone', Gale: 'Windstone', Spark: 'Stormstone', Frost: 'Rimestone', Shade: 'Hollowstone', Glow: 'Dawnstone', Wild: 'Fangstone' };
 const RUNE_RAR = [{ name: 'Common', pct: .1, ch: .1, fee: 100 }, { name: 'Uncommon', pct: .2, ch: .15, fee: 250 }, { name: 'Rare', pct: .3, ch: .2, fee: 500 },
   { name: 'Epic', pct: .4, ch: .25, fee: 1000 }, { name: 'Legendary', pct: .5, ch: .3, fee: 0 }];
-const RUNE_REGION = { rootwood: 'Leaf' }, RUNE_FIRST_R = 1, RUNE_REPEAT = .35, RUNE_ELITE = .08;   // first guardian win: an Uncommon stone of the region's element; later wins and elites: a chance of a Common
+const RUNE_REGION = { rootwood: 'Leaf' }, RUNE_FIRST_R = 1, RUNE_REPEAT = .5, RUNE_ELITE = .15;   // first guardian win: an Uncommon stone of the region's element; later wins and elites: a chance of a Common
 const runeId = (el, r) => `rune_${el.toLowerCase()}_${r}`;
 const runeOf = id => { const m = /^rune_([a-z]+)_(\d)$/.exec(id || ''), el = m && EL.order.find(e => e.toLowerCase() === m[1]); return el ? { el, r: +m[2], ...RUNE_RAR[+m[2]] } : null; };
 for (const el of EL.order) for (let r = 0; r < 5; r++) { const R = RUNE_RAR[r]; ITEMS[runeId(el, r)] = { name: `${R.name} ${RUNE_GEM[el]}`, sell: 0, icon: 'i_' + runeId(el, r), rune: 1, stack: 99,
@@ -1467,7 +1467,10 @@ function skReset(tree) { if (S.run) return toast('Skills can only be reset at ho
   K.ults = K.ults.map(u => (u && skRank(u) ? u : null)); SKC = null; S.hero.hp = Math.min(S.hero.hp, heroMax()); S.mon.hp = Math.min(S.mon.hp, monMax()); save(); ui(); toast('Skill points refunded.'); }
 function skBoss(id) { const K = skS(); if (K.bosses[id]) return; K.bosses[id] = 1; setTimeout(() => toast('First guardian victory: +2 skill points!', 2800), 2600); }
 // what a weapon hit is made of once attributes and skills are counted: strength for melee, dexterity for ranged, intelligence for magic
-function heroHit(Wp) { const k = Wp.kind; return { atk: (Wp.atk + heroStat(k === 'melee' ? 'str' : k === 'ranged' ? 'dex' : 'int')) * (1 + sk(k + '_dmg') / 100), crit: Math.min(75, sk(k + '_crit')) / 100, mul: 1.5 + (k === 'ranged' ? sk('ranged_critmul') / 100 : 0), pen: Math.min(60, sk(k + '_pen')) / 100 }; }
+// your attribute counts per hit in proportion to how slow the weapon is (a 0.5 s weapon gets it whole), so quick weapons don't out-damage
+// better ones (balance audit, 5 Dec 2026: the Dagger was matching the Golden Sword)
+const STAT_SPEED = Wp => Math.max(.6, Math.min(2, (Wp.cd || .5) / .5));
+function heroHit(Wp) { const k = Wp.kind; return { atk: (Wp.atk + heroStat(k === 'melee' ? 'str' : k === 'ranged' ? 'dex' : 'int') * STAT_SPEED(Wp)) * (1 + sk(k + '_dmg') / 100), crit: Math.min(75, sk(k + '_crit')) / 100, mul: 1.5 + (k === 'ranged' ? sk('ranged_critmul') / 100 : 0), pen: Math.min(60, sk(k + '_pen')) / 100 }; }
 const heroTaken = dmg => Math.max(1, Math.round(dmg * (1 - Math.min(60, sk('dmg_taken') + (S.hero.hp < heroMax() * .25 ? sk('last_stand') : 0)) / 100)));
 const monMul = () => 1 + sk('mon_dmg') / 100 + heroStat('aff') * .02;
 // ultimates: up to two equipped, each with its own cooldown (kept in the save so reloading doesn't refresh them)
@@ -3442,10 +3445,15 @@ function openCooking() {
       for (const [id, n] of Object.entries(need(r))) invRemove(id, n); addItem(r.out, 1); gainXP(3); save(); ui(); toast('Cooked ' + itemName(r.out)); openCooking(); };
   });
 }
+const EAT_FIGHT_CD = 4;
 function eatHeld(slot = S.sel) {
   const s = S.inv[slot], it = s && ITEMS[s.id]; if (!it || !it.eat) return false;
   if (S.energy >= MAX_EN && S.hero.hp >= heroMax()) { toast("You're not hungry right now."); return true; }
-  const gain = Math.min(it.eat, MAX_EN - S.energy); S.energy += gain; S.hero.hp = Math.min(heroMax(), S.hero.hp + Math.round(it.eat / 2 * (1 + sk('heal_food') / 100))); s.n--; if (!s.n) S.inv[slot] = null; save(); ui(); toast(`Ate ${it.name}. +${gain} energy`); return true;
+  const sc = window.scene, now = performance.now(), fight = !!(sc && sc.wasFighting);
+  if (fight && (eatHeld.t || 0) > now) { toast(`Still eating: ready again in ${Math.ceil((eatHeld.t - now) / 1000)}s`, 1200); return true; }   /* in a fight, one meal every few seconds (balance audit, 5 Dec 2026) */
+  if (fight) eatHeld.t = now + EAT_FIGHT_CD * 1000;
+  const gain = Math.min(it.eat, MAX_EN - S.energy), hp0 = S.hero.hp; S.energy += gain; S.hero.hp = Math.min(heroMax(), S.hero.hp + Math.round(it.eat / 2 * (1 + sk('heal_food') / 100))); s.n--; if (!s.n) S.inv[slot] = null; save(); ui();
+  const healed = Math.round(S.hero.hp - hp0); toast(`Ate ${it.name}.${healed > 0 ? ` +${healed} health` : ''}${gain > 0 && !S.run ? ` +${gain} energy` : ''}`); return true;
 }
 function openTrough(k) {
   const o = S.objs[k]; o.food = o.food || 0; const crops = Object.keys(CROPS).filter(id => S.bag[id]);
@@ -3468,7 +3476,7 @@ Object.assign(Farm.prototype, {
     const p = this.p, now = this.time.now; if (p.act || (this.heroCd || 0) > now || stStun(p)) return;
     this.weaponFx(); questEv('swing'); const H = heroHit(Wp), quick = Wp.kind === 'melee' ? 0 : Math.min(40, sk(Wp.kind + '_interval')) / 100;
     this.heroCd = now + Wp.cd * 1000 * Math.max(.5, 1 - heroStat('dex') * .02) * (1 - quick) / stMul(p, 'aspd');
-    const G = runeOf(sockOf(wpnId(Wp))), gem = G ? { el: G.el, add: H.atk * stMul(p, 'out') * G.pct, ch: G.ch } : null;   /* the Runestone in this weapon, if any */
+    const G = runeOf(sockOf(wpnId(Wp))), gem = G ? { el: G.el, add: H.atk * stMul(p, 'out') * G.pct, ch: G.ch * Math.max(.4, Math.min(1.5, (Wp.cd || .5) / .6)) } : null;   /* a stone's status chance is per hit, so quick weapons get less of it a hit */   /* the Runestone in this weapon, if any */
     // every weapon works on the move and any way you aim: nothing here stops you walking. Standing still you see the swing or draw; running, you keep running.
     const atk = H.atk * stMul(p, 'out'), d = heroAim(this); p.dir = this.dirOf(d[0], d[1], p.dir);
     const anim = 'f_' + (Wp.anim || { melee: 'sword', ranged: 'sling', magic: 'staff' }[Wp.kind]) + '_' + p.dir;
@@ -3527,7 +3535,8 @@ Object.assign(Farm.prototype, {
     if (b.basic && sk('unerring')) { this.rangedHits = (this.rangedHits || 0) + 1; if (this.rangedHits % 4 === 0 && !b.thru) b.thru = 1; }
   },
   heroDodge() {
-    const p = this.p, now = this.time.now; if ((p.act && !p.atk) || (this.dodgeCd || 0) > now || modalOpen() || this.sleeping || stStun(p) || stMul(p, 'move') === 0) return;
+    const p = this.p, now = this.time.now; if ((p.act && !p.atk) || (this.dodgeCd || 0) > now || modalOpen() || this.sleeping || stStun(p)) return;
+    if (stHas(p, 'rooted')) { p.st.rooted.t = 0; popNum(this, p.x, p.y - 48, 'Broke free!', '#9BC246', 8, 800); }   /* a dodge tears free of roots */
     if (p.atk) { p.act = null; p.atk = false; this.pspr.off('animationcomplete'); }   // a dodge cancels a swing
     { const v = stickVec(this); if (v[0] || v[1]) p.dir = this.dirOf(v[0], v[1], p.dir); }   // dive the way you're pushing
     this.dodgeLen = Math.max(500, 1200 - heroStat('dex') * 20); this.dodgeCd = now + this.dodgeLen; this.heroInv = now + 400;
@@ -3574,6 +3583,7 @@ Object.assign(Farm.prototype, {
   // controlled again for a few seconds, so nothing can pin them.
   statusOn(w, id, pow) { const D = STATUS[id]; if (!D || w.hp <= 0) return; const tough = w.en && (w.en.boss || w.en.elite), now = this.time.now;
     if (D.ctl && tough) { if ((w.ctlFree || 0) > now) return; w.ctlFree = now + (D.dur / 2 + ST_CTL_REST) * 1000; }
+    else if (D.ctl) { if ((w.ctlFree || 0) > now) return; w.ctlFree = now + (D.dur + ST_FOE_REST) * 1000; }   /* ordinary foes too get a short rest after being controlled, so nothing is stun-locked */
     const was = stHas(w, id); (w.st = w.st || {})[id] = { t: D.ctl && tough ? D.dur / 2 : D.dur, tick: 1, pow: Math.max(pow || 0, was ? w.st[id].pow || 0 : 0) };
     if (!was) popNum(this, w.x, w.y - 50, D.name, '#' + EL.col[D.el].toString(16).padStart(6, '0'), 8, 900);
     if (D.stun && w.act === 'wind') { w.act = null; w.t = .4; } },
@@ -3632,7 +3642,7 @@ Object.assign(Farm.prototype, {
     const m = this.mon; if ((m.inv || 0) > this.time.now || S.mon.down) return; m.inv = this.time.now + 500;
     { const k = elMult(el, (SPECIES[monSp()] || {}).type); if (k !== 1) { dmg = Math.max(1, Math.round(dmg * k)); popNum(this, m.x, m.y - 42, k > 1 ? 'Weak!' : 'Resisted', k > 1 ? '#ff8a8a' : '#B9BCC8', 8, 800); } }
     if (stHas(m, 'exposed')) dmg *= STATUS.exposed.inc;
-    dmg = Math.max(1, Math.round(dmg * (1 - sk('mon_taken') / 100))); S.mon.hp = Math.max(0, S.mon.hp - Math.max(1, dmg - Math.round(monStat('def') * stMul(m, 'def') * .5))); this.floatNum(m.x, m.y - 30, dmg, '#ffb08a');
+    dmg = Math.max(1, Math.round(dmg * (1 - sk('mon_taken') / 100))); dmg += Math.round(monStat('def') * .5 * (1 - stMul(m, 'def'))); S.mon.hp = Math.max(0, S.mon.hp - Math.max(1, dmg));   /* its defence was already taken off by the blow (counted once since the balance audit, 5 Dec 2026); Fractured gives a fifth of it back */ this.floatNum(m.x, m.y - 30, dmg, '#ffb08a');
     if (S.mon.hp > 0 && !this.tutW) this.foeStatus('mon', el, dmg);
     m.act = 'hit'; this.mspr.play(this.mspr.sp + '_hit'); this.mspr.once('animationcomplete', () => { if (m.act === 'hit') m.act = null; }); ui();
     if (S.mon.hp <= 0 && this.tutW) S.mon.hp = 1;
