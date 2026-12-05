@@ -295,13 +295,13 @@ const RX_CD = 3;   // seconds before the same reaction can happen again on the s
 // (kept apart from the physical part, and the only part the type chart touches) and a chance of its status. Three of a kind and a fee
 // make one of the next rarity. Every number here is the brief's starting proposal.
 const RUNE_GEM = { Ember: 'Cinderstone', Tide: 'Tidalstone', Leaf: 'Verdantstone', Stone: 'Bedrockstone', Gale: 'Windstone', Spark: 'Stormstone', Frost: 'Rimestone', Shade: 'Hollowstone', Glow: 'Dawnstone', Wild: 'Fangstone' };
-const RUNE_RAR = [{ name: 'Common', pct: .1, ch: .1, fee: 100, sell: 20 }, { name: 'Uncommon', pct: .2, ch: .15, fee: 250, sell: 60 }, { name: 'Rare', pct: .3, ch: .2, fee: 500, sell: 180 },
-  { name: 'Epic', pct: .4, ch: .25, fee: 1000, sell: 540 }, { name: 'Legendary', pct: .5, ch: .3, fee: 0, sell: 1620 }];
+const RUNE_RAR = [{ name: 'Common', pct: .1, ch: .1, fee: 100 }, { name: 'Uncommon', pct: .2, ch: .15, fee: 250 }, { name: 'Rare', pct: .3, ch: .2, fee: 500 },
+  { name: 'Epic', pct: .4, ch: .25, fee: 1000 }, { name: 'Legendary', pct: .5, ch: .3, fee: 0 }];
 const RUNE_REGION = { rootwood: 'Leaf' }, RUNE_FIRST_R = 1, RUNE_REPEAT = .35, RUNE_ELITE = .08;   // first guardian win: an Uncommon stone of the region's element; later wins and elites: a chance of a Common
 const runeId = (el, r) => `rune_${el.toLowerCase()}_${r}`;
 const runeOf = id => { const m = /^rune_([a-z]+)_(\d)$/.exec(id || ''), el = m && EL.order.find(e => e.toLowerCase() === m[1]); return el ? { el, r: +m[2], ...RUNE_RAR[+m[2]] } : null; };
-for (const el of EL.order) for (let r = 0; r < 5; r++) { const R = RUNE_RAR[r]; ITEMS[runeId(el, r)] = { name: `${R.name} ${RUNE_GEM[el]}`, sell: R.sell, icon: 'i_' + runeId(el, r), rune: 1, stack: 99,
-  desc: `${el} Runestone. Set in a weapon at Bram's smithy: +${R.pct * 100}% of each hit as ${el} damage, and a ${R.ch * 100}% chance to leave ${STATUS[EL.status[el]].name}.` }; }
+for (const el of EL.order) for (let r = 0; r < 5; r++) { const R = RUNE_RAR[r]; ITEMS[runeId(el, r)] = { name: `${R.name} ${RUNE_GEM[el]}`, sell: 0, icon: 'i_' + runeId(el, r), rune: 1, stack: 99,
+  desc: `${el} Runestone. Set in a weapon at Bram's smithy: +${R.pct * 100}% of each hit as ${el} damage, and a ${R.ch * 100}% chance to leave ${STATUS[EL.status[el]].name}. Runestones can't be sold.` }; }   /* unsellable (5 Dec 2026, the developer left it to me): they're for weapons, and a stone that took 81 Commons should never go in the bin by mistake */
 const sockOf = wid => (S.sock || {})[wid] || null;   // S.sock (new save field): weapon id -> the Runestone set in it
 const wpnId = Wp => Object.keys(WEAPONS).find(k => WEAPONS[k] === Wp);
 const hasRune = () => S.inv.some(q => q && runeOf(q.id)) || Object.keys(S.sock || {}).length > 0;
