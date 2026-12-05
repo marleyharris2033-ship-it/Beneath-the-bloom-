@@ -463,7 +463,7 @@ for (const [id, [name, w, need]] of Object.entries(DECOR)) { ITEMS[id] = { name,
 CRAFT_TABS.push(['Village', Object.keys(DECOR)]);
 for (const it of Object.values(ITEMS)) if (!it.stack) it.stack = it.tool ? 1 : it.place === 'obj' ? 99 : 999; CRAFT_TABS.find(t => t[0] === 'Animals & machines')[1].push('forge');
 // an element's own attack effects for Fablemon: a slash (melee and tank), a shot (ranged) and a burst from the ground (magic). An element without a sheet keeps the old sparks.
-const EL_FX = { Ember: 'fxs_ember_b', Tide: 'fxs_tide_a' };
+const EL_FX = Object.fromEntries(EL.order.map(e => [e, 'fxs_' + e.toLowerCase()]));   /* one sheet an element; a sheet that isn't in the build is simply not used */
 const elFxKey = el => { const k = EL_FX[el]; return k && window.scene && window.scene.textures.exists(k) ? k : null; };
 const FX_ROWS = ['sword_slash', null, 'pebble_hit', 'magic_bolt', 'magic_burst', 'fire_claw', 'water_splash', 'leaf_whirl', 'rock_smash', 'wind_gust', 'spark_zap', 'shadow_puff', 'heal_sparkles', 'level_up', 'shield_taunt'];
 const DV = { right: [1, 0], left: [-1, 0], up: [0, -1], down: [0, 1] };
@@ -1066,7 +1066,7 @@ class Farm extends Phaser.Scene {
   // one of an element's attack effects. kind: melee (turned to the way the blow goes), fizz (a shot going out), burst (feet on y)
   elFx(k, kind, x, y, dir, ang) { const o = this.add.sprite(x, y, k, 0).setDepth(kind === 'burst' ? y + 1 : 9987);
     if (kind === 'melee') { if (dir === 'left') o.setFlipX(true); else if (dir === 'down') o.setAngle(90); else if (dir === 'up') o.setAngle(-90); }
-    else if (kind === 'burst') o.setOrigin(.5, 30 / 32); else if (ang != null) o.setRotation(ang);
+    else if (kind === 'burst') o.setOrigin(.5, 30 / 32); else { o.setOrigin(.75, .5); if (ang != null) o.setRotation(ang); }
     o.play(k + '_' + kind); o.once('animationcomplete', () => o.destroy()); return o; }
   fx(x, y, name, flip) { if (!this.anims.exists('fx_' + name)) return; this._fxn = this._fxn || 0; if (this._fxn > 36) return; this._fxn++;   // at most 36 sparks at once
      const o = this.add.sprite(x, y, 'fx', 0).setDepth(9987).setFlipX(!!flip); o.play('fx_' + name); o.once('destroy', () => this._fxn--); o.once('animationcomplete', () => o.destroy()); return o; }
@@ -2616,7 +2616,7 @@ Object.assign(Farm.prototype, {
     this.pspr.setAlpha(.5); this.time.delayedCall(380, () => this.pspr.setAlpha(1));
   },
   shoot(x, y, dx, dy, o) { const n = Math.hypot(dx, dy) || 1; const b = { x, y, x0: x, y0: y, vx: dx / n * o.spd, vy: dy / n * o.spd, life: 1.4, ...o };
-    if (o.efx) { b.ang = Math.atan2(dy, dx); b.spr = this.add.sprite(x, y, o.efx, 8).setDepth(9985).setRotation(b.ang); b.spr.play(o.efx + '_grow'); b.spr.once('animationcomplete', () => b.spr.active && b.spr.play(o.efx + '_fly')); }
+    if (o.efx) { b.ang = Math.atan2(dy, dx); b.spr = this.add.sprite(x, y, o.efx, 8).setOrigin(.75, .5).setDepth(9985).setRotation(b.ang);   /* the shot's tip is at the right edge of its cell: fly by a point just behind the tip */ b.spr.play(o.efx + '_grow'); b.spr.once('animationcomplete', () => b.spr.active && b.spr.play(o.efx + '_fly')); }
     else if (o.img === 'bolt') { b.spr = this.add.sprite(x, y, 'fx', 12).setDepth(9985).setScale(.75); b.spr.play({ key: 'fx_magic_bolt', repeat: -1 }); }
     else if (o.img) { b.spr = this.add.image(x, y, o.img).setDepth(9985); if (o.rot) b.spr.setRotation(Math.atan2(dy, dx)); }
     else b.spr = this.add.circle(x, y, o.r, o.col).setStrokeStyle(1, 0x3A3A50).setDepth(9985);
