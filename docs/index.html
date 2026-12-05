@@ -825,7 +825,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '05 Dec 17:53';
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '05 Dec 17:56';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -1374,7 +1374,8 @@ function gainXP(n, quiet) { if (!n || !S.hero) return; const lv0 = S.hero.lv; S.
   while (S.hero.xp >= heroNext() && S.hero.lv < 100) { S.hero.xp -= heroNext(); S.hero.lv++; S.hero.pts += PTS_PER_LV; S.hero.hp = heroMax(); }
   if (S.hero.lv > lv0) { const sc = window.scene; if (sc && sc.fx && sc.p) sc.fx(sc.p.x, sc.p.y - 16, 'level_up'); const sk = Math.floor(S.hero.lv / 2) - Math.floor(lv0 / 2);
     setTimeout(() => toast(`Level ${S.hero.lv}! +${PTS_PER_LV * (S.hero.lv - lv0)} attribute points${sk ? `, +${sk} skill point${sk > 1 ? 's' : ''}` : ''}`, 2400), quiet ? 2500 : 0); } }
-const save = () => { if (saveOff) return; S.savedAt = Date.now(); if (S.freeMats && S.gold < 999999) S.gold = 999999; try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} };
+const save = () => { if (saveOff) return; S.savedAt = Date.now();
+  { const sc = window.scene, k = sc && sc.scene && sc.scene.key; if (sc && sc.p && sc.p.tx != null && !sc.redirect && !sc.sleeping && !sc.going && (k === 'farm' || k === 'house' || k === 'shop')) S.at = { s: k, x: sc.p.tx, y: sc.p.ty, d: sc.p.dir, id: k === 'shop' ? sc.shopId : undefined }; }   /* S.at (new field, 5 Dec 2026): where you were standing, so Continue puts you back there */ if (S.freeMats && S.gold < 999999) S.gold = 999999; try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} };
 // ---------- balance (4 Dec 2026): ten regions of ten levels each, level cap 100 ----------
 // A region's foes run from level (r-1)*10+1 at its first depth to (r-1)*10+10 near its last; the guardian sits two above.
 // Tuned against an at-level player (a third of their points in their attack stat, the region's weapon, region armour):
@@ -1635,6 +1636,13 @@ class Farm extends Phaser.Scene {
   }
   create() {
     if (S.intro === 'wake' && this.scene.key === 'farm') { this.redirect = true; window._spawn = 'bed'; return this.scene.start('house'); }
+    this._resume = null;
+    if (!window._resumed && this.scene.key === 'farm') { window._resumed = 1; const a = S.at;
+      if (S.run) { if (!window._spawn) window._spawn = 'rootgate'; }
+      else if (a && !window._spawn && ['done', 'weapon', 'loop', 'gate'].includes(S.intro)) {
+        if (a.s === 'house') { this.redirect = true; window._spawn = 'at'; return this.scene.start('house'); }
+        if (a.s === 'shop' && (window.scene = this) && shopOf(a.id)) { this.redirect = true; window._shop = a.id; window._spawn = 'at'; return this.scene.start('shop'); }
+        if (a.s === 'farm') this._resume = a; } }
     this.redirect = false;
     window.scene = this; this.sleeping = false; armourTidy();
     const tt = this.textures.get('terrain'); if (!tt.has('soil_d')) { tt.add('soil_d', 0, 331, 140, 26, 25); tt.add('soil_w', 0, 331, 204, 26, 25); }
@@ -1656,6 +1664,7 @@ class Farm extends Phaser.Scene {
     for (const k of Object.keys(S.objs)) this.drawObj(k);
     this.fenceSpr = []; this.drawFences(); this.drawSites(); this.makeAnimals();
     this.p = { dir: 'down', act: null, step: null, turnT: 0, idleT: 1 }; this.setTile(DOOR.x, DOOR.y + 1);
+    { const a = this._resume; if (a && a.x >= 0 && a.y >= 0 && a.y < solid.length && a.x < solid[0].length && this.passable(a.x, a.y)) { this.setTile(a.x, a.y); this.p.dir = a.d || 'down'; } }
     this.pspr = this.add.sprite(0, 0, 'farmer', 0).setOrigin(.5, 1); this.makeGear(); this.trail = Array.from({ length: 30 }, (_, i) => [this.p.x, this.p.y + 29 - i]);
     this.mon = { x: this.p.x, y: this.p.y + 18, dir: 'down', act: null, inv: 0, t: 0 };
     if (S.mon.job) { this.mon.x = S.mon.job.x * T + 8; this.mon.y = S.mon.job.y * T + 12; }
@@ -4162,6 +4171,7 @@ class House extends Farm {
     if (window._spawn === 'bed') { const bed = S.furn.find(f => f.id === 'f_bed') || { x: 0, y: 2 }; let best = [HDX, HH - 1], bd = 1e9;
       for (let y = 2; y < HH; y++) for (let x = 0; x < HW; x++) if (this.passable(x, y)) { const d = Math.abs(x - bed.x - 2) + Math.abs(y - bed.y - 1); if (d < bd) { bd = d; best = [x, y]; } }
       this.setTile(...best); this.p.dir = 'down'; }
+    else if (window._spawn === 'at' && S.at && this.passable(S.at.x, S.at.y)) { this.setTile(S.at.x, S.at.y); this.p.dir = S.at.d || 'down'; }
     else this.setTile(HDX, HH - 1);
     window._spawn = null;
     this.pspr = this.add.sprite(0, 0, 'farmer', 0).setOrigin(.5, 1); this.makeGear(); this.trail = []; this.wilds = []; this.animals = [];
@@ -4292,6 +4302,7 @@ class Shop extends House {
     for (const [x, y, r, col] of I.glow || []) { const g = this.add.circle(x, y, r, col, .15).setBlendMode(Phaser.BlendModes.ADD).setDepth(9001); this.tweens.add({ targets: g, alpha: .08, scale: .92, duration: 420 + r * 14, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }); }
     this.furnSpr = []; this.block = new Set(); this.glows = []; this.pets = [];
     this.p = { dir: 'up', act: null, step: null, turnT: 0, idleT: 1 }; this.setTile(...I.in);
+    if (window._spawn === 'at') { window._spawn = null; if (S.at && this.passable(S.at.x, S.at.y)) { this.setTile(S.at.x, S.at.y); this.p.dir = S.at.d || 'up'; } }
     this.pspr = this.add.sprite(0, 0, 'farmer', 0).setOrigin(.5, 1); this.makeGear(); this.trail = []; this.wilds = []; this.animals = [];
     this.mon = { x: this.p.x, y: this.p.y + 4, dir: 'up', act: null, inv: 0, t: 0 }; this.mspr = this.monSprite().setVisible(!S.mon.job && !!S.named);
     const nx = I.npc[0] * T + 8, ny = I.npc[1] * T + 14; this.npc = this.textures.exists('npc_bram') ? this.add.sprite(nx, ny, 'npc_bram', 75).setOrigin(.5, 1).setDepth(ny) : null; this[R.spr] = this.npc;

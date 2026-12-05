@@ -94,7 +94,7 @@ RESCUE = """(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)
   const first = S.mon.name; monSwap(S.team.findIndex(c => c.sp === out.sp)); if (S.mon.sp !== out.sp || !S.team.some(c => c.name === first) || sc.mspr.texture.key !== monTex(monSp())) bad.push('swap failed'); out.active = S.mon.name + ' hp ' + S.mon.hp + '/' + monMax();
   S.team.push(monNew('acorrel', 5)); monGrant(monNew('duskowl', 6)); await wait(300); const btns = [...document.querySelectorAll('#mbox [data-w]')]; if (btns.length !== 3) bad.push('no choice when the team is full'); else { btns[1].click(); await wait(200); }
   if (S.team.length !== 2 || !S.team.some(c => c.sp === 'duskowl') || (S.ranch || []).length !== 1) bad.push('choice not applied'); out.ranch = (S.ranch || []).map(c => c.name);
-  out.ids = new Set(monAll().map(c => c.id)).size === monAll().filter(c => c.id).length; out.summary = /Fablemon freed/.test(rwSummary('extract'));
+  out.ids = new Set(monAll().map(c => c.id)).size === monAll().filter(c => c.id).length; out.summary = /Bloombeasts freed/.test(rwSummary('extract'));
   return { out, bad }; })()"""
 
 async def boot(b, save):
