@@ -1450,6 +1450,8 @@ const stick = { x: 0, y: 0, id: null };
   for (const k of Object.keys(ASSETS)) if (k.startsWith('bl_')) document.documentElement.style.setProperty('--' + k.replace(/_/g, '-'), `url(${ASSETS[k]})`);
   for (const [v, k] of [['dl', 'dlg_l'], ['dm', 'dlg_m'], ['dr', 'dlg_r'], ['dn', 'dlg_next'], ['dh', 'dlg_hollis'], ['dbf', 'dlg_bram'], ['db', 'npc_bram']]) if (ASSETS[k]) document.documentElement.style.setProperty('--' + v, `url(${ASSETS[k]})`);   // the talk box
   $('bJournal').innerHTML = bl('nav_journal', '2px', 'up') + bl('nav_journal_dn', '2px', 'dn');
+  $('bMap').innerHTML = bl('nav_map', '2px');   /* straight to the journal's map; tap again to close it */
+  $('bMap').addEventListener('click', () => { if (J && J.tab === 'map') return J.close(); if (J) { J.close(); return setTimeout(() => openJournal('map'), 260); } openJournal('map'); });
   $('bJournal').addEventListener('click', () => { if (J && J.tab === 'bag') { J.close(); return setTimeout(() => openJournal('you'), 260); } openJournal(J ? J.tab : 'you'); }); $('top').appendChild($('quest')); $('quest').onclick = () => { opts.qmin = !opts.qmin; saveOpts(); $('quest').classList.toggle('min', !!opts.qmin); }; $('bBag').innerHTML = `<img src="${ASSETS.ui_bag0}" alt="Bag">`; $('bBag').addEventListener('click', openBag);  $('clock').style.cursor = 'pointer'; $('clock').addEventListener('click', () => { if (!modalOpen()) openCalendar(); });   
 })();
 function stickVec(sc) {
@@ -1467,7 +1469,7 @@ const hudDef = () => ({ s: 1, sx: null, sy: null, bx: null, by: null });
 // ---- your own HUD (4 Dec 2026): every part of the screen can be moved, resized, hidden or shown, and the layout is kept
 // separately for portrait and landscape. opts.hud2 = { p: { part: { x, y, s, hide } }, l: { ... } }; x and y are how far
 // the part has been moved from its usual place, as fractions of the screen, so a layout survives a different screen size.
-const HUD_PARTS = [['stick', 'Joystick'], ['use', 'Action button'], ['dodge', 'Dodge button'], ['ults', 'Skill buttons'], ['hotbar', 'Hotbar'], ['clock', 'Clock and health'], ['quest', 'Quest box'], ['topR', 'Journal and bag'], ['team', 'Team switcher']];
+const HUD_PARTS = [['stick', 'Joystick'], ['use', 'Action button'], ['dodge', 'Dodge button'], ['ults', 'Skill buttons'], ['hotbar', 'Hotbar'], ['clock', 'Clock and health'], ['quest', 'Quest box'], ['topR', 'Map, journal and bag'], ['team', 'Team switcher']];
 const HUD_ORIGIN = { stick: 'left bottom', use: 'right bottom', dodge: 'right bottom', ults: 'right bottom', hotbar: 'center bottom', clock: 'left top', quest: 'left top', topR: 'right top', team: 'right top' };
 const HUD_ZOOM = { clock: 1, topR: 1 };   // the quest box scales instead: zooming it would widen the clock above it
 const hudKey = () => innerWidth > innerHeight ? 'l' : 'p';

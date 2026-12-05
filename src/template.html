@@ -306,7 +306,7 @@ body.titling #top,body.titling #topR,body.titling #hotbar,body.titling #stick,bo
 .bar i{background:var(--bl-fill-green) 0 0/2px 100%;transition:width .2s}.hb i{background-image:var(--bl-fill-red)}.eb i{background-image:var(--bl-fill-gold)}.mb i{background-image:var(--bl-fill-green)}.bar.x i{background-image:var(--bl-fill-blue)}
 #energy{display:none!important}
 body.exped #clock .cfarm,body.exped .hbar.en{display:none}
-.sq{width:50px;height:50px;border-width:9px;padding:0}#topR .sq img{width:auto;height:auto;object-fit:contain}#topR #bBag img{width:32px;height:32px}.sq:active{filter:brightness(.88)}#bJournal .dn{display:none}#bJournal img{pointer-events:none}
+.sq{width:50px;height:50px;border-width:9px;padding:0}#topR .sq img{width:auto;height:auto;object-fit:contain}#topR #bBag img{width:32px;height:32px}.sq:active{filter:brightness(.88)}#bJournal .dn{display:none}#topR #bMap img{width:32px;height:32px}#bJournal img{pointer-events:none}
 @media(max-width:460px){.sq{width:50px;height:50px}}
 /* hotbar, joystick and action buttons: smooth shapes in the kit's colours (the developer prefers these not pixel-drawn) */
 #hotbar{border:3px solid var(--ink);border-image:none;border-radius:10px;background:var(--parch);box-shadow:inset 0 0 0 2px var(--brass),0 3px 0 rgba(0,0,0,.3);padding:5px;gap:4px;filter:none}
@@ -756,7 +756,7 @@ body.bagopen #hotbar{z-index:24}
 </head>
 <body>
 <div id="top"><div id="clock" class="panel"><div class="cfarm"><div id="dateT">Day 1</div><div class="ct"><span id="timeT">6:00 am</span><span class="gl"><i></i><span id="goldN">0</span></span></div></div><div class="hpr"><b id="heroLv">Lv 1</b></div><div class="hbar"><em class="ic h"></em><span class="bar hb"><i id="heroHp"></i></span></div><div class="hbar en"><em class="ic e"></em><span class="bar eb"><i id="enFill"></i></span></div><div class="hbar mn" id="monRow"><em class="ic m"></em><span class="bar mb"><i id="monHp"></i></span></div></div></div>
-<div id="team"></div><div id="topR"><div id="bJournal" class="panel sq" title="Journal (Tab)">J</div><div id="bBag" class="panel sq" title="Bag (I)">🎒</div></div>
+<div id="team"></div><div id="topR"><div id="bMap" class="panel sq" title="Map"></div><div id="bJournal" class="panel sq" title="Journal (Tab)">J</div><div id="bBag" class="panel sq" title="Bag (I)">🎒</div></div>
 <div id="energy"></div><div id="boss"><b id="bossN"></b><span class="bar"><i id="bossHp"></i></span></div>
 <div id="battle"><div class="panel hp"><div id="myName">You</div><div class="bar"><i id="myHp"></i></div><div class="bar x"><i id="myXp"></i></div></div><div class="panel hp"><div id="foeName">Wild</div><div class="bar"><i id="foeHp"></i></div></div></div>
 <div id="hotbar" class="panel"></div>

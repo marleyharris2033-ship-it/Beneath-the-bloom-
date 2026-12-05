@@ -306,7 +306,7 @@ body.titling #top,body.titling #topR,body.titling #hotbar,body.titling #stick,bo
 .bar i{background:var(--bl-fill-green) 0 0/2px 100%;transition:width .2s}.hb i{background-image:var(--bl-fill-red)}.eb i{background-image:var(--bl-fill-gold)}.mb i{background-image:var(--bl-fill-green)}.bar.x i{background-image:var(--bl-fill-blue)}
 #energy{display:none!important}
 body.exped #clock .cfarm,body.exped .hbar.en{display:none}
-.sq{width:50px;height:50px;border-width:9px;padding:0}#topR .sq img{width:auto;height:auto;object-fit:contain}#topR #bBag img{width:32px;height:32px}.sq:active{filter:brightness(.88)}#bJournal .dn{display:none}#bJournal img{pointer-events:none}
+.sq{width:50px;height:50px;border-width:9px;padding:0}#topR .sq img{width:auto;height:auto;object-fit:contain}#topR #bBag img{width:32px;height:32px}.sq:active{filter:brightness(.88)}#bJournal .dn{display:none}#topR #bMap img{width:32px;height:32px}#bJournal img{pointer-events:none}
 @media(max-width:460px){.sq{width:50px;height:50px}}
 /* hotbar, joystick and action buttons: smooth shapes in the kit's colours (the developer prefers these not pixel-drawn) */
 #hotbar{border:3px solid var(--ink);border-image:none;border-radius:10px;background:var(--parch);box-shadow:inset 0 0 0 2px var(--brass),0 3px 0 rgba(0,0,0,.3);padding:5px;gap:4px;filter:none}
@@ -756,7 +756,7 @@ body.bagopen #hotbar{z-index:24}
 </head>
 <body>
 <div id="top"><div id="clock" class="panel"><div class="cfarm"><div id="dateT">Day 1</div><div class="ct"><span id="timeT">6:00 am</span><span class="gl"><i></i><span id="goldN">0</span></span></div></div><div class="hpr"><b id="heroLv">Lv 1</b></div><div class="hbar"><em class="ic h"></em><span class="bar hb"><i id="heroHp"></i></span></div><div class="hbar en"><em class="ic e"></em><span class="bar eb"><i id="enFill"></i></span></div><div class="hbar mn" id="monRow"><em class="ic m"></em><span class="bar mb"><i id="monHp"></i></span></div></div></div>
-<div id="team"></div><div id="topR"><div id="bJournal" class="panel sq" title="Journal (Tab)">J</div><div id="bBag" class="panel sq" title="Bag (I)">🎒</div></div>
+<div id="team"></div><div id="topR"><div id="bMap" class="panel sq" title="Map"></div><div id="bJournal" class="panel sq" title="Journal (Tab)">J</div><div id="bBag" class="panel sq" title="Bag (I)">🎒</div></div>
 <div id="energy"></div><div id="boss"><b id="bossN"></b><span class="bar"><i id="bossHp"></i></span></div>
 <div id="battle"><div class="panel hp"><div id="myName">You</div><div class="bar"><i id="myHp"></i></div><div class="bar x"><i id="myXp"></i></div></div><div class="panel hp"><div id="foeName">Wild</div><div class="bar"><i id="foeHp"></i></div></div></div>
 <div id="hotbar" class="panel"></div>
@@ -781,7 +781,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '05 Dec 02:46';
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '05 Dec 02:57';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -2224,6 +2224,8 @@ const stick = { x: 0, y: 0, id: null };
   for (const k of Object.keys(ASSETS)) if (k.startsWith('bl_')) document.documentElement.style.setProperty('--' + k.replace(/_/g, '-'), `url(${ASSETS[k]})`);
   for (const [v, k] of [['dl', 'dlg_l'], ['dm', 'dlg_m'], ['dr', 'dlg_r'], ['dn', 'dlg_next'], ['dh', 'dlg_hollis'], ['dbf', 'dlg_bram'], ['db', 'npc_bram']]) if (ASSETS[k]) document.documentElement.style.setProperty('--' + v, `url(${ASSETS[k]})`);   // the talk box
   $('bJournal').innerHTML = bl('nav_journal', '2px', 'up') + bl('nav_journal_dn', '2px', 'dn');
+  $('bMap').innerHTML = bl('nav_map', '2px');   /* straight to the journal's map; tap again to close it */
+  $('bMap').addEventListener('click', () => { if (J && J.tab === 'map') return J.close(); if (J) { J.close(); return setTimeout(() => openJournal('map'), 260); } openJournal('map'); });
   $('bJournal').addEventListener('click', () => { if (J && J.tab === 'bag') { J.close(); return setTimeout(() => openJournal('you'), 260); } openJournal(J ? J.tab : 'you'); }); $('top').appendChild($('quest')); $('quest').onclick = () => { opts.qmin = !opts.qmin; saveOpts(); $('quest').classList.toggle('min', !!opts.qmin); }; $('bBag').innerHTML = `<img src="${ASSETS.ui_bag0}" alt="Bag">`; $('bBag').addEventListener('click', openBag);  $('clock').style.cursor = 'pointer'; $('clock').addEventListener('click', () => { if (!modalOpen()) openCalendar(); });   
 })();
 function stickVec(sc) {
@@ -2241,7 +2243,7 @@ const hudDef = () => ({ s: 1, sx: null, sy: null, bx: null, by: null });
 // ---- your own HUD (4 Dec 2026): every part of the screen can be moved, resized, hidden or shown, and the layout is kept
 // separately for portrait and landscape. opts.hud2 = { p: { part: { x, y, s, hide } }, l: { ... } }; x and y are how far
 // the part has been moved from its usual place, as fractions of the screen, so a layout survives a different screen size.
-const HUD_PARTS = [['stick', 'Joystick'], ['use', 'Action button'], ['dodge', 'Dodge button'], ['ults', 'Skill buttons'], ['hotbar', 'Hotbar'], ['clock', 'Clock and health'], ['quest', 'Quest box'], ['topR', 'Journal and bag'], ['team', 'Team switcher']];
+const HUD_PARTS = [['stick', 'Joystick'], ['use', 'Action button'], ['dodge', 'Dodge button'], ['ults', 'Skill buttons'], ['hotbar', 'Hotbar'], ['clock', 'Clock and health'], ['quest', 'Quest box'], ['topR', 'Map, journal and bag'], ['team', 'Team switcher']];
 const HUD_ORIGIN = { stick: 'left bottom', use: 'right bottom', dodge: 'right bottom', ults: 'right bottom', hotbar: 'center bottom', clock: 'left top', quest: 'left top', topR: 'right top', team: 'right top' };
 const HUD_ZOOM = { clock: 1, topR: 1 };   // the quest box scales instead: zooming it would widen the clock above it
 const hudKey = () => innerWidth > innerHeight ? 'l' : 'p';
