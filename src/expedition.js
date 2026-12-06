@@ -153,7 +153,7 @@ function rwEnd(kind) {
 }
 function rwShowSummary(html) { if (html) modal(html + closeBtn, () => { $('mClose').onclick = closeModal; }); }
 function rwGoHome(kind) {
-  const sc = scene; if (sc.going) return; sc.going = true; closeModal();
+  const sc = scene; if (sc.going) return; sc.going = true; if (kind === 'defeat') SND.jingle('defeat'); closeModal();
   fadeThen(() => { const html = rwEnd(kind); window._rwHtml = html; sc.going = false; rwHud(false);
     if (kind === 'defeat') { window._spawn = 'bed'; sc.scene.start('house'); } else { window._spawn = 'rootgate'; sc.scene.start('farm'); } },
     () => { rwShowSummary(window._rwHtml); window._rwHtml = null; });
@@ -528,7 +528,7 @@ class Expedition extends Farm {
   // and it's yours whatever happens next (safe home, knocked out, or the game closed).
   freeCreature() { const C = this.room.creature, c = this.crit, N = rwNode(S.run), P = SPECIES[C.sp];
     if (!this.cleared) return toast('Deal with its captors first!', 1200); if (!N.creature || N.creature.done) return;
-    c.free = true; N.creature.done = true; C.done = true; const lv = Math.max(1, Math.round((S.run.depth - 1) * 8 / 6) - 1),   /* two levels under the foes at this depth */ mon = monNew(C.sp, lv, C.fabled); (S.run.freed = S.run.freed || []).push({ sp: C.sp, name: mon.name, fabled: !!C.fabled }); if (S.vq && typeof S.vq.rowan === 'number') { S.vq.rowan++; questUi(); }   /* Find the Missing Companions */
+    c.free = true; N.creature.done = true; C.done = true; SND.jingle('befriend'); const lv = Math.max(1, Math.round((S.run.depth - 1) * 8 / 6) - 1),   /* two levels under the foes at this depth */ mon = monNew(C.sp, lv, C.fabled); (S.run.freed = S.run.freed || []).push({ sp: C.sp, name: mon.name, fabled: !!C.fabled }); if (S.vq && typeof S.vq.rowan === 'number') { S.vq.rowan++; questUi(); }   /* Find the Missing Companions */
     for (const im of c.cage) this.tweens.add({ targets: im, alpha: 0, y: im.y + 6, duration: 400, onComplete: () => im.destroy() }); this.room.grid[C.y][C.x] = 0; this.tweens.killTweensOf(c.spr);
     this.fx(c.spr.x, c.spr.y - 14, 'level_up'); this.tweens.add({ targets: c.spr, y: c.spr.y - 8, duration: 160, yoyo: true, repeat: 2, onComplete: () => this.tweens.add({ targets: c.spr, alpha: 0, duration: 500, delay: 300, onComplete: () => c.spr.destroy() }) });
     save(); rwHud(true, this); useBtn();
@@ -586,7 +586,7 @@ class Expedition extends Farm {
     this.time.delayedCall(50, () => this.checkClear());
   }
   checkClear() { if (this.sealed && !this.wilds.some(w => w.hp > 0 && w.en)) this.afterClear(); rwHud(true, this); }
-  victory() { this.won = true; for (const w of this.wilds) if (w.hp > 0) { w.hp = 0; this.defeat(w); } this.afterClear();
+  victory() { this.won = true; SND.jingle('victory'); for (const w of this.wilds) if (w.hp > 0) { w.hp = 0; this.defeat(w); } this.afterClear();
     const n = this.room.w; this.portal = [n / 2 * T, 7 * T]; this.cam.flash(500, 230, 255, 240); this.fx(this.portal[0], this.portal[1] - 10, 'level_up');
     toast('The Rootgate\'s light opens where the Chief fell. Step into it to go home.', 3200); rwHud(true, this); save(); }
   update(t, ms) {

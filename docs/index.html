@@ -851,7 +851,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '06 Dec 01:40';
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '06 Dec 01:49';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -2305,7 +2305,7 @@ class Farm extends Phaser.Scene {
   }
 
   // ---------- frame ----------
-  update(_, ms) {
+  update(_, ms) { if ((this.musT = (this.musT || 0) - ms / 1000) <= 0) { this.musT = .5; SND.music(musicNow()); }   /* the music follows where you are */
     if (this.redirect) return;
     const dt = Math.min(.05, ms / 1000), p = this.p, m = this.mon, b = this.battle;
     const [vx, vy] = this.moveVec();
@@ -2476,17 +2476,30 @@ const SFX = {
   no: { gap: .3, v: [{ w: 'square', f: 196, d: .07, v: .07 }, { w: 'square', f: 165, d: .1, v: .07, at: .08 }] },
   step: { gap: .2, vary: .3, v: [{ w: 'noise', d: .035, v: .14, lp: 500 }] },
 };
-// the music for each place: a file in docs/music/, played on a loop and faded across when the place changes
-const MUSIC = { farm: 'music/farm_day.mp3', night: 'music/farm_night.mp3', rootwood: 'music/rootwood.mp3', boss: 'music/bramble_chief.mp3', dream: 'music/dream.mp3', house: 'music/home.mp3' };
+// Music (6 Dec 2026, the developer's ask: "a lot of music to fit all aspects of the game"): one looping file per moment in docs/music/<f>.mp3.
+// When a track isn't there yet, its fb (fallback) plays instead, and so on down the chain; a fight with no fight track keeps the place's own.
+// The list, with the prompt used for each, is the project doc btb-music-plan.
+const MUSIC = {
+  title: { f: 'title' }, prologue: { f: 'prologue', fb: 'title' },
+  dream: { f: 'dream' }, dream_fall: { f: 'dream_fall', fb: 'dream' },
+  farm: { f: 'farm_day' }, farm_rain: { f: 'farm_rain', fb: 'farm' }, evening: { f: 'farm_evening', fb: 'farm' }, night: { f: 'farm_night', fb: 'farm' },
+  camp: { f: 'hollis_camp', fb: 'farm' }, town: { f: 'town', fb: 'farm' }, rootgate: { f: 'rootgate', fb: 'farm' },
+  house: { f: 'home', fb: 'farm' }, smithy: { f: 'smithy', fb: 'house' }, clinic: { f: 'clinic', fb: 'house' }, ranch: { f: 'ranch', fb: 'house' }, workshop: { f: 'workshop', fb: 'house' },
+  first_fight: { f: 'first_fight', fb: 'battle' }, battle: { f: 'battle' },
+  rootwood: { f: 'rootwood' }, rootwood_deep: { f: 'rootwood_deep', fb: 'rootwood' }, rw_battle: { f: 'rootwood_battle', fb: 'battle' },
+  shrine: { f: 'shrine', fb: 'rootwood' }, captive: { f: 'captive', fb: 'rootwood_deep' }, boss: { f: 'bramble_chief', fb: 'rw_battle' },
+};
+// short pieces played once over the music (which dips while they play): a missing one is simply skipped, the sound effect still plays
+const JINGLE = { victory: 'jingle_victory', defeat: 'jingle_defeat', rescue: 'jingle_rescue', befriend: 'jingle_befriend', new_day: 'jingle_new_day', opened: 'jingle_building', quest: 'jingle_quest' };
 const SND = (() => {
-  let ctx = null, out, sfxG, noise; const last = {}, gone = {}; let mus = null, musKey = null;
+  let ctx = null, out, sfxG, noise, duck = 1; const last = {}, gone = {}; let mus = null, musKey = null;
   const V = () => Object.assign({ all: .8, sfx: .8, mus: .5 }, opts.vol || {});
   function wake() { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
     if (!ctx) { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
       ctx = new AC(); out = ctx.createGain(); out.connect(ctx.destination); sfxG = ctx.createGain(); sfxG.connect(out); level();
       noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
     if (ctx.state === 'suspended') ctx.resume(); if (mus && mus.paused && musKey) mus.play().catch(() => {}); return ctx; }
-  function level() { const v = V(); if (ctx) { out.gain.value = v.all; sfxG.gain.value = v.sfx * .6; } if (mus) mus.volume = Math.min(1, v.all * v.mus * .7); }
+  function level() { const v = V(); if (ctx) { out.gain.value = v.all; sfxG.gain.value = v.sfx * .6; } if (mus) mus.volume = Math.min(1, v.all * v.mus * .7 * duck); }
   function voice(o, t0) { const t = t0 + (o.at || 0), d = o.d || .1, g = ctx.createGain(); let src;   /* one layer: wave w, pitch f to f2, length d, volume v, delay at, filters lp/hp/bp (to lp2...) */
     if (o.w === 'noise') { src = ctx.createBufferSource(); src.buffer = noise; src.loop = true; }
     else { src = ctx.createOscillator(); src.type = o.w || 'square'; src.frequency.setValueAtTime(o.f, t); if (o.f2) src.frequency.exponentialRampToValueAtTime(Math.max(20, o.f2), t + d); }
@@ -2499,21 +2512,39 @@ const SND = (() => {
     const now = ctx.currentTime; if (last[name] && now - last[name] < (L.gap || .04)) return; last[name] = now;
     const p = (pitch || 1) * (L.vary ? 1 + (Math.random() - .5) * L.vary : 1);
     try { for (const o of L.v) voice(p === 1 ? o : { ...o, f: o.f && o.f * p, f2: o.f2 && o.f2 * p }, now + .005); } catch (e) {} }
-  function music(key) { if (key === musKey) return; musKey = key; const old = mus; mus = null;
+  function pick(want) { for (let k of [].concat(want || [])) { while (k && MUSIC[k] && gone[k]) k = MUSIC[k].fb; if (k && MUSIC[k]) return k; } return null; }
+  function jingle(name) { const f = JINGLE[name]; if (!f || gone['j_' + name] || !ctx) return; const v = V(); if (!v.all || !v.mus) return;
+    const a = new Audio('music/' + f + '.mp3'); a.volume = Math.min(1, v.all * v.mus * .8); a.addEventListener('error', () => { gone['j_' + name] = 1; duck = 1; level(); });
+    a.addEventListener('playing', () => { duck = .25; level(); }); a.addEventListener('ended', () => { duck = 1; level(); }); a.play().catch(() => {}); }
+  function music(want) { const key = pick(want); if (key === musKey) return; musKey = key; const old = mus; mus = null;
     if (old) { const o = old, v0 = o.volume; let k = 0; const t = setInterval(() => { k++; o.volume = Math.max(0, v0 * (1 - k / 10)); if (k >= 10) { clearInterval(t); o.pause(); } }, 60); }
-    if (!key || !MUSIC[key] || gone[key]) return; const a = new Audio(MUSIC[key]); a.loop = true; a.volume = 0; mus = a;
-    a.addEventListener('error', () => { gone[key] = 1; if (mus === a) mus = null; });   // no file yet: stay quiet
-    const target = () => Math.min(1, V().all * V().mus * .7); let k = 0; const t = setInterval(() => { k++; if (mus !== a) return clearInterval(t); a.volume = target() * Math.min(1, k / 15); if (k >= 15) clearInterval(t); }, 80);
+    if (!key) return; const a = new Audio('music/' + MUSIC[key].f + '.mp3'); a.loop = true; a.volume = 0; mus = a;
+    a.addEventListener('error', () => { gone[key] = 1; if (mus === a) { mus = null; musKey = null; music(musicNow()); } });   // not there yet: the next track down the chain
+    const target = () => Math.min(1, V().all * V().mus * .7 * duck); let k = 0; const t = setInterval(() => { k++; if (mus !== a) return clearInterval(t); a.volume = target() * Math.min(1, k / 15); if (k >= 15) clearInterval(t); }, 80);
     if (V().all && V().mus) a.play().catch(() => {}); }
-  return { wake, play, level, music, get on() { return !!ctx && ctx.state === 'running'; } };
+  return { wake, play, level, music, jingle, get track() { return musKey; }, get on() { return !!ctx && ctx.state === 'running'; } };
 })();
 const sfx = (n, p) => SND.play(n, p);
 for (const ev of ['pointerdown', 'touchend', 'keydown']) document.addEventListener(ev, () => SND.wake(), { passive: true, capture: true });
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('button, .jbtn, .mbtn, [data-a]')) sfx('click'); }, true);
-// which music fits where you are: the farm by day or night, the house, the Rootwood, the Chief's glade, the dream
-function musicNow() { const sc = window.scene, k = sc && sc.scene && sc.scene.key; if (!k) return null;
-  if (k === 'dream') return 'dream'; if (k === 'rootwood') return sc.room && sc.room.kind === 'guardian' && !sc.won ? 'boss' : 'rootwood';
-  if (k === 'house' || k === 'shop') return 'house'; return S.time >= 20 * 60 || S.time < 6 * 60 ? 'night' : 'farm'; }
+// which music fits where you are, most particular first (the chain in MUSIC falls back from there)
+function musicNow() { if (document.body.classList.contains('cine')) return 'prologue'; if (document.body.classList.contains('titling')) return 'title';
+  const sc = window.scene, k = sc && sc.scene && sc.scene.key; if (!k) return null;
+  if (k === 'dream') return sc.fallen ? 'dream_fall' : 'dream';
+  if (k === 'rootwood') { const room = sc.room || {}, cb = sc.bram;
+    const area = room.kind === 'alcove' ? 'shrine' : (S.run && S.run.depth >= 5) ? 'rootwood_deep' : 'rootwood';
+    if (room.kind === 'guardian' && !sc.won) return ['boss', area];
+    if (sc.sealed && !sc.cleared) return ['rw_battle', area];
+    if (cb && !cb.free && (sc.cleared || sc.won)) return ['captive', area]; return area; }
+  if (k === 'shop') return [({ bram: 'smithy', iris: 'clinic', rowan: 'ranch', abel: 'workshop' })[sc.shopId] || 'house', 'house'];
+  if (k === 'house') return 'house';
+  const p = sc.p || {}, h = S.time / 60, night = h >= 20 || h < 6, area = night ? 'night' : h >= 17 ? 'evening' : isWet(S.weather) ? 'farm_rain' : 'farm';
+  if (S.intro === 'fight' || sc.tutFoeOn) return ['first_fight', area];
+  if (sc.wasFighting) return ['battle', area];
+  if (p.tx != null && typeof inCamp === 'function' && inCamp(p.tx, p.ty)) return [night ? 'night' : 'camp', area];
+  if (p.tx != null && inTownXY(p.tx, p.ty)) return [night ? 'night' : 'town', area];
+  if (p.tx != null && Math.abs(p.tx - ROOTGATE.door[0]) + Math.abs(p.ty - ROOTGATE.door[1]) < 7) return ['rootgate', area];
+  return area; }
 const hudDef = () => ({ s: 1, sx: null, sy: null, bx: null, by: null });
 // ---- your own HUD (4 Dec 2026): every part of the screen can be moved, resized, hidden or shown, and the layout is kept
 // separately for portrait and landscape. opts.hud2 = { p: { part: { x, y, s, hide } }, l: { ... } }; x and y are how far
@@ -2612,7 +2643,7 @@ function restoreSave() {
 
 // ---------- UI ----------
 let toastT;
-function toast(t, ms = 1800) { if (/^Quest complete/.test(t)) sfx('quest'); else if (/rescued!$/.test(t)) sfx('sparkle'); const el = $('toast'); el.textContent = t; el.classList.toggle('tick', /^\s*[+✓\-−]/.test(t));   /* things you got or did (+11 Wood, ✓ a goal) keep the small plain box; other messages get the text box (the developer, 5 Dec 2026) */ el.classList.toggle('fight', !!(window.scene && scene.wasFighting)); el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), ms); }
+function toast(t, ms = 1800) { if (/^Quest complete/.test(t)) { sfx('quest'); SND.jingle('quest'); } else if (/rescued!$/.test(t)) { sfx('sparkle'); SND.jingle('rescue'); } else if (/ is open!$/.test(t)) SND.jingle('opened'); const el = $('toast'); el.textContent = t; el.classList.toggle('tick', /^\s*[+✓\-−]/.test(t));   /* things you got or did (+11 Wood, ✓ a goal) keep the small plain box; other messages get the text box (the developer, 5 Dec 2026) */ el.classList.toggle('fight', !!(window.scene && scene.wasFighting)); el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), ms); }
 function dateStr() { return `${WEEK[(S.day - 1) % 7]}, Day ${S.day}`; }
 function timeStr() { const t = S.time % (24 * 60), h = Math.floor(t / 60), m = t % 60; return `${(h + 11) % 12 + 1}:${String(m - m % 10).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; }
 function slotSize() { return Math.max(24, Math.min(40, Math.floor((Math.min(innerWidth, 640) - 96) / 12))); }
@@ -3000,7 +3031,7 @@ Object.assign(Farm.prototype, {
     if (Math.hypot(this.p.tx - (r.x + B.door), this.p.ty - (r.y + B.h)) > PROLOGUE_NEAR) return;
     this.prologueBusy = 1; this.prologue(r, B); },
   prologue(r, B) { const g = this.guide, v = this.bramV, nm = S.hero.name || 'Farmer', fx = r.x + B.door, fy = r.y + B.h;
-    document.body.classList.add('cine');
+    document.body.classList.add('cine'); SND.music('prologue');
     if (v) { v.setVisible(true).setPosition((fx + 1.5) * T, (fy + 1) * T + 2).setDepth((fy + 1) * T); if (this.anims.exists('b_idle_down')) v.play('b_idle_down', true); }   /* he steps out of his door */
     const hollisIn = next => { g.x = (fx - 7) * T; g.y = (fy + 2) * T; g.spr.setPosition(g.x, g.y); this.guideWalk([[fx - 1, fy + 2]], () => { g.dir = 'up'; next(); }); };
     talkSeq(this, [
@@ -4260,7 +4291,7 @@ const PETS = {
 const myPets = () => (S.pets = S.pets || {});
 const furnTiles = f => { const F = FURN[f.id], out = []; for (let j = 0; j < F.h; j++) for (let i = 0; i < F.w; i++) out.push([f.x + i, f.y + j]); return out; };
 function showMorning(sc) {
-  const [paid, died, ns, po] = window._morning; window._morning = null; const msg = [dateStr() + (S.weather === 'storm' ? ". A storm is blowing, but the crops are watered." : S.rain ? ". It's raining, so the crops are watered." : S.weather === 'snow' ? '. Snow is falling.' : '.')];
+  const [paid, died, ns, po] = window._morning; window._morning = null; setTimeout(() => SND.jingle('new_day'), 400); const msg = [dateStr() + (S.weather === 'storm' ? ". A storm is blowing, but the crops are watered." : S.rain ? ". It's raining, so the crops are watered." : S.weather === 'snow' ? '. Snow is falling.' : '.')];
   if (po) msg.unshift('You passed out and woke up at home.'); if (ns) msg.push('A new season has started.'); if (died) msg.push(died + ' crop' + (died > 1 ? 's' : '') + ' withered with the season.'); if (paid) msg.push('The shipping bin paid you ' + paid + 'g.');
   sc.time.delayedCall(500, () => toast(msg.join(' '), 3600));
 }
@@ -4292,7 +4323,7 @@ const DREAM_LINES = [   /* the revised opening (5 Dec 2026); a mood of '' leaves
 class Dream extends Phaser.Scene {
   constructor() { super('dream'); }
   init(d) { this.done = d && d.done; }
-  create() {
+  create() { SND.music('dream');
     const add = this.add, W = 0x141420; this.i = -1; this.over = false; this.alt = false; this.bob = 0; this.jx = 0;
     const root = this.root = add.container(0, 0), view = this.view = add.container(0, 0), ground = add.container(0, 0), world = this.world = add.container(0, 0); view.add([ground, world]);
     const put = o => { world.add(o); return o; }, img = (k, x, y, ox = .5, oy = 1) => this.textures.exists(k) ? put(add.image(x, y, k).setOrigin(ox, oy)) : null;
@@ -4403,6 +4434,7 @@ class Dream extends Phaser.Scene {
   grey(c) { for (const o of [this.rim, ...this.puffs]) o.setTint(c); }
   mood(m) { const tw = (t, o) => this.tweens.add({ targets: t, duration: 1400, ...o });
     if (m === 'glow') { this.tweens.add({ targets: this.glow, fillAlpha: { from: .25, to: .7 }, duration: 900, yoyo: true, repeat: -1 }); }
+    if (m === 'dark' || m === 'ruin' || m === 'leave') { this.fallen = true; SND.music('dream_fall'); }
     if (m === 'dark') { this.tweens.killTweensOf(this.glow); tw(this.glow, { fillAlpha: 0 }); tw(this.night, { fillAlpha: .5 }); for (const pt of this.petals) { this.tweens.killTweensOf(pt); tw(pt, { alpha: 0 }); }
       this.grey(0xC2C2D6); this.breathe(380);   /* the cloud pales and quickens */
       if (this.pan && this.pan.stop) this.pan.stop(); this.pan = null; tw(this.view, { x: 0, duration: 1800, ease: 'Sine.easeInOut' }); this.cameras.main.shake(260, .004); if (this.kid && this.anims.exists(this.kidA + 'down')) this.kid.play(this.kidA + 'down'); }
@@ -4532,7 +4564,7 @@ class House extends Farm {
     this.ghostImg.setTexture('fu_' + h.id).setPosition((x + F.w / 2) * T, (y + F.h) * T).setVisible(true);
   }
   sleep(passedOut) { Farm.prototype.sleep.call(this, passedOut); }
-  update(_, ms) {
+  update(_, ms) { if ((this.musT = (this.musT || 0) - ms / 1000) <= 0) { this.musT = .5; SND.music(musicNow()); }   /* the music follows where you are */
     const dt = Math.min(.05, ms / 1000), p = this.p;
     const [vx, vy] = this.moveVec();
     this.tickClock(dt);
@@ -4588,7 +4620,7 @@ class Shop extends House {
     if ((fx === I.npc[0] && fy === I.npc[1]) || I.talk.some(([a, b]) => a === fx && b === fy)) return residentTalk(this, this.shopId);
     if (h && (ITEMS[h.id].eat || ITEMS[h.id].mfood)) return eatHeld();
   }
-  update(_, ms) {
+  update(_, ms) { if ((this.musT = (this.musT || 0) - ms / 1000) <= 0) { this.musT = .5; SND.music(musicNow()); }   /* the music follows where you are */
     const dt = Math.min(.05, ms / 1000), p = this.p, [vx, vy] = this.moveVec(); this.tickClock(dt);
     if (!p.act) { const moving = this.walk(dt, vx, vy); if (moving && (this.stepT = (this.stepT || 0) - dt) <= 0) { this.stepT = .23; sfx('step'); } this.pspr.play((moving ? 'f_walk_' : 'f_idle_') + p.dir, true); }
     const useDown = actHeld || this.keys.SPACE.isDown || this.keys.E.isDown;
@@ -4658,7 +4690,7 @@ function bootGame() { if (game) return; { const f = $('fade'); f.classList.add('
 addEventListener('resize', () => { if (!game) return; game.scale.resize(Math.round(innerWidth * DPR()), Math.round(innerHeight * DPR())); game.scale.setZoom(1 / DPR()); if (window.scene && scene.cam) scene.applyZoom(); });
 // ---------- the title screen: the Beneath the Bloom book on the table; Start opens it to the menu ----------
 const TITLE = { L: { book: [60, 900], w: 960, h: 540, start: [428, 402, 105, 28], btn: [518, 132, 250, 42], gap: 68 }, P: { book: [40, 500], w: 540, h: 960, start: [197, 683, 146, 43], btn: [96, 478, 348, 50], gap: 69 } };
-function titleScreen() {
+function titleScreen() { setTimeout(() => SND.music('title'), 0);
   for (const k of Object.keys(ASSETS)) if (k.startsWith('ui_title')) { const im = new Image(); im.src = ASSETS[k]; if (im.decode) im.decode().catch(() => {}); }   // decoded up front so turning the phone swaps instantly
   document.body.classList.add('titling');
   const el = $('title'), box = $('tbox'), img = $('timg'); let open = false;
@@ -5126,7 +5158,7 @@ function rwEnd(kind) {
 }
 function rwShowSummary(html) { if (html) modal(html + closeBtn, () => { $('mClose').onclick = closeModal; }); }
 function rwGoHome(kind) {
-  const sc = scene; if (sc.going) return; sc.going = true; closeModal();
+  const sc = scene; if (sc.going) return; sc.going = true; if (kind === 'defeat') SND.jingle('defeat'); closeModal();
   fadeThen(() => { const html = rwEnd(kind); window._rwHtml = html; sc.going = false; rwHud(false);
     if (kind === 'defeat') { window._spawn = 'bed'; sc.scene.start('house'); } else { window._spawn = 'rootgate'; sc.scene.start('farm'); } },
     () => { rwShowSummary(window._rwHtml); window._rwHtml = null; });
@@ -5501,7 +5533,7 @@ class Expedition extends Farm {
   // and it's yours whatever happens next (safe home, knocked out, or the game closed).
   freeCreature() { const C = this.room.creature, c = this.crit, N = rwNode(S.run), P = SPECIES[C.sp];
     if (!this.cleared) return toast('Deal with its captors first!', 1200); if (!N.creature || N.creature.done) return;
-    c.free = true; N.creature.done = true; C.done = true; const lv = Math.max(1, Math.round((S.run.depth - 1) * 8 / 6) - 1),   /* two levels under the foes at this depth */ mon = monNew(C.sp, lv, C.fabled); (S.run.freed = S.run.freed || []).push({ sp: C.sp, name: mon.name, fabled: !!C.fabled }); if (S.vq && typeof S.vq.rowan === 'number') { S.vq.rowan++; questUi(); }   /* Find the Missing Companions */
+    c.free = true; N.creature.done = true; C.done = true; SND.jingle('befriend'); const lv = Math.max(1, Math.round((S.run.depth - 1) * 8 / 6) - 1),   /* two levels under the foes at this depth */ mon = monNew(C.sp, lv, C.fabled); (S.run.freed = S.run.freed || []).push({ sp: C.sp, name: mon.name, fabled: !!C.fabled }); if (S.vq && typeof S.vq.rowan === 'number') { S.vq.rowan++; questUi(); }   /* Find the Missing Companions */
     for (const im of c.cage) this.tweens.add({ targets: im, alpha: 0, y: im.y + 6, duration: 400, onComplete: () => im.destroy() }); this.room.grid[C.y][C.x] = 0; this.tweens.killTweensOf(c.spr);
     this.fx(c.spr.x, c.spr.y - 14, 'level_up'); this.tweens.add({ targets: c.spr, y: c.spr.y - 8, duration: 160, yoyo: true, repeat: 2, onComplete: () => this.tweens.add({ targets: c.spr, alpha: 0, duration: 500, delay: 300, onComplete: () => c.spr.destroy() }) });
     save(); rwHud(true, this); useBtn();
@@ -5559,7 +5591,7 @@ class Expedition extends Farm {
     this.time.delayedCall(50, () => this.checkClear());
   }
   checkClear() { if (this.sealed && !this.wilds.some(w => w.hp > 0 && w.en)) this.afterClear(); rwHud(true, this); }
-  victory() { this.won = true; for (const w of this.wilds) if (w.hp > 0) { w.hp = 0; this.defeat(w); } this.afterClear();
+  victory() { this.won = true; SND.jingle('victory'); for (const w of this.wilds) if (w.hp > 0) { w.hp = 0; this.defeat(w); } this.afterClear();
     const n = this.room.w; this.portal = [n / 2 * T, 7 * T]; this.cam.flash(500, 230, 255, 240); this.fx(this.portal[0], this.portal[1] - 10, 'level_up');
     toast('The Rootgate\'s light opens where the Chief fell. Step into it to go home.', 3200); rwHud(true, this); save(); }
   update(t, ms) {
