@@ -851,7 +851,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '06 Dec 01:24';
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '06 Dec 01:40';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -1413,7 +1413,7 @@ let saveOff = false;   // set while switching or deleting a slot, so a stray tic
 // XP from everyday work (4 Dec 2026): small amounts for harvesting, crafting, building, smelting, cooking and selling; fighting stays the main source
 function gainXP(n, quiet) { if (!n || !S.hero) return; const lv0 = S.hero.lv; S.hero.xp += n;
   while (S.hero.xp >= heroNext() && S.hero.lv < 100) { S.hero.xp -= heroNext(); S.hero.lv++; S.hero.pts += PTS_PER_LV; S.hero.hp = heroMax(); }
-  if (S.hero.lv > lv0) { const sc = window.scene; if (sc && sc.fx && sc.p) sc.fx(sc.p.x, sc.p.y - 16, 'level_up'); const sk = Math.floor(S.hero.lv / 2) - Math.floor(lv0 / 2);
+  if (S.hero.lv > lv0) { sfx('level'); const sc = window.scene; if (sc && sc.fx && sc.p) sc.fx(sc.p.x, sc.p.y - 16, 'level_up'); const sk = Math.floor(S.hero.lv / 2) - Math.floor(lv0 / 2);
     setTimeout(() => toast(`Level ${S.hero.lv}! +${PTS_PER_LV * (S.hero.lv - lv0)} attribute points${sk ? `, +${sk} skill point${sk > 1 ? 's' : ''}` : ''}`, 2400), quiet ? 2500 : 0); } }
 const save = () => { if (saveOff) return; S.savedAt = Date.now();
   { const sc = window.scene, k = sc && sc.scene && sc.scene.key; if (sc && sc.p && sc.p.tx != null && !sc.redirect && !sc.sleeping && !sc.going && (k === 'farm' || k === 'house' || k === 'shop')) S.at = { s: k, x: sc.p.tx, y: sc.p.ty, d: sc.p.dir, id: k === 'shop' ? sc.shopId : undefined }; }   /* S.at (new field, 5 Dec 2026): where you were standing, so Continue puts you back there */ if (S.freeMats && S.gold < 999999) S.gold = 999999; try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} };
@@ -2029,7 +2029,7 @@ class Farm extends Phaser.Scene {
     if (kind === 'melee') { if (dir === 'left') o.setFlipX(true); else if (dir === 'down') o.setAngle(90); else if (dir === 'up') o.setAngle(-90); }
     else if (kind === 'burst') o.setOrigin(.5, 30 / 32); else { o.setOrigin(.75, .5); if (ang != null) o.setRotation(ang); }
     o.play(k + '_' + kind); o.once('animationcomplete', () => o.destroy()); return o; }
-  fx(x, y, name, flip) { if (!this.anims.exists('fx_' + name)) return; this._fxn = this._fxn || 0; if (this._fxn > 36) return; this._fxn++;   // at most 36 sparks at once
+  fx(x, y, name, flip) { if (name === 'level_up') sfx('sparkle'); if (!this.anims.exists('fx_' + name)) return; this._fxn = this._fxn || 0; if (this._fxn > 36) return; this._fxn++;   // at most 36 sparks at once
      const o = this.add.sprite(x, y, 'fx', 0).setDepth(9987).setFlipX(!!flip); o.play('fx_' + name); o.once('destroy', () => this._fxn--); o.once('animationcomplete', () => o.destroy()); return o; }
   // Emberkin's line grows into its next form when it reaches the level
   evolve(from) {
@@ -2121,7 +2121,7 @@ class Farm extends Phaser.Scene {
       const behind = py < o.y - 2 && py > top + 6 && px > left + 2 && px < left + o.displayWidth - 2;
       o.setAlpha(behind ? .35 : 1); }
   }
-  pop(x, y, items) { let i = 0; for (const id of Object.keys(items)) {
+  pop(x, y, items) { sfx('get'); let i = 0; for (const id of Object.keys(items)) {
     const im = this.add.image(x * T + 8 + (i - .5) * 9, y * T + 4, itemIcon(id)).setDisplaySize(10, 10).setDepth(9990);
     this.tweens.add({ targets: im, y: im.y - 14, alpha: 0, duration: 900, delay: i * 80, onComplete: () => im.destroy() }); i++; } }
   chips(x, y, col) { for (let i = 0; i < 5; i++) { const c = this.add.rectangle(x, y, 2, 2, col).setDepth(9990); this.tweens.add({ targets: c, x: x + rnd(-10, 10), y: y + rnd(-12, 2), alpha: 0, duration: 380, onComplete: () => c.destroy() }); } }
@@ -2184,7 +2184,7 @@ class Farm extends Phaser.Scene {
     const p = this.p;
     if (cost && S.energy < cost) return toast("You're exhausted. Go to bed to recover.");
     S.energy -= cost; ui(); p.act = kind; this.pspr.play('f_' + kind + '_' + p.dir);
-    this.pspr.once('animationcomplete', () => { p.act = null; done(); });
+    this.pspr.once('animationcomplete', () => { p.act = null; sfx(kind); done(); });
   }
   hit(d) {
     const D = DEBRIS[d.k]; d.hp--;
@@ -2203,7 +2203,7 @@ class Farm extends Phaser.Scene {
     ui(); save();
   }
   newDay(passedOut) {
-    let paid = 0; for (const [id, n] of Object.entries(S.ship)) paid += itemSell(id) * n; S.ship = {}; S.gold += paid; if (paid) gainXP(Math.min(25, Math.ceil(paid / 50)), true);
+    let paid = 0; for (const [id, n] of Object.entries(S.ship)) paid += itemSell(id) * n; S.ship = {}; S.gold += paid; if (paid) setTimeout(() => sfx('coin'), 900); if (paid) gainXP(Math.min(25, Math.ceil(paid / 50)), true);
     S.day++; S.time = 360; S.energy = passedOut ? Math.round(MAX_EN * .75) : MAX_EN; S.mon.hp = monMax(); S.hero.hp = heroMax(); S.mon.down = false;
     for (const r of Object.values(S.res || {})) if (r.state === 'construction' && S.day > r.day) { r.state = 'resident'; r.fresh = 1; if (r.b === 'blacksmith' && !S.prologue) S.prologue = 'due'; }   /* S.prologue (new field, 5 Dec 2026): the end of the opening plays at the new smithy */   /* a resident's building is finished overnight */
     const newSeason = false; let died = 0;
@@ -2312,7 +2312,7 @@ class Farm extends Phaser.Scene {
     this.tickClock(dt);
     if (this.scene.key === 'farm') { const hw = held(), f = !p.act && !!((hw && ITEMS[hw.id] && ITEMS[hw.id].weapon && this.facingThing()) || (this.bagT && this.atBag(...this.front(p)))); if (f !== !!this.facing) { this.facing = f; useBtn(); } }
     {
-      if (!p.act) { const moving = this.walk(dt, vx, vy); if (!(p.shootT > this.time.now)) this.pspr.play((moving ? 'f_walk_' : 'f_idle_') + p.dir, true); }
+      if (!p.act) { const moving = this.walk(dt, vx, vy); if (moving && (this.stepT = (this.stepT || 0) - dt) <= 0) { this.stepT = .23; sfx('step'); } if (!(p.shootT > this.time.now)) this.pspr.play((moving ? 'f_walk_' : 'f_idle_') + p.dir, true); }
       const useDown = actHeld || this.keys.SPACE.isDown || this.keys.E.isDown, armed = wpnHeld();
       if (!useDown) this.useLock = false;
       else if (!this.useLock && !p.act && (!p.step || armed) && !modalOpen() && !this.sleeping) { this.use(); if (!p.act && !armed) this.useLock = true; }   // with a weapon you can attack on the move, and holding keeps attacking
@@ -2437,6 +2437,83 @@ const OPTS_KEY = 'fmFarm2_opts';   // settings are shared by all slots
 const opts = Object.assign({ controls: matchMedia('(pointer:coarse)').matches ? 'joystick' : 'joystick', autoTool: false, hud: null }, (() => { try { return JSON.parse(localStorage.getItem(OPTS_KEY)) || {}; } catch (e) { return {}; } })());
 opts.controls = 'joystick';   // Tap and Arrows were removed (4 Dec 2026): the joystick is the one way to move
 const saveOpts = () => { try { localStorage.setItem(OPTS_KEY, JSON.stringify(opts)); } catch (e) {} };
+// ---------- sound (6 Dec 2026, the developer's ask: "we need some sound, that's what's missing") ----------
+// Every sound effect is made on the spot by the small Web Audio synth below, so there are no sound files: each is a few layered
+// blips, sweeps and noise bursts in a soft chiptune voice (SFX). Music plays from files in docs/music/ (MUSIC) when they are there,
+// and is simply silent when they aren't. Volumes are opts.vol = { all, sfx, mus } (0-1, Settings > Display). Browsers only allow
+// sound after a tap, so every tap wakes it (iPhone: it plays even with the silent switch on, where Safari allows that).
+const SFX = {
+  swing: { vary: .12, v: [{ w: 'noise', d: .09, v: .5, bp: 1800, bp2: 500, q: 1.2 }] },
+  shot: { vary: .1, v: [{ w: 'triangle', f: 1200, f2: 320, d: .1, v: .14 }, { w: 'noise', d: .05, v: .08, hp: 3000 }] },
+  magic: { vary: .1, v: [{ w: 'sine', f: 300, f2: 1200, d: .22, v: .13 }, { w: 'triangle', f: 600, f2: 2400, d: .18, v: .05, at: .04 }] },
+  hit: { vary: .14, v: [{ w: 'square', f: 220, f2: 80, d: .08, v: .16 }, { w: 'noise', d: .05, v: .16, lp: 2500 }] },
+  crit: { v: [{ w: 'square', f: 260, f2: 70, d: .12, v: .2 }, { w: 'noise', d: .07, v: .2, lp: 3500 }, { w: 'triangle', f: 1320, d: .08, v: .1, at: .02 }] },
+  foeDie: { vary: .1, v: [{ w: 'square', f: 400, f2: 60, d: .3, v: .14 }, { w: 'noise', d: .18, v: .14, lp: 1200, lp2: 200 }] },
+  hurt: { gap: .1, v: [{ w: 'sawtooth', f: 300, f2: 110, d: .16, v: .17, lp: 1800 }, { w: 'noise', d: .06, v: .14, lp: 1500 }] },
+  monHurt: { gap: .1, vary: .1, v: [{ w: 'triangle', f: 520, f2: 260, d: .12, v: .16 }] },
+  dodge: { v: [{ w: 'noise', d: .14, v: .18, hp: 500, hp2: 2500, q: .7 }] },
+  chop: { vary: .1, v: [{ w: 'triangle', f: 160, f2: 90, d: .09, v: .32 }, { w: 'noise', d: .06, v: .22, lp: 900 }] },
+  mine: { vary: .08, v: [{ w: 'triangle', f: 1250, f2: 1150, d: .09, v: .16 }, { w: 'square', f: 2200, d: .04, v: .05 }, { w: 'noise', d: .04, v: .12, hp: 2000 }] },
+  pick: { vary: .15, v: [{ w: 'triangle', f: 500, f2: 900, d: .07, v: .2 }] },
+  dig: { vary: .15, v: [{ w: 'noise', d: .1, v: .6, lp: 600 }, { w: 'triangle', f: 110, f2: 70, d: .07, v: .15 }] },
+  water: { v: [{ w: 'noise', d: .3, v: .4, bp: 2400, bp2: 900, q: 2 }] },
+  get: { gap: .08, v: [{ w: 'triangle', f: 880, d: .06, v: .12 }, { w: 'triangle', f: 1320, d: .09, v: .12, at: .06 }] },
+  coin: { v: [{ w: 'square', f: 988, d: .06, v: .08 }, { w: 'square', f: 1319, d: .18, v: .08, at: .06 }] },
+  level: { v: [523, 659, 784, 1047].map((f, i) => ({ w: 'triangle', f, d: .2, v: .18, at: i * .08 })) },
+  quest: { v: [...[784, 988, 1175, 1568].map((f, i) => ({ w: 'triangle', f, d: .24, v: .16, at: i * .09 })), { w: 'square', f: 392, d: .5, v: .04, at: .27 }] },
+  clear: { v: [659, 784, 988].map((f, i) => ({ w: 'triangle', f, d: .25, v: .16, at: i * .07 })) },
+  seal: { v: [{ w: 'sawtooth', f: 90, f2: 60, d: .5, v: .12, lp: 400 }, { w: 'noise', d: .4, v: .13, lp: 300 }] },
+  growl: { v: [{ w: 'sawtooth', f: 110, f2: 65, d: .5, v: .12, lp: 500 }, { w: 'noise', d: .4, v: .08, lp: 250 }] },
+  boom: { v: [{ w: 'noise', d: .4, v: .22, lp: 1200, lp2: 150 }, { w: 'sine', f: 120, f2: 40, d: .35, v: .26 }] },
+  sparkle: { v: [1319, 1568, 2093, 2637].map((f, i) => ({ w: 'sine', f, d: .22, v: .09, at: i * .05 })) },
+  blip: { gap: .03, vary: .12, v: [{ w: 'square', f: 640, d: .03, v: .04 }] },
+  open: { v: [{ w: 'triangle', f: 420, f2: 700, d: .07, v: .12 }] },
+  close: { v: [{ w: 'triangle', f: 700, f2: 420, d: .07, v: .1 }] },
+  click: { gap: .05, v: [{ w: 'triangle', f: 900, d: .025, v: .08 }] },
+  door: { v: [{ w: 'triangle', f: 140, f2: 90, d: .14, v: .28 }, { w: 'noise', d: .1, v: .1, lp: 700 }] },
+  eat: { v: [{ w: 'noise', d: .06, v: .45, lp: 1400 }, { w: 'noise', d: .06, v: .45, lp: 1200, at: .13 }] },
+  heal: { v: [{ w: 'sine', f: 523, f2: 1047, d: .25, v: .15 }, { w: 'triangle', f: 1568, d: .12, v: .05, at: .12 }] },
+  no: { gap: .3, v: [{ w: 'square', f: 196, d: .07, v: .07 }, { w: 'square', f: 165, d: .1, v: .07, at: .08 }] },
+  step: { gap: .2, vary: .3, v: [{ w: 'noise', d: .035, v: .14, lp: 500 }] },
+};
+// the music for each place: a file in docs/music/, played on a loop and faded across when the place changes
+const MUSIC = { farm: 'music/farm_day.mp3', night: 'music/farm_night.mp3', rootwood: 'music/rootwood.mp3', boss: 'music/bramble_chief.mp3', dream: 'music/dream.mp3', house: 'music/home.mp3' };
+const SND = (() => {
+  let ctx = null, out, sfxG, noise; const last = {}, gone = {}; let mus = null, musKey = null;
+  const V = () => Object.assign({ all: .8, sfx: .8, mus: .5 }, opts.vol || {});
+  function wake() { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+    if (!ctx) { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+      ctx = new AC(); out = ctx.createGain(); out.connect(ctx.destination); sfxG = ctx.createGain(); sfxG.connect(out); level();
+      noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    if (ctx.state === 'suspended') ctx.resume(); if (mus && mus.paused && musKey) mus.play().catch(() => {}); return ctx; }
+  function level() { const v = V(); if (ctx) { out.gain.value = v.all; sfxG.gain.value = v.sfx * .6; } if (mus) mus.volume = Math.min(1, v.all * v.mus * .7); }
+  function voice(o, t0) { const t = t0 + (o.at || 0), d = o.d || .1, g = ctx.createGain(); let src;   /* one layer: wave w, pitch f to f2, length d, volume v, delay at, filters lp/hp/bp (to lp2...) */
+    if (o.w === 'noise') { src = ctx.createBufferSource(); src.buffer = noise; src.loop = true; }
+    else { src = ctx.createOscillator(); src.type = o.w || 'square'; src.frequency.setValueAtTime(o.f, t); if (o.f2) src.frequency.exponentialRampToValueAtTime(Math.max(20, o.f2), t + d); }
+    let node = src;
+    for (const [k, type] of [['lp', 'lowpass'], ['hp', 'highpass'], ['bp', 'bandpass']]) if (o[k]) { const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.setValueAtTime(o[k], t);
+      if (o[k + '2']) fl.frequency.exponentialRampToValueAtTime(o[k + '2'], t + d); if (o.q) fl.Q.value = o.q; node.connect(fl); node = fl; }
+    node.connect(g); g.connect(sfxG); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(o.v ?? .2, t + (o.a ?? .004)); g.gain.exponentialRampToValueAtTime(.0005, t + d);
+    src.start(t); src.stop(t + d + .03); }
+  function play(name, pitch) { const L = SFX[name]; if (!L || !ctx || ctx.state !== 'running') return; const v = V(); if (!v.all || !v.sfx) return;
+    const now = ctx.currentTime; if (last[name] && now - last[name] < (L.gap || .04)) return; last[name] = now;
+    const p = (pitch || 1) * (L.vary ? 1 + (Math.random() - .5) * L.vary : 1);
+    try { for (const o of L.v) voice(p === 1 ? o : { ...o, f: o.f && o.f * p, f2: o.f2 && o.f2 * p }, now + .005); } catch (e) {} }
+  function music(key) { if (key === musKey) return; musKey = key; const old = mus; mus = null;
+    if (old) { const o = old, v0 = o.volume; let k = 0; const t = setInterval(() => { k++; o.volume = Math.max(0, v0 * (1 - k / 10)); if (k >= 10) { clearInterval(t); o.pause(); } }, 60); }
+    if (!key || !MUSIC[key] || gone[key]) return; const a = new Audio(MUSIC[key]); a.loop = true; a.volume = 0; mus = a;
+    a.addEventListener('error', () => { gone[key] = 1; if (mus === a) mus = null; });   // no file yet: stay quiet
+    const target = () => Math.min(1, V().all * V().mus * .7); let k = 0; const t = setInterval(() => { k++; if (mus !== a) return clearInterval(t); a.volume = target() * Math.min(1, k / 15); if (k >= 15) clearInterval(t); }, 80);
+    if (V().all && V().mus) a.play().catch(() => {}); }
+  return { wake, play, level, music, get on() { return !!ctx && ctx.state === 'running'; } };
+})();
+const sfx = (n, p) => SND.play(n, p);
+for (const ev of ['pointerdown', 'touchend', 'keydown']) document.addEventListener(ev, () => SND.wake(), { passive: true, capture: true });
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('button, .jbtn, .mbtn, [data-a]')) sfx('click'); }, true);
+// which music fits where you are: the farm by day or night, the house, the Rootwood, the Chief's glade, the dream
+function musicNow() { const sc = window.scene, k = sc && sc.scene && sc.scene.key; if (!k) return null;
+  if (k === 'dream') return 'dream'; if (k === 'rootwood') return sc.room && sc.room.kind === 'guardian' && !sc.won ? 'boss' : 'rootwood';
+  if (k === 'house' || k === 'shop') return 'house'; return S.time >= 20 * 60 || S.time < 6 * 60 ? 'night' : 'farm'; }
 const hudDef = () => ({ s: 1, sx: null, sy: null, bx: null, by: null });
 // ---- your own HUD (4 Dec 2026): every part of the screen can be moved, resized, hidden or shown, and the layout is kept
 // separately for portrait and landscape. opts.hud2 = { p: { part: { x, y, s, hide } }, l: { ... } }; x and y are how far
@@ -2535,7 +2612,7 @@ function restoreSave() {
 
 // ---------- UI ----------
 let toastT;
-function toast(t, ms = 1800) { const el = $('toast'); el.textContent = t; el.classList.toggle('tick', /^\s*[+✓\-−]/.test(t));   /* things you got or did (+11 Wood, ✓ a goal) keep the small plain box; other messages get the text box (the developer, 5 Dec 2026) */ el.classList.toggle('fight', !!(window.scene && scene.wasFighting)); el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), ms); }
+function toast(t, ms = 1800) { if (/^Quest complete/.test(t)) sfx('quest'); else if (/rescued!$/.test(t)) sfx('sparkle'); const el = $('toast'); el.textContent = t; el.classList.toggle('tick', /^\s*[+✓\-−]/.test(t));   /* things you got or did (+11 Wood, ✓ a goal) keep the small plain box; other messages get the text box (the developer, 5 Dec 2026) */ el.classList.toggle('fight', !!(window.scene && scene.wasFighting)); el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), ms); }
 function dateStr() { return `${WEEK[(S.day - 1) % 7]}, Day ${S.day}`; }
 function timeStr() { const t = S.time % (24 * 60), h = Math.floor(t / 60), m = t % 60; return `${(h + 11) % 12 + 1}:${String(m - m % 10).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; }
 function slotSize() { return Math.max(24, Math.min(40, Math.floor((Math.min(innerWidth, 640) - 96) / 12))); }
@@ -2555,7 +2632,7 @@ function teamUi() { const el = $('team'); if (!el) return; const team = S.team |
   el.innerHTML = list.map(q => { const sp = q.c.sp || monSp(), src = ASSETS['pt_' + sp];
     return `<button class="tm${q.i < 0 ? ' on' : ''}${q.c.down ? ' dn' : ''}" data-i="${q.i}" aria-label="${q.c.name}">${src ? `<img src="${src}" alt="">` : `<span>${(q.c.name || '?')[0]}</span>`}</button>`; }).join('');
   for (const b of el.querySelectorAll('.tm')) b.onclick = e => { e.stopPropagation(); const i = +b.dataset.i; if (i >= 0 && !document.body.classList.contains('hudEdit')) { monSwap(i); teamUi(); } }; }
-function ui() { teamUi(); if (!(S.quest && QUESTS[S.intro]) && (homeQuest() || vQuest() || axeQuest())) questUi();   /* the home quest's counts follow your satchel and gold */
+function ui() { teamUi(); SND.music(musicNow()); if (!(S.quest && QUESTS[S.intro]) && (homeQuest() || vQuest() || axeQuest())) questUi();   /* the home quest's counts follow your satchel and gold */
   if (S.freeMats && S.gold < 999999) S.gold = 999999;   // test mode: money never runs out
   $('goldN').textContent = S.gold.toLocaleString() + 'g'; $('dateS').textContent = `${WEEK[(S.day - 1) % 7].toUpperCase()} · DAY ${S.day}`; $('timeT').textContent = timeStr();
   { const night = S.time >= 20 * 60 || S.time < 6 * 60, w = night && (S.weather || 'sun') === 'sun' ? 'night' : (S.weather || 'sun'), k = 'ui_hud_wx_' + w; $('wxI').style.backgroundImage = ASSETS[k] ? `url(${ASSETS[k]})` : ''; $('wxI').title = night && w === 'night' ? 'Night' : (WX[S.weather || 'sun'] || {}).name || ''; }
@@ -2628,7 +2705,7 @@ function dialog(html, wire) {
     flush(); }
   if (!pages.length) pages.push([mood, '']);
   const only = rest.length === 1 && rest[0].querySelectorAll('button').length === 1 ? rest[0].querySelector('button') : null; let i = 0;
-  const show = () => { const [m, h] = pages[i]; tx.innerHTML = h; if (F && hollis) F.style.backgroundPosition = `${-(FACES[m] % 6) * 96}px ${-Math.floor(FACES[m] / 6) * 96}px`;
+  const show = () => { const [m, h] = pages[i]; tx.innerHTML = h; sfx('blip'); if (F && hollis) F.style.backgroundPosition = `${-(FACES[m] % 6) * 96}px ${-Math.floor(FACES[m] / 6) * 96}px`;
     const last = i === pages.length - 1; nx.style.display = !last || only ? 'block' : 'none'; acts.style.display = last && !only && rest.length ? 'flex' : 'none'; };
   D.onclick = () => { if (i < pages.length - 1) { i++; show(); } else if (only) only.click(); };
   show(); if (wire) wire();
@@ -3056,7 +3133,7 @@ function villagerTalk(sc, id) { const q = S.vq = S.vq || {}, first = VILLAGER[id
     const room = () => Object.keys(Rw).every(k => k === 'gold' || invRoom(k, Rw[k]));
     const finish = (title, ls) => { ls[ls.length - 1] = [...ls[ls.length - 1], V_GIFT[id]]; save(); ui(); questUi();
       talk(ls, () => { for (const [k, n] of Object.entries(Rw)) { if (k === 'gold') S.gold += n; else addItem(k, n); } save(); ui();
-        const got = Object.entries(Rw).map(([k, n]) => k === 'gold' ? `+${n}g` : `+${n} ${itemName(k)}`).join('   ');   /* after any note the new things bring up (the heal button) */
+        sfx('coin'); const got = Object.entries(Rw).map(([k, n]) => k === 'gold' ? `+${n}g` : `+${n} ${itemName(k)}`).join('   ');   /* after any note the new things bring up (the heal button) */
         setTimeout(() => toast(got, 2600), 1800); setTimeout(() => toast(`Quest complete: ${title}.`, 2600), 4500); }); };
     const full = () => talk([[`{think}Make a little room in your satchel first. I've something for you.`]]);
   if (id === 'iris' && q.iris === 'herbs') { const n = invCount('herb');
@@ -3225,7 +3302,7 @@ Object.assign(Farm.prototype, {
     else this.tap = null;
     return [0, 0]; },
 });
-function openBag() {
+function openBag() { sfx('open');
   if (jrOpen()) { J.close(); return setTimeout(openBag, 260); }
   if (bagOpen() || modalOpen()) return;
   let pick = -1, eqPick = null, tab = 'all', drag = null, busy = true;
@@ -3780,6 +3857,7 @@ function eatHeld(slot = S.sel) {
   if (fight && (eatHeld.t || 0) > now) { toast(`Still eating: ready again in ${Math.ceil((eatHeld.t - now) / 1000)}s`, 1200); return true; }   /* in a fight, one meal every few seconds (balance audit, 5 Dec 2026) */
   if (fight) eatHeld.t = now + EAT_FIGHT_CD * 1000;
   const gain = Math.min(it.eat, MAX_EN - S.energy), hp0 = S.hero.hp; S.energy += gain; S.hero.hp = Math.min(heroMax(), S.hero.hp + Math.round(it.eat / 2 * (1 + sk('heal_food') / 100))); s.n--; if (!s.n) S.inv[slot] = null; save(); ui();
+  sfx('eat'); setTimeout(() => sfx('heal'), 180);
   const healed = Math.round(S.hero.hp - hp0);   /* just a + over your head: health in green, and energy in yellow when that's all it gave (the developer, 5 Dec 2026) */
   if (sc && sc.p && sc.floatNum) { if (healed > 0) sc.floatNum(sc.p.x, sc.p.y - 38, '+' + healed, '#9BE07A'); else if (gain > 0) sc.floatNum(sc.p.x, sc.p.y - 38, '+' + gain, '#F8D239'); }
   return true;
@@ -3793,7 +3871,7 @@ function feedMon(slot = S.sel) {
   const sc = window.scene, now = performance.now(), fight = !!(sc && sc.wasFighting);
   if (fight && (feedMon.t || 0) > now) { toast(`${S.mon.name} is still eating: ready again in ${Math.ceil((feedMon.t - now) / 1000)}s`, 1200); return true; }
   if (fight) feedMon.t = now + EAT_FIGHT_CD * 1000;
-  const hp0 = S.mon.hp; S.mon.hp = Math.min(monMax(), S.mon.hp + it.mfood); s.n--; if (!s.n) S.inv[slot] = null; save(); ui();
+  sfx('eat'); setTimeout(() => sfx('heal'), 180); const hp0 = S.mon.hp; S.mon.hp = Math.min(monMax(), S.mon.hp + it.mfood); s.n--; if (!s.n) S.inv[slot] = null; save(); ui();
   if (sc && sc.mon && sc.floatNum) sc.floatNum(sc.mon.x, sc.mon.y - 34, '+' + Math.round(S.mon.hp - hp0), '#9BE07A');   /* just a + over its head (the developer, 5 Dec 2026) */
   return true; }
 function openTrough(k) {
@@ -3815,7 +3893,7 @@ Object.assign(Farm.prototype, {
   // the farmer's weapons: swords hit in front, the slingshot fires a pebble, the staff a bolt that bursts
   heroAttack(Wp) {
     const p = this.p, now = this.time.now; if (p.act || (this.heroCd || 0) > now || stStun(p)) return;
-    this.weaponFx(); questEv('swing'); const H = heroHit(Wp), quick = Wp.kind === 'melee' ? 0 : Math.min(40, sk(Wp.kind + '_interval')) / 100;
+    this.weaponFx(); questEv('swing'); sfx(Wp.kind === 'magic' ? 'magic' : Wp.kind === 'ranged' ? 'shot' : 'swing'); const H = heroHit(Wp), quick = Wp.kind === 'melee' ? 0 : Math.min(40, sk(Wp.kind + '_interval')) / 100;
     this.heroCd = now + Wp.cd * 1000 * Math.max(.5, 1 - heroStat('dex') * .02) * (1 - quick) / stMul(p, 'aspd');
     const G = runeOf(sockOf(wpnId(Wp))), gem = G ? { el: G.el, add: H.atk * stMul(p, 'out') * G.pct, ch: G.ch * Math.max(.4, Math.min(1.5, (Wp.cd || .5) / .6)) } : null;   /* a stone's status chance is per hit, so quick weapons get less of it a hit */   /* the Runestone in this weapon, if any */
     // every weapon works on the move and any way you aim: nothing here stops you walking. Standing still you see the swing or draw; running, you keep running.
@@ -3877,7 +3955,7 @@ Object.assign(Farm.prototype, {
   },
   heroDodge() {
     const p = this.p, now = this.time.now; if ((p.act && !p.atk) || (this.dodgeCd || 0) > now || modalOpen() || this.sleeping || stStun(p)) return;
-    if (stHas(p, 'rooted')) { p.st.rooted.t = 0; popNum(this, p.x, p.y - 48, 'Broke free!', '#9BC246', 8, 800); }   /* a dodge tears free of roots */
+    sfx('dodge'); if (stHas(p, 'rooted')) { p.st.rooted.t = 0; popNum(this, p.x, p.y - 48, 'Broke free!', '#9BC246', 8, 800); }   /* a dodge tears free of roots */
     if (p.atk) { p.act = null; p.atk = false; this.pspr.off('animationcomplete'); }   // a dodge cancels a swing
     { const v = stickVec(this); if (v[0] || v[1]) p.dir = this.dirOf(v[0], v[1], p.dir); }   // dive the way you're pushing
     this.dodgeLen = Math.max(500, 1200 - heroStat('dex') * 20); this.dodgeCd = now + this.dodgeLen; this.heroInv = now + 400;
@@ -3893,7 +3971,7 @@ Object.assign(Farm.prototype, {
     (this.shots = this.shots || []).push(b); },
   // hit a wild Fablemon (it turns on whoever hit it)
   hitWild(w, dmg, from, crit, o) {   // o: { el: the attack's element (the whole blow is elemental), st: chance of that element's status }
-    if (w.hp <= 0 || !w.spr || !w.spr.active) return;
+    if (w.hp <= 0 || !w.spr || !w.spr.active) return; sfx(crit ? 'crit' : 'hit');
     // o.el: the whole blow is that element (a Fablemon's attack). o.gem: a weapon's Runestone adds o.gem.add of its element on top of the
     // physical blow, and only that part meets the type chart.
     const say = k => { if (k !== 1 && (w.elSaid || 0) < this.time.now) { w.elSaid = this.time.now + 1200; popNum(this, w.x, w.y - 42, k > 1 ? 'Strong!' : 'Resisted', k > 1 ? '#F8D239' : '#B9BCC8', 8, 800); } };
@@ -3960,7 +4038,7 @@ Object.assign(Farm.prototype, {
       if (hurt) ui(); if (live.length !== (o.stN || 0) || live.some(id => o.st[id].t <= 0)) { o.stN = live.length; hudSt(); } } },
   floatNum(x, y, v, col) { popNum(this, x, y, (typeof v === 'number' ? '-' : '') + v, col, 12, 750); },
   defeat(w) {
-    questEv('beat'); if (w.tut && this.tutWon) this.tutWon();
+    sfx(w.en && w.en.boss ? 'boom' : 'foeDie'); questEv('beat'); if (w.tut && this.tutWon) this.tutWon();
     w.act = 'faint'; w.spr.play(w.spr.sp + '_faint');
     w.spr.once('animationcomplete', () => this.tweens.add({ targets: w.spr, alpha: 0, duration: 400, onComplete: () => { w.spr.destroy(); this.wilds.splice(this.wilds.indexOf(w), 1); this.time.delayedCall(20000, () => this.spawnWild()); } }));
     const xp = foeXP(w.lv, S.hero.lv), gold = Math.round(w.lv * 5 * (S.run ? 1 + sk('gold_pct') / 100 : 1)); S.gold += gold; let msg = `+${xp} XP, +${gold}g`;
@@ -3972,7 +4050,7 @@ Object.assign(Farm.prototype, {
   },
   // you or your Fablemon take a hit
   hurtHero(dmg, from) {
-    if ((this.heroInv || 0) > this.time.now || this.sleeping) return; this.heroInv = this.time.now + 500; if (stHas(this.p, 'exposed')) dmg *= STATUS.exposed.inc; dmg = heroTaken(dmg);
+    if ((this.heroInv || 0) > this.time.now || this.sleeping) return; this.heroInv = this.time.now + 500; sfx('hurt'); if (stHas(this.p, 'exposed')) dmg *= STATUS.exposed.inc; dmg = heroTaken(dmg);
     S.hero.hp = Math.max(0, S.hero.hp - dmg); this.floatNum(this.p.x, this.p.y - 34, dmg, '#ff8a8a'); this.cam.shake(80, .004); this.pspr.setTint(0xff9a9a); this.time.delayedCall(150, () => this.pspr.clearTint()); ui();
     if (S.hero.hp > 0 && !this.tutW) this.foeStatus('hero', wEl(from), dmg);
     if (S.hero.hp <= 0 && this.tutW) S.hero.hp = 1;   // nobody is knocked out in the opening fight
@@ -3980,7 +4058,7 @@ Object.assign(Farm.prototype, {
       fadeThen(() => { S.hero.hp = Math.round(heroMax() / 2); S.mon.hp = Math.max(S.mon.hp, Math.round(monMax() / 2)); S.mon.down = false; window._spawn = 'bed'; save(); this.scene.start('house'); }, () => toast('You were knocked out and woke up at home.', 2800)); }
   },
   hurtMon(dmg, el) {   // el: the attacker's element; your Fablemon takes more from what it is weak to and less from what it resists
-    const m = this.mon; if ((m.inv || 0) > this.time.now || S.mon.down) return; m.inv = this.time.now + 500;
+    const m = this.mon; if ((m.inv || 0) > this.time.now || S.mon.down) return; m.inv = this.time.now + 500; sfx('monHurt');
     { const k = elMult(el, (SPECIES[monSp()] || {}).type); if (k !== 1) { dmg = Math.max(1, Math.round(dmg * k)); popNum(this, m.x, m.y - 42, k > 1 ? 'Weak!' : 'Resisted', k > 1 ? '#ff8a8a' : '#B9BCC8', 8, 800); } }
     if (stHas(m, 'exposed')) dmg *= STATUS.exposed.inc;
     if (monRole() === 'melee') dmg *= MELEE_GUARD;
@@ -4193,7 +4271,7 @@ Object.assign(Farm.prototype, {
       if (S.time >= 26 * 60) { this.sleep(true); break; } }
   },
   bump(x, y) { if (y === DOOR.y && (x === DOOR.x || x === DOOR.x - 1) && this.p.dir === 'up') this.enterHouse(); else if (this.scene.key === 'farm' && this.p.dir === 'up') { const at = townDoorOf(x, y); if (at) enterShop(this, at); } },
-  enterHouse() { if (this.sleeping || this.going) return; this.going = true; fadeThen(() => { this.going = false; window._spawn = 'door'; save(); this.scene.start('house'); }); },
+  enterHouse() { if (this.sleeping || this.going) return; this.going = true; sfx('door'); fadeThen(() => { this.going = false; window._spawn = 'door'; save(); this.scene.start('house'); }); },
 });
 // ---------- the opening dream (the developer, 4 Dec 2026): before the knock, you dream of the town as it was when you were small, in a
 // dream bubble, with the story of the town and how it fell. Then a loud knock bursts the bubble and you wake. It is built from the
@@ -4402,7 +4480,7 @@ class House extends Farm {
   applyZoom() { const w = this.scale.width, h = this.scale.height, dpr = window.devicePixelRatio || 1; let z = Math.max(1, Math.round(Math.min(w, h) / (T * 13)));
     if (ROOM) z = Math.max(1, Math.min(z, Math.floor(w / 184), Math.floor((h - 76 * dpr) / 204))); this.cam.setZoom(z); this.night.setSize(w, h); if (ROOM) this.cam.centerOn(HW * T / 2, HH * T / 2 + (h > w ? -10 : 11)); }   // on a landscape screen the room sits clear of the hotbar
   bump(x, y) { if (y === HH && HDOOR(x) && this.p.dir === 'down') this.leave(); }
-  leave() { if (this.going || this.sleeping) return; this.going = true; if (S.intro === 'wake') { S.intro = 'start'; window._spawn = 'door'; } fadeThen(() => { this.going = false; save(); this.scene.start('farm'); }); }
+  leave() { if (this.going || this.sleeping) return; this.going = true; sfx('door'); if (S.intro === 'wake') { S.intro = 'start'; window._spawn = 'door'; } fadeThen(() => { this.going = false; save(); this.scene.start('farm'); }); }
   drawFurn() {
     for (const o of this.furnSpr) o.destroy(); this.furnSpr = []; this.block = new Set(); this.glows = [];
     for (const f of S.furn) { const F = FURN[f.id], cx = (f.x + F.w / 2) * T, by = (f.y + F.h) * T;
@@ -4458,7 +4536,7 @@ class House extends Farm {
     const dt = Math.min(.05, ms / 1000), p = this.p;
     const [vx, vy] = this.moveVec();
     this.tickClock(dt);
-    if (!p.act) { const moving = this.walk(dt, vx, vy); this.pspr.play((moving ? 'f_walk_' : 'f_idle_') + p.dir, true); }
+    if (!p.act) { const moving = this.walk(dt, vx, vy); if (moving && (this.stepT = (this.stepT || 0) - dt) <= 0) { this.stepT = .23; sfx('step'); } this.pspr.play((moving ? 'f_walk_' : 'f_idle_') + p.dir, true); }
     const useDown = actHeld || this.keys.SPACE.isDown || this.keys.E.isDown;
     if (!useDown) this.useLock = false; else if (!this.useLock && !p.act && !p.step && !modalOpen() && !this.sleeping) { this.use(); if (!p.act) this.useLock = true; }
     const last = this.trail[this.trail.length - 1]; if (!last || Math.hypot(p.x - last[0], p.y - last[1]) >= 1) { this.trail.push([p.x, p.y]); if (this.trail.length > 120) this.trail.shift(); }
@@ -4503,7 +4581,7 @@ class Shop extends House {
   applyZoom() { const I = this.I, w = this.scale.width, h = this.scale.height, dpr = window.devicePixelRatio || 1;
     const z = Math.max(1, Math.min(Math.round(Math.min(w, h) / (T * 13)), Math.floor(w / (I.w * T + 4)), Math.floor((h - 76 * dpr) / (I.h * T - 8)))); this.cam.setZoom(z); this.night.setSize(w, h); this.cam.centerOn(I.w * T / 2, I.h * T / 2 + (h > w ? 6 : 22)); }
   bump(x, y) { const I = this.I; if (y === I.in[1] + 1 && this.p.dir === 'down') this.leave(); }
-  leave() { if (this.going || this.sleeping) return; this.going = true; fadeThen(() => { this.going = false; window._spawn = 'town:' + this.shopId; save(); this.scene.start('farm'); }); }
+  leave() { if (this.going || this.sleeping) return; this.going = true; sfx('door'); fadeThen(() => { this.going = false; window._spawn = 'town:' + this.shopId; save(); this.scene.start('farm'); }); }
   use() {
     if (this.p.act || this.p.step || this.sleeping) return; const I = this.I, [fx, fy] = this.front(this.p), h = held();
     if (fy === I.in[1] + 1 && this.p.dir === 'down') return this.leave();
@@ -4512,7 +4590,7 @@ class Shop extends House {
   }
   update(_, ms) {
     const dt = Math.min(.05, ms / 1000), p = this.p, [vx, vy] = this.moveVec(); this.tickClock(dt);
-    if (!p.act) { const moving = this.walk(dt, vx, vy); this.pspr.play((moving ? 'f_walk_' : 'f_idle_') + p.dir, true); }
+    if (!p.act) { const moving = this.walk(dt, vx, vy); if (moving && (this.stepT = (this.stepT || 0) - dt) <= 0) { this.stepT = .23; sfx('step'); } this.pspr.play((moving ? 'f_walk_' : 'f_idle_') + p.dir, true); }
     const useDown = actHeld || this.keys.SPACE.isDown || this.keys.E.isDown;
     if (!useDown) this.useLock = false; else if (!this.useLock && !p.act && !p.step && !modalOpen() && !this.sleeping) { this.use(); if (!p.act) this.useLock = true; }
     const last = this.trail[this.trail.length - 1]; if (!last || Math.hypot(p.x - last[0], p.y - last[1]) >= 1) { this.trail.push([p.x, p.y]); if (this.trail.length > 120) this.trail.shift(); }
@@ -5335,7 +5413,7 @@ class Expedition extends Farm {
   seal() {
     this.sealed = true; const gi = this.room.gaps.find(q => q.role === 'in'); if (gi && gi.open) this.closeGap(gi);
     { const m = this.mon, p = this.p; if (this.solidAt(Math.floor(m.x / T), Math.floor((m.y - 2) / T)) || !this.free(m.x, m.y)) { m.x = p.x; m.y = p.y - 6; for (const [dx, dy] of [[14, 0], [-14, 0], [0, -16], [0, 0]]) if (this.free(p.x + dx, p.y + dy)) { m.x = p.x + dx; m.y = p.y + dy; break; } this.trail = Array.from({ length: 20 }, () => [p.x, p.y]); this.fx(m.x, m.y - 12, 'leaf_whirl'); } }
-    this.cam.shake(180, .003); toast(this.room.kind === 'guardian' ? `${EN.en_orc_chief.name} rises from its throne of thorns!` : 'Thorns close the way behind you!', 2000);
+    this.cam.shake(180, .003); sfx('seal'); if (this.room.kind === 'guardian') this.time.delayedCall(250, () => sfx('growl')); toast(this.room.kind === 'guardian' ? `${EN.en_orc_chief.name} rises from its throne of thorns!` : 'Thorns close the way behind you!', 2000);
     this.wilds.forEach((w, i) => this.time.delayedCall(150 + i * 120, () => { if (w.hp <= 0) return; w.cool = 0; w.aggro = true; w.target = 'hero'; w.t = rnd(.6, 1.4);
       const ex = this.add.text(w.x, w.y - 34, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '14px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setDepth(9999).setResolution(4); this.time.delayedCall(600, () => ex.destroy()); }));
     const h = held(); if (!h || !ITEMS[h.id].weapon) { const i = S.inv.findIndex((q, k) => k < HOT && q && ITEMS[q.id].weapon); if (i >= 0) { S.sel = i; ui(); } }
@@ -5348,7 +5426,7 @@ class Expedition extends Farm {
     if (this.room.extract && !this.stone) this.makeStone();
     if (S.mon.down && !S.mon.job) { S.mon.down = false; S.mon.hp = Math.max(S.mon.hp, Math.round(monMax() * .3)); this.mspr.setAlpha(1); if (this.mon) this.mon.act = null; ui();   /* a knocked-out Bloombeast gets back up once the room is clear (balance check, 5 Dec 2026) */
       if (!quiet) this.time.delayedCall(2300, () => toast(`${S.mon.name} is back on its feet.`, 2000)); }
-    if (!quiet) { this.cam.flash(200, 220, 255, 220); toast(this.room.kind === 'guardian' ? 'The Bramble Chief falls!' : 'Clear! The thorns pull back.', 2200); save(); }
+    if (!quiet) { this.cam.flash(200, 220, 255, 220); sfx('clear'); toast(this.room.kind === 'guardian' ? 'The Bramble Chief falls!' : 'Clear! The thorns pull back.', 2200); save(); }
     if (this.room.kind !== 'guardian' && this.room.kind !== 'alcove' && RWM.en.wl_deer && Math.random() < .7) this.time.delayedCall(quiet ? 0 : 1500, () => rwWildlife(this));
     rwHud(true, this);
   }
@@ -5395,7 +5473,7 @@ class Expedition extends Farm {
     if (D.need && !invCount(D.need)) return toughWood();   /* Ironbark: the copper axe */
     this.p.act = anim; this.pspr.play('f_' + anim + '_' + this.p.dir);
     this.pspr.anims.timeScale = 1 / (1 - Math.min(50, (anim === 'mine' ? sk('mine_time') : anim === 'chop' ? sk('chop_time') : 0) + sk('eff_harvest')) / 100);   // explorer skills make the swing quicker
-    this.pspr.once('animationcomplete', () => { this.pspr.anims.timeScale = 1; this.p.act = null; if (nd.gone) return;
+    this.pspr.once('animationcomplete', () => { this.pspr.anims.timeScale = 1; this.p.act = null; if (nd.gone) return; sfx(anim === 'chop' || anim === 'mine' ? anim : 'pick');
       nd.hp--; this.chips(nd.x * T + 8, nd.y * T + 6, D.chip);
       if (nd.hp > 0 && nd.spr) { const x0 = nd.spr.x; this.tweens.add({ targets: nd.spr, x: x0 + 1.5, duration: 45, yoyo: true, repeat: 1, onComplete: () => nd.spr && nd.spr.setX(x0) }); return; }
       const items = D.drop(this.room.flav), got = {}; if (D.need) axeDone();
@@ -5459,7 +5537,7 @@ class Expedition extends Farm {
 
   // ---- fighting: the run's own settlement on a knock-out, drops, and the room clearing ----
   hurtHero(dmg, from) {
-    if ((this.heroInv || 0) > this.time.now || this.sleeping) return; this.heroInv = this.time.now + 500; if (stHas(this.p, 'exposed')) dmg *= STATUS.exposed.inc; dmg = heroTaken(dmg);
+    if ((this.heroInv || 0) > this.time.now || this.sleeping) return; this.heroInv = this.time.now + 500; sfx('hurt'); if (stHas(this.p, 'exposed')) dmg *= STATUS.exposed.inc; dmg = heroTaken(dmg);
     S.hero.hp = Math.max(0, S.hero.hp - dmg); this.floatNum(this.p.x, this.p.y - 34, dmg, '#ff8a8a'); this.cam.shake(80, .004); this.pspr.setTint(0xff9a9a); this.time.delayedCall(150, () => this.pspr.clearTint()); ui();
     if (S.hero.hp > 0) this.foeStatus('hero', wEl(from), dmg);
     if (S.hero.hp <= 0) { this.sleeping = true; for (const w of this.wilds) { w.aggro = false; w.cool = 1e9; }
@@ -5800,7 +5878,7 @@ const tierOf = id => /iron/.test(id) ? 'Iron' : /copper/.test(id) ? 'Copper' : /
 { const C = Phaser.Cameras.Scene2D.Camera.prototype, sh = C.shake; C.shake = function (...a) { return opts.noShake ? this : sh.apply(this, a); }; }
 
 // ---- the shell ----
-function openJournal(tab = 'you', o = {}) {
+function openJournal(tab = 'you', o = {}) { sfx('open');
   if (!window._smithNext) window._smith = 0; window._smithNext = 0;   /* the smithy's recipes show only when the journal is opened at Bram's */
   if (tab === 'bag') return openBag();
   if (!JP[tab]) tab = 'you';
@@ -5830,7 +5908,7 @@ function openJournal(tab = 'you', o = {}) {
   J.go = t => { if (t === 'close') return J.close(); if (t === 'bag') { J.close(); return setTimeout(openBag, 240); } if (!JP[t] || J.closing) return;
     if (t === J.tab) { const s = J.st[t]; if (s.view) { s.view = null; s.tree = null; J.dir = -1; return J.draw('back'); } return; }
     const order = JSEC.map(x => x[0]); J.dir = order.indexOf(t) > order.indexOf(J.tab) ? 1 : -1; J.tab = t; jSheetClose(true); J.draw('sec'); };
-  J.close = () => { if (J.closing) return; J.closing = true; removeEventListener('resize', J.rs); const d = J.delta(); jr.classList.remove('dim');
+  J.close = () => { if (J.closing) return; J.closing = true; sfx('close'); removeEventListener('resize', J.rs); const d = J.delta(); jr.classList.remove('dim');
     const done = () => { jr.classList.remove('show'); jr.innerHTML = ''; J = null; ui(); };
     if (!jMotion()) return done();
     bk.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${d[0]}px),calc(-50% + ${d[1]}px)) scale(.08)`, opacity: 0 }], { duration: 220, easing: 'ease-in', fill: 'forwards' });
@@ -6194,7 +6272,9 @@ JP.set = {
       ${fine ? `<details class="jdet"><summary>Keyboard</summary><p class="jp">WASD or arrows to walk · Space to use · J attack · K dodge · 1–0 hotbar · Tab the journal · I the bag · M the map · Esc closes menus</p></details>` : ''}`; }
     if (st.t === 'disp') main = `<h3 class="jh3">Motion</h3>${jRow('', 'Reduce motion', 'Calmer menus: no page turns or sliding sheets.', jTog('rm', opts.reduceMotion))}
       ${jRow('', 'Screen shake', 'The camera shakes on big hits.', jTog('shake', !opts.noShake))}
-      <p class="jhint">Sound settings will appear here when the game has sound.</p>`;
+      <h3 class="jh3">Sound</h3>${[['vall', 'Volume', 'all'], ['vsfx', 'Sound effects', 'sfx'], ['vmus', 'Music', 'mus']].map(([k, n, f]) => { const v = Math.round(((opts.vol || {})[f] ?? (f === 'mus' ? .5 : .8)) * 100);
+        return `<div class="jslide"><span>${n}</span><input type="range" min="0" max="100" step="5" value="${v}" data-in="${k}" aria-label="${n}"><b>${v}%</b></div>`; }).join('')}
+      <p class="jhint">On iPhone, if you hear nothing, check the silent switch on the side of the phone.</p>`;
     if (st.t === 'help') main = `${jRow(SVGI.book, 'How to play', 'The basics, any time you need them.', btn('help', 'Open'))}
       ${jRow(SVGI.keys, 'Controls', 'What each button does.', btn('ctlhelp', 'Open'))}
       ${jRow(SVGI.info, 'About the game', `Version ${BUILD}`, btn('about', 'Open'))}
@@ -6205,6 +6285,7 @@ JP.set = {
   input(k, el, st) { const v = +el.value / 100, b = el.parentElement.querySelector('b'); if (b) b.textContent = el.value + '%';
     if (k === 'csize') { opts.hud = opts.hud || hudDef(); opts.hud.s = v; applyHud(); }
     if (k === 'cop') { opts.ctlOp = v; document.body.style.setProperty('--ctlop', v); }
+    if (k === 'vall' || k === 'vsfx' || k === 'vmus') { opts.vol = Object.assign({ all: .8, sfx: .8, mus: .5 }, opts.vol || {}, { [k.slice(1)]: v }); SND.level(); if (k !== 'vmus') sfx('get'); }
     clearTimeout(J.optT); J.optT = setTimeout(saveOpts, 300); },
   act(a, el, st) { const later = f => { J.close(); setTimeout(f, 240); };
     if (a === 'save') { save(); let ok = false; try { const back = JSON.parse(localStorage.getItem(SAVE) || 'null'); ok = !!back && back.savedAt === S.savedAt; } catch (e) {}   // read it back, so "saved" is only said when it really was

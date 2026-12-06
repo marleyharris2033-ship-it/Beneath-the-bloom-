@@ -31,7 +31,7 @@ const tierOf = id => /iron/.test(id) ? 'Iron' : /copper/.test(id) ? 'Copper' : /
 { const C = Phaser.Cameras.Scene2D.Camera.prototype, sh = C.shake; C.shake = function (...a) { return opts.noShake ? this : sh.apply(this, a); }; }
 
 // ---- the shell ----
-function openJournal(tab = 'you', o = {}) {
+function openJournal(tab = 'you', o = {}) { sfx('open');
   if (!window._smithNext) window._smith = 0; window._smithNext = 0;   /* the smithy's recipes show only when the journal is opened at Bram's */
   if (tab === 'bag') return openBag();
   if (!JP[tab]) tab = 'you';
@@ -61,7 +61,7 @@ function openJournal(tab = 'you', o = {}) {
   J.go = t => { if (t === 'close') return J.close(); if (t === 'bag') { J.close(); return setTimeout(openBag, 240); } if (!JP[t] || J.closing) return;
     if (t === J.tab) { const s = J.st[t]; if (s.view) { s.view = null; s.tree = null; J.dir = -1; return J.draw('back'); } return; }
     const order = JSEC.map(x => x[0]); J.dir = order.indexOf(t) > order.indexOf(J.tab) ? 1 : -1; J.tab = t; jSheetClose(true); J.draw('sec'); };
-  J.close = () => { if (J.closing) return; J.closing = true; removeEventListener('resize', J.rs); const d = J.delta(); jr.classList.remove('dim');
+  J.close = () => { if (J.closing) return; J.closing = true; sfx('close'); removeEventListener('resize', J.rs); const d = J.delta(); jr.classList.remove('dim');
     const done = () => { jr.classList.remove('show'); jr.innerHTML = ''; J = null; ui(); };
     if (!jMotion()) return done();
     bk.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${d[0]}px),calc(-50% + ${d[1]}px)) scale(.08)`, opacity: 0 }], { duration: 220, easing: 'ease-in', fill: 'forwards' });
@@ -425,7 +425,9 @@ JP.set = {
       ${fine ? `<details class="jdet"><summary>Keyboard</summary><p class="jp">WASD or arrows to walk · Space to use · J attack · K dodge · 1–0 hotbar · Tab the journal · I the bag · M the map · Esc closes menus</p></details>` : ''}`; }
     if (st.t === 'disp') main = `<h3 class="jh3">Motion</h3>${jRow('', 'Reduce motion', 'Calmer menus: no page turns or sliding sheets.', jTog('rm', opts.reduceMotion))}
       ${jRow('', 'Screen shake', 'The camera shakes on big hits.', jTog('shake', !opts.noShake))}
-      <p class="jhint">Sound settings will appear here when the game has sound.</p>`;
+      <h3 class="jh3">Sound</h3>${[['vall', 'Volume', 'all'], ['vsfx', 'Sound effects', 'sfx'], ['vmus', 'Music', 'mus']].map(([k, n, f]) => { const v = Math.round(((opts.vol || {})[f] ?? (f === 'mus' ? .5 : .8)) * 100);
+        return `<div class="jslide"><span>${n}</span><input type="range" min="0" max="100" step="5" value="${v}" data-in="${k}" aria-label="${n}"><b>${v}%</b></div>`; }).join('')}
+      <p class="jhint">On iPhone, if you hear nothing, check the silent switch on the side of the phone.</p>`;
     if (st.t === 'help') main = `${jRow(SVGI.book, 'How to play', 'The basics, any time you need them.', btn('help', 'Open'))}
       ${jRow(SVGI.keys, 'Controls', 'What each button does.', btn('ctlhelp', 'Open'))}
       ${jRow(SVGI.info, 'About the game', `Version ${BUILD}`, btn('about', 'Open'))}
@@ -436,6 +438,7 @@ JP.set = {
   input(k, el, st) { const v = +el.value / 100, b = el.parentElement.querySelector('b'); if (b) b.textContent = el.value + '%';
     if (k === 'csize') { opts.hud = opts.hud || hudDef(); opts.hud.s = v; applyHud(); }
     if (k === 'cop') { opts.ctlOp = v; document.body.style.setProperty('--ctlop', v); }
+    if (k === 'vall' || k === 'vsfx' || k === 'vmus') { opts.vol = Object.assign({ all: .8, sfx: .8, mus: .5 }, opts.vol || {}, { [k.slice(1)]: v }); SND.level(); if (k !== 'vmus') sfx('get'); }
     clearTimeout(J.optT); J.optT = setTimeout(saveOpts, 300); },
   act(a, el, st) { const later = f => { J.close(); setTimeout(f, 240); };
     if (a === 'save') { save(); let ok = false; try { const back = JSON.parse(localStorage.getItem(SAVE) || 'null'); ok = !!back && back.savedAt === S.savedAt; } catch (e) {}   // read it back, so "saved" is only said when it really was
