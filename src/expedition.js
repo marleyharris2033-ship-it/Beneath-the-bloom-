@@ -465,10 +465,10 @@ class Expedition extends Farm {
     if (this.p.act || this.p.step || this.sleeping) return;
     const [fx, fy] = this.front(this.p), room = this.room, at = (x, y, w = 1, h = 1) => fx >= x && fx < x + w && fy >= y && fy < y + h;
     if (room.shrine && at(...room.shrine)) return this.shrine();
-    if (this.stone && at(room.extract[0], room.extract[1])) return this.extractAsk();
+    if (this.stone && room.extract && at(room.extract[0], room.extract[1])) return this.extractAsk();
     if (this.portal && Math.hypot(this.portal[0] - (fx * T + 8), this.portal[1] - (fy * T + 8)) < 20) return this.victoryAsk();
     if (this.bram && !this.bram.free && at(room.rescue[0], room.rescue[1])) return this.freeBram();
-    if (this.plans && at(room.plans[0], room.plans[1])) { if (!this.cleared) return toast('Deal with the foes first!', 1200);
+    if (this.plans && room.plans && at(room.plans[0], room.plans[1])) { if (!this.cleared) return toast('Deal with the foes first!', 1200);
       S.vq.abel = 'got'; this.plans.destroy(); this.plans = null; if (this.plansTag) this.plansTag.destroy(); room.grid[room.plans[1]][room.plans[0]] = 0; this.fx(fx * T + 8, fy * T, 'level_up');
       save(); questUi(); return toast("Found Abel's building plans! Take them to him at Hollis's camp.", 3000); }
     if (this.crit && !this.crit.free && at(room.creature.x, room.creature.y)) return this.freeCreature();
@@ -612,7 +612,7 @@ class Expedition extends Farm {
     { const m = this.mon; if (!S.mon.job && S.named && !this.free(m.x, m.y) && !this.going) { m.x = p.x; m.y = p.y; } }
     // the main button shows a hand when you face something to use, otherwise your attack
     { const [fx, fy] = this.front(p), room = this.room, at = (b) => b && fx >= b[0] && fx < b[0] + (b[2] || 1) && fy >= b[1] && fy < b[1] + (b[3] || 1);
-      const f = !!(at(room.shrine) || (this.stone && at(room.extract)) || (this.bram && !this.bram.free && at(room.rescue)) || (this.plans && at(room.plans)) || (this.crit && !this.crit.free && at([room.creature.x, room.creature.y])) || (this.portal && Math.hypot(this.portal[0] - (fx * T + 8), this.portal[1] - (fy * T + 8)) < 20) || this.nodes.some(q => !q.gone && !q.lock && q.x === fx && q.y === fy));
+      const f = !!(at(room.shrine) || (this.stone && room.extract && at(room.extract)) || (this.bram && !this.bram.free && at(room.rescue)) || (this.plans && room.plans && at(room.plans)) || (this.crit && !this.crit.free && at([room.creature.x, room.creature.y])) || (this.portal && Math.hypot(this.portal[0] - (fx * T + 8), this.portal[1] - (fy * T + 8)) < 20) || this.nodes.some(q => !q.gone && !q.lock && q.x === fx && q.y === fy));
       if (f !== this.facing) { this.facing = f; useBtn(); } }
     { const b = this.wilds.find(w => w.en && w.en.boss), el = $('boss'), show = !!b && b.aggro && b.hp > 0;
       if (show !== this.bossShown) { this.bossShown = show; el.style.display = show ? 'block' : 'none'; $('bossN').textContent = b ? b.en.name : ''; }
@@ -679,7 +679,7 @@ function rwGround(sc, room) {
   const out = sc.add.graphics().setDepth(-11); out.fillStyle(0x0e2a22, 1).fillRect(-200, -200, w * T + 400, h * T + 400);
 }
 function rwDress(sc, room) {
-  const n = room.w, nh = room.h, R = room.rand; sc.crit = null; sc.bram = null; sc.tallProps = []; sc.lights = []; sc.nodes = []; sc.rwdeco = [];
+  const n = room.w, nh = room.h, R = room.rand; sc.crit = null; sc.bram = null; sc.stone = null; sc.portal = null; sc.plans = null; sc.plansTag = null; sc.tallProps = [];   /* the scene object is reused room to room: nothing from the last room may linger (a leftover stone crashed USE, 6 Dec 2026) */ sc.lights = []; sc.nodes = []; sc.rwdeco = [];
   const flats = sc.add.graphics().setDepth(-4);
   if (room.pond) for (let y = 1; y < nh - 1; y++) for (let x = 1; x < n - 1; x++) { if (room.ter[y][x] !== 2 || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => room.ter[y + j][x + i] !== 2) || R() > .18) continue;
     const cx = x * T + 4 + R() * 8, cy = y * T + 4 + R() * 8; flats.fillStyle(0x17704B, 1).fillEllipse(cx, cy + 1, 11, 6); flats.fillStyle(0x49A92F, 1).fillEllipse(cx, cy, 10, 5); flats.fillStyle(0x3A93B0, 1).fillRect(cx, cy - 1, 4, 1);
