@@ -344,6 +344,9 @@ const MAPGLYPH = { // tiny pixel symbols, 9×9, drawn once
   town: ['.F.......', '.FYYY....', '.FYYYY...', '.FYYY....', '.F.......', '.F.......', 'BBBBBBB..', '.........', '.........'], camp: ['....T....', '...TTT...', '..TTDTT..', '.TTTDTTT.', 'TTTTDTTTT', '.........', '.........', '.........', '.........'],
   wild: ['.K.....K.', 'KKK...KKK', '.K.....K.', '..K...K..', '...K.K...', '....K....', '...K.K...', '..K...K..', '.K.....K.'], me: ['...RRR...', '..RRRRR..', '.RRWWWRR.', '.RRWWWRR.', '..RRRRR..', '...RRR...', '....R....', '.........', '.........'],
   mon: ['.........', '..B...B..', '..BBBBB..', '.BBWBWBB.', '.BBBBBBB.', '..BBBBB..', '...B.B...', '.........', '.........'],
+  clinic: ['.........', '...ggg...', '...gGg...', '.gggGggg.', '.gGGGGGg.', '.gggGggg.', '...gGg...', '...ggg...', '.........'],
+  ranch: ['.........', '.R.R.R.R.', '.R.R.R.R.', '.........', '..RRRRR..', '.RRRRRRR.', '.RRRRRRR.', '..RR.RR..', '.........'],
+  workshop: ['.........', '.AAAAA...', '.AAAAAT..', '.....T...', '....T....', '...T.....', '..T......', '.T.......', '.........'],
   smithy: ['......Y..', '.....Y.Y.', 'AAAAAAA..', '.AAAAAAAA', '..AAAAA..', '...AAA...', '..AAAAA..', '.AAAAAAA.', '.........'] };
 const MAPCOL = { A: '#6C6E85', R: '#A34E46', W: '#F2E6CA', D: '#5C4A44', L: '#659DA7', G: '#4F7A5C', g: '#9BC246', B: '#3A3A50', F: '#3A3A50', Y: '#F2B22B', T: '#C6A46A', K: '#A34E46', '.': null };
 const glyph = (() => { const C = {}; return k => { if (C[k]) return C[k]; const g = MAPGLYPH[k], c = document.createElement('canvas'); c.width = 11; c.height = 11; const x = c.getContext('2d');

@@ -844,7 +844,7 @@ function rwValley(sc) {
 function rwUse(sc, fx, fy) {
   { const at = townDoorOf(fx, fy); if (at && (enterShop(sc, at) || resTalk(sc, at))) return true; }   /* the door of a resident's building */
   if (sc.bramV && Math.hypot(sc.bramV.x - (fx * T + 8), sc.bramV.y - (fy * T + 14)) < 18) return residentTalk(sc, 'bram');
-  for (const id of Object.keys(CAMP_SPOT)) { const v = sc['v_' + id]; if (v && Math.hypot(v.x - (fx * T + 8), v.y - (fy * T + 14)) < 18) return villagerTalk(sc, id); }
+  for (const id of Object.keys(CAMP_SPOT)) { const v = sc['v_' + id]; if (v && Math.hypot(v.x - (fx * T + 8), v.y - (fy * T + 14)) < 18) return (RESIDENTS[id] && resState(id) !== 'tutorial' && resTalk(sc, id)) || villagerTalk(sc, id); }   /* once their quest is done, they want a home */
   return false;
 }
 // speaking to a resident, wherever they are standing (at camp, by their building, or inside it)

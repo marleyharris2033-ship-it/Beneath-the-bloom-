@@ -2296,6 +2296,19 @@ const TOWN_B = {   // w x h: the solid footprint in tiles (the picture is taller
     inside: { img: 'ti_blacksmith', w: 12, h: 14, in: [5, 12], npc: [4, 8], npcAt: [65, 139], talk: [],   /* Bram stands in the middle of his anvil rug (the developer, 6 Dec 2026); npcAt: where he's drawn, in pixels */
       glow: [[141, 88, 24, 0xff8a3a], [20, 80, 12, 0xffc070], [66, 58, 12, 0xffc070], [34, 150, 12, 0xffc070]],
       map: ['............', '............', '............', '............', '............', '............', '...W.WW.....', '...WWWW.....', '..WWWWWWWWW.', '...WWW......', '....WW......', '....WWWWW...', '.....WW.....', '............'] } },
+  // Iris's, Rowan's and Abel's (6 Dec 2026, the developer's pictures, cut by the same tool); each owner stands on the rug in the middle of their room, like Bram
+  clinic: { name: "Iris's Clinic", img: 'tb_clinic', w: 8, h: 4, door: 3, stand: [5, 4], cost: { gold: 300, wood: 40, stone: 20, herb: 10 }, glyph: 'clinic',
+    inside: { img: 'ti_clinic', w: 12, h: 13, in: [5, 11], npc: [4, 7], npcAt: [67, 127], talk: [],
+      glow: [[66, 42, 12, 0xffc070], [16, 60, 12, 0xffc070], [124, 67, 10, 0xffc070], [33, 133, 12, 0xffc070]],
+      map: ['............', '............', '............', '............', '............', '............', '..WWWWWWWWW.', '..WWWWWW....', '....WWWW....', '....WW......', '...WWW......', '.....WW.....', '............'] } },
+  ranch: { name: "Rowan's Ranch", img: 'tb_ranch', w: 10, h: 3, door: 2, stand: [4, 3], cost: { gold: 400, wood: 80, stone: 20, ironbark_log: 10 }, glyph: 'ranch',
+    inside: { img: 'ti_ranch', w: 12, h: 13, in: [5, 11], npc: [3, 7], npcAt: [62, 127], talk: [],
+      glow: [[66, 45, 12, 0xffc070], [33, 131, 12, 0xffc070]],
+      map: ['............', '............', '............', '............', '............', '............', '.WWWW.......', '..WWWWWWWWW.', '....WWWWW...', '....WW......', '...WWW......', '.....WW.....', '............'] } },
+  workshop: { name: "Abel's Workshop", img: 'tb_workshop', w: 8, h: 4, door: 3, stand: [5, 4], cost: { gold: 500, wood: 60, stone: 40, ironbark_log: 20, copper_bar: 5 }, glyph: 'workshop',
+    inside: { img: 'ti_workshop', w: 12, h: 13, in: [5, 11], npc: [4, 7], npcAt: [67, 126], talk: [],
+      glow: [[66, 46, 12, 0xffc070], [14, 62, 12, 0xffc070], [33, 130, 12, 0xffc070]],
+      map: ['............', '............', '............', '............', '............', '............', '...WWW......', '..WWWWWWW...', '....WW......', '....WW......', '...WWW......', '.....WW.....', '............'] } },
 };
 const RESIDENTS = {
   bram: { name: 'Bram Ironwood', first: 'Bram', b: 'blacksmith', spr: 'bramV', anim: 'b_', what: 'blacksmith', ready: () => !!(S.villagers && S.villagers.bram) && S.intro === 'done',
@@ -2311,7 +2324,45 @@ const RESIDENTS = {
     here: "{idea}Here? Let's see how she'd sit.", away: "{think}We're not on the town ground yet. It's the open land east of your farm.",
     building: "{happy}She'll be standing by morning. I'll not leave the site till she is.", open: () => Math.random() < .5 ? `{happy}Ah, ${S.hero.name || 'Farmer'}! What can I do for you?` : RESIDENTS.bram.chat[Math.floor(Math.random() * RESIDENTS.bram.chat.length)],
     service: ['Smithing', () => openSmithy()], runes: 1 },
+  // the three rescued in the Rootwood: ready once their introductory quest is done (S.vq), and until then they wait at Hollis's camp
+  iris: { name: 'Iris Fenwick', first: 'Iris', b: 'clinic', spr: 'v_iris', anim: 'v_iris_', what: 'healer', place: 'clinic', ready: () => (S.vq || {}).iris === 'done',
+    offerSeq: [['Iris', ["{think}I've been patching people up in the corner of a tent for long enough, I think.", "{idea}With those herbs, I could run a proper clinic again. Beds, clean linen, shelves of remedies.", "{happy}Would you help me find somewhere for it on the old town ground?"]]],
+    offer: "{happy}Find me a quiet spot on the town ground, and I'll open a clinic. Ready when you are.",
+    placed: [["{happy}Oh, this is lovely. Plenty of light, and close enough to hear if anyone needs me.", "{idea}It'll be standing by morning. I'll keep the herbs dry till then."]],
+    chat: ["{happy}Sit down, sit down. Let's see what the Rootwood's done to you this time.", "{think}Lavender for sleep, yarrow for cuts, and a cup of tea for everything else.", "{worried}You came back with bramble scratches again. Do you never wear sleeves?", "{laugh}Hollis asked me for something to help him talk less. I told him there's no herb strong enough.", "{idea}Bloombeasts heal much like we do. Rest, good food and somebody who cares."],
+    tell: [["{idea}Most of what I do is simple. Clean the wound, rest the body, and give it something good to eat.", "Medicinal Herb grows in the lilac patches in the Rootwood. Keep a few on you."],
+      ["{think}If the Rootwood gets the better of you or your Bloombeast, come and see me.", "{happy}I'll have you both back on your feet, no charge. What else would a neighbour do?"]],
+    lead: "{happy}Lead the way. The town ground's east of your farm, isn't it? Talk to me when you've found a good spot.",
+    here: "{think}Here? Let me picture it.", away: "{think}This isn't the town ground yet, dear. It's the open land east of your farm.",
+    building: "{happy}It'll be ready by morning. I'm not leaving my herbs with the builders.", open: () => Math.random() < .5 ? `{happy}Hello, ${S.hero.name || 'dear'}. Come in, come in.` : RESIDENTS.iris.chat[Math.floor(Math.random() * RESIDENTS.iris.chat.length)],
+    service: ['Treatment', () => clinicTreat()] },
+  rowan: { name: 'Rowan Vale', first: 'Rowan', b: 'ranch', spr: 'v_rowan', anim: 'v_rowan_', what: 'rancher', place: 'ranch', ready: () => (S.vq || {}).rowan === 'done',
+    offerSeq: [['Rowan', ["{happy}My herd's home, near enough. I can't thank you enough for that.", "{think}But they can't sleep in Hollis's turnip patch forever.", "{idea}Help me find some land on the old town ground, and I'll build them a proper ranch."]]],
+    offer: "{happy}Find me some good open land on the town ground, and I'll build a ranch. Ready when you are.",
+    placed: [["{happy}Now this is ranch country! Room to run, and a good breeze.", "{laugh}It'll be up by morning. The herd's already picking out their stalls."]],
+    chat: ["{happy}Come and say hello to the herd. They've been asking after you. Well, sort of.", "{think}A Bloombeast that's well fed and well rested fights twice as hard. Remember that.", "{laugh}One of the youngsters tried to eat my hat this morning. I've decided to be flattered.", "{idea}Each Bloombeast has a job it loves. Watch what yours does when it's happy.", "{worried}There are still Bloombeasts caged down in the Rootwood. Keep an eye out."],
+    tell: [["{idea}Bloombeasts aren't so different from any other animal. Feed them right, work them fair, and let them rest.", "Kibble, Veggie Biscuits and Glowroot Treats: cook them in your pot and keep a few for the road."],
+      ["{think}Your journal keeps track of every Bloombeast you've befriended.", "{happy}Come and see me any time you want to look over the herd."]],
+    lead: "{happy}Right behind you! The town ground's east of your farm. Give me a shout when you find a spot.",
+    here: "{think}Here, you reckon? Let's see.", away: "{laugh}This isn't the town ground! It's further east, past Hollis's camp.",
+    building: "{happy}She'll be up by morning. I'll keep the herd out from under the builders' feet.", open: () => Math.random() < .5 ? `{happy}${S.hero.name || 'Hey'}! Come to see the herd?` : RESIDENTS.rowan.chat[Math.floor(Math.random() * RESIDENTS.rowan.chat.length)],
+    service: ['The herd', () => openJournal('mon')] },
+  abel: { name: 'Abel Ashgrove', first: 'Abel', b: 'workshop', spr: 'v_abel', anim: 'v_abel_', what: 'carpenter', place: 'workshop', ready: () => (S.vq || {}).abel === 'done',
+    offerSeq: [['Abel', ["{think}I've been looking over the plans. Houses, a hall, a proper bridge over the stream.", "{idea}None of it gets built without a workshop. Benches, a saw pit, somewhere dry for the timber.", "{happy}Help me find the ground for it, and I'll start putting this valley back together."]]],
+    offer: "{happy}Find me some flat ground on the town ground, and I'll build a workshop. Ready when you are.",
+    placed: [["{happy}Flat, firm and plenty of room. A carpenter couldn't ask for better.", "{idea}It'll be standing by morning. Measure twice, cut once."]],
+    chat: ["{happy}Every board in this place, I cut myself. Well, nearly every board.", "{think}Ironbark's a beast to work, but nothing lasts longer.", "{laugh}Hollis wants a bigger tent. I told him what he wants is a house.", "{idea}A town's more than buildings. Benches, lamps, a few flowers. That's what makes people stay.", "{worried}Some of those plans are older than me. I'd like to see them finished."],
+    tell: [["{idea}Wood and stone you can work yourself. Fences, paths, lamps, benches: all in your journal.", "{think}Bigger work, extending buildings and the like, wants the workshop and a lot of Ironbark."],
+      ["{happy}Bring me timber from the Rootwood, and I'll show you what it can become."]],
+    lead: "{happy}After you. The town ground's east of your farm. Tell me when you've found the place.",
+    here: "{think}Here? Let me take a look at the ground.", away: "{think}We're not on the town ground yet. It's the open land east of your farm.",
+    building: "{happy}It'll be standing by morning. I'll sleep on site, if it's all the same.", open: () => Math.random() < .5 ? `{happy}${S.hero.name || 'Friend'}! Mind the shavings.` : RESIDENTS.abel.chat[Math.floor(Math.random() * RESIDENTS.abel.chat.length)],
+    service: ['Woodwork', () => { const c = CRAFT_TABS.findIndex(t => t[0] === 'Lights & decor'); if (c >= 0) craftTab = c; openJournal('craft'); }] },
 };
+// Iris's treatment: you and the Bloombeast with you back to full health, free (a knocked-out Bloombeast too)
+function clinicTreat() { const hurt = S.hero.hp < heroMax() || S.mon.hp < monMax() || S.mon.down;
+  S.hero.hp = heroMax(); S.mon.hp = monMax(); if (S.mon.down) { S.mon.down = false; if (window.scene && scene.mspr) scene.mspr.setAlpha(1); } save(); ui();
+  scene.guideTalk([[hurt ? `{happy}There. Good as new, the pair of you. ${S.mon.name} too.` : "{laugh}Not a scratch on either of you! Come back when there is. Or better, don't."]], null, 'Iris'); if (hurt) sfx('level_up'); }
 const resRec = id => (S.res && S.res[id]) || null;
 // A Place to Call Home (6 Dec 2026, the developer's ask): once a rescued villager is ready to set up shop, the quest box shows their
 // building's cost with what you have, then where to go; while it is being built, that it will be ready in the morning
@@ -2424,7 +2475,7 @@ function resTalk(sc, id) { const R = RESIDENTS[id], B = TOWN_B[R.b], st = sc.res
       $('rShop').onclick = () => { closeModal(); R.service[1](); }; if ($('rRune')) $('rRune').onclick = () => { closeModal(); openRunes('socket'); }; $('rTell').onclick = tell; $('mClose').onclick = closeModal; }); return true; }
   return false; }
 // back to where rwValley stands them at camp (cancelling, or leaving the farm, costs nothing and builds nothing)
-function resHome(sc, id) { const R = RESIDENTS[id], v = sc[R.spr]; sc.resFollow = null; questUi(); if (!v) return; const [cx, cy] = GUIDE.camp, x = (cx + 2) * T, y = cy * T + 2; v.setPosition(x, y).setDepth(y); if (sc.anims.exists(R.anim + 'idle_down')) v.play(R.anim + 'idle_down', true); }
+function resHome(sc, id) { const R = RESIDENTS[id], v = sc[R.spr]; sc.resFollow = null; questUi(); if (!v) return; const [cx, cy] = GUIDE.camp, [dx, dy] = CAMP_SPOT[id] || [2, 0], x = (cx + dx) * T, y = (cy + dy) * T + 2; v.setPosition(x, y).setDepth(y); if (sc.anims.exists(R.anim + 'idle_down')) v.play(R.anim + 'idle_down', true); }
 // choosing the spot: the building's footprint and a row in front of its door must be clear, open ground inside the town. Weeds and
 // loose stones in the way are cleared as it goes up; trees, boulders, water, paths, soil, fences and anything you have placed are not.
 function resPlace(sc, id) { const R = RESIDENTS[id], B = TOWN_B[R.b]; if (resRec(id) && resRec(id).x != null) return;
@@ -3792,7 +3843,7 @@ class Shop extends House {
     if (window._spawn === 'at') { window._spawn = null; if (S.at && this.passable(S.at.x, S.at.y)) { this.setTile(S.at.x, S.at.y); this.p.dir = S.at.d || 'up'; } }
     this.pspr = this.add.sprite(0, 0, 'farmer', 0).setOrigin(.5, 1); this.makeGear(); this.trail = []; this.wilds = []; this.animals = [];
     this.mon = { x: this.p.x, y: this.p.y + 4, dir: 'up', act: null, inv: 0, t: 0 }; this.mspr = this.monSprite().setVisible(!S.mon.job && !!S.named);
-    const nx = I.npcAt ? I.npcAt[0] : I.npc[0] * T + 8, ny = I.npcAt ? I.npcAt[1] : I.npc[1] * T + 14; this.npc = this.textures.exists('npc_bram') ? this.add.sprite(nx, ny, 'npc_bram', 75).setOrigin(.5, 1).setDepth(ny) : null; this[R.spr] = this.npc;
+    const nx = I.npcAt ? I.npcAt[0] : I.npc[0] * T + 8, ny = I.npcAt ? I.npcAt[1] : I.npc[1] * T + 14; this.npc = this.textures.exists('npc_' + id) ? this.add.sprite(nx, ny, 'npc_' + id, 75).setOrigin(.5, 1).setDepth(ny) : null; this[R.spr] = this.npc;
     if (this.npc && this.anims.exists(R.anim + 'idle_down')) this.npc.play(R.anim + 'idle_down');
     this.makeGhost(); this.cam = this.cameras.main; this.cam.setBounds(-1400, -1400, I.w * T + 2800, I.h * T + 2800); this.cam.setRoundPixels(true); this.wireTap();
     this.night = this.add.rectangle(0, 0, 10, 10, 0x1a1f4a).setOrigin(0).setScrollFactor(0).setDepth(9000).setAlpha(0); this.applyZoom();

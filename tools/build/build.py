@@ -45,7 +45,6 @@ for _n in ('journal', 'map', 'bag'): A['hud_' + _n] = uri(_I.open(os.path.join(R
 for _n in ('health', 'energy', 'fablemon'): A['ui_hb_' + _n] = uri(_I.open(os.path.join(ROOT, 'art', 'ui_hud', 'bar_' + _n + '.png')).convert('RGBA'))   # the bars by the clock (tools/art/cut_hud_bars.py): frame and icon with a window for the fill
 for _n in ('wx_sun', 'wx_cloud', 'wx_rain', 'wx_storm', 'wx_snow', 'wx_night', 'coin'): A['ui_hud_' + _n] = uri(_I.open(os.path.join(ROOT, 'art', 'ui_hud', _n + '.png')).convert('RGBA'))   # HUD glyphs (tools/art/hud_glyphs.py, stand-ins)
 A['ui_hudbars'] = open(os.path.join(ROOT, 'art', 'ui_hud', 'bars.json')).read()
-A['ti_blacksmith'] = uri(_I.open(os.path.join(ROOT, 'art', 'town', 'blacksmith_inside.png')).convert('RGBA'))   # the room inside (same tool)
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'art'))
 from treat_icons import treat_icons
 A.update(treat_icons(A, uri))   # stand-in icons for Bloombeast food
@@ -53,7 +52,9 @@ for _f in ('ui_tb', 'ui_tb_tl', 'ui_tb_br'):   # the plain text box and its leav
     A[_f] = uri(_I.open(os.path.join(ROOT, 'art', 'ui_textbox', _f + '.png')).convert('RGBA'))
 for _f in sorted(os.listdir(os.path.join(ROOT, 'art', 'camp'))):   # Hollis's camp: tent and props (tools/art/cut_camp.py)
     if _f.endswith('.png'): A[_f[:-4]] = uri(_I.open(os.path.join(ROOT, 'art', 'camp', _f)).convert('RGBA'))
-A['tb_blacksmith'] = uri(_I.open(os.path.join(ROOT, 'art', 'town', 'blacksmith.png')).convert('RGBA'))   # town buildings (tools/art/cut_town_building.py)
+for _b in ('blacksmith', 'clinic', 'ranch', 'workshop'):   # town buildings and the rooms inside them (tools/art/cut_town_building.py)
+    A['tb_' + _b] = uri(_I.open(os.path.join(ROOT, 'art', 'town', _b + '.png')).convert('RGBA'))
+    A['ti_' + _b] = uri(_I.open(os.path.join(ROOT, 'art', 'town', _b + '_inside.png')).convert('RGBA'))
 # Rootwood's farm art (tools/art/cut_farm_rootwood.py): the Ironbark tree, its sapling and stump, Glowroot's growth stages and the icons
 for k, f in (('ironbark', 'ironbark'), ('sap_ironbark', 'sap_ironbark'), ('stump_ironbark', 'stump_ironbark'), ('crops_rw', 'crops_rootwood'), ('i_ironbark_log', 'i_ironbark_log'), ('i_ironbark_seed', 'i_ironbark_seed'), ('i_glowroot', 'i_glowroot'), ('i_s_glowroot', 'i_s_glowroot')):
     A[k] = uri(_I.open(os.path.join(ROOT, 'art', 'farm', f + '.png')).convert('RGBA'))
