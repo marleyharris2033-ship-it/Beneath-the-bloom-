@@ -86,4 +86,6 @@ def box():
     S.crop((0, 0, 300, S.height)).save(os.path.join(D, 'chat_l.png')); S.crop((300, 0, 301, S.height)).save(os.path.join(D, 'chat_m.png')); S.crop((S.width - 70, 0, S.width, S.height)).save(os.path.join(D, 'chat_r.png'))
     return S
 if __name__ == '__main__':
-    faces('hollis', B); faces('bram'); box()
+    faces('hollis', B); faces('bram')
+    for n in ('iris', 'rowan', 'abel'): faces(n)   # the developer's ChatGPT faces for Rootwood's villagers (6 Dec 2026)
+    box()

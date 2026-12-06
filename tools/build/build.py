@@ -35,7 +35,7 @@ for n in ('skimble',):   # a thing a Fablemon plays with while idle, lifted off 
     if os.path.exists(f): A['toy_' + n] = uri(_I.open(f).convert('RGBA'))
 for k, f in (('bag_anim', 'hollis_satchel_sheet.png'), ('o_hbag', 'hollis_bag_map.png')):   # Hollis's bag: the opening animation (6 frames a row of 128px) and the map prop
     A[k] = uri(_I.open(os.path.join(ROOT, 'art', 'opening', f)).convert('RGBA'))
-for k, f in (('dlg_l', 'chat_l.png'), ('dlg_m', 'chat_m.png'), ('dlg_r', 'chat_r.png'), ('dlg_next', 'chat_next.png'), ('dlg_hollis', 'hollis_faces.png'), ('dlg_bram', 'bram_faces.png')):   # the talk box and Hollis's faces (tools/art/cut_dialogue.py)
+for k, f in (('dlg_l', 'chat_l.png'), ('dlg_m', 'chat_m.png'), ('dlg_r', 'chat_r.png'), ('dlg_next', 'chat_next.png'), ('dlg_hollis', 'hollis_faces.png'), ('dlg_bram', 'bram_faces.png'), ('dlg_iris', 'iris_faces.png'), ('dlg_rowan', 'rowan_faces.png'), ('dlg_abel', 'abel_faces.png')):   # the talk box and Hollis's faces (tools/art/cut_dialogue.py)
     A[k] = uri(_I.open(os.path.join(ROOT, 'art', 'ui_dialogue', f)).convert('RGBA'))
 A['h_room2'] = uri(_I.open(os.path.join(ROOT, 'art', 'house', 'room.png')).convert('RGBA')); A['ui_room'] = open(os.path.join(ROOT, 'art', 'house', 'room.json')).read()   # the farmhouse room (tools/art/cut_house.py)
 for _k in [k for k in A if k.startswith('fxs_') and not os.path.exists(os.path.join(ROOT, 'art', 'combat', k + '.png'))]: A.pop(_k)   # an attack-effect sheet that was tried and not chosen
