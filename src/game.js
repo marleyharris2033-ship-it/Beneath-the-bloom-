@@ -1705,7 +1705,7 @@ function teamUi() { const el = $('team'); if (!el) return; const team = S.team |
   el.innerHTML = list.map(q => { const sp = q.c.sp || monSp(), src = ASSETS['pt_' + sp];
     return `<button class="tm${q.i < 0 ? ' on' : ''}${q.c.down ? ' dn' : ''}" data-i="${q.i}" aria-label="${q.c.name}">${src ? `<img src="${src}" alt="">` : `<span>${(q.c.name || '?')[0]}</span>`}</button>`; }).join('');
   for (const b of el.querySelectorAll('.tm')) b.onclick = e => { e.stopPropagation(); const i = +b.dataset.i; if (i >= 0 && !document.body.classList.contains('hudEdit')) { monSwap(i); teamUi(); } }; }
-function ui() { teamUi();
+function ui() { teamUi(); if (!(S.quest && QUESTS[S.intro]) && homeQuest()) questUi();   /* the home quest's counts follow your satchel and gold */
   if (S.freeMats && S.gold < 999999) S.gold = 999999;   // test mode: money never runs out
   $('goldN').textContent = S.gold.toLocaleString() + 'g'; $('dateS').textContent = `${WEEK[(S.day - 1) % 7].toUpperCase()} · DAY ${S.day}`; $('timeT').textContent = timeStr();
   { const night = S.time >= 20 * 60 || S.time < 6 * 60, w = night && (S.weather || 'sun') === 'sun' ? 'night' : (S.weather || 'sun'), k = 'ui_hud_wx_' + w; $('wxI').style.backgroundImage = ASSETS[k] ? `url(${ASSETS[k]})` : ''; $('wxI').title = night && w === 'night' ? 'Night' : (WX[S.weather || 'sun'] || {}).name || ''; }
@@ -2019,7 +2019,7 @@ function questUi() {
   if (S.intro === 'gate') { q.style.display = 'block'; q.innerHTML = S.gateTold ? `<b>A Voice Beneath the Roots</b><div>The Rootgate is awake</div><small>• Enter the Rootgate: step into the hollow at its foot</small><small>• Find the source of the mysterious voice</small>` : `<b>Into the Unknown</b><div>The Rootgate</div><small>• Follow Hollis to the Rootgate</small>`; return; }
   if (!L && (S.runeQ === 'stone' || S.runeQ === 'socket')) { const has = hasRune(); q.style.display = 'block';   /* the Runestone quest, when nothing else is in the box */
     q.innerHTML = `<b>Power Within the Stone</b><div>Bram's Runestones</div><small class="${has ? 'ok' : ''}">${has ? '✓' : '•'} Find a Runestone (the Rootwood's Chief carries one)</small><small>• ${S.runeQ === 'socket' ? 'Set it in a weapon at Bram\'s smithy' : 'Bring it to Bram at his smithy'}</small>`; return; }
-  { const id = window.scene && scene.resFollow, R = id && RESIDENTS[id]; if (!L && R) { q.style.display = 'block'; q.innerHTML = `<b>A Place to Call Home</b><div>${R.first}'s ${R.place || R.what}</div><small>• Lead ${R.first} to the town grounds (east of your farm)</small><small>• Choose a suitable spot and talk to ${R.first} there</small>`; return; } }
+  if (!L) { const hq = homeQuest(); if (hq) { q.style.display = 'block'; q.innerHTML = hq; return; } }
   if (!L) { q.style.display = 'none'; return; }
   q.style.display = 'block';
   q.innerHTML = `<b>${L.title || QUEST_TITLE[S.intro] + (Q.length > 1 ? ` ${S.quest.i + 1}/${Q.length}` : '')}</b><div>${L.name}</div>${L.goals.map(g => `<small class="${questDone(g) ? 'ok' : ''}">${questDone(g) ? '✓' : '•'} ${g[2]}${g[1] > 1 ? ` (${Math.min(S.quest.n[g[0]] || 0, g[1])}/${g[1]})` : ''}</small>`).join('')}`;
@@ -2156,6 +2156,17 @@ const RESIDENTS = {
     service: ['Smithing', () => openSmithy()], runes: 1 },
 };
 const resRec = id => (S.res && S.res[id]) || null;
+// A Place to Call Home (6 Dec 2026, the developer's ask): once a rescued villager is ready to set up shop, the quest box shows their
+// building's cost with what you have, then where to go; while it is being built, that it will be ready in the morning
+function homeQuest() { for (const id of Object.keys(RESIDENTS)) { if (!(S.villagers && S.villagers[id])) continue;
+    const R = RESIDENTS[id], B = TOWN_B[R.b], st = resState(id), following = window.scene && scene.resFollow === id;
+    if (st === 'resident' || st === 'tutorial') continue;
+    const head = `<b>A Place to Call Home</b><div>${B.name}</div>`;
+    if (st === 'construction') return head + `<small class="ok">✓ Spot chosen and paid for</small><small>• ${R.first}'s ${R.place || R.what} will be built overnight</small>`;
+    const need = Object.entries(B.cost || {}).map(([k, n]) => { const have = k === 'gold' ? S.gold : invCount(k), ok = have >= n;
+      return `<small class="${ok ? 'ok' : ''}">${ok ? '✓' : '•'} ${k === 'gold' ? n + 'g' : n + ' ' + itemName(k)} <span style="opacity:.75">(${Math.min(have, n)}/${n})</span></small>`; }).join('');
+    return head + need + (following ? `<small>• Lead ${R.first} to the town grounds (east of your farm) and talk to ${R.first} on a good spot</small>` : `<small>• Talk to ${R.first} at Hollis's camp</small>`); }
+  return ''; }
 const resState = id => { const r = resRec(id); return r && r.state ? r.state : RESIDENTS[id].ready() ? 'ready' : 'tutorial'; };
 const inTownXY = (x, y) => x >= TOWN.x0 && x <= TOWN.x1 && y >= TOWN.y0 && y <= TOWN.y1;
 const costText = c => Object.entries(c).map(([k, n]) => k === 'gold' ? n + 'g' : `${n} ${itemName(k).toLowerCase()}`).join(', ');
