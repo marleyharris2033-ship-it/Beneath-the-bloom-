@@ -851,7 +851,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '06 Dec 02:59';
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '06 Dec 03:21';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -2927,6 +2927,9 @@ function drawValley() {
     for (const [r, col] of [[15, '#1A5249'], [13, '#17704B'], [10, '#268B49']]) { g.fillStyle = col; g.beginPath(); for (let a = 0; a < 16; a++) { const an = a / 16 * Math.PI * 2, rr = r + (a % 2 ? 1 : -1); g.lineTo(Math.round(cx + Math.cos(an) * rr * 1.2), Math.round(cy + Math.sin(an) * rr)); } g.fill(); }
     px(Math.round(cx - 6), Math.round(cy - 5), '#64B63B'); px(Math.round(cx + 5), Math.round(cy - 3), '#7FE0C8'); px(Math.round(cx - 3), Math.round(cy + 4), '#7FE0C8');
     g.fillStyle = '#6B5052'; g.fillRect(R.door[0] * P - 3, (R.y + 5) * P, 9, (R.h - 5) * P); g.fillStyle = '#1F2A34'; g.fillRect(R.door[0] * P - 1, (R.y + 6) * P, 5, (R.h - 6) * P); px(R.door[0] * P + 1, (R.y + 7) * P, '#7FE0C8'); }
+  // the town's buildings (and any being built), from where they were placed
+  for (const [id, r] of Object.entries(S.res || {})) { const B = r && r.x != null && TOWN_B[r.b]; if (!B) continue; const built = r.state === 'resident';
+    house(r.x, r.y - 2, B.w, B.h + 2, built ? (B.mapRoof || '#5C4A44') : '#978072', built ? (B.mapWall || '#B5754D') : '#C3AC90'); g.fillStyle = '#3A3A50'; g.fillRect((r.x + B.door) * P, (r.y + B.h - 1) * P, P, P); }
   // the town ground: a dashed gold edge
   g.fillStyle = 'rgba(242,178,43,.9)';
   for (let x = TOWN.x0 * P; x < TOWN.x1 * P; x += 6) { g.fillRect(x, TOWN.y0 * P, 3, 1); g.fillRect(x, TOWN.y1 * P, 3, 1); }
@@ -3107,7 +3110,8 @@ function chooseWorkArea() {
 const TOWN_B = {   // w x h: the solid footprint in tiles (the picture is taller and stands on its bottom row); door: its column; stand: where the resident stands, from the top-left
   blacksmith: { name: "Bram's Smithy", img: 'tb_blacksmith', w: 8, h: 4, door: 3, stand: [5, 4], cost: { gold: 250, wood: 50, stone: 30, copper_ore: 5 },
     /* the room behind the door (one picture, art/town/blacksmith_inside.png): W = floor you can walk on; in: where you come in; npc: where its owner stands; talk: tiles you can speak across (the anvil, the bucket); glow: [x, y, radius, colour] of each light, in pixels */
-    inside: { img: 'ti_blacksmith', w: 12, h: 14, in: [5, 12], npc: [9, 6], talk: [[9, 7], [8, 7], [7, 7]], glow: [[141, 88, 24, 0xff8a3a], [20, 80, 12, 0xffc070], [66, 58, 12, 0xffc070], [34, 150, 12, 0xffc070]],
+    inside: { img: 'ti_blacksmith', w: 12, h: 14, in: [5, 12], npc: [4, 8], npcAt: [65, 139], talk: [],   /* Bram stands in the middle of his anvil rug (the developer, 6 Dec 2026); npcAt: where he's drawn, in pixels */
+      glow: [[141, 88, 24, 0xff8a3a], [20, 80, 12, 0xffc070], [66, 58, 12, 0xffc070], [34, 150, 12, 0xffc070]],
       map: ['............', '............', '............', '............', '............', '............', '...W.WW.....', '...WWWW.....', '..WWWWWWWWW.', '...WWW......', '....WW......', '....WWWWW...', '.....WW.....', '............'] } },
 };
 const RESIDENTS = {
@@ -4607,7 +4611,7 @@ class Shop extends House {
     if (window._spawn === 'at') { window._spawn = null; if (S.at && this.passable(S.at.x, S.at.y)) { this.setTile(S.at.x, S.at.y); this.p.dir = S.at.d || 'up'; } }
     this.pspr = this.add.sprite(0, 0, 'farmer', 0).setOrigin(.5, 1); this.makeGear(); this.trail = []; this.wilds = []; this.animals = [];
     this.mon = { x: this.p.x, y: this.p.y + 4, dir: 'up', act: null, inv: 0, t: 0 }; this.mspr = this.monSprite().setVisible(!S.mon.job && !!S.named);
-    const nx = I.npc[0] * T + 8, ny = I.npc[1] * T + 14; this.npc = this.textures.exists('npc_bram') ? this.add.sprite(nx, ny, 'npc_bram', 75).setOrigin(.5, 1).setDepth(ny) : null; this[R.spr] = this.npc;
+    const nx = I.npcAt ? I.npcAt[0] : I.npc[0] * T + 8, ny = I.npcAt ? I.npcAt[1] : I.npc[1] * T + 14; this.npc = this.textures.exists('npc_bram') ? this.add.sprite(nx, ny, 'npc_bram', 75).setOrigin(.5, 1).setDepth(ny) : null; this[R.spr] = this.npc;
     if (this.npc && this.anims.exists(R.anim + 'idle_down')) this.npc.play(R.anim + 'idle_down');
     this.makeGhost(); this.cam = this.cameras.main; this.cam.setBounds(-1400, -1400, I.w * T + 2800, I.h * T + 2800); this.cam.setRoundPixels(true); this.wireTap();
     this.night = this.add.rectangle(0, 0, 10, 10, 0x1a1f4a).setOrigin(0).setScrollFactor(0).setDepth(9000).setAlpha(0); this.applyZoom();
@@ -6229,23 +6233,26 @@ const MAPGLYPH = { // tiny pixel symbols, 9×9, drawn once
   house: ['....R....', '...RRR...', '..RRRRR..', '.RRRRRRR.', '..WWWWW..', '..WDWWW..', '..WDWLW..', '..WDWWW..', '.........'], gate: ['..GGGGG..', '.GGgggGG.', 'GGg...gGG', 'Gg.....gG', 'B.......B', 'B.......B', 'B.......B', 'B.......B', '.........'],
   town: ['.F.......', '.FYYY....', '.FYYYY...', '.FYYY....', '.F.......', '.F.......', 'BBBBBBB..', '.........', '.........'], camp: ['....T....', '...TTT...', '..TTDTT..', '.TTTDTTT.', 'TTTTDTTTT', '.........', '.........', '.........', '.........'],
   wild: ['.K.....K.', 'KKK...KKK', '.K.....K.', '..K...K..', '...K.K...', '....K....', '...K.K...', '..K...K..', '.K.....K.'], me: ['...RRR...', '..RRRRR..', '.RRWWWRR.', '.RRWWWRR.', '..RRRRR..', '...RRR...', '....R....', '.........', '.........'],
-  mon: ['.........', '..B...B..', '..BBBBB..', '.BBWBWBB.', '.BBBBBBB.', '..BBBBB..', '...B.B...', '.........', '.........'] };
-const MAPCOL = { R: '#A34E46', W: '#F2E6CA', D: '#5C4A44', L: '#659DA7', G: '#4F7A5C', g: '#9BC246', B: '#3A3A50', F: '#3A3A50', Y: '#F2B22B', T: '#C6A46A', K: '#A34E46', '.': null };
+  mon: ['.........', '..B...B..', '..BBBBB..', '.BBWBWBB.', '.BBBBBBB.', '..BBBBB..', '...B.B...', '.........', '.........'],
+  smithy: ['......Y..', '.....Y.Y.', 'AAAAAAA..', '.AAAAAAAA', '..AAAAA..', '...AAA...', '..AAAAA..', '.AAAAAAA.', '.........'] };
+const MAPCOL = { A: '#6C6E85', R: '#A34E46', W: '#F2E6CA', D: '#5C4A44', L: '#659DA7', G: '#4F7A5C', g: '#9BC246', B: '#3A3A50', F: '#3A3A50', Y: '#F2B22B', T: '#C6A46A', K: '#A34E46', '.': null };
 const glyph = (() => { const C = {}; return k => { if (C[k]) return C[k]; const g = MAPGLYPH[k], c = document.createElement('canvas'); c.width = 11; c.height = 11; const x = c.getContext('2d');
   for (let y = 0; y < 9; y++) for (let i = 0; i < 9; i++) { const col = MAPCOL[g[y][i]]; if (col) { x.fillStyle = '#3A3A50'; x.fillRect(i, y, 3, 3); } }
   for (let y = 0; y < 9; y++) for (let i = 0; i < 9; i++) { const col = MAPCOL[g[y][i]]; if (col) { x.fillStyle = col; x.fillRect(i + 1, y + 1, 1, 1); } }
   return C[k] = c.toDataURL(); }; })();
-const mapPlaces = () => [['Your farm', HOUSE.x + 4, HOUSE.y + 4, 'house'], ['The Rootgate', ROOTGATE.door[0] + .5, ROOTGATE.y + 1, 'gate'], ['Town ground', (TOWN.x0 + TOWN.x1) / 2, (TOWN.y0 + TOWN.y1) / 2, 'town'],
-  ["Hollis's camp", STAND.x + 1.5, STAND.y + 2, 'camp']];
+const mapPlaces = () => [['Your farm', HOUSE.x + 4, HOUSE.y + 4, 'house'], ['The Rootgate', ROOTGATE.door[0] + .5, ROOTGATE.y + 1, 'gate'], ['Town ground', (TOWN.x0 + TOWN.x1) / 2, TOWN.y0 + 3, 'town']   /* at the top of the ground, clear of the buildings */,
+  ["Hollis's camp", STAND.x + 1.5, STAND.y + 2, 'camp'],
+  ...Object.values(S.res || {}).filter(r => r && r.x != null && TOWN_B[r.b]).map(r => { const B = TOWN_B[r.b]; return [B.name + (r.state === 'resident' ? '' : ' (being built)'), r.x + B.door + .5, r.y + B.h - 1, B.glyph || 'smithy']; })];   /* the town's buildings, as they go up */
 JP.map = {
   render(st) { const inRun = S.run && window.scene && scene.scene.key === 'rootwood';
     if (inRun) return rwMapRender();
     const PL = mapPlaces(), P = 3, img = J.mapImg || (J.mapImg = drawValley()), inside = !scene || scene.scene.key !== 'farm';
-    const me = inside ? [DOOR.x + .5, DOOR.y + 1.5] : [scene.p.x / T, scene.p.y / T], mon = !inside && scene.mon && S.named && !S.mon.job ? [scene.mon.x / T, scene.mon.y / T] : null; st.me = me;
+    const shopR = inside && scene && scene.scene.key === 'shop' && resRec(scene.shopId), shopB = shopR && TOWN_B[shopR.b];
+    const me = shopB ? [shopR.x + shopB.door + .5, shopR.y + shopB.h + .5] : inside ? [DOOR.x + .5, DOOR.y + 1.5] : [scene.p.x / T, scene.p.y / T], mon = !inside && scene.mon && S.named && !S.mon.job ? [scene.mon.x / T, scene.mon.y / T] : null; st.me = me;
     const marks = [...PL.map(([n, x, y, g], i) => ({ n, x, y, g, i })), ...(mon ? [{ n: S.mon.name, x: mon[0], y: mon[1], g: 'mon', who: 1 }] : []), { n: (S.hero && S.hero.name) || 'You', x: me[0], y: me[1], g: 'me', who: 1 }];
     st.marks = marks; st.PL = PL;
     const places = PL.map(([n, , , g], i) => `<button class="jplace" data-a="go" data-i="${i}"><img src="${glyph(g)}" alt="">${n}</button>`).join('');
-    return { title: 'The valley', sub: inside ? 'You are indoors' : 'Map', cls: 'map', sum: J.tall ? '' : `<div class="jplist">${places}</div>`,
+    return { title: 'The valley', sub: shopB ? `You are in ${shopB.name}` : inside ? 'You are indoors' : 'Map', cls: 'map', sum: J.tall ? '' : `<div class="jplist">${places}</div>`,
       main: `<div class="jvp mapvp"><div class="jworld" style="width:${W * P}px;height:${H * P}px"><img class="mimg" src="${img}" style="width:${W * P}px;height:${H * P}px" alt="Map of the valley"></div><div class="mlay"></div>
         <div class="jfloat"><button class="jicon" data-a="mz" data-z="1" aria-label="Zoom in">${SVGI.plus}</button><button class="jicon" data-a="mz" data-z="-1" aria-label="Zoom out">${SVGI.minus}</button><button class="jicon go" data-a="me" aria-label="Find me">${SVGI.target}</button><button class="jicon" data-a="mreset" aria-label="Reset view">${SVGI.reset}</button></div>
         ${J.tall ? `<div class="jdrawer${st.open ? ' open' : ''}"><button class="jdh" data-a="drawer" aria-expanded="${!!st.open}"><b>Places</b><small>${st.open ? 'tap to close' : 'tap to expand'}</small>${st.open ? SVGI.down : SVGI.up}</button>${st.open ? `<div class="jplist">${places}</div>` : ''}</div>` : ''}</div>` }; },

@@ -2083,6 +2083,9 @@ function drawValley() {
     for (const [r, col] of [[15, '#1A5249'], [13, '#17704B'], [10, '#268B49']]) { g.fillStyle = col; g.beginPath(); for (let a = 0; a < 16; a++) { const an = a / 16 * Math.PI * 2, rr = r + (a % 2 ? 1 : -1); g.lineTo(Math.round(cx + Math.cos(an) * rr * 1.2), Math.round(cy + Math.sin(an) * rr)); } g.fill(); }
     px(Math.round(cx - 6), Math.round(cy - 5), '#64B63B'); px(Math.round(cx + 5), Math.round(cy - 3), '#7FE0C8'); px(Math.round(cx - 3), Math.round(cy + 4), '#7FE0C8');
     g.fillStyle = '#6B5052'; g.fillRect(R.door[0] * P - 3, (R.y + 5) * P, 9, (R.h - 5) * P); g.fillStyle = '#1F2A34'; g.fillRect(R.door[0] * P - 1, (R.y + 6) * P, 5, (R.h - 6) * P); px(R.door[0] * P + 1, (R.y + 7) * P, '#7FE0C8'); }
+  // the town's buildings (and any being built), from where they were placed
+  for (const [id, r] of Object.entries(S.res || {})) { const B = r && r.x != null && TOWN_B[r.b]; if (!B) continue; const built = r.state === 'resident';
+    house(r.x, r.y - 2, B.w, B.h + 2, built ? (B.mapRoof || '#5C4A44') : '#978072', built ? (B.mapWall || '#B5754D') : '#C3AC90'); g.fillStyle = '#3A3A50'; g.fillRect((r.x + B.door) * P, (r.y + B.h - 1) * P, P, P); }
   // the town ground: a dashed gold edge
   g.fillStyle = 'rgba(242,178,43,.9)';
   for (let x = TOWN.x0 * P; x < TOWN.x1 * P; x += 6) { g.fillRect(x, TOWN.y0 * P, 3, 1); g.fillRect(x, TOWN.y1 * P, 3, 1); }
@@ -2263,7 +2266,8 @@ function chooseWorkArea() {
 const TOWN_B = {   // w x h: the solid footprint in tiles (the picture is taller and stands on its bottom row); door: its column; stand: where the resident stands, from the top-left
   blacksmith: { name: "Bram's Smithy", img: 'tb_blacksmith', w: 8, h: 4, door: 3, stand: [5, 4], cost: { gold: 250, wood: 50, stone: 30, copper_ore: 5 },
     /* the room behind the door (one picture, art/town/blacksmith_inside.png): W = floor you can walk on; in: where you come in; npc: where its owner stands; talk: tiles you can speak across (the anvil, the bucket); glow: [x, y, radius, colour] of each light, in pixels */
-    inside: { img: 'ti_blacksmith', w: 12, h: 14, in: [5, 12], npc: [9, 6], talk: [[9, 7], [8, 7], [7, 7]], glow: [[141, 88, 24, 0xff8a3a], [20, 80, 12, 0xffc070], [66, 58, 12, 0xffc070], [34, 150, 12, 0xffc070]],
+    inside: { img: 'ti_blacksmith', w: 12, h: 14, in: [5, 12], npc: [4, 8], npcAt: [65, 139], talk: [],   /* Bram stands in the middle of his anvil rug (the developer, 6 Dec 2026); npcAt: where he's drawn, in pixels */
+      glow: [[141, 88, 24, 0xff8a3a], [20, 80, 12, 0xffc070], [66, 58, 12, 0xffc070], [34, 150, 12, 0xffc070]],
       map: ['............', '............', '............', '............', '............', '............', '...W.WW.....', '...WWWW.....', '..WWWWWWWWW.', '...WWW......', '....WW......', '....WWWWW...', '.....WW.....', '............'] } },
 };
 const RESIDENTS = {
@@ -3763,7 +3767,7 @@ class Shop extends House {
     if (window._spawn === 'at') { window._spawn = null; if (S.at && this.passable(S.at.x, S.at.y)) { this.setTile(S.at.x, S.at.y); this.p.dir = S.at.d || 'up'; } }
     this.pspr = this.add.sprite(0, 0, 'farmer', 0).setOrigin(.5, 1); this.makeGear(); this.trail = []; this.wilds = []; this.animals = [];
     this.mon = { x: this.p.x, y: this.p.y + 4, dir: 'up', act: null, inv: 0, t: 0 }; this.mspr = this.monSprite().setVisible(!S.mon.job && !!S.named);
-    const nx = I.npc[0] * T + 8, ny = I.npc[1] * T + 14; this.npc = this.textures.exists('npc_bram') ? this.add.sprite(nx, ny, 'npc_bram', 75).setOrigin(.5, 1).setDepth(ny) : null; this[R.spr] = this.npc;
+    const nx = I.npcAt ? I.npcAt[0] : I.npc[0] * T + 8, ny = I.npcAt ? I.npcAt[1] : I.npc[1] * T + 14; this.npc = this.textures.exists('npc_bram') ? this.add.sprite(nx, ny, 'npc_bram', 75).setOrigin(.5, 1).setDepth(ny) : null; this[R.spr] = this.npc;
     if (this.npc && this.anims.exists(R.anim + 'idle_down')) this.npc.play(R.anim + 'idle_down');
     this.makeGhost(); this.cam = this.cameras.main; this.cam.setBounds(-1400, -1400, I.w * T + 2800, I.h * T + 2800); this.cam.setRoundPixels(true); this.wireTap();
     this.night = this.add.rectangle(0, 0, 10, 10, 0x1a1f4a).setOrigin(0).setScrollFactor(0).setDepth(9000).setAlpha(0); this.applyZoom();

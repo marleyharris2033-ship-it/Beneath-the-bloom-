@@ -344,23 +344,26 @@ const MAPGLYPH = { // tiny pixel symbols, 9×9, drawn once
   house: ['....R....', '...RRR...', '..RRRRR..', '.RRRRRRR.', '..WWWWW..', '..WDWWW..', '..WDWLW..', '..WDWWW..', '.........'], gate: ['..GGGGG..', '.GGgggGG.', 'GGg...gGG', 'Gg.....gG', 'B.......B', 'B.......B', 'B.......B', 'B.......B', '.........'],
   town: ['.F.......', '.FYYY....', '.FYYYY...', '.FYYY....', '.F.......', '.F.......', 'BBBBBBB..', '.........', '.........'], camp: ['....T....', '...TTT...', '..TTDTT..', '.TTTDTTT.', 'TTTTDTTTT', '.........', '.........', '.........', '.........'],
   wild: ['.K.....K.', 'KKK...KKK', '.K.....K.', '..K...K..', '...K.K...', '....K....', '...K.K...', '..K...K..', '.K.....K.'], me: ['...RRR...', '..RRRRR..', '.RRWWWRR.', '.RRWWWRR.', '..RRRRR..', '...RRR...', '....R....', '.........', '.........'],
-  mon: ['.........', '..B...B..', '..BBBBB..', '.BBWBWBB.', '.BBBBBBB.', '..BBBBB..', '...B.B...', '.........', '.........'] };
-const MAPCOL = { R: '#A34E46', W: '#F2E6CA', D: '#5C4A44', L: '#659DA7', G: '#4F7A5C', g: '#9BC246', B: '#3A3A50', F: '#3A3A50', Y: '#F2B22B', T: '#C6A46A', K: '#A34E46', '.': null };
+  mon: ['.........', '..B...B..', '..BBBBB..', '.BBWBWBB.', '.BBBBBBB.', '..BBBBB..', '...B.B...', '.........', '.........'],
+  smithy: ['......Y..', '.....Y.Y.', 'AAAAAAA..', '.AAAAAAAA', '..AAAAA..', '...AAA...', '..AAAAA..', '.AAAAAAA.', '.........'] };
+const MAPCOL = { A: '#6C6E85', R: '#A34E46', W: '#F2E6CA', D: '#5C4A44', L: '#659DA7', G: '#4F7A5C', g: '#9BC246', B: '#3A3A50', F: '#3A3A50', Y: '#F2B22B', T: '#C6A46A', K: '#A34E46', '.': null };
 const glyph = (() => { const C = {}; return k => { if (C[k]) return C[k]; const g = MAPGLYPH[k], c = document.createElement('canvas'); c.width = 11; c.height = 11; const x = c.getContext('2d');
   for (let y = 0; y < 9; y++) for (let i = 0; i < 9; i++) { const col = MAPCOL[g[y][i]]; if (col) { x.fillStyle = '#3A3A50'; x.fillRect(i, y, 3, 3); } }
   for (let y = 0; y < 9; y++) for (let i = 0; i < 9; i++) { const col = MAPCOL[g[y][i]]; if (col) { x.fillStyle = col; x.fillRect(i + 1, y + 1, 1, 1); } }
   return C[k] = c.toDataURL(); }; })();
-const mapPlaces = () => [['Your farm', HOUSE.x + 4, HOUSE.y + 4, 'house'], ['The Rootgate', ROOTGATE.door[0] + .5, ROOTGATE.y + 1, 'gate'], ['Town ground', (TOWN.x0 + TOWN.x1) / 2, (TOWN.y0 + TOWN.y1) / 2, 'town'],
-  ["Hollis's camp", STAND.x + 1.5, STAND.y + 2, 'camp']];
+const mapPlaces = () => [['Your farm', HOUSE.x + 4, HOUSE.y + 4, 'house'], ['The Rootgate', ROOTGATE.door[0] + .5, ROOTGATE.y + 1, 'gate'], ['Town ground', (TOWN.x0 + TOWN.x1) / 2, TOWN.y0 + 3, 'town']   /* at the top of the ground, clear of the buildings */,
+  ["Hollis's camp", STAND.x + 1.5, STAND.y + 2, 'camp'],
+  ...Object.values(S.res || {}).filter(r => r && r.x != null && TOWN_B[r.b]).map(r => { const B = TOWN_B[r.b]; return [B.name + (r.state === 'resident' ? '' : ' (being built)'), r.x + B.door + .5, r.y + B.h - 1, B.glyph || 'smithy']; })];   /* the town's buildings, as they go up */
 JP.map = {
   render(st) { const inRun = S.run && window.scene && scene.scene.key === 'rootwood';
     if (inRun) return rwMapRender();
     const PL = mapPlaces(), P = 3, img = J.mapImg || (J.mapImg = drawValley()), inside = !scene || scene.scene.key !== 'farm';
-    const me = inside ? [DOOR.x + .5, DOOR.y + 1.5] : [scene.p.x / T, scene.p.y / T], mon = !inside && scene.mon && S.named && !S.mon.job ? [scene.mon.x / T, scene.mon.y / T] : null; st.me = me;
+    const shopR = inside && scene && scene.scene.key === 'shop' && resRec(scene.shopId), shopB = shopR && TOWN_B[shopR.b];
+    const me = shopB ? [shopR.x + shopB.door + .5, shopR.y + shopB.h + .5] : inside ? [DOOR.x + .5, DOOR.y + 1.5] : [scene.p.x / T, scene.p.y / T], mon = !inside && scene.mon && S.named && !S.mon.job ? [scene.mon.x / T, scene.mon.y / T] : null; st.me = me;
     const marks = [...PL.map(([n, x, y, g], i) => ({ n, x, y, g, i })), ...(mon ? [{ n: S.mon.name, x: mon[0], y: mon[1], g: 'mon', who: 1 }] : []), { n: (S.hero && S.hero.name) || 'You', x: me[0], y: me[1], g: 'me', who: 1 }];
     st.marks = marks; st.PL = PL;
     const places = PL.map(([n, , , g], i) => `<button class="jplace" data-a="go" data-i="${i}"><img src="${glyph(g)}" alt="">${n}</button>`).join('');
-    return { title: 'The valley', sub: inside ? 'You are indoors' : 'Map', cls: 'map', sum: J.tall ? '' : `<div class="jplist">${places}</div>`,
+    return { title: 'The valley', sub: shopB ? `You are in ${shopB.name}` : inside ? 'You are indoors' : 'Map', cls: 'map', sum: J.tall ? '' : `<div class="jplist">${places}</div>`,
       main: `<div class="jvp mapvp"><div class="jworld" style="width:${W * P}px;height:${H * P}px"><img class="mimg" src="${img}" style="width:${W * P}px;height:${H * P}px" alt="Map of the valley"></div><div class="mlay"></div>
         <div class="jfloat"><button class="jicon" data-a="mz" data-z="1" aria-label="Zoom in">${SVGI.plus}</button><button class="jicon" data-a="mz" data-z="-1" aria-label="Zoom out">${SVGI.minus}</button><button class="jicon go" data-a="me" aria-label="Find me">${SVGI.target}</button><button class="jicon" data-a="mreset" aria-label="Reset view">${SVGI.reset}</button></div>
         ${J.tall ? `<div class="jdrawer${st.open ? ' open' : ''}"><button class="jdh" data-a="drawer" aria-expanded="${!!st.open}"><b>Places</b><small>${st.open ? 'tap to close' : 'tap to expand'}</small>${st.open ? SVGI.down : SVGI.up}</button>${st.open ? `<div class="jplist">${places}</div>` : ''}</div>` : ''}</div>` }; },
