@@ -46,8 +46,8 @@ const ITEMS = {
   fertiliser: { name: 'Fertiliser', sell: 5, icon: 'i_fertiliser', use: 1, desc: 'Use it on dug soil. The next crop there grows a day faster.' },
   minnow: { name: 'Minnow', sell: 30, icon: 'i_minnow' }, brook_trout: { name: 'Brook Trout', sell: 90, icon: 'i_brook_trout' }, silver_perch: { name: 'Silver Perch', sell: 170, icon: 'i_silver_perch' },
   fence: { name: 'Wood Fence', icon: 'i_fence', place: 'fence', desc: 'Place it on the farm. Hit it with the axe to pick it up.' },
-  path: { name: 'Cobble Path', icon: 'i_cpath', place: 'path', ter: 3, desc: 'Lay it on grass. Two pieces lay a 2×2 square that lines up with the paths already there. You walk faster on paths.' },
-  dirt_path: { name: 'Dirt Path', icon: 'i_path', place: 'path', ter: 1, desc: 'A packed-earth track. Two pieces lay a 2×2 square that lines up with the paths already there, so roads stay two tiles wide and straight. You walk faster on paths.' },
+  path: { name: 'Cobble Path', icon: 'i_cpath', place: 'path', ter: 3, desc: 'A cobbled track, one tile a piece; its edges join up neatly in any shape. You walk faster on paths.' },
+  dirt_path: { name: 'Dirt Path', icon: 'i_path', place: 'path', ter: 1, desc: 'A packed-earth track, one tile a piece; its edges join up neatly in any shape. You walk faster on paths.' },
   gate: { name: 'Gate', icon: 'gate_c', place: 'gate', desc: 'A fence you can open. Face it and press USE.' },
   lantern: { name: 'Lantern Post', icon: 'o_lantern', place: 'obj', light: 1, desc: 'Glows warmly after dark.' },
   lamp: { name: 'Street Lamp', icon: 'o_lamp', place: 'obj', light: 1, desc: 'A tall iron lamp that lights up after dark.' },
@@ -108,7 +108,7 @@ const itemName = id => ITEMS[id].name, itemSell = id => ITEMS[id].sell || 0, ite
 // the original game's recipes for these items
 const RECIPES = [
   { out: 'copper_axe', n: 1, need: { axe: 1, copper_bar: 2, wood: 5 }, smith: 1 },   /* at Bram's smithy only; your old axe goes into it */
-  { out: 'fence', n: 1, need: { wood: 2 } }, { out: 'gate', n: 1, need: { wood: 10 } }, { out: 'path', n: 1, need: { stone: 1 } }, { out: 'dirt_path', n: 2, need: { fiber: 1 } },
+  { out: 'fence', n: 1, need: { wood: 2 } }, { out: 'gate', n: 1, need: { wood: 10 } }, { out: 'path', n: 2, need: { stone: 1 } }, { out: 'dirt_path', n: 4, need: { fiber: 1 } },
   { out: 'chest', n: 1, need: { wood: 40 } }, { out: 'sprinkler', n: 1, need: { stone: 15, wood: 5 } }, { out: 'scarecrow', n: 1, need: { wood: 15, fiber: 15 } },
   { out: 'lantern', n: 1, need: { wood: 8, stone: 4 } }, { out: 'barrel', n: 1, need: { wood: 10 } }, { out: 'crate', n: 1, need: { wood: 6 } }, { out: 'bench', n: 1, need: { wood: 20 } },
   { out: 'planter', n: 1, need: { stone: 15, fiber: 5 } }, { out: 'flowerbed', n: 1, need: { stone: 10, fiber: 10 } }, { out: 'hedge', n: 1, need: { fiber: 10, wood: 4 } },
@@ -1245,21 +1245,6 @@ class Farm extends Phaser.Scene {
     this.ghostImg = this.add.image(0, 0, 'crate').setOrigin(.5, 1).setAlpha(.55).setDepth(9401).setVisible(false);
     this.sprinkRect = this.add.rectangle(0, 0, 3 * T, 3 * T).setOrigin(0).setStrokeStyle(1, 0x7ac6f2, .8).setFillStyle(0x7ac6f2, .12).setDepth(9399).setVisible(false);
   }
-  // Paths (6 Dec 2026, the developer: "they need to be standardised"): laid as 2x2 squares that line up with the paths already there, so
-  // roads come out two tiles wide with straight sides and square corners, whatever the grid. Of the four squares holding the tile in front,
-  // the one that carries on a neighbouring path in line wins; then the one reaching away from you; then the even grid. n = 4 lays the square,
-  // n = 2 (one piece left) the half of it in line with the tile in front.
-  pathSquare(fx, fy, it, n) {
-    const isP = (x, y) => !!(ter[y] && (ter[y][x] === 1 || ter[y][x] === 3)), ok = (x, y) => isP(x, y) || this.canPlace(x, y, it), p = this.p, d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[p.dir] || [0, 1];
-    let best = null;
-    for (const a of [0, 1]) for (const b of [0, 1]) { const x0 = fx - a, y0 = fy - b, sq = [[x0, y0], [x0 + 1, y0], [x0, y0 + 1], [x0 + 1, y0 + 1]];
-      if (!sq.every(([x, y]) => ok(x, y) || (x === p.tx && y === p.ty && !this.solidAt(x, y)))) continue;
-      let sc = sq.some(([x, y]) => x === p.tx && y === p.ty) ? -1 : 0;   /* under your feet only when that joins it up */ for (const [cx, cy, ex, ey] of [[x0, y0 - 1, 1, 0], [x0, y0 + 2, 1, 0], [x0 - 1, y0, 0, 1], [x0 + 2, y0, 0, 1]]) { const m = isP(cx, cy) + isP(cx + ex, cy + ey); sc += m === 2 ? 4 : m === 1 ? -3 : 0; }
-      if ((x0 + .5 - fx) * d[0] + (y0 + .5 - fy) * d[1] > 0) sc += 1.5; if (x0 % 2 === 0) sc += .3; if (y0 % 2 === 0) sc += .3;
-      if (!best || sc > best.sc) best = { sc, sq }; }
-    if (best) { const sq = best.sq.filter(([x, y]) => !isP(x, y)); if (n >= 4) return sq;
-      return sq.sort((u, v) => ((v[0] - fx) * d[0] + (v[1] - fy) * d[1]) - ((u[0] - fx) * d[0] + (u[1] - fy) * d[1])).filter(([x, y]) => (x === fx && y === fy) || ((x - fx) * d[0] + (y - fy) * d[1]) === 0).slice(0, 2); }
-    return []; }   // no room for a square: nothing is laid (use() says so), so paths never end up staggered
   canPlace(fx, fy, it) {
     if ((it.w || 1) > 1) { for (let i = 1; i < it.w; i++) if (!this.canPlace(fx + i, fy, { ...it, w: 1 })) return false; }
     if (it.grows && S.paths[fx + ',' + fy]) return false;
@@ -2891,10 +2876,8 @@ Object.assign(Farm.prototype, {
     if (S.fences[fk] === 'g' || S.fences[fk] === 'o') { if (S.fences[fk] === 'o' && (Math.floor(this.mon.x / T) === fx && Math.floor((this.mon.y - 2) / T) === fy)) return true;
       S.fences[fk] = S.fences[fk] === 'g' ? 'o' : 'g'; this.drawFences(); save(); return true; }
     if (S.paths[fk] && tool === 'pickaxe') { const id = S.paths[fk] === 3 ? 'path' : 'dirt_path'; this.act('mine', 0, () => { delete S.paths[fk]; ter[fy][fx] = 0; this.repaint(fx, fy);
-      // the rest of what was laid with it comes up too: a square of four (6 Dec 2026, stored 'a|b|c|d') or an older pair (stored as the other tile)
-      const grp = (S.pathPair && S.pathPair[fk] || '').split('|').filter(Boolean); let n = 1; delete (S.pathPair || {})[fk];
-      for (const k2 of grp) { if (k2 === fk) continue; delete S.pathPair[k2]; if (S.paths[k2]) { const [x2, y2] = k2.split(',').map(Number); delete S.paths[k2]; ter[y2][x2] = 0; this.repaint(x2, y2); n++; } }
-      addItem(id, Math.max(1, Math.round(n / 2))); ui(); save(); }); return true; }
+      if (S.pathPair) delete S.pathPair[fk];   // one tile at a time now; older pairs and squares come up tile by tile too
+      addItem(id, 1); ui(); save(); }); return true; }
     if (tool === 'item' && (ITEMS[held().id].eat || ITEMS[held().id].mfood)) { eatHeld(); return true; }
     if (tool === 'item' && (ITEMS[held().id].place || ITEMS[held().id].use) && !(S.soil[fk] && cropRipe(S.soil[fk].c))) return this.useHand(fx, fy) || true;
     return false;
@@ -2907,14 +2890,10 @@ Object.assign(Farm.prototype, {
       return this.act('pick', 0, () => { take(); s.fert = 1; toast(s.c ? 'Fertilised. The next crop here grows a day faster.' : 'Fertilised'); ui(); save(); }); }
     if (!it.place) return toast(it.desc || "You can't use that here");
     if (!this.canPlace(fx, fy, it)) return toast(it.water && !nearWater(fx, fy) ? 'Place it within 2 tiles of water' : "You can't put that there");
-    if (it.place === 'path' && !this.pathSquare(fx, fy, it, 2).length) return toast('Paths go down in 2×2 squares: clear a little more space around here.', 2400);
     return this.act('pick', 0, () => { take();
       if (it.place === 'fence') { S.fences[k] = 1; this.drawFences(); }
       else if (it.place === 'gate') { S.fences[k] = 'g'; this.drawFences(); }
-      else if (it.place === 'path') { const tiles = this.pathSquare(fx, fy, it, invCount(id) + 1 >= 2 ? 4 : 2), keys = tiles.map(([x, y]) => x + ',' + y);
-        if (!tiles.length) { addItem(id, 1); return toast('Paths go down in 2×2 squares: clear a little more space around here.', 2400); }
-        if (tiles.length > 2) invRemove(id, 1);   // a square of four takes two pieces, the same per tile as before
-        S.pathPair = S.pathPair || {}; for (const [x, y] of tiles) { const kk = x + ',' + y; S.paths[kk] = it.ter; ter[y][x] = it.ter; if (tiles.length > 1) S.pathPair[kk] = keys.join('|'); this.repaint(x, y); } }
+      else if (it.place === 'path') { S.paths[k] = it.ter; ter[fy][fx] = it.ter; this.repaint(fx, fy); }   // one tile a piece (the developer, 6 Dec 2026)
       else { S.objs[k] = { t: id, day: S.day, last: S.day }; for (let i = 1; i < objW(id); i++) S.objs[(fx + i) + ',' + fy] = { part: k }; this.drawObj(k); gainXP(3); questEv('place', id); }
       ui(); save(); });
   },
