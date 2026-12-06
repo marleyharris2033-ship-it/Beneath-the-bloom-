@@ -851,7 +851,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '06 Dec 03:38';
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '06 Dec 03:42';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -2647,8 +2647,10 @@ function hudEdit(on) {
   applyHud();
 })();
 // the right tool for what's in front of you (only tools on your hotbar)
+// The right tool, always (6 Dec 2026, the developer: "it should be standard"; the Settings switch is gone): facing a tree, rock, weeds or dry
+// crops with a tool in hand switches to the one it needs from the hotbar. The hoe is never picked for you: you switch to it to dig.
 function autoTool(fx, fy) {
-  if (!opts.autoTool) return; const h = held(); if (h && !ITEMS[h.id].tool) return;
+  const h = held(); if (h && !ITEMS[h.id].tool) return;
   const d = debAt(fx, fy), s = S.soil[fx + ',' + fy], want = d && !DEBRIS[d.k].forage ? DEBRIS[d.k].tool : s && s.c && !s.w ? 'can' : (ter[fy] && ter[fy][fx] === 2) && S.water < CAN_MAX ? 'can' : null;
   const is = id => id === want || (ITEMS[id] && ITEMS[id].as === want), need = d && DEBRIS[d.k].need;   /* the copper axe counts as the axe; Ironbark wants it */
   if (!want || (h && is(h.id) && (!need || h.id === need))) return;
@@ -6344,7 +6346,6 @@ JP.set = {
       <h3 class="jh3">Developer</h3>${jRow('', 'Unlimited materials', 'Testing only: endless wood, stone, fibre and money, and every skill point.', jTog('free', S.freeMats))}`;
     if (st.t === 'ctl') { const h = opts.hud || hudDef();
       main = `<h3 class="jh3">Movement</h3>${jRow('', 'Joystick', 'Walk with the joystick. Hold attack to keep attacking; drag it to aim.', '')}
-      ${jRow('', 'Pick the right tool for me', 'Switches to the axe at a tree, the hoe at soil, and so on.', jTog('auto', opts.autoTool))}
       <h3 class="jh3">Touch controls</h3>
       <div class="jslide"><span>Opacity</span><input type="range" min="35" max="100" step="5" value="${Math.round((opts.ctlOp || 1) * 100)}" data-in="cop" aria-label="Control opacity"><b>${Math.round((opts.ctlOp || 1) * 100)}%</b></div>
       ${jRow(SVGI.frame, 'Customise the HUD', 'Move, resize, hide or show every part of the screen: joystick, action and dodge buttons, skills, hotbar, clock, quest box. Portrait and landscape are set separately.', btn('hud', 'Customise'))}

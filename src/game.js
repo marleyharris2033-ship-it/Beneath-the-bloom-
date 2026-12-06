@@ -1803,8 +1803,10 @@ function hudEdit(on) {
   applyHud();
 })();
 // the right tool for what's in front of you (only tools on your hotbar)
+// The right tool, always (6 Dec 2026, the developer: "it should be standard"; the Settings switch is gone): facing a tree, rock, weeds or dry
+// crops with a tool in hand switches to the one it needs from the hotbar. The hoe is never picked for you: you switch to it to dig.
 function autoTool(fx, fy) {
-  if (!opts.autoTool) return; const h = held(); if (h && !ITEMS[h.id].tool) return;
+  const h = held(); if (h && !ITEMS[h.id].tool) return;
   const d = debAt(fx, fy), s = S.soil[fx + ',' + fy], want = d && !DEBRIS[d.k].forage ? DEBRIS[d.k].tool : s && s.c && !s.w ? 'can' : (ter[fy] && ter[fy][fx] === 2) && S.water < CAN_MAX ? 'can' : null;
   const is = id => id === want || (ITEMS[id] && ITEMS[id].as === want), need = d && DEBRIS[d.k].need;   /* the copper axe counts as the axe; Ironbark wants it */
   if (!want || (h && is(h.id) && (!need || h.id === need))) return;
