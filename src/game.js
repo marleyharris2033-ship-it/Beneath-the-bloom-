@@ -448,6 +448,11 @@ const ARMOUR = {
   iron_chestplate: { name: 'Iron Chestplate', slot: 'body', def: 7, need: { iron_bar: 6 }, desc: 'Heavy iron plate.' },
   leather_boots: { name: 'Leather Boots', slot: 'feet', def: 2, agi: 1, need: { wool: 1, fiber: 10 }, desc: 'Good boots. +1 Dexterity.' },
   iron_boots: { name: 'Iron Boots', slot: 'feet', def: 3, need: { iron_bar: 3 }, desc: 'Clank, clank.' },
+  // leggings (6 Dec 2026, the developer: "No leg armour"): one a tier, beside the boots; numbers are starting proposals for the developer's yes
+  fiber_leggings: { name: 'Fiber Leggings', slot: 'legs', def: 1, need: { fiber: 15 }, desc: 'Woven leggings.' },
+  leather_leggings: { name: 'Leather Leggings', slot: 'legs', def: 2, need: { wool: 1, fiber: 12 }, desc: 'Soft and hard-wearing.' },
+  bark_greaves: { name: 'Bark Greaves', slot: 'legs', def: 3, need: { wood: 25, fiber: 8 }, desc: 'Bark plates strapped over the shins.' },
+  iron_greaves: { name: 'Iron Greaves', slot: 'legs', def: 5, need: { iron_bar: 5 }, desc: 'Iron from hip to ankle.' },
   wooden_shield: { name: 'Wooden Shield', slot: 'hand', def: 3, need: { wood: 25 }, desc: 'Carried in your other hand.' },
   lucky_charm: { name: 'Lucky Charm', slot: 'charm', def: 0, agi: 3, need: { wild_feather: 1, amber: 1 }, desc: '+3 Agility.' },
   ember_amulet: { name: 'Ember Amulet', slot: 'charm', def: 0, str: 3, need: { amber: 1, copper_bar: 2 }, desc: '+3 Strength.' },
@@ -1950,7 +1955,7 @@ const BAG_TABS = [['all', 'All', 'ui_ic_all'], ['equip', 'Gear and tools', 'ui_i
 const MAT_IDS = new Set(['ironbark_log', 'wood', 'stone', 'fiber', 'hay', 'grain', 'coal', 'crystal', 'copper_ore', 'iron_ore', 'gold_ore', 'copper_bar', 'iron_bar', 'gold_bar', 'wool', 'yarn', 'cloth', 'feather', 'fertiliser', 'wild_feather', 'pine_cone', 'acorn', 'amber', 'sea_shell', 'holly', 'daffodil', 'dandelion', 'snowdrop', 'seaweed', 'old_boot']);
 const itemTab = id => { const t = ITEMS[id]; if (t.weapon || t.armour || t.tool) return 'equip'; if (MAT_IDS.has(id)) return 'mats'; if (t.eat || t.mfood || CROPS[id] || FISH[id] || /milk|egg|cheese|butter|mayonnaise|honey|preserved_/.test(id)) return 'food'; return 'items'; };
 const rarity = id => /golden|^gold_|glowfin|treasure/.test(id) ? 'legend' : /crystal|ember_staff|ember_amulet|amber|lucky_charm/.test(id) ? 'epic' : /iron|chanterelle|silver/.test(id) ? 'rare' : /copper|leather|bark|stone_helm|wool_cloak|leaf_ring|flower_crown/.test(id) ? 'uncommon' : '';
-const EQ_SLOTS = [['head', 'Head'], ['body', 'Body'], ['feet', 'Feet'], ['hand', 'Shield'], ['charm', 'Necklace'], ['ring1', 'Ring I'], ['ring2', 'Ring II']];
+const EQ_SLOTS = [['head', 'Head'], ['body', 'Body'], ['legs', 'Legs'], ['feet', 'Feet'], ['hand', 'Shield'], ['charm', 'Necklace'], ['ring1', 'Ring I'], ['ring2', 'Ring II']];
 // which slot a piece of gear goes in. Rings (slot 'ring') go on Ring I or Ring II: the one asked for, else the first that's free.
 const wearSlot = (id, want) => { const sl = ARMOUR[id].slot; if (sl !== 'ring') return sl; if (want === 'ring1' || want === 'ring2') return want; return !S.equip.ring1 ? 'ring1' : !S.equip.ring2 ? 'ring2' : 'ring1'; };
 const bagOpen = () => $('inv').classList.contains('show');
