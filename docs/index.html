@@ -851,7 +851,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '05 Dec 19:36';
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '06 Dec 00:04';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -4478,12 +4478,20 @@ let game = null;
 /* typing: the game holds W A S D E and space for moving, which kept those letters out of name boxes; let go of the keyboard while a text box is in use */
 addEventListener('focusin', e => { if (game && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) game.input.keyboard.enabled = false; });
 addEventListener('focusout', e => { if (game && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) game.input.keyboard.enabled = true; });
+function crashNote(e) { const now = Date.now(), sc = window.scene, k = sc && sc.scene && sc.scene.key;
+  const rec = { msg: String(e && e.message || e), where: String(e && e.stack || '').split('\n').slice(0, 4).map(l => l.trim()).join(' | ').slice(0, 500), at: new Date(now).toISOString(), scene: k, room: S.run ? S.run.depth : null, build: typeof BUILD !== 'undefined' ? BUILD : '' };
+  console.error('Caught game error', e); if ((crashNote.last || 0) + 4000 > now && crashNote.msg === rec.msg) return; crashNote.last = now; crashNote.msg = rec.msg;
+  try { localStorage.setItem('btbErr', JSON.stringify(rec)); } catch (_) {}
+  toast('Something went wrong, but the game carried on. Settings › Help has the details for Claude.', 3200); }
 function bootGame() { if (game) return; { const f = $('fade'); f.classList.add('on'); setTimeout(() => whenSettled(() => f.classList.remove('on')), 300); }   /* dark until the first scene is really there */
   game = new Phaser.Game({
   type: Phaser.AUTO, backgroundColor: '#47975a', pixelArt: true, roundPixels: true,
   scale: { mode: Phaser.Scale.NONE, width: Math.round(innerWidth * DPR()), height: Math.round(innerHeight * DPR()), zoom: 1 / DPR() },
   scene: [Farm, House, Dream, Shop],
 });
+  // a mistake in the game's code used to stop the whole game on the frame it happened (Phaser asks for the next frame only after this one
+  // finishes): now it is caught, kept in localStorage (btbErr) for Settings > Help, and the game carries on (5 Dec 2026)
+  { const step = game.step; game.step = function (t, d) { try { return step.call(this, t, d); } catch (e) { crashNote(e); } }; }
   // if the phone takes the graphics memory back mid-fight, save and offer a reload instead of leaving a frozen screen
   document.addEventListener('webglcontextlost', e => { if (e.target !== game.canvas) return; e.preventDefault(); try { save(); } catch (_) {}
     if ($('ctxLost')) return; const d = document.createElement('div'); d.id = 'ctxLost';
@@ -5901,7 +5909,7 @@ JP.mon = {
       main += `<h3 class="jh3">Evolution</h3>${evo ? `<p class="jp">Stage ${P.stage}. Evolves into <b>${SPECIES[evo[0]].name}</b> at level ${evo[1]}.</p>${jMeter('Lv', S.mon.lv, evo[1], 'xp', `${S.mon.lv}/${evo[1]}`)}` : `<p class="jp">Stage ${P.stage}: its final form.</p>`}
         <h3 class="jh3">Bond</h3><p class="jp">${hearts ? '♥'.repeat(Math.min(5, hearts)) + ' ' : ''}Grows as you spend time together.</p>${jMeter('', bond % 200, 200, 'bond', `${Math.floor((bond % 200) / 2)}%`)}`;
       if (pendSum(p)) foot = `<button class="jbtn" data-a="mundo">Undo</button><button class="jbtn go" data-a="mok">Confirm +${pendSum(p)}</button>`; }
-    if (st.t === 'abil') { const role = monRole(), mult = { melee: 1.3, tank: .8, ranged: 1.1, magic: 1.3 }[role] || 1, cd = Math.max(600, (role === 'tank' ? 1300 : 1100) - monStat('spd') * 30) / 1000;
+    if (st.t === 'abil') { const role = monRole(), mult = { ...MON_ROLE_MUL, tank: .8 }[role] || 1, cd = Math.max(600, (role === 'tank' ? 1300 : 1100) - monStat('spd') * 30) / 1000;
       main = monChain().map(([s, lv]) => { const Q = SPECIES[s], on = S.mon.lv >= lv, m = { melee: 1.3, tank: .8, ranged: 1.1, magic: 1.3 }[Q.role] || 1;
         return `<div class="jabil${on ? '' : ' off'}"><span class="ji">${on ? jIcon(elBadge(Q.type)) : SVGI.lock}</span><div><b>${Q.move}</b><small>${Q.type} · ${ROLES[Q.role].name} · ${on ? `about ${Math.round(monStat('pow') * monMul() * m)} damage${Q.role === 'magic' ? ' to everything near the target' : ''} · every ${cd.toFixed(1)}s` : `Unlocks at level ${lv} as ${Q.name}`}</small><small class="dim">${ROLES[Q.role].desc}</small></div></div>`; }).join('')
         + '<p class="jhint">Abilities come by themselves as it levels and evolves.</p>'; }
@@ -6064,7 +6072,8 @@ JP.set = {
     if (st.t === 'help') main = `${jRow(SVGI.book, 'How to play', 'The basics, any time you need them.', btn('help', 'Open'))}
       ${jRow(SVGI.keys, 'Controls', 'What each button does.', btn('ctlhelp', 'Open'))}
       ${jRow(SVGI.info, 'About the game', `Version ${BUILD}`, btn('about', 'Open'))}
-      ${jRow(SVGI.star, 'Credits', 'The artists and tools behind the game.', btn('credits', 'Open'))}`;
+      ${jRow(SVGI.star, 'Credits', 'The artists and tools behind the game.', btn('credits', 'Open'))}
+      ${(() => { let e = null; try { e = JSON.parse(localStorage.getItem('btbErr') || 'null'); } catch (_) {} return e ? `<h3 class="jh3">Last problem</h3><p class="jp" style="font-size:12px;word-break:break-word;user-select:text;-webkit-user-select:text">${e.at.slice(0, 16).replace('T', ' ')} · ${e.scene || ''}${e.room ? ' · room ' + e.room : ''}<br><b>${e.msg.replace(/</g, '&lt;')}</b><br>${e.where.replace(/</g, '&lt;')}</p>` : ''; })()}`;   /* a caught mistake, to screenshot for Claude */
     return { title: 'Settings', tabs: [['game', 'Game'], ['ctl', 'Controls'], ['disp', 'Display'], ['help', 'Help']], tab: st.t, main }; },
   tab(st, t) { st.t = t; },
   input(k, el, st) { const v = +el.value / 100, b = el.parentElement.querySelector('b'); if (b) b.textContent = el.value + '%';

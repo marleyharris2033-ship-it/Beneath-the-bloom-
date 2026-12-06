@@ -47,6 +47,8 @@ Before any art work (prompts, cutting, cleaning, recolouring, importing or repla
 - Fire speeds up furnaces (the developer, 5 Dec 2026): a Bloombeast with the Ember (Cook) farm job keeps any machine flagged `fire` in `MACH` (the forge so far; give a future kiln or furnace the flag) inside its work area hot, so each batch loaded there takes `EMBER_FIRE` (2/3) of the time, the same boost it gives crops (`emberFire` in src/game.js, checked when the batch is loaded).
 - Continuing a save (5 Dec 2026): every `save()` records where you stand in `S.at` (new field: farm, house or a shop, tile and facing), and loading puts you back there (`_resume` in `Farm.create`, `_spawn = 'at'` in the house and shop). Only once the opening is past the first fight; quitting in the middle of a run puts you at the Rootgate.
 
+- Freezes (6 Dec 2026): a mistake in the game's code used to stop the whole game on that frame (Phaser asks for the next frame only after the current one finishes). `game.step` is now wrapped: `crashNote` keeps the error in localStorage (`btbErr`), shows a short message and the game carries on; Settings › Help shows "Last problem" for the developer to screenshot. When they send one, the `where` line points at src/ line numbers in docs/index.html.
+
 ## Standing rules from the developer
 - Ask before balance changes. Old saves must never break (add new save fields; never rename or remove old ones).
 - Everything must work the same in portrait and landscape; it's played mostly on phones.

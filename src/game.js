@@ -3634,12 +3634,20 @@ let game = null;
 /* typing: the game holds W A S D E and space for moving, which kept those letters out of name boxes; let go of the keyboard while a text box is in use */
 addEventListener('focusin', e => { if (game && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) game.input.keyboard.enabled = false; });
 addEventListener('focusout', e => { if (game && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) game.input.keyboard.enabled = true; });
+function crashNote(e) { const now = Date.now(), sc = window.scene, k = sc && sc.scene && sc.scene.key;
+  const rec = { msg: String(e && e.message || e), where: String(e && e.stack || '').split('\n').slice(0, 4).map(l => l.trim()).join(' | ').slice(0, 500), at: new Date(now).toISOString(), scene: k, room: S.run ? S.run.depth : null, build: typeof BUILD !== 'undefined' ? BUILD : '' };
+  console.error('Caught game error', e); if ((crashNote.last || 0) + 4000 > now && crashNote.msg === rec.msg) return; crashNote.last = now; crashNote.msg = rec.msg;
+  try { localStorage.setItem('btbErr', JSON.stringify(rec)); } catch (_) {}
+  toast('Something went wrong, but the game carried on. Settings › Help has the details for Claude.', 3200); }
 function bootGame() { if (game) return; { const f = $('fade'); f.classList.add('on'); setTimeout(() => whenSettled(() => f.classList.remove('on')), 300); }   /* dark until the first scene is really there */
   game = new Phaser.Game({
   type: Phaser.AUTO, backgroundColor: '#47975a', pixelArt: true, roundPixels: true,
   scale: { mode: Phaser.Scale.NONE, width: Math.round(innerWidth * DPR()), height: Math.round(innerHeight * DPR()), zoom: 1 / DPR() },
   scene: [Farm, House, Dream, Shop],
 });
+  // a mistake in the game's code used to stop the whole game on the frame it happened (Phaser asks for the next frame only after this one
+  // finishes): now it is caught, kept in localStorage (btbErr) for Settings > Help, and the game carries on (5 Dec 2026)
+  { const step = game.step; game.step = function (t, d) { try { return step.call(this, t, d); } catch (e) { crashNote(e); } }; }
   // if the phone takes the graphics memory back mid-fight, save and offer a reload instead of leaving a frozen screen
   document.addEventListener('webglcontextlost', e => { if (e.target !== game.canvas) return; e.preventDefault(); try { save(); } catch (_) {}
     if ($('ctxLost')) return; const d = document.createElement('div'); d.id = 'ctxLost';

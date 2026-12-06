@@ -264,7 +264,7 @@ JP.mon = {
       main += `<h3 class="jh3">Evolution</h3>${evo ? `<p class="jp">Stage ${P.stage}. Evolves into <b>${SPECIES[evo[0]].name}</b> at level ${evo[1]}.</p>${jMeter('Lv', S.mon.lv, evo[1], 'xp', `${S.mon.lv}/${evo[1]}`)}` : `<p class="jp">Stage ${P.stage}: its final form.</p>`}
         <h3 class="jh3">Bond</h3><p class="jp">${hearts ? '♥'.repeat(Math.min(5, hearts)) + ' ' : ''}Grows as you spend time together.</p>${jMeter('', bond % 200, 200, 'bond', `${Math.floor((bond % 200) / 2)}%`)}`;
       if (pendSum(p)) foot = `<button class="jbtn" data-a="mundo">Undo</button><button class="jbtn go" data-a="mok">Confirm +${pendSum(p)}</button>`; }
-    if (st.t === 'abil') { const role = monRole(), mult = { melee: 1.3, tank: .8, ranged: 1.1, magic: 1.3 }[role] || 1, cd = Math.max(600, (role === 'tank' ? 1300 : 1100) - monStat('spd') * 30) / 1000;
+    if (st.t === 'abil') { const role = monRole(), mult = { ...MON_ROLE_MUL, tank: .8 }[role] || 1, cd = Math.max(600, (role === 'tank' ? 1300 : 1100) - monStat('spd') * 30) / 1000;
       main = monChain().map(([s, lv]) => { const Q = SPECIES[s], on = S.mon.lv >= lv, m = { melee: 1.3, tank: .8, ranged: 1.1, magic: 1.3 }[Q.role] || 1;
         return `<div class="jabil${on ? '' : ' off'}"><span class="ji">${on ? jIcon(elBadge(Q.type)) : SVGI.lock}</span><div><b>${Q.move}</b><small>${Q.type} · ${ROLES[Q.role].name} · ${on ? `about ${Math.round(monStat('pow') * monMul() * m)} damage${Q.role === 'magic' ? ' to everything near the target' : ''} · every ${cd.toFixed(1)}s` : `Unlocks at level ${lv} as ${Q.name}`}</small><small class="dim">${ROLES[Q.role].desc}</small></div></div>`; }).join('')
         + '<p class="jhint">Abilities come by themselves as it levels and evolves.</p>'; }
@@ -427,7 +427,8 @@ JP.set = {
     if (st.t === 'help') main = `${jRow(SVGI.book, 'How to play', 'The basics, any time you need them.', btn('help', 'Open'))}
       ${jRow(SVGI.keys, 'Controls', 'What each button does.', btn('ctlhelp', 'Open'))}
       ${jRow(SVGI.info, 'About the game', `Version ${BUILD}`, btn('about', 'Open'))}
-      ${jRow(SVGI.star, 'Credits', 'The artists and tools behind the game.', btn('credits', 'Open'))}`;
+      ${jRow(SVGI.star, 'Credits', 'The artists and tools behind the game.', btn('credits', 'Open'))}
+      ${(() => { let e = null; try { e = JSON.parse(localStorage.getItem('btbErr') || 'null'); } catch (_) {} return e ? `<h3 class="jh3">Last problem</h3><p class="jp" style="font-size:12px;word-break:break-word;user-select:text;-webkit-user-select:text">${e.at.slice(0, 16).replace('T', ' ')} · ${e.scene || ''}${e.room ? ' · room ' + e.room : ''}<br><b>${e.msg.replace(/</g, '&lt;')}</b><br>${e.where.replace(/</g, '&lt;')}</p>` : ''; })()}`;   /* a caught mistake, to screenshot for Claude */
     return { title: 'Settings', tabs: [['game', 'Game'], ['ctl', 'Controls'], ['disp', 'Display'], ['help', 'Help']], tab: st.t, main }; },
   tab(st, t) { st.t = t; },
   input(k, el, st) { const v = +el.value / 100, b = el.parentElement.querySelector('b'); if (b) b.textContent = el.value + '%';
