@@ -1354,9 +1354,9 @@ class Farm extends Phaser.Scene {
   }
   act(kind, cost, done) {
     const p = this.p;
-    if (cost && S.energy < cost) return toast("You're exhausted. Go to bed to recover.");
+    if (cost && S.energy < cost) { toolBack(); return toast("You're exhausted. Go to bed to recover."); }
     S.energy -= cost; ui(); p.act = kind; this.pspr.play('f_' + kind + '_' + p.dir);
-    this.pspr.once('animationcomplete', () => { p.act = null; sfx(kind); done(); });
+    this.pspr.once('animationcomplete', () => { p.act = null; sfx(kind); done(); toolBack(); });   /* back to the path or seeds you were holding */
   }
   hit(d) {
     const D = DEBRIS[d.k]; d.hp--;
@@ -1804,13 +1804,15 @@ function hudEdit(on) {
 })();
 // the right tool for what's in front of you (only tools on your hotbar)
 // The right tool, always (6 Dec 2026, the developer: "it should be standard"; the Settings switch is gone): facing a tree, rock, weeds or dry
-// crops with a tool in hand switches to the one it needs from the hotbar. The hoe is never picked for you: you switch to it to dig.
+// crops switches to the tool it needs from the hotbar. Holding something else (a path, seeds) it does the same for trees, rocks and weeds,
+// then hands you back what you were holding once the swing is done (autoTool.back, read in act). The hoe is never picked for you.
+const toolBack = () => { if (autoTool.back != null) { S.sel = autoTool.back; autoTool.back = null; ui(); } };
 function autoTool(fx, fy) {
-  const h = held(); if (h && !ITEMS[h.id].tool) return;
-  const d = debAt(fx, fy), s = S.soil[fx + ',' + fy], want = d && !DEBRIS[d.k].forage ? DEBRIS[d.k].tool : s && s.c && !s.w ? 'can' : (ter[fy] && ter[fy][fx] === 2) && S.water < CAN_MAX ? 'can' : null;
+  autoTool.back = null; const h = held(), item = h && !ITEMS[h.id].tool;
+  const d = debAt(fx, fy), s = S.soil[fx + ',' + fy], want = d && !DEBRIS[d.k].forage ? DEBRIS[d.k].tool : item ? null : s && s.c && !s.w ? 'can' : (ter[fy] && ter[fy][fx] === 2) && S.water < CAN_MAX ? 'can' : null;
   const is = id => id === want || (ITEMS[id] && ITEMS[id].as === want), need = d && DEBRIS[d.k].need;   /* the copper axe counts as the axe; Ironbark wants it */
   if (!want || (h && is(h.id) && (!need || h.id === need))) return;
-  let i = need ? S.inv.findIndex((q, k) => k < HOT && q && q.id === need) : -1; if (i < 0) i = S.inv.findIndex((q, k) => k < HOT && q && is(q.id)); if (i >= 0) { S.sel = i; ui(); }
+  let i = need ? S.inv.findIndex((q, k) => k < HOT && q && q.id === need) : -1; if (i < 0) i = S.inv.findIndex((q, k) => k < HOT && q && is(q.id)); if (i >= 0) { if (item) autoTool.back = S.sel; S.sel = i; ui(); }
 }
 function backupSave() { save(); const txt = btoa(unescape(encodeURIComponent(localStorage.getItem(SAVE) || '')));
   modal(`<h2>Back up</h2><p>This is your whole save. Copy it and keep it somewhere safe, like a note on your phone.</p><textarea id="mSave" readonly style="width:100%;height:110px;font:12px monospace;user-select:text;-webkit-user-select:text">${txt}</textarea>
@@ -2323,7 +2325,7 @@ const resRec = id => (S.res && S.res[id]) || null;
 // building's cost with what you have, then where to go; while it is being built, that it will be ready in the morning
 // Tougher Than Timber (6 Dec 2026, the developer's ask): the first time Ironbark beats your old axe, a side quest starts: build Bram's
 // smithy, have him make a copper axe, then chop an Ironbark tree. S.axeQ (new field): 'need', then 'done'.
-function toughWood() { const first = !S.axeQ; if (first) { S.axeQ = 'need'; save(); questUi(); }
+function toughWood() { toolBack(); const first = !S.axeQ; if (first) { S.axeQ = 'need'; save(); questUi(); }
   toast(first ? 'Ironbark is too tough for your old axe! New quest: Tougher Than Timber.' : `Too tough for your old axe. ${smithBuilt() ? 'Bram can make you a copper axe.' : "Bram could make a copper axe, once his smithy is built."}`, 3000); return true; }
 function axeDone() { if (S.axeQ !== 'need') return; S.axeQ = 'done'; save(); questUi(); setTimeout(() => toast('Quest complete: Tougher Than Timber.', 2600), 600); }
 const smithBuilt = () => resState('bram') === 'resident';
