@@ -1578,7 +1578,7 @@ const stick = { x: 0, y: 0, id: null };
       for (const v of ['w', 'h', 'x', 'y', 'fw', 'fh']) el.style.setProperty('--' + v, b[v]); el.style.setProperty('--img', `url(${ASSETS['ui_hb_' + k]})`);
       el.style.setProperty('--fill', `linear-gradient(${b.fill.map((c, i) => `${c} ${i * 100 / b.fill.length}% ${(i + 1) * 100 / b.fill.length}%`).join(',')})`); el.classList.add('nb'); const st = el.nextElementSibling; if (st && st.classList.contains('sts')) st.style.setProperty('--sx', b.x); } }
   $('bMap').addEventListener('click', () => { if (J && J.tab === 'map') return J.close(); if (J) { J.close(); return setTimeout(() => openJournal('map'), 260); } openJournal('map'); });
-  $('bJournal').addEventListener('click', () => { if (J && J.tab === 'bag') { J.close(); return setTimeout(() => openJournal('you'), 260); } openJournal(J ? J.tab : 'you'); }); $('top').appendChild($('quest')); $('quest').onclick = () => { opts.qmin = !opts.qmin; saveOpts(); $('quest').classList.toggle('min', !!opts.qmin); }; $('bBag').innerHTML = `<img src="${ASSETS.hud_bag || ASSETS.ui_bag0}" alt="Bag">`; $('bBag').addEventListener('click', openBag);  $('ctime').addEventListener('click', () => { if (!modalOpen()) openCalendar(); }); $('lvB').addEventListener('click', () => { if (!modalOpen()) openJournal('you'); });
+  $('bJournal').addEventListener('click', () => { if (J && J.tab === 'bag') { J.close(); return setTimeout(() => openJournal('you'), 260); } openJournal(J ? J.tab : 'you'); }); $('top').appendChild($('quest')); $('quest').onclick = () => { if (!$('quest').dataset.rw) openQuests(); };   /* the quest log (shrinking the box is in there) */ $('bBag').innerHTML = `<img src="${ASSETS.hud_bag || ASSETS.ui_bag0}" alt="Bag">`; $('bBag').addEventListener('click', openBag);  $('ctime').addEventListener('click', () => { if (!modalOpen()) openCalendar(); }); $('lvB').addEventListener('click', () => { if (!modalOpen()) openJournal('you'); });
   /* the HUD steps aside while someone is talking: the talk box is the pop-up in its 'dlgm' or 'talk' form */
   new MutationObserver(() => { const M = $('modal'); document.body.classList.toggle('talking', M.style.display === 'flex' && (M.classList.contains('dlgm') || M.classList.contains('talk'))); }).observe($('modal'), { attributes: true, attributeFilter: ['style', 'class'] });   
 })();
@@ -1825,7 +1825,7 @@ function teamUi() { const el = $('team'); if (!el) return; const team = S.team |
   el.innerHTML = list.map(q => { const sp = q.c.sp || monSp(), src = ASSETS['pt_' + sp];
     return `<button class="tm${q.i < 0 ? ' on' : ''}${q.c.down ? ' dn' : ''}" data-i="${q.i}" aria-label="${q.c.name}">${src ? `<img src="${src}" alt="">` : `<span>${(q.c.name || '?')[0]}</span>`}</button>`; }).join('');
   for (const b of el.querySelectorAll('.tm')) b.onclick = e => { e.stopPropagation(); const i = +b.dataset.i; if (i >= 0 && !document.body.classList.contains('hudEdit')) { monSwap(i); teamUi(); } }; }
-function ui() { teamUi(); SND.music(musicNow()); if (!(S.quest && QUESTS[S.intro]) && (homeQuest() || vQuest() || axeQuest())) questUi();   /* the home quest's counts follow your satchel and gold */
+function ui() { teamUi(); SND.music(musicNow()); if (!(S.quest && QUESTS[S.intro])) questUi();   /* the home quest's counts follow your satchel and gold */
   if (S.freeMats && S.gold < 999999) S.gold = 999999;   // test mode: money never runs out
   $('goldN').textContent = S.gold.toLocaleString() + 'g'; $('dateS').textContent = `${WEEK[(S.day - 1) % 7].toUpperCase()} · DAY ${S.day}`; $('timeT').textContent = timeStr();
   { const night = S.time >= 20 * 60 || S.time < 6 * 60, w = night && (S.weather || 'sun') === 'sun' ? 'night' : (S.weather || 'sun'), k = 'ui_hud_wx_' + w; $('wxI').style.backgroundImage = ASSETS[k] ? `url(${ASSETS[k]})` : ''; $('wxI').title = night && w === 'night' ? 'Night' : (WX[S.weather || 'sun'] || {}).name || ''; }
@@ -2140,19 +2140,34 @@ function questEv(k, v) {
   questUi();
   if (S.quest.shown && L.goals.every(questDone) && !S.quest.next && window.scene && scene.nextStep) { S.quest.next = 1; setTimeout(() => { if (S.quest) S.quest.next = 0; scene.nextStep && scene.nextStep(); }, 700); }
 }
+// The quests (6 Dec 2026, the developer's ask: "there's no quest menu, a quest from Bram just replaced my main quest"). questList() gathers
+// every quest under way: the main story first (the opening's steps, then the rescues), then the side quests (Bram's Runestones, each
+// villager's home, Tougher Than Timber). The box shows the one you track (S.qTrack, new field; the main story when you haven't chosen),
+// and tapping it opens the quest log (openQuests), where you choose which to track.
+function questList() { const out = [], Q = QUESTS[S.intro], L = Q && S.quest && Q[S.quest.i], add = (id, html, main) => html && out.push({ id, html, main: !!main });
+  if (S.intro === 'wake' || (S.intro === 'start' && !S.bagDown)) add('story', `<b>An Unexpected Visitor</b><div>Shouting outside</div><small>• Investigate the noise outside</small>`, 1);
+  else if (S.intro === 'start' && S.bagDown) add('story', `<b>An Unexpected Visitor</b><div>Hollis's satchel</div><small>• Investigate Hollis's satchel: face it and press the button</small>`, 1);
+  else if (S.intro === 'fight') add('story', `<b>An Unexpected Visitor</b><div>Defeat the corrupted wolf</div><small>• Stay near ${S.mon.name} while it fights</small><small>• Dodge when a foe shows a !</small>`, 1);
+  else if (S.intro === 'gate') add('story', S.gateTold ? `<b>A Voice Beneath the Roots</b><div>The Rootgate is awake</div><small>• Enter the Rootgate: step into the hollow at its foot</small><small>• Find the source of the mysterious voice</small>` : `<b>Into the Unknown</b><div>The Rootgate</div><small>• Follow Hollis to the Rootgate</small>`, 1);
+  else if (L) add('story', `<b>${L.title || QUEST_TITLE[S.intro] + (Q.length > 1 ? ` ${S.quest.i + 1}/${Q.length}` : '')}</b><div>${L.name}</div>${L.goals.map(g => `<small class="${questDone(g) ? 'ok' : ''}">${questDone(g) ? '✓' : '•'} ${g[2]}${g[1] > 1 ? ` (${Math.min(S.quest.n[g[0]] || 0, g[1])}/${g[1]})` : ''}</small>`).join('')}`, 1);
+  else add('story', vQuest(), 1);
+  for (const [id, h] of homeQuests()) add('home_' + id, h);
+  if (S.runeQ === 'stone' || S.runeQ === 'socket') { const has = hasRune();
+    add('rune', `<b>Power Within the Stone</b><div>Bram's Runestones</div><small class="${has ? 'ok' : ''}">${has ? '✓' : '•'} Find a Runestone (the Rootwood's Chief carries one)</small><small>• ${S.runeQ === 'socket' ? 'Set it in a weapon at Bram\'s smithy' : 'Bring it to Bram at his smithy'}</small>`); }
+  add('axe', axeQuest());
+  return out; }
+const questTracked = (list = questList()) => list.find(e => e.id === S.qTrack) || list.find(e => e.main) || list[0] || null;
 function questUi() {
-  const q = $('quest'); if (!q || q.dataset.rw) return; const Q = QUESTS[S.intro], L = Q && S.quest && Q[S.quest.i];
-  if (S.intro === 'wake' || (S.intro === 'start' && !S.bagDown)) { q.style.display = 'block'; q.innerHTML = `<b>An Unexpected Visitor</b><div>Shouting outside</div><small>• Investigate the noise outside</small>`; return; }
-  if (S.intro === 'start' && S.bagDown) { q.style.display = 'block'; q.innerHTML = `<b>An Unexpected Visitor</b><div>Hollis's satchel</div><small>• Investigate Hollis's satchel: face it and press the button</small>`; return; }
-  if (S.intro === 'fight') { q.style.display = 'block'; q.innerHTML = `<b>An Unexpected Visitor</b><div>Defeat the corrupted wolf</div><small>• Stay near ${S.mon.name} while it fights</small><small>• Dodge when a foe shows a !</small>`; return; }
-  if (S.intro === 'gate') { q.style.display = 'block'; q.innerHTML = S.gateTold ? `<b>A Voice Beneath the Roots</b><div>The Rootgate is awake</div><small>• Enter the Rootgate: step into the hollow at its foot</small><small>• Find the source of the mysterious voice</small>` : `<b>Into the Unknown</b><div>The Rootgate</div><small>• Follow Hollis to the Rootgate</small>`; return; }
-  if (!L && (S.runeQ === 'stone' || S.runeQ === 'socket')) { const has = hasRune(); q.style.display = 'block';   /* the Runestone quest, when nothing else is in the box */
-    q.innerHTML = `<b>Power Within the Stone</b><div>Bram's Runestones</div><small class="${has ? 'ok' : ''}">${has ? '✓' : '•'} Find a Runestone (the Rootwood's Chief carries one)</small><small>• ${S.runeQ === 'socket' ? 'Set it in a weapon at Bram\'s smithy' : 'Bring it to Bram at his smithy'}</small>`; return; }
-  if (!L) { const hq = homeQuest() || vQuest() || axeQuest(); if (hq) { q.style.display = 'block'; q.innerHTML = hq; return; } }
-  if (!L) { q.style.display = 'none'; return; }
-  q.style.display = 'block';
-  q.innerHTML = `<b>${L.title || QUEST_TITLE[S.intro] + (Q.length > 1 ? ` ${S.quest.i + 1}/${Q.length}` : '')}</b><div>${L.name}</div>${L.goals.map(g => `<small class="${questDone(g) ? 'ok' : ''}">${questDone(g) ? '✓' : '•'} ${g[2]}${g[1] > 1 ? ` (${Math.min(S.quest.n[g[0]] || 0, g[1])}/${g[1]})` : ''}</small>`).join('')}`;
+  const q = $('quest'); if (!q || q.dataset.rw) return; const list = questList(), t = questTracked(list);
+  if (!t) { q.style.display = 'none'; return; }
+  q.style.display = 'block'; q.innerHTML = t.html + (list.length > 1 ? `<small class="qmore">${list.length - 1} more quest${list.length > 2 ? 's' : ''} · tap for all</small>` : '');
 }
+function openQuests() { const list = questList(), t = questTracked(list); if (!list.length) return toast('No quests right now.', 1400); sfx('open');
+  const card = e => `<div class="qc${t && e.id === t.id ? ' on' : ''}">${e.main ? '<i class="qk">Main quest</i>' : '<i class="qk side">Side quest</i>'}${e.html}
+    ${t && e.id === t.id ? '<span class="qt">Tracking</span>' : `<button class="mbtn qtb" data-q="${e.id}">Track</button>`}</div>`;
+  modal(`<h2>Quests</h2><div class="qlog">${list.map(card).join('')}</div><div class="row" style="justify-content:space-between;gap:6px"><button class="mbtn" id="qMin">${opts.qmin ? 'Show quest steps' : 'Shrink the quest box'}</button><button class="mbtn go" id="mClose">Close</button></div>`, () => {
+    $('mClose').onclick = closeModal; $('qMin').onclick = () => { opts.qmin = !opts.qmin; saveOpts(); $('quest').classList.toggle('min', !!opts.qmin); closeModal(); };
+    for (const b of document.querySelectorAll('.qtb')) b.onclick = () => { S.qTrack = b.dataset.q; save(); questUi(); closeModal(); }; }); }
 // a conversation between people: seq is a list of [who, lines] (one page each; the talk box cuts them to fit) or functions(next) for
 // something that happens between the lines (someone walks, the camera looks somewhere); done when it's over
 function talkSeq(sc, seq, done) { let i = 0; const go = () => { if (i >= seq.length) return done && done(); const e = seq[i++];
@@ -2343,16 +2358,17 @@ function villagerTalk(sc, id) { const q = S.vq = S.vq || {}, first = VILLAGER[id
     if (q.abel === 'got') { if (!room()) return full(); q.abel = 'done'; return finish('Recover the Building Plans', [["{shock}My plans! Not a page missing.", "{happy}Houses, a workshop, even a proper town hall. It's all in here."], ["{idea}When there's a spot for a workshop, I'll start putting this valley back together. Board by board."]]); }
     return talk([["{worried}The goblins carried my plans off to one of the old ruins in the Rootwood.", "{think}Rolled-up sheets, covered in blue lines. You can't miss them."]]); }
   talk([[V_CHAT[id][Math.floor(Math.random() * V_CHAT[id].length)]]]); }
-function homeQuest() { for (const id of Object.keys(RESIDENTS)) { if (!(S.villagers && S.villagers[id])) continue;
+const homeQuest = () => (homeQuests()[0] || [, ''])[1];
+function homeQuests() { const out = []; for (const id of Object.keys(RESIDENTS)) { if (!(S.villagers && S.villagers[id])) continue;
     const R = RESIDENTS[id], B = TOWN_B[R.b], st = resState(id), following = window.scene && scene.resFollow === id;
     if (st === 'resident' || st === 'tutorial') continue;
     const head = `<b>A Place for ${R.first} to Call Home</b><div>${B.name}</div>`;
-    if (st === 'construction') return head + `<small class="ok">✓ Spot chosen and paid for</small><small>• ${R.first}'s ${R.place || R.what} will be built overnight</small>`;
+    if (st === 'construction') { out.push([id, head + `<small class="ok">✓ Spot chosen and paid for</small><small>• ${R.first}'s ${R.place || R.what} will be built overnight</small>`]); continue; }
     const need = Object.entries(B.cost || {}).map(([k, n]) => { const have = k === 'gold' ? S.gold : invCount(k), ok = have >= n;
       return `<small class="${ok ? 'ok' : ''}">${ok ? '✓' : '•'} ${k === 'gold' ? n + 'g' : n + ' ' + itemName(k)} <span style="opacity:.75">(${Math.min(have, n)}/${n})</span></small>`; }).join('');
     const axe = id === 'bram' && S.axeQ === 'need' ? `<small>• Then have Bram make a copper axe for the Ironbark</small>` : '';
-    return head + need + axe + (following ? `<small>• Lead ${R.first} to the town grounds (east of your farm) and talk to ${R.first} on a good spot</small>` : `<small>• Talk to ${R.first} at Hollis's camp</small>`); }
-  return ''; }
+    out.push([id, head + need + axe + (following ? `<small>• Lead ${R.first} to the town grounds (east of your farm) and talk to ${R.first} on a good spot</small>` : `<small>• Talk to ${R.first} at Hollis's camp</small>`)]); }
+  return out; }
 const resState = id => { const r = resRec(id); return r && r.state ? r.state : RESIDENTS[id].ready() ? 'ready' : 'tutorial'; };
 const inTownXY = (x, y) => x >= TOWN.x0 && x <= TOWN.x1 && y >= TOWN.y0 && y <= TOWN.y1;
 const costText = c => Object.entries(c).map(([k, n]) => k === 'gold' ? n + 'g' : `${n} ${itemName(k).toLowerCase()}`).join(', ');
