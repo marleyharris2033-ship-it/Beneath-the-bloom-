@@ -1222,7 +1222,14 @@ class Farm extends Phaser.Scene {
   dirOf(vx, vy, cur) { if (!vx && !vy) return cur; return Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 'right' : 'left') : (vy > 0 ? 'down' : 'up'); }
   front(o) { const d = DV[o.dir]; if (o === this.p) return [o.tx + d[0], o.ty + d[1]]; return [Math.floor((o.x + d[0] * 12) / T), Math.floor((o.y - 6 + d[1] * 12) / T)]; }
   setTile(tx, ty) { const p = this.p; p.tx = tx; p.ty = ty; p.x = tx * T + 8; p.y = ty * T + 14; p.step = null; }
-  passable(x, y) { return !(this.bagT && x === this.bagT[0] && y === this.bagT[1]) && !blocked(x, y) && !(this.animals || []).some(b => Math.floor(b.x / T) === x && Math.floor((b.y - 2) / T) === y); }
+  passable(x, y) { return !(this.bagT && x === this.bagT[0] && y === this.bagT[1]) && !blocked(x, y) && !(this.animals || []).some(b => Math.floor(b.x / T) === x && Math.floor((b.y - 2) / T) === y) && !this.npcBlock(x, y); }
+  // people are solid (6 Dec 2026, the developer: "The npcs should have collision"): Hollis, Bram and the rescued villagers block the tile
+  // under their feet (both tiles when they stand on the line between two). Not while Hollis walks somewhere or follows you, nor the
+  // villager who is following you to the town ground, so nobody can shut you in.
+  npcBlock(x, y) { const at = []; const g = this.guide;
+    if (g && g.spr && g.spr.visible && !(g.path && g.path.length) && !g.follow && S.intro !== 'weapon') at.push([g.x, g.y]);
+    for (const k of ['bramV', 'v_iris', 'v_rowan', 'v_abel']) { const v = this[k]; if (!v || !v.visible || v.x < 0 || (this.resFollow && RESIDENTS[this.resFollow] && RESIDENTS[this.resFollow].spr === k)) continue; at.push([v.x, v.y]); }
+    return at.some(([px, py]) => y === Math.floor((py - 2) / T) && x >= Math.floor((px - 4) / T) && x <= Math.floor((px + 4) / T)); }
   // nearest open tile to a pixel spot (after a battle the farmer stands beside the Fablemon)
   snapNear(px, py) { const cx = Math.floor(px / T), cy = Math.floor((py - 2) / T); for (let r = 0; r < 6; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if ((Math.abs(dx) === r || Math.abs(dy) === r) && this.passable(cx + dx, cy + dy)) return this.setTile(cx + dx, cy + dy); }
   // grid walking from the original game: a light push or a quick tap turns you; keep pushing to walk; two directions walk diagonally
