@@ -851,7 +851,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '06 Dec 03:25';
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '06 Dec 03:38';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -890,8 +890,8 @@ const ITEMS = {
   fertiliser: { name: 'Fertiliser', sell: 5, icon: 'i_fertiliser', use: 1, desc: 'Use it on dug soil. The next crop there grows a day faster.' },
   minnow: { name: 'Minnow', sell: 30, icon: 'i_minnow' }, brook_trout: { name: 'Brook Trout', sell: 90, icon: 'i_brook_trout' }, silver_perch: { name: 'Silver Perch', sell: 170, icon: 'i_silver_perch' },
   fence: { name: 'Wood Fence', icon: 'i_fence', place: 'fence', desc: 'Place it on the farm. Hit it with the axe to pick it up.' },
-  path: { name: 'Cobble Path', icon: 'i_cpath', place: 'path', ter: 3, desc: 'Lay it on grass. The edges blend into the grass. You walk faster on paths.' },
-  dirt_path: { name: 'Dirt Path', icon: 'i_path', place: 'path', ter: 1, desc: 'A packed-earth track two tiles wide, like the path from your house. You walk faster on paths.' },
+  path: { name: 'Cobble Path', icon: 'i_cpath', place: 'path', ter: 3, desc: 'Lay it on grass. Two pieces lay a 2×2 square that lines up with the paths already there. You walk faster on paths.' },
+  dirt_path: { name: 'Dirt Path', icon: 'i_path', place: 'path', ter: 1, desc: 'A packed-earth track. Two pieces lay a 2×2 square that lines up with the paths already there, so roads stay two tiles wide and straight. You walk faster on paths.' },
   gate: { name: 'Gate', icon: 'gate_c', place: 'gate', desc: 'A fence you can open. Face it and press USE.' },
   lantern: { name: 'Lantern Post', icon: 'o_lantern', place: 'obj', light: 1, desc: 'Glows warmly after dark.' },
   lamp: { name: 'Street Lamp', icon: 'o_lamp', place: 'obj', light: 1, desc: 'A tall iron lamp that lights up after dark.' },
@@ -1566,6 +1566,7 @@ const HOUSE = { x: 24 + O.x, y: 3 + O.y }, DOOR = { x: 29 + O.x, y: 12 + O.y }, 
 // the Rootgate: the ancient tree at the top of the valley that will open the way to the other lands
 const ROOTGATE = { x: 68, y: 6, w: 7, h: 8, door: [71, 14] };
 const PLAZA = { x: 60, y: 15, w: 23, h: 7 };
+let PATH_RIM_THIN = true;
 // open ground for building the town, and the wild places where Fablemon roam (deeper wilds, tougher Fablemon)
 const TOWN = { x0: 80, y0: 28, x1: 132, y1: 80 };
 const WILDS = [
@@ -1753,7 +1754,7 @@ class Farm extends Phaser.Scene {
     if (this.scene.key === 'farm') valleyGround(cv.context, 0, 0, W, H);
     cv.refresh();
   }
-  paintTile(g, x, y) {
+  paintTile(g, x, y) {   // PATH_RIM_THIN: every path edge is the same thin rim, corners square and neat
     const img = this.textures.get('terrain').getSourceImage();
     const tile = (tx, ty) => g.drawImage(img, tx * T, ty * T, T, T, x * T, y * T, T, T);
     const SETS = { 1: [0, 0], 2: [16, 0], 3: [8, 0] };
@@ -1764,12 +1765,12 @@ class Farm extends Phaser.Scene {
     // each quarter of the tile picks its own piece from the set, so a single tile or a one-wide track gets all its edges (a whole-tile pick left half-moons)
     // The set's grass rim is about 5px deep, which leaves a one-tile-wide path as a thin line and a single tile as a half-moon. So a tile that is thin in a direction
     // takes its rim 3px further out (a 2px rim), and thin pieces get square corners made from the two edge pieces instead of the big round one.
-    const [ox, oy] = SETS[v], tV = !n && !s ? 3 : 0, tH = !w && !e ? 3 : 0;
+    const [ox, oy] = SETS[v], th = PATH_RIM_THIN && v !== 2, tV = th || (!n && !s) ? 3 : 0, tH = th || (!w && !e) ? 3 : 0;   /* paths: one thin rim everywhere (6 Dec 2026, the developer: "they need to be standardised"); water keeps its deep bank */
     const q = (tx, ty, qx, qy, sx = 0, sy = 0, cw = 8) => g.drawImage(img, (ox + tx) * T + qx * 8 + (qx ? -sx : sx) + (qx ? 8 - cw : 0), (oy + ty) * T + qy * 8 + (qy ? -sy : sy), cw, 8, x * T + qx * 8 + (qx ? 8 - cw : 0), y * T + qy * 8, cw, 8);
     for (const [qx, qy, V, Hn, dg, inner] of [[0, 0, n, w, same(x - 1, y - 1), [4, 1]], [1, 0, n, e, same(x + 1, y - 1), [3, 1]], [0, 1, s, w, same(x - 1, y + 1), [4, 0]], [1, 1, s, e, same(x + 1, y + 1), [3, 0]]]) {
       const cx = qx * 2, cy = qy * 2;
       if (!V && !Hn && (tV || tH)) { q(1, cy, qx, qy, 0, tV); q(cx, 1, qx, qy, tH, 0, 5 - tH); }
-      else if (!V && !Hn) q(cx, cy, qx, qy); else if (!V) q(1, cy, qx, qy, 0, tV); else if (!Hn) q(cx, 1, qx, qy, tH, 0); else if (!dg) q(inner[0], inner[1], qx, qy); else q(1, 1, qx, qy); }
+      else if (!V && !Hn) q(cx, cy, qx, qy); else if (!V) q(1, cy, qx, qy, 0, tV); else if (!Hn) q(cx, 1, qx, qy, tH, 0); else if (!dg) { if (th) { q(1, 1, qx, qy); g.fillStyle = '#479757'; g.fillRect(x * T + qx * 14, y * T + qy * 14, 2, 2); } else q(inner[0], inner[1], qx, qy); } else q(1, 1, qx, qy); }
   }
   repaint(x, y) { const cv = this.textures.get('ground'); for (let j = y - 1; j <= y + 1; j++) for (let i = x - 1; i <= x + 1; i++) if (i >= 0 && j >= 0 && i < W && j < H) this.paintTile(cv.context, i, j); if (this.scene.key === 'farm') valleyGround(cv.context, x - 1, y - 1, x + 2, y + 2); cv.refresh(); }
   // Hollis's camp: the tent and props, his always-ripe crop patch, the lantern and the fire, and the two starters you didn't choose
@@ -2088,6 +2089,21 @@ class Farm extends Phaser.Scene {
     this.ghostImg = this.add.image(0, 0, 'crate').setOrigin(.5, 1).setAlpha(.55).setDepth(9401).setVisible(false);
     this.sprinkRect = this.add.rectangle(0, 0, 3 * T, 3 * T).setOrigin(0).setStrokeStyle(1, 0x7ac6f2, .8).setFillStyle(0x7ac6f2, .12).setDepth(9399).setVisible(false);
   }
+  // Paths (6 Dec 2026, the developer: "they need to be standardised"): laid as 2x2 squares that line up with the paths already there, so
+  // roads come out two tiles wide with straight sides and square corners, whatever the grid. Of the four squares holding the tile in front,
+  // the one that carries on a neighbouring path in line wins; then the one reaching away from you; then the even grid. n = 4 lays the square,
+  // n = 2 (one piece left) the half of it in line with the tile in front.
+  pathSquare(fx, fy, it, n) {
+    const isP = (x, y) => !!(ter[y] && (ter[y][x] === 1 || ter[y][x] === 3)), ok = (x, y) => isP(x, y) || this.canPlace(x, y, it), p = this.p, d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[p.dir] || [0, 1];
+    let best = null;
+    for (const a of [0, 1]) for (const b of [0, 1]) { const x0 = fx - a, y0 = fy - b, sq = [[x0, y0], [x0 + 1, y0], [x0, y0 + 1], [x0 + 1, y0 + 1]];
+      if (!sq.every(([x, y]) => ok(x, y) || (x === p.tx && y === p.ty && !this.solidAt(x, y)))) continue;
+      let sc = sq.some(([x, y]) => x === p.tx && y === p.ty) ? -1 : 0;   /* under your feet only when that joins it up */ for (const [cx, cy, ex, ey] of [[x0, y0 - 1, 1, 0], [x0, y0 + 2, 1, 0], [x0 - 1, y0, 0, 1], [x0 + 2, y0, 0, 1]]) { const m = isP(cx, cy) + isP(cx + ex, cy + ey); sc += m === 2 ? 4 : m === 1 ? -3 : 0; }
+      if ((x0 + .5 - fx) * d[0] + (y0 + .5 - fy) * d[1] > 0) sc += 1.5; if (x0 % 2 === 0) sc += .3; if (y0 % 2 === 0) sc += .3;
+      if (!best || sc > best.sc) best = { sc, sq }; }
+    if (best) { const sq = best.sq.filter(([x, y]) => !isP(x, y)); if (n >= 4) return sq;
+      return sq.sort((u, v) => ((v[0] - fx) * d[0] + (v[1] - fy) * d[1]) - ((u[0] - fx) * d[0] + (u[1] - fy) * d[1])).filter(([x, y]) => (x === fx && y === fy) || ((x - fx) * d[0] + (y - fy) * d[1]) === 0).slice(0, 2); }
+    return []; }   // no room for a square: nothing is laid (use() says so), so paths never end up staggered
   canPlace(fx, fy, it) {
     if ((it.w || 1) > 1) { for (let i = 1; i < it.w; i++) if (!this.canPlace(fx + i, fy, { ...it, w: 1 })) return false; }
     if (it.grows && S.paths[fx + ',' + fy]) return false;
@@ -3713,8 +3729,10 @@ Object.assign(Farm.prototype, {
     if (S.fences[fk] === 'g' || S.fences[fk] === 'o') { if (S.fences[fk] === 'o' && (Math.floor(this.mon.x / T) === fx && Math.floor((this.mon.y - 2) / T) === fy)) return true;
       S.fences[fk] = S.fences[fk] === 'g' ? 'o' : 'g'; this.drawFences(); save(); return true; }
     if (S.paths[fk] && tool === 'pickaxe') { const id = S.paths[fk] === 3 ? 'path' : 'dirt_path'; this.act('mine', 0, () => { delete S.paths[fk]; ter[fy][fx] = 0; this.repaint(fx, fy);
-      const k2 = S.pathPair && S.pathPair[fk]; if (k2) { delete S.pathPair[fk]; delete S.pathPair[k2]; if (S.paths[k2]) { const [x2, y2] = k2.split(',').map(Number); delete S.paths[k2]; ter[y2][x2] = 0; this.repaint(x2, y2); } }   // its other half comes up with it
-      addItem(id, 1); ui(); save(); }); return true; }
+      // the rest of what was laid with it comes up too: a square of four (6 Dec 2026, stored 'a|b|c|d') or an older pair (stored as the other tile)
+      const grp = (S.pathPair && S.pathPair[fk] || '').split('|').filter(Boolean); let n = 1; delete (S.pathPair || {})[fk];
+      for (const k2 of grp) { if (k2 === fk) continue; delete S.pathPair[k2]; if (S.paths[k2]) { const [x2, y2] = k2.split(',').map(Number); delete S.paths[k2]; ter[y2][x2] = 0; this.repaint(x2, y2); n++; } }
+      addItem(id, Math.max(1, Math.round(n / 2))); ui(); save(); }); return true; }
     if (tool === 'item' && (ITEMS[held().id].eat || ITEMS[held().id].mfood)) { eatHeld(); return true; }
     if (tool === 'item' && (ITEMS[held().id].place || ITEMS[held().id].use) && !(S.soil[fk] && cropRipe(S.soil[fk].c))) return this.useHand(fx, fy) || true;
     return false;
@@ -3727,13 +3745,14 @@ Object.assign(Farm.prototype, {
       return this.act('pick', 0, () => { take(); s.fert = 1; toast(s.c ? 'Fertilised. The next crop here grows a day faster.' : 'Fertilised'); ui(); save(); }); }
     if (!it.place) return toast(it.desc || "You can't use that here");
     if (!this.canPlace(fx, fy, it)) return toast(it.water && !nearWater(fx, fy) ? 'Place it within 2 tiles of water' : "You can't put that there");
+    if (it.place === 'path' && !this.pathSquare(fx, fy, it, 2).length) return toast('Paths go down in 2×2 squares: clear a little more space around here.', 2400);
     return this.act('pick', 0, () => { take();
       if (it.place === 'fence') { S.fences[k] = 1; this.drawFences(); }
       else if (it.place === 'gate') { S.fences[k] = 'g'; this.drawFences(); }
-      else if (it.place === 'path') { S.paths[k] = it.ter; ter[fy][fx] = it.ter; this.repaint(fx, fy);
-        // paths are laid two tiles wide, like the path from the house: one piece also covers the tile beside it (to the right when you face up or down, below when you face sideways)
-        const side = this.p.dir === 'up' || this.p.dir === 'down' ? [[1, 0], [-1, 0]] : [[0, 1], [0, -1]], sd = side.find(([i, j]) => this.canPlace(fx + i, fy + j, it));
-        if (sd) { const x2 = fx + sd[0], y2 = fy + sd[1], k2 = x2 + ',' + y2; S.paths[k2] = it.ter; ter[y2][x2] = it.ter; S.pathPair = S.pathPair || {}; S.pathPair[k] = k2; S.pathPair[k2] = k; this.repaint(x2, y2); } }
+      else if (it.place === 'path') { const tiles = this.pathSquare(fx, fy, it, invCount(id) + 1 >= 2 ? 4 : 2), keys = tiles.map(([x, y]) => x + ',' + y);
+        if (!tiles.length) { addItem(id, 1); return toast('Paths go down in 2×2 squares: clear a little more space around here.', 2400); }
+        if (tiles.length > 2) invRemove(id, 1);   // a square of four takes two pieces, the same per tile as before
+        S.pathPair = S.pathPair || {}; for (const [x, y] of tiles) { const kk = x + ',' + y; S.paths[kk] = it.ter; ter[y][x] = it.ter; if (tiles.length > 1) S.pathPair[kk] = keys.join('|'); this.repaint(x, y); } }
       else { S.objs[k] = { t: id, day: S.day, last: S.day }; for (let i = 1; i < objW(id); i++) S.objs[(fx + i) + ',' + fy] = { part: k }; this.drawObj(k); gainXP(3); questEv('place', id); }
       ui(); save(); });
   },
