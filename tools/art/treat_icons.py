@@ -2,7 +2,8 @@
 - Bloombeast food icons (5 Dec 2026): the main ingredient's icon with a small paw in the corner (i_kibble, i_veg_biscuit, i_glow_treat).
 - Rootwood herbs (6 Dec 2026, the developer's ask): the farm's fibre grass (dc_fern_*) turned lilac (rw_herb_a..d), and the fibre icon
   likewise for the Medicinal Herb (i_herb).
-- The Copper Axe (6 Dec 2026): the axe icon with its head turned copper (i_copper_axe)."""
+- The Copper Axe (6 Dec 2026): the axe icon with its head turned copper (i_copper_axe).
+- Abel's building plans (6 Dec 2026): a small drawn sheet with rolled ends lying in a Rootwood ruin (rw_plans), until a drawn one comes."""
 import base64, io, colorsys
 from PIL import Image
 PAW = ['.S.S.S.', 'ScScScS', '.S.S.S.', '.SSSSS.', 'ScccccS', 'ScccccS', '.SSSSS.']
@@ -22,6 +23,9 @@ def _recolour(im, test, hue, sat=None, lit=1.0):
             px[x, y] = (round(r2 * 255), round(g2 * 255), round(b2 * 255), a)
     return im
 greenish = lambda r, g, b: g > r + 6 and g >= b
+PLANS = ['.SSSSSSSSSSSSSS.', 'SccccccccccccccS', 'SddddddddddddddS', '.SppbbbpppbbppS.', '.SpbppbpbbppbpS.', '.SpbbbbpppbppbS.', '.SppppbpbbbbppS.',
+         '.SpbbppppbppppS.', 'SccccccccccccccS', 'SddddddddddddddS', '.SSSSSSSSSSSSSS.']
+PCOL = { 'S': (58, 58, 80, 255), 'c': (232, 210, 160, 255), 'd': (202, 136, 84, 255), 'p': (240, 228, 196, 255), 'b': (58, 147, 176, 255) }
 def treat_icons(A, uri):
     out = {}
     for k, base in TREATS.items():
@@ -41,4 +45,9 @@ def treat_icons(A, uri):
                 c = px[x, y][:3]
                 if c in COPPER: px[x, y] = (*COPPER[c], 255)
         out['i_copper_axe'] = uri(im)
+    im = Image.new('RGBA', (16, 11))
+    for y, row in enumerate(PLANS):
+        for x, ch in enumerate(row):
+            if ch in PCOL: im.putpixel((x, y), PCOL[ch])
+    out['rw_plans'] = uri(im)
     return out

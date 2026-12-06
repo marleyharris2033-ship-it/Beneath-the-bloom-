@@ -829,7 +829,7 @@ class Farm extends Phaser.Scene {
       if (k === 'terrain') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 16 });
       else if (k === 'fences') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 16 });
       else if (k === 'farmer_mine') this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 });
-      else if (k === 'farmer' || k === 'npc_guide' || k === 'npc_bram') this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 });
+      else if (k === 'farmer' || k.startsWith('npc_')) this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 });
       else if (k.startsWith('en_') || k.startsWith('wl_')) this.load.spritesheet(k, v, { frameWidth: 64, frameHeight: 64 });
       else if (k.startsWith('pet_')) this.load.spritesheet(k, v, { frameWidth: 32, frameHeight: 32 });
       else if (k.startsWith('tf_')) this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 32 });   // townsfolk for the opening dream: 24 x 2 cells (standing, walking)
@@ -1140,7 +1140,7 @@ class Farm extends Phaser.Scene {
   // walk along points (tile units); when follow is set, wait whenever you fall behind, and only talk once you've caught up
   guideWalk(pts, then, follow) { const g = this.guide; g.path = pts.map(([x, y]) => [x * T, y * T]); g.then = then; g.follow = !!follow; }
   guideTalk(lines, done, who = 'Hollis') { const g = this.guide; if (g && who === 'Hollis') g.dir = this.dirOf(this.p.x - g.x, this.p.y - g.y, g.dir);
-    let i = 0; const show = () => modal(`<h2>${who === 'Bram' ? 'Bram Ironwood' : who}</h2>${lines[i].map(t => `<p>${t}</p>`).join('')}<div class="row" style="justify-content:flex-end"><button class="mbtn go" id="mNext">${i < lines.length - 1 ? 'Next' : 'OK'}</button></div>`, () => {
+    let i = 0; const show = () => modal(`<h2>${VILLAGER[villagerOf(who)] || who}</h2>${lines[i].map(t => `<p>${t}</p>`).join('')}<div class="row" style="justify-content:flex-end"><button class="mbtn go" id="mNext">${i < lines.length - 1 ? 'Next' : 'OK'}</button></div>`, () => {
       $('mNext').onclick = () => { if (i >= lines.length) return; i++; if (i < lines.length) show(); else { closeModal(); $('mbox').innerHTML = ''; if (done) done(); } }; });
     show(); }
   guideUpdate(dt) {
@@ -1711,7 +1711,7 @@ function teamUi() { const el = $('team'); if (!el) return; const team = S.team |
   el.innerHTML = list.map(q => { const sp = q.c.sp || monSp(), src = ASSETS['pt_' + sp];
     return `<button class="tm${q.i < 0 ? ' on' : ''}${q.c.down ? ' dn' : ''}" data-i="${q.i}" aria-label="${q.c.name}">${src ? `<img src="${src}" alt="">` : `<span>${(q.c.name || '?')[0]}</span>`}</button>`; }).join('');
   for (const b of el.querySelectorAll('.tm')) b.onclick = e => { e.stopPropagation(); const i = +b.dataset.i; if (i >= 0 && !document.body.classList.contains('hudEdit')) { monSwap(i); teamUi(); } }; }
-function ui() { teamUi(); if (!(S.quest && QUESTS[S.intro]) && (axeQuest() || homeQuest())) questUi();   /* the home quest's counts follow your satchel and gold */
+function ui() { teamUi(); if (!(S.quest && QUESTS[S.intro]) && (homeQuest() || vQuest() || axeQuest())) questUi();   /* the home quest's counts follow your satchel and gold */
   if (S.freeMats && S.gold < 999999) S.gold = 999999;   // test mode: money never runs out
   $('goldN').textContent = S.gold.toLocaleString() + 'g'; $('dateS').textContent = `${WEEK[(S.day - 1) % 7].toUpperCase()} · DAY ${S.day}`; $('timeT').textContent = timeStr();
   { const night = S.time >= 20 * 60 || S.time < 6 * 60, w = night && (S.weather || 'sun') === 'sun' ? 'night' : (S.weather || 'sun'), k = 'ui_hud_wx_' + w; $('wxI').style.backgroundImage = ASSETS[k] ? `url(${ASSETS[k]})` : ''; $('wxI').title = night && w === 'night' ? 'Night' : (WX[S.weather || 'sun'] || {}).name || ''; }
@@ -1756,7 +1756,12 @@ function healUi() { const b = $('heal'); if (!b) return;
   const n = S.inv.reduce((a, q) => a + (q && q.id === id ? q.n : 0), 0); b.style.display = 'grid'; b.classList.toggle('none', !n); b.classList.toggle('beast', !!it.mfood);
   if (b.dataset.id !== id || b.dataset.n !== String(n)) { b.dataset.id = id; b.dataset.n = n; b.innerHTML = `<img src="${ASSETS[it.icon] || ''}" alt=""><b>${n}</b><i class="cd"></i>`; } }
 const modalOpen = () => document.body.classList.contains('hudEdit') || !!document.getElementById('bagfx') || !!document.getElementById('bagpick') || $('modal').style.display === 'flex' || $('inv').classList.contains('show') || $('km').classList.contains('show') || $('jr').classList.contains('show');
-const TALKERS = /^\s*<h2>(Hollis|Bram Ironwood)<\/h2>/;   // conversations show as a speech box at the bottom
+// Rootwood's villagers (6 Dec 2026): their full names (a talk box shows the first), sprites npc_<id> from the LimeZu Character Generator
+// (tools/build/rootwood_assets.py), animations <npcAnim(id)>idle_/walk_<dir>. Mabel became Abel at the developer's ask.
+const VILLAGER = { bram: 'Bram Ironwood', iris: 'Iris Fenwick', rowan: 'Rowan Vale', abel: 'Abel Ashgrove' };
+const villagerOf = who => Object.keys(VILLAGER).find(k => VILLAGER[k] === who || VILLAGER[k].split(' ')[0] === who);
+const npcAnim = id => id === 'bram' ? 'b_' : 'v_' + id + '_';
+const TALKERS = new RegExp('^\\s*<h2>(Hollis|' + Object.values(VILLAGER).join('|') + ')<\\/h2>');   // conversations show as a speech box at the bottom
 // ---- the talk box (4 Dec 2026): the user's wooden chat box and Hollis's twelve faces, rebuilt as pixel art (art/ui_dialogue).
 // Any pop-up that starts with a talker's name shows in it. Text is cut into pages that fit; tap to read on. A paragraph
 // may start with a mood in braces, e.g. "{worried}Help!", which picks the face until the next one.
@@ -1764,7 +1769,8 @@ const FACES = { neutral: 0, happy: 1, laugh: 2, think: 3, shock: 4, worried: 5, 
 function dialog(html, wire) {
   const t = document.createElement('div'); t.innerHTML = html; const who = t.querySelector('h2').textContent, ps = [...t.querySelectorAll('p')], rest = [...t.children].filter(e => e.tagName !== 'H2' && e.tagName !== 'P');
   const M = $('modal'), box = $('mbox'); M.classList.remove('talk'); M.classList.add('dlgm');
-  const hollis = who === 'Hollis' || !!ASSETS.dlg_bram, face = who === 'Hollis' ? '<i class="face"></i>' : ASSETS.dlg_bram ? '<i class="face fb"></i>' : ASSETS.npc_bram ? '<i class="face bram"></i>' : '';   // 'hollis' = this talker has a sheet of faces
+  const vid = villagerOf(who), hollis = who === 'Hollis' || (vid === 'bram' && !!ASSETS.dlg_bram),   /* a villager without a drawn face shows their sprite, close up */
+    face = who === 'Hollis' ? '<i class="face"></i>' : vid === 'bram' && ASSETS.dlg_bram ? '<i class="face fb"></i>' : vid && ASSETS['npc_' + vid] ? `<i class="face bram" style="--db:url(${ASSETS['npc_' + vid]})"></i>` : '';   // 'hollis' = this talker has a sheet of faces
   box.innerHTML = `<div class="dlgA"></div><div class="dlg"><i class="l"></i><i class="m"></i><i class="r"></i>${face}<b class="nm">${who.split(' ')[0]}</b><div class="tx"></div><i class="nx"></i></div>`;
   const acts = box.firstChild, D = box.lastChild, tx = D.querySelector('.tx'), F = D.querySelector('.face'), nx = D.querySelector('.nx'); for (const e of rest) acts.appendChild(e); acts.style.display = 'none'; M.style.display = 'flex';
   // pages: [mood, html]. Whole sentences are packed while they fit; a sentence too long for the box is packed by words.
@@ -2025,7 +2031,7 @@ function questUi() {
   if (S.intro === 'gate') { q.style.display = 'block'; q.innerHTML = S.gateTold ? `<b>A Voice Beneath the Roots</b><div>The Rootgate is awake</div><small>• Enter the Rootgate: step into the hollow at its foot</small><small>• Find the source of the mysterious voice</small>` : `<b>Into the Unknown</b><div>The Rootgate</div><small>• Follow Hollis to the Rootgate</small>`; return; }
   if (!L && (S.runeQ === 'stone' || S.runeQ === 'socket')) { const has = hasRune(); q.style.display = 'block';   /* the Runestone quest, when nothing else is in the box */
     q.innerHTML = `<b>Power Within the Stone</b><div>Bram's Runestones</div><small class="${has ? 'ok' : ''}">${has ? '✓' : '•'} Find a Runestone (the Rootwood's Chief carries one)</small><small>• ${S.runeQ === 'socket' ? 'Set it in a weapon at Bram\'s smithy' : 'Bring it to Bram at his smithy'}</small>`; return; }
-  if (!L) { const hq = axeQuest() || homeQuest(); if (hq) { q.style.display = 'block'; q.innerHTML = hq; return; } }
+  if (!L) { const hq = homeQuest() || vQuest() || axeQuest(); if (hq) { q.style.display = 'block'; q.innerHTML = hq; return; } }
   if (!L) { q.style.display = 'none'; return; }
   q.style.display = 'block';
   q.innerHTML = `<b>${L.title || QUEST_TITLE[S.intro] + (Q.length > 1 ? ` ${S.quest.i + 1}/${Q.length}` : '')}</b><div>${L.name}</div>${L.goals.map(g => `<small class="${questDone(g) ? 'ok' : ''}">${questDone(g) ? '✓' : '•'} ${g[2]}${g[1] > 1 ? ` (${Math.min(S.quest.n[g[0]] || 0, g[1])}/${g[1]})` : ''}</small>`).join('')}`;
@@ -2172,6 +2178,44 @@ function axeDone() { if (S.axeQ !== 'need') return; S.axeQ = 'done'; save(); que
 const smithBuilt = () => resState('bram') === 'resident';
 function axeQuest() { if (S.axeQ !== 'need' || !smithBuilt()) return ''; const has = invCount('copper_axe') > 0;
   return `<b>Tougher Than Timber</b><div>Ironbark needs a sharper axe</div><small class="ok">✓ Bram's smithy is open</small><small class="${has ? 'ok' : ''}">${has ? '✓' : '•'} Have Bram make you a copper axe <span style="opacity:.75">(your axe, 2 copper bars, 5 wood)</span></small><small>• Chop an Ironbark tree</small>`; }
+// The rescues (6 Dec 2026, the developer's ask: a quest to rescue each villager; the last, Abel, is the Bramble Chief's prisoner). Once Bram's
+// smithy stands, each run holds the next one: Iris, then (after her herbs) Rowan, then (after his Bloombeasts) Abel in the Chief's glade.
+// Each, once home at Hollis's camp, has an introductory quest; S.vq (new field): iris 'herbs' -> 'done'; rowan Bloombeasts freed (a number)
+// -> 'done'; abel 'plans' -> 'got' -> 'done'. Their buildings come when their art does.
+function rwCaged() { const V = S.villagers || {}, q = S.vq || {};
+  if (!V.bram) return 'bram'; if (!smithBuilt()) return null;
+  if (!V.iris) return 'iris'; if (q.iris !== 'done') return null;
+  if (!V.rowan) return 'rowan'; if (q.rowan !== 'done') return null;
+  return V.abel ? null : 'abel'; }
+const VQ_NEED = { iris: 5, rowan: 3 };   /* herbs for Iris, Bloombeasts freed for Rowan */
+const CAMP_SPOT = { iris: [-3, 4.4], rowan: [-5, 0.8], abel: [1.2, 6.7] };   /* where each waits at Hollis's camp, in tiles from his door */
+function vQuest() { const V = S.villagers || {}, q = S.vq || {}; if (!V.bram || !smithBuilt()) return ''; const who = rwCaged();
+  const box = (t, sub, ls) => `<b>${t}</b><div>${sub}</div>` + ls.map(([ok, x]) => `<small class="${ok ? 'ok' : ''}">${ok ? '✓' : '•'} ${x}</small>`).join('');
+  if (who === 'iris') return box('Deeper Roots', 'Another voice beneath the roots', [[0, 'Someone is caged deep in the Rootwood (room 6 or 7)'], [0, 'Find them and set them free']]);
+  if (V.iris && q.iris === 'herbs') { const n = invCount('herb'); return box('Gather Medicinal Herbs', "Iris's medicine", [[n >= VQ_NEED.iris, `Pick Medicinal Herbs in the Rootwood (${Math.min(n, VQ_NEED.iris)}/${VQ_NEED.iris})`], [0, "Bring them to Iris at Hollis's camp"]]); }
+  if (who === 'rowan') return box('Lost in the Thicket', 'Iris heard someone calling', [[0, 'Someone else is caged deep in the Rootwood (room 6 or 7)'], [0, 'Find them and set them free']]);
+  if (V.rowan && typeof q.rowan === 'number') return box('Find the Missing Companions', "Rowan's scattered herd", [[q.rowan >= VQ_NEED.rowan, `Free caged Bloombeasts in the Rootwood (${Math.min(q.rowan, VQ_NEED.rowan)}/${VQ_NEED.rowan})`], [0, "Tell Rowan at Hollis's camp"]]);
+  if (who === 'abel') return box('The Bramble Chief', "The Chief's prisoner", [[0, `Defeat ${EN.en_orc_chief.name} at the end of the Rootwood`], [0, 'Free the one it holds captive']]);
+  if (V.abel && (q.abel === 'plans' || q.abel === 'got')) return box('Recover the Building Plans', "Abel's plans", [[q.abel === 'got', 'Find the plans in an old ruin in the Rootwood'], [0, "Bring them to Abel at Hollis's camp"]]);
+  return ''; }
+// talking to Iris, Rowan or Abel at the camp: their quest, then a word about their trade
+const V_CHAT = {
+  iris: ["{happy}Herbs, a clean pot and a steady hand. That's all medicine really is.", "{think}When we've a proper clinic, I'll make salves for you and medicine for your Bloombeasts.", "{worried}Do be careful down there. I can mend most things, but I'd rather not have to."],
+  rowan: ["{happy}Every Bloombeast has its own way of saying thank you. Learn it and they'll follow you anywhere.", "{think}Give me a bit of land and some fencing, and I'll make a ranch your Bloombeasts will love.", "{laugh}Hollis keeps trying to feed mine his turnips. They're too polite to say no."],
+  abel: ["{happy}Give me timber, stone and a straight line, and I'll give you a town.", "{think}Your buildings could be bigger and better. Once I've a workshop, I'll show you how.", "{laugh}I measured Hollis's tent while he slept. It's lopsided. Don't tell him."],
+};
+function villagerTalk(sc, id) { const q = S.vq = S.vq || {}, first = VILLAGER[id].split(' ')[0], talk = (ls, done) => sc.guideTalk(ls, done, first),
+    finish = (title, ls) => { save(); ui(); questUi(); talk(ls, () => toast(`Quest complete: ${title}.`, 2600)); };
+  if (id === 'iris' && q.iris === 'herbs') { const n = invCount('herb');
+    if (n >= VQ_NEED.iris) { invRemove('herb', VQ_NEED.iris); q.iris = 'done'; return finish('Gather Medicinal Herbs', [["{happy}Oh, these are perfect! Fresh as anything.", "{idea}With these I can make salves again. You'd be amazed what a little green can mend."], ["{think}I heard another voice while I was caged, you know. Somebody calling for their animals.", "{worried}If you go back down, keep an ear out."]]); }
+    return talk([["{think}Medicinal Herb grows in lilac patches all over the Rootwood.", `{happy}Bring me ${VQ_NEED.iris}, and I can start making medicine again. You've ${n} so far.`]]); }
+  if (id === 'rowan' && typeof q.rowan === 'number') {
+    if (q.rowan >= VQ_NEED.rowan) { q.rowan = 'done'; return finish('Find the Missing Companions', [["{happy}You found them! Every one safe and sound.", "{laugh}I knew you had a way with Bloombeasts the moment I saw yours."], ["{worried}There's one more thing. The goblins took someone else down to the Chief's glade, at the very end of the Rootwood.", "{think}Abel, our carpenter. If anyone can get him back, it's you."]]); }
+    return talk([["{think}The goblins caged Bloombeasts all over the Rootwood. Look for the thorn cages.", `{happy}Free ${VQ_NEED.rowan} and the herd will start to come home. That's ${q.rowan} so far.`]]); }
+  if (id === 'abel' && (q.abel === 'plans' || q.abel === 'got')) {
+    if (q.abel === 'got') { q.abel = 'done'; return finish('Recover the Building Plans', [["{shock}My plans! Not a page missing.", "{happy}Houses, a workshop, even a proper town hall. It's all in here."], ["{idea}When there's a spot for a workshop, I'll start putting this valley back together. Board by board."]]); }
+    return talk([["{worried}The goblins carried my plans off to one of the old ruins in the Rootwood.", "{think}Rolled-up sheets, covered in blue lines. You can't miss them."]]); }
+  talk([[V_CHAT[id][Math.floor(Math.random() * V_CHAT[id].length)]]]); }
 function homeQuest() { for (const id of Object.keys(RESIDENTS)) { if (!(S.villagers && S.villagers[id])) continue;
     const R = RESIDENTS[id], B = TOWN_B[R.b], st = resState(id), following = window.scene && scene.resFollow === id;
     if (st === 'resident' || st === 'tutorial') continue;

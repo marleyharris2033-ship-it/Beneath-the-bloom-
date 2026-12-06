@@ -269,6 +269,28 @@ def smith(LN, body=90, eyes=96, outfit=336, hair=214, beard=55):   # 4 Dec 2026:
         for c in range(56): big.alpha_composite(top_l.crop((c * 16, r * 32, c * 16 + 16, r * 32 + 32)), (c * 48 + 16, r * 64 + 32))
     return big
 
+# Rootwood's other villagers (6 Dec 2026, the developer's ask: "use the character creator to make them like the others"):
+# body, eyes, outfit, hair, then any hat or glasses, in the same 48x64 farmer layout as Bram
+VILLAGERS = {
+    'iris': (90, 96, 354, 156),         # Iris Fenwick, the healer: long ginger hair, a green and white healer's top
+    'rowan': (87, 96, 384, 241, 48),    # Rowan Vale, the rancher: a red beanie and a red work shirt (the brown hat and green shirt looked too much like Hollis)
+    'abel': (90, 96, 403, 195, 63),     # Abel Ashgrove, the carpenter (was Mabel; the developer wanted a man): grey hair, round glasses, work dungarees
+}
+def villager(LN, layers):
+    top_l = Image.new('RGBA', (896, 640))
+    for i in layers: top_l.alpha_composite(Image.open(LN.FS[i]).convert('RGBA'))
+    big = Image.new('RGBA', (56 * 48, 3 * 64))
+    for r in range(3):
+        for c in range(56): big.alpha_composite(top_l.crop((c * 16, r * 32, c * 16 + 16, r * 32 + 32)), (c * 48 + 16, r * 64 + 32))
+    return big
+def villagers():
+    try:
+        import limezu_npc as LN
+        if len(LN.FS) < 432: return {}
+        return {k: villager(LN, v) for k, v in VILLAGERS.items()}
+    except Exception:
+        return {}
+
 def _unused():
     try:
         pass
@@ -281,6 +303,7 @@ def rootwood_assets(uri):
     for k, v in E.items(): A[k] = uri(v)
     b = bram()
     if b is not None: A['npc_bram'] = uri(b)
+    for k, v in villagers().items(): A['npc_' + k] = uri(v)
     if M: A['ui_rw'] = json.dumps({'cell': C, 'base': BASE, 'en': M})
     return A
 

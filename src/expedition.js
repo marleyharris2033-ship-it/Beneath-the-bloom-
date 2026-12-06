@@ -104,7 +104,23 @@ function rwGraphSafe(seed, o) { const kinds = ['clearing', 'logs', 'rocky', 'cro
   return { v: RW_GRAPH_V, start: '1', nodes }; }
 function rwGraph(seed, o) { const tut = o && o.tut, rescue = o && o.rescue; for (let t = 0; t < 6; t++) { const G = rwGraphMake(seed + t * 7919, o); if (!rwGraphCheck(G, tut, rescue)) return G; } return tut ? rwGraphMake(1, o) : rwGraphSafe(seed, o); }
 // the node you're in. A run saved before routes existed gets a plan made for it from its seed.
-function rwNode(R) { if (!R.graph || !R.graph.nodes) { R.graph = rwGraph(R.seed, { tut: R.tut, rescue: !(S.villagers && S.villagers.bram) }); R.node = null; }
+// Rootwood's villagers (6 Dec 2026): Bram, then Iris and Rowan, each caged in a ruined workshop deep in (one rescue a run), and Abel, the
+// Bramble Chief's prisoner, freed by beating it. S.run.cage (new field) is who this run holds, chosen when it starts; rwCaged() in src/game.js decides.
+const RW_CAGED_IN_WORKSHOP = ['bram', 'iris', 'rowan'];
+// what each says from the cage (shout), on meeting you (met), once free (free), and the quest that starts (quest: the first value of S.vq[id])
+const RW_FREE = {
+  iris: { quest: 'herbs', shout: ['Is someone there? Please!', 'Careful, they have spears!', "I'm in here, behind the thorns!"],
+    met: [["{worried}Oh, thank goodness. A real person!", "I'm Iris. Iris Fenwick. I was the healer in the village, before... all this."], ["{think}They took my satchel of herbs and shut me in here.", "I'd be ever so grateful if you'd open this."]],
+    free: [["{happy}Free! You've no idea how good that feels.", "{worried}You came through the Rootgate? Then there's somewhere safe out there?"], ["{happy}Bram's there too? And Hollis? Then that's where I'm going.", "{idea}Find me at Hollis's camp. I'll need herbs to get started again."]] },
+  rowan: { quest: 0, shout: ['Hey! Over here!', 'Watch out, they bite!', "Get me out and I'll make it worth your while!"],
+    met: [["{laugh}Ha! Knew someone would turn up eventually.", "Rowan Vale. I looked after the village's Bloombeasts, back when there was a village."], ["{worried}The goblins scattered the herd when they took me. Some of them are still out there, caged like I am."]],
+    free: [["{happy}That's more like it!", "{think}Hollis has a camp in the valley? I'll head there."], ["{idea}Free any Bloombeasts you find down here, then come and tell me. We'll bring the herd home."]] },
+  abel: { quest: 'plans', shout: ['You there! Mind the big one!', "Its hide's thick, but it's slow!", "Beat it and I'll owe you a house!"],
+    met: [["{shock}You beat it? You actually beat the Chief!", "{happy}Abel Ashgrove. I built half the houses in that village, and I'll build them again."], ["{think}The old brute kept me to mend its throne. Terrible work, and no proper tools."]],
+    free: [["{happy}Fresh air! Well, forest air.", "{worried}The goblins took my building plans when they dragged me down here. They'll be in the old ruins somewhere."], ["{idea}Bring them to me at Hollis's camp, and we'll see about putting this valley back together."]] },
+};
+function rwCage(R) { if (R.cage === undefined) R.cage = !(S.villagers && S.villagers.bram) ? 'bram' : null; return R.cage && !(S.villagers || {})[R.cage] && ASSETS['npc_' + R.cage] ? R.cage : null; }
+function rwNode(R) { if (!R.graph || !R.graph.nodes) { if (R.cage === undefined) R.cage = rwCaged(); R.graph = rwGraph(R.seed, { tut: R.tut, rescue: RW_CAGED_IN_WORKSHOP.includes(rwCage(R)) }); R.node = null; }
   if (!R.node || !R.graph.nodes[R.node]) { const at = Object.values(R.graph.nodes).filter(n => n.d === R.depth); R.node = (at[0] || R.graph.nodes[R.graph.start]).id; }
   R.path = R.path || []; if (!R.path.includes(R.node)) R.path.push(R.node); R.from = R.from || {};
   return R.graph.nodes[R.node]; }
@@ -116,7 +132,7 @@ function rwStart() {
   S.run = { seed: Math.floor(Math.random() * 1e9), depth: 1, flav: {}, rooms: {}, got: {}, gold0: S.gold, xp0: S.hero.xp, lv0: S.hero.lv, kills: 0, shrines: {} };
   // the first trip (new opening, 4 Dec 2026): three gentle rooms straight to Bram, no side paths, home as soon as he's free
   if (S.intro === 'gate' && !(S.villagers && S.villagers.bram)) S.run.tut = 1;
-  S.run.graph = rwGraph(S.run.seed, { tut: S.run.tut, rescue: !(S.villagers && S.villagers.bram) }); S.run.node = S.run.graph.start; S.run.path = [S.run.node]; S.run.from = {};   // new fields: the planned web of rooms, where you are, the rooms you've found, and which room you entered each one from
+  S.run.cage = rwCaged(); S.run.graph = rwGraph(S.run.seed, { tut: S.run.tut, rescue: RW_CAGED_IN_WORKSHOP.includes(rwCage(S.run)) }); S.run.node = S.run.graph.start; S.run.path = [S.run.node]; S.run.from = {};   // new fields: the planned web of rooms, where you are, the rooms you've found, and which room you entered each one from
   save(); fadeThen(() => { window._rwArrive = 'start'; rwScene(); });
 }
 function rwScene() { if (!game.scene.getScene('rootwood')) game.scene.add('rootwood', Expedition); scene.scene.start('rootwood'); }
@@ -126,7 +142,7 @@ function rwSummary(kind) {
   const head = { victory: 'Rootwood cleared!', extract: 'Back in the valley', defeat: 'Knocked out in Rootwood' }[kind];
   const lead = R.tut && R.rescued ? { extract: 'You came home through the Rootgate, and Bram came with you.' }[kind] || '' : { victory: `You beat ${EN.en_orc_chief.name} and came home through the Rootgate.`, extract: `You came home from depth ${R.depth} of ${RW_DEPTHS}.`, defeat: `You woke up at home. You kept half of what you'd gathered (rounded up), plus your gear, XP and gold.${R.tut ? ' Step into the Rootgate again when you\'re ready.' : ''}` }[kind];
   const list = got.length ? got.map(([id, n]) => `<span class="rwi"><img src="${ASSETS[itemIcon(id)]}">${n} ${itemName(id)}</span>`).join('') : '<i>Nothing gathered this time.</i>';
-  return `<h2>${head}</h2><p>${lead}</p><p style="font-size:13px">Foes beaten: <b>${R.kills}</b> · Gold: <b>+${gold}g</b>${R.rescued ? ' · Rescued: <b>Bram</b>' : ''}${(R.freed || []).length ? ` · Bloombeasts freed: <b>${R.freed.map(f => f.name).join(', ')}</b>` : ''}</p><div class="rwlist">${list}</div>`;
+  return `<h2>${head}</h2><p>${lead}</p><p style="font-size:13px">Foes beaten: <b>${R.kills}</b> · Gold: <b>+${gold}g</b>${R.rescued ? ` · Rescued: <b>${VILLAGER[R.rescued === 1 ? 'bram' : R.rescued].split(' ')[0]}</b>` : ''}${(R.freed || []).length ? ` · Bloombeasts freed: <b>${R.freed.map(f => f.name).join(', ')}</b>` : ''}</p><div class="rwlist">${list}</div>`;
 }
 // end the run: 'victory' or 'extract' keep everything; 'defeat' keeps half the gathered things; 'lost' = the page closed mid-run
 function rwEnd(kind) {
@@ -146,7 +162,8 @@ function rwHud(on, sc) {
   const q = $('quest'); if (!q) return; document.body.classList.toggle('exped', !!on);
   if (!on) { $('boss').style.display = 'none'; if (q.dataset.rw) { q.dataset.rw = ''; q.style.display = 'none'; } if (window.scene) scene.facing = false; useBtn(); return; }
   const R = S.run, room = sc.room, left = sc.wilds.filter(w => w.hp > 0 && w.en && !w.en.ambient).length;
-  const goal = room.kind === 'alcove' ? 'A quiet shrine' : room.kind === 'guardian' ? (sc.won ? 'Step into the light to go home' : `Defeat ${EN.en_orc_chief.name}`) : sc.cleared ? (sc.crit && !sc.crit.free ? 'Free the trapped Bloombeast' : room.dead ? 'A dead end: head back' : 'Find the way on') : room.creature && !room.creature.done ? 'Beat the captors' : sc.sealed ? 'Defeat every foe' : 'Explore the forest';
+  const cb = sc.bram, caged = cb && !cb.free && cb.who !== 'bram' ? VILLAGER[cb.who].split(' ')[0] : '';
+  const goal = caged && (sc.cleared || sc.won) ? (cb.met ? `Free ${caged}` : 'Someone is in the cage') : room.kind === 'alcove' ? 'A quiet shrine' : room.kind === 'guardian' ? (sc.won ? 'Step into the light to go home' : `Defeat ${EN.en_orc_chief.name}`) : sc.cleared ? (sc.crit && !sc.crit.free ? 'Free the trapped Bloombeast' : room.dead ? 'A dead end: head back' : 'Find the way on') : room.creature && !room.creature.done ? 'Beat the captors' : sc.sealed ? 'Defeat every foe' : 'Explore the forest';
   q.dataset.rw = 1; q.style.display = 'block';
   { const tot = R.tut ? 3 : RW_DEPTHS; $('rwR').textContent = 'ROOTWOOD'; $('rwD').textContent = `Room ${R.depth} / ${tot}`;   /* the clock's place on a run: region, room, a pip per room */
     $('rwP').innerHTML = Array.from({ length: tot }, (_, i) => `<i class="${i + 1 < R.depth ? 'on' : i + 1 === R.depth ? 'here' : ''}"></i>`).join(''); }
@@ -325,8 +342,12 @@ function rwBuild(R, depth, alcove, tpl, salt) {
       room.spawns.push({ k, x: k === 'en_orc_chief' ? c - .5 : s[0], y: k === 'en_orc_chief' ? 7 : s[1] }); }
   }
   // events
-  if (kind === 'workshop' && !(S.villagers && S.villagers.bram) && ASSETS.npc_bram) { room.rescue = cage; G[cage[1]][cage[0]] = 3; }
+  { const who = rwCage(R);
+    if (kind === 'workshop' && who && who !== 'abel') { room.rescue = cage; room.who = who; G[cage[1]][cage[0]] = 3; }
+    if (kind === 'guardian' && who === 'abel') { const at = [Math.round(c) + 5, 9]; for (let j = -1; j <= 2; j++) for (let i = -1; i <= 1; i++) if (inb(at[0] + i, at[1] + j)) { G[at[1] + j][at[0] + i] = 0; room.ter[at[1] + j][at[0] + i] = 0; }
+      room.rescue = at; room.who = who; G[at[1]][at[0]] = 3; } }   /* the Chief's prisoner, beside its throne */
   if (RW_EXTRACT.includes(depth) && !alcove && !R.tut) room.extract = stone;
+  if (kind === 'ruins' && !R.tut && (S.vq || {}).abel === 'plans') { const s = spot(1); if (s) { room.plans = s; G[s[1]][s[0]] = 3; } }   /* Abel's building plans lie in old ruins */
   return room;
 }
 
@@ -371,6 +392,7 @@ class Expedition extends Farm {
     this.cam.fadeIn(500, 0, 0, 0);
     if (R.tut && R.depth === 1 && arrive === 'start') this.time.delayedCall(700, () => this.tutCard('ROOTWOOD', ['<i>Beyond the ancient roots lies a forest reclaimed by the wild.</i>'],
       () => this.tutCard('Expedition combat', ['Defeat enemies to clear rooms and unlock the way forward.', `Your Bloombeast will fight alongside you.`, 'Use your equipped weapon to attack (hold the attack button to keep swinging as you move) and <b>dodge</b> to avoid dangerous strikes.'])));
+    if (!R.tut && room.rescue && this.bram && !this.bram.free && RW_FREE[this.bram.who]) RW_FREE[this.bram.who].shout.forEach((t, i) => this.time.delayedCall(900 + i * 2300, () => this.cageSay(t)));
     if (R.tut && room.rescue && this.bram && !this.cleared) ["Hello?! Is someone out there?", "Mind the goblins!", "And if you've come to rescue me, I'd appreciate you making it quick!"].forEach((t, i) => this.time.delayedCall(900 + i * 2300, () => this.cageSay(t)));
     if (arrive === 'start' && !R.tut) toast('Rootwood · depth 1', 2000); else if (!alcove && arrive !== 'side') toast(this.cleared ? `Back at depth ${R.depth}` : `Depth ${R.depth}${room.flav ? ' · ' + RW_FLAV[room.flav].name : ''}`, 1600);
     save();
@@ -446,6 +468,9 @@ class Expedition extends Farm {
     if (this.stone && at(room.extract[0], room.extract[1])) return this.extractAsk();
     if (this.portal && Math.hypot(this.portal[0] - (fx * T + 8), this.portal[1] - (fy * T + 8)) < 20) return this.victoryAsk();
     if (this.bram && !this.bram.free && at(room.rescue[0], room.rescue[1])) return this.freeBram();
+    if (this.plans && at(room.plans[0], room.plans[1])) { if (!this.cleared) return toast('Deal with the foes first!', 1200);
+      S.vq.abel = 'got'; this.plans.destroy(); this.plans = null; if (this.plansTag) this.plansTag.destroy(); room.grid[room.plans[1]][room.plans[0]] = 0; this.fx(fx * T + 8, fy * T, 'level_up');
+      save(); questUi(); return toast("Found Abel's building plans! Take them to him at Hollis's camp.", 3000); }
     if (this.crit && !this.crit.free && at(room.creature.x, room.creature.y)) return this.freeCreature();
     const nd = this.nodes.find(q => !q.gone && q.x === fx && q.y === fy); if (nd) return this.harvest(nd);
     for (const g of room.exits) if (g.flav && fx === g.at + 4 && fy === 3) return toast(`${g.kind ? RW_KIND_NAME[g.kind] + '. ' : ''}${RW_FLAV[g.flav].tip}`, 2200);
@@ -503,7 +528,7 @@ class Expedition extends Farm {
   // and it's yours whatever happens next (safe home, knocked out, or the game closed).
   freeCreature() { const C = this.room.creature, c = this.crit, N = rwNode(S.run), P = SPECIES[C.sp];
     if (!this.cleared) return toast('Deal with its captors first!', 1200); if (!N.creature || N.creature.done) return;
-    c.free = true; N.creature.done = true; C.done = true; const lv = Math.max(1, Math.round((S.run.depth - 1) * 8 / 6) - 1),   /* two levels under the foes at this depth */ mon = monNew(C.sp, lv, C.fabled); (S.run.freed = S.run.freed || []).push({ sp: C.sp, name: mon.name, fabled: !!C.fabled });
+    c.free = true; N.creature.done = true; C.done = true; const lv = Math.max(1, Math.round((S.run.depth - 1) * 8 / 6) - 1),   /* two levels under the foes at this depth */ mon = monNew(C.sp, lv, C.fabled); (S.run.freed = S.run.freed || []).push({ sp: C.sp, name: mon.name, fabled: !!C.fabled }); if (S.vq && typeof S.vq.rowan === 'number') { S.vq.rowan++; questUi(); }   /* Find the Missing Companions */
     for (const im of c.cage) this.tweens.add({ targets: im, alpha: 0, y: im.y + 6, duration: 400, onComplete: () => im.destroy() }); this.room.grid[C.y][C.x] = 0; this.tweens.killTweensOf(c.spr);
     this.fx(c.spr.x, c.spr.y - 14, 'level_up'); this.tweens.add({ targets: c.spr, y: c.spr.y - 8, duration: 160, yoyo: true, repeat: 2, onComplete: () => this.tweens.add({ targets: c.spr, alpha: 0, duration: 500, delay: 300, onComplete: () => c.spr.destroy() }) });
     save(); rwHud(true, this); useBtn();
@@ -515,8 +540,8 @@ class Expedition extends Farm {
     this.tweens.add({ targets: x, alpha: 0, y: x.y - 6, delay: 1900, duration: 400, onComplete: () => x.destroy() }); }
   // scene 12: Bram introduces himself through the thorns; pressing again opens the cage
   freeBram() {
+    const b = this.bram; if (b.who && b.who !== 'bram') return this.freeVillager();
     if (!this.cleared) return toast('Deal with the goblins first!', 1200);
-    const b = this.bram;
     if (!b.met) return this.guideTalk([["{shock}Well, I'll be!", "{laugh}An actual person! I was beginning to think I'd have to teach these goblins how to hold a proper conversation."], ["{happy}Bram Ironwood. Blacksmith.", "{think}I'd shake your hand, but there's a slight problem."]],
       () => { b.met = 1; rwHud(true, this); toast('Free Bram: face the cage and press the button', 2400); }, 'Bram');
     b.free = true; for (const c of b.cage) this.tweens.add({ targets: c, alpha: 0, y: c.y + 6, duration: 400, onComplete: () => c.destroy() });
@@ -526,6 +551,16 @@ class Expedition extends Farm {
         b.spr.play('b_walk_up'); this.tweens.add({ targets: b.spr, y: b.spr.y - 40, alpha: 0, duration: 1600, delay: 500, onComplete: () => b.spr.destroy() }); rwHud(true, this);
         if (S.run.tut) { S.intro = 'loop'; S.quest = { i: 0, n: {} }; save(); this.time.delayedCall(2200, () => { toast('The Rootgate pulls you both home', 2000); this.time.delayedCall(900, () => rwGoHome('extract')); }); } }, 'Bram'));
   }
+
+  // Iris, Rowan and Abel: a word through the thorns, then the cage opens and they set off for Hollis's camp
+  freeVillager() { const b = this.bram, who = b.who, F = RW_FREE[who], first = VILLAGER[who].split(' ')[0];
+    if (!(this.cleared || this.won)) return toast(this.room.kind === 'guardian' ? `Beat ${EN.en_orc_chief.name} first!` : 'Deal with the goblins first!', 1400);
+    if (!b.met) return this.guideTalk(F.met, () => { b.met = 1; rwHud(true, this); toast(`Free ${first}: face the cage and press the button`, 2400); }, first);
+    b.free = true; for (const c of b.cage) this.tweens.add({ targets: c, alpha: 0, y: c.y + 6, duration: 400, onComplete: () => c.destroy() });
+    this.room.grid[this.room.rescue[1]][this.room.rescue[0]] = 0; this.fx(b.spr.x, b.spr.y - 20, 'level_up'); rwHud(true, this);
+    this.time.delayedCall(600, () => this.guideTalk(F.free, () => {
+      S.villagers = S.villagers || {}; S.villagers[who] = 1; S.run.rescued = who; S.vq = S.vq || {}; S.vq[who] = F.quest; save(); questUi(); toast(`${VILLAGER[who]} rescued!`, 2400);
+      if (this.anims.exists(npcAnim(who) + 'walk_up')) b.spr.play(npcAnim(who) + 'walk_up'); this.tweens.add({ targets: b.spr, y: b.spr.y - 40, alpha: 0, duration: 1600, delay: 500, onComplete: () => b.spr.destroy() }); rwHud(true, this); }, first)); }
 
   // ---- fighting: the run's own settlement on a knock-out, drops, and the room clearing ----
   hurtHero(dmg, from) {
@@ -577,7 +612,7 @@ class Expedition extends Farm {
     { const m = this.mon; if (!S.mon.job && S.named && !this.free(m.x, m.y) && !this.going) { m.x = p.x; m.y = p.y; } }
     // the main button shows a hand when you face something to use, otherwise your attack
     { const [fx, fy] = this.front(p), room = this.room, at = (b) => b && fx >= b[0] && fx < b[0] + (b[2] || 1) && fy >= b[1] && fy < b[1] + (b[3] || 1);
-      const f = !!(at(room.shrine) || (this.stone && at(room.extract)) || (this.bram && !this.bram.free && at(room.rescue)) || (this.crit && !this.crit.free && at([room.creature.x, room.creature.y])) || (this.portal && Math.hypot(this.portal[0] - (fx * T + 8), this.portal[1] - (fy * T + 8)) < 20) || this.nodes.some(q => !q.gone && !q.lock && q.x === fx && q.y === fy));
+      const f = !!(at(room.shrine) || (this.stone && at(room.extract)) || (this.bram && !this.bram.free && at(room.rescue)) || (this.plans && at(room.plans)) || (this.crit && !this.crit.free && at([room.creature.x, room.creature.y])) || (this.portal && Math.hypot(this.portal[0] - (fx * T + 8), this.portal[1] - (fy * T + 8)) < 20) || this.nodes.some(q => !q.gone && !q.lock && q.x === fx && q.y === fy));
       if (f !== this.facing) { this.facing = f; useBtn(); } }
     { const b = this.wilds.find(w => w.en && w.en.boss), el = $('boss'), show = !!b && b.aggro && b.hp > 0;
       if (show !== this.bossShown) { this.bossShown = show; el.style.display = show ? 'block' : 'none'; $('bossN').textContent = b ? b.en.name : ''; }
@@ -588,14 +623,14 @@ class Expedition extends Farm {
 
 // harvest nodes: what they look like, the swing, how many hits, what they give
 // a felled tree leaves a stump its own size (the big rooted stump is a harvestable of its own)
-const rwStumpOf = nd => (nd.tex || (nd.spr && nd.spr.texture.key) || '').includes('pine') ? 'stump_pine' : 'stump_oak';
+const rwStumpOf = nd => { const k = nd.tex || (nd.spr && nd.spr.texture.key) || ''; return k === 'ironbark' || (RW_NODE[nd.k] && RW_NODE[nd.k].need) ? 'stump_ironbark' : k.includes('pine') ? 'stump_pine' : 'stump_oak'; };
 // Rootwood's expedition-only tree and crop (project doc farm-tie-in): the chance of a seed from one tree or one wild plant, and how many
 // forage spots in nine are a wild Glowroot. Balance: change only with the developer's say.
 const RW_SEED = { ironbark: .06, glowroot: .08, wild: 9 };
 const RW_NODE = {
   // the developer, 6 Dec 2026: the farm has plenty of wood and stone, so Rootwood's trees are Ironbark (logs, and they need the copper axe),
   // its stumps are lilac herb grass (Medicinal Herb, for healers), and its rocks give more copper and less stone
-  tree: { tex: ['rw_oak_g_s', 'rw_pine_s', 'rw_oak_y_s'], anim: 'chop', hp: 4, tree: 1, need: 'copper_axe', chip: 0xB5754D, drop: () => ({ ironbark_log: 2 + Math.floor(Math.random() * 2), ...(Math.random() < RW_SEED.ironbark ? { ironbark_seed: 1 } : {}) }) },   /* now and then an Ironbark seed falls */
+  tree: { tex: ['ironbark'], anim: 'chop', hp: 4, tree: 1, need: 'copper_axe', chip: 0xB5754D, drop: () => ({ ironbark_log: 2 + Math.floor(Math.random() * 2), ...(Math.random() < RW_SEED.ironbark ? { ironbark_seed: 1 } : {}) }) },   /* now and then an Ironbark seed falls */
   stump: { tex: ['rw_herb_b', 'rw_herb_d', 'rw_herb_c'], anim: 'pick', hp: 1, chip: 0xB58AD6, drop: () => ({ herb: 1 + (Math.random() < .35 ? 1 : 0), ...(Math.random() < .3 ? { fiber: 1 } : {}) }) },
   rock: { tex: ['rw_rock_a', 'rw_rock_b', 'rw_rock_c', 'rw_rock_d'], anim: 'mine', hp: 2, chip: 0x978072, drop: () => ({ stone: 1 + Math.floor(Math.random() * 2), ...(Math.random() < .5 ? { copper_ore: 1 + (Math.random() < .3 ? 1 : 0) } : {}) }) },
   copper: { tex: ['o_copper_rock'], anim: 'mine', hp: 3, chip: 0xCA8854, drop: f => ({ copper_ore: 2 + Math.floor(Math.random() * 2) + (f === 'ore' ? 1 : 0), stone: 1 }) },
@@ -682,9 +717,12 @@ function rwDress(sc, room) {
     g.sign = sc.add.image(x + 18, y + 2, 'o_signpost').setOrigin(.5, 1).setDepth(y + 1); room.grid[3][g.at + 4] = room.grid[3][g.at + 4] || 3;
     const ic = sc.add.image(x, y - 24, ASSETS[F.icon] ? F.icon : 'i_wood').setDisplaySize(12, 12).setDepth(9500); sc.tweens.add({ targets: ic, y: y - 28, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     sc.add.text(x, y - 36, F.name, { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '8px', color: '#FCE7A8', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9500); }
+  if (room.plans && (S.vq || {}).abel === 'plans' && sc.textures.exists('rw_plans')) { const [x, y] = room.plans; sc.plans = sc.add.image(x * T + 8, (y + 1) * T - 3, 'rw_plans').setOrigin(.5, 1).setDepth((y + 1) * T - 3);
+    sc.lights.push([x * T + 8, y * T + 10, 14, 0xFFE8A8, 1]); const tag = sc.add.text(x * T + 8, y * T - 6, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '12px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9999);
+    sc.plansTag = tag; sc.tweens.add({ targets: tag, y: tag.y - 3, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); }
   // Bram in a cage of thorns
-  if (room.rescue) { const [x, y] = room.rescue, bx = x * T + 8, by = (y + 1) * T - 1; const b = sc.bram = { free: false, cage: [] };
-    b.spr = sc.add.sprite(bx, by + 1, 'npc_bram', 75).setOrigin(.5, 1).setDepth(by); b.spr.play('b_idle_down');
+  if (room.rescue) { const [x, y] = room.rescue, bx = x * T + 8, by = (y + 1) * T - 1, who = room.who || 'bram'; const b = sc.bram = { free: false, cage: [], who };
+    b.spr = sc.add.sprite(bx, by + 1, 'npc_' + who, 75).setOrigin(.5, 1).setDepth(by); if (sc.anims.exists(npcAnim(who) + 'idle_down')) b.spr.play(npcAnim(who) + 'idle_down');
     for (const [dx, dy, k] of [[-13, -3, 'rw_twig_a'], [13, -3, 'rw_twig_b'], [-15, 2, 'rw_twig_c'], [15, 2, 'rw_twig_a'], [-7, -7, 'rw_twig_d'], [8, -7, 'rw_twig_c']]) { const im = sc.add.image(bx + dx, by + dy, k).setOrigin(.5, 1).setDepth(by + dy - 1).setTint(0x8A6A5A); if (dx > 0) im.setFlipX(true); b.cage.push(im); }
     const tag = sc.add.text(bx, by - 34, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '13px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9999); b.cage.push(tag);
     sc.tweens.add({ targets: tag, y: by - 37, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); sc.lights.push([bx, by - 10, 20, 0xFFC878, 1]); }
@@ -708,8 +746,9 @@ function rwDress(sc, room) {
 function rwAnims(sc) {
   const A = sc.anims; if (!RWM) return;
   const DIR = { right: 0, up: 1, left: 2, down: 3 };
-  if (sc.textures.exists('npc_bram') && !A.exists('b_idle_down')) for (const d of Object.keys(DIR)) { const fr = (row, n) => Array.from({ length: n }, (_, i) => ({ key: 'npc_bram', frame: row * 56 + DIR[d] * n + i }));
-    A.create({ key: 'b_idle_' + d, frames: fr(1, 6), frameRate: 6, repeat: -1 }); A.create({ key: 'b_walk_' + d, frames: fr(2, 6), frameRate: 11, repeat: -1 }); }
+  for (const id of Object.keys(VILLAGER)) { const key = 'npc_' + id, pre = npcAnim(id); if (!sc.textures.exists(key) || A.exists(pre + 'idle_down')) continue;
+    for (const d of Object.keys(DIR)) { const fr = (row, n) => Array.from({ length: n }, (_, i) => ({ key, frame: row * 56 + DIR[d] * n + i }));
+      A.create({ key: pre + 'idle_' + d, frames: fr(1, 6), frameRate: 6, repeat: -1 }); A.create({ key: pre + 'walk_' + d, frames: fr(2, 6), frameRate: 11, repeat: -1 }); } }
   for (const [k, M] of Object.entries(RWM.en)) { if (!sc.textures.exists(k) || A.exists(k + '_hit')) continue; const fr = (name, rate, rep) => { const [r, n] = M.rows[name]; return { frames: Array.from({ length: n }, (_, i) => ({ key: k, frame: r * M.cols + i })), frameRate: rate, repeat: rep }; };
     for (const d of ['down', 'up', 'left', 'right']) { const s = d === 'down' ? '_d' : d === 'up' ? '_u' : '_s';
       A.create({ key: `${k}_idle_${d}`, ...fr('idle' + s, 6, -1) }); A.create({ key: `${k}_walk_${d}`, ...fr('walk' + s, 10, -1) }); A.create({ key: `${k}_atk_${d}`, ...fr('atk' + s, 14, 0) }); }
@@ -798,11 +837,14 @@ function rwValley(sc) {
   if (/^town:/.test(window._spawn || '')) { const r = resRec(window._spawn.slice(5)), B = r && TOWN_B[r.b]; window._spawn = null; if (B) { sc.setTile(r.x + B.door, r.y + B.h); sc.p.dir = 'down'; if (sc.trail) sc.trail = Array.from({ length: 20 }, () => [sc.p.x, sc.p.y]); sc.mon.x = sc.p.x; sc.mon.y = sc.p.y + 14; } }   /* stepping back out of a resident's building */
   if (S.villagers && S.villagers.bram && sc.textures.exists('npc_bram')) { rwAnims(sc); const [cx, cy] = GUIDE.camp, x = (cx + 2) * T, y = cy * T + 2;
     sc.bramV = sc.add.sprite(x, y, 'npc_bram', 75).setOrigin(.5, 1).setDepth(y); if (sc.anims.exists('b_idle_down')) sc.bramV.play('b_idle_down'); }
+  for (const [id, [dx, dy]] of Object.entries(CAMP_SPOT)) if (S.villagers && S.villagers[id] && sc.textures.exists('npc_' + id)) { rwAnims(sc); const [cx, cy] = GUIDE.camp, x = (cx + dx) * T, y = (cy + dy) * T + 2;   /* Iris, Rowan and Abel wait at Hollis's camp */
+    const v = sc['v_' + id] = sc.add.sprite(x, y, 'npc_' + id, 75).setOrigin(.5, 1).setDepth(y); if (sc.anims.exists(npcAnim(id) + 'idle_down')) v.play(npcAnim(id) + 'idle_down'); }
   townNpcs(sc);   /* anyone with a building stands at it */
 }
 function rwUse(sc, fx, fy) {
   { const at = townDoorOf(fx, fy); if (at && (enterShop(sc, at) || resTalk(sc, at))) return true; }   /* the door of a resident's building */
   if (sc.bramV && Math.hypot(sc.bramV.x - (fx * T + 8), sc.bramV.y - (fy * T + 14)) < 18) return residentTalk(sc, 'bram');
+  for (const id of Object.keys(CAMP_SPOT)) { const v = sc['v_' + id]; if (v && Math.hypot(v.x - (fx * T + 8), v.y - (fy * T + 14)) < 18) return villagerTalk(sc, id); }
   return false;
 }
 // speaking to a resident, wherever they are standing (at camp, by their building, or inside it)
