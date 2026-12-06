@@ -38,6 +38,7 @@ const CROPS = {
 };
 // every item, with the original game's sell prices (placeables have no sell price and can't be shipped)
 const ITEMS = {
+  herb: { name: 'Medicinal Herb', sell: 12, icon: 'i_herb', desc: 'A lilac herb that grows in the Rootwood. Healers know what to do with it.' },
   wood: { name: 'Wood', sell: 2, icon: 'i_wood' }, stone: { name: 'Stone', sell: 2, icon: 'i_stone' }, fiber: { name: 'Fiber', sell: 1, icon: 'i_fiber' },
   hay: { name: 'Hay', sell: 15, icon: 'i_hay', desc: 'Animals eat one a day from the manger.' },
   egg: { name: 'Egg', sell: 50, icon: 'i_egg' }, milk: { name: 'Milk', sell: 150, icon: 'i_milk' }, large_milk: { name: 'Large Milk', sell: 230, icon: 'i_milk_can' },
@@ -96,7 +97,8 @@ for (const [k, c] of Object.entries(CROPS)) { ITEMS[k] = { name: c.name, sell: c
 Object.assign(ITEMS, {
   hoe: { name: 'Hoe', icon: ASSETS.i_hoe ? 'i_hoe' : 'i_shovel', tool: 1, desc: 'Digs grass into soil for planting.' },
   can: { name: 'Watering Can', icon: 'i_can', tool: 1, desc: 'Waters dug soil. Holds 40; fill it at the pond or the well.' },
-  axe: { name: 'Axe', icon: 'i_axe', tool: 1, desc: 'Chops trees, stumps and bushes for wood. Picks up things you have placed.' },
+  axe: { name: 'Axe', icon: 'i_axe', tool: 1, desc: 'Chops trees, stumps and bushes for wood. Picks up things you have placed. Too blunt for Ironbark.' },
+  copper_axe: { name: 'Copper Axe', icon: 'i_copper_axe', tool: 1, as: 'axe', desc: "A sharper axe from Bram's smithy. Does all your old axe did, and cuts Ironbark." },   /* as: works as the axe everywhere (6 Dec 2026) */
   pickaxe: { name: 'Pickaxe', icon: 'i_pickaxe', tool: 1, desc: 'Breaks rocks for stone, and breaks up soil and paths.' },
   scythe: { name: 'Scythe', icon: 'i_scythe', tool: 1, desc: 'Cuts weeds for fiber. Uses no energy.' },
 });
@@ -105,6 +107,7 @@ for (const it of Object.values(ITEMS)) it.stack = it.tool ? 1 : it.place === 'ob
 const itemName = id => ITEMS[id].name, itemSell = id => ITEMS[id].sell || 0, itemIcon = id => ITEMS[id].icon;
 // the original game's recipes for these items
 const RECIPES = [
+  { out: 'copper_axe', n: 1, need: { axe: 1, copper_bar: 2, wood: 5 }, smith: 1 },   /* at Bram's smithy only; your old axe goes into it */
   { out: 'fence', n: 1, need: { wood: 2 } }, { out: 'gate', n: 1, need: { wood: 10 } }, { out: 'path', n: 1, need: { stone: 1 } }, { out: 'dirt_path', n: 2, need: { fiber: 1 } },
   { out: 'chest', n: 1, need: { wood: 40 } }, { out: 'sprinkler', n: 1, need: { stone: 15, wood: 5 } }, { out: 'scarecrow', n: 1, need: { wood: 15, fiber: 15 } },
   { out: 'lantern', n: 1, need: { wood: 8, stone: 4 } }, { out: 'barrel', n: 1, need: { wood: 10 } }, { out: 'crate', n: 1, need: { wood: 6 } }, { out: 'bench', n: 1, need: { wood: 20 } },
@@ -241,7 +244,7 @@ const DEBRIS = {
   pine: { tex: ['pine'], hp: 8, tool: 'axe', tree: 'stump_pine', drop: () => ({ wood: 10 }) },
   birch: { tex: ['birch'], hp: 8, tool: 'axe', tree: 'stump_birch', drop: () => ({ wood: 8 }) },
   apple: { tex: ['apple_tree'], hp: 8, tool: 'axe', tree: 'stump_apple', drop: () => ({ wood: 8 }) },
-  ironbark: { tex: ['ironbark'], hp: 12, tool: 'axe', tree: 'stump_ironbark', drop: () => ({ ironbark_log: 4, ...(Math.random() < .25 ? { ironbark_seed: 1 } : {}) }) },
+  ironbark: { tex: ['ironbark'], hp: 12, tool: 'axe', need: 'copper_axe', tree: 'stump_ironbark', drop: () => ({ ironbark_log: 4, ...(Math.random() < .25 ? { ironbark_seed: 1 } : {}) }) },
 };
 const MAX_EN = 270, CAN_MAX = 40;
 // ---------- RPG (1 Dec 2026): you fight with weapons, wear armour, and spend stat points; Fablemon fight on their own by role ----------
@@ -1287,7 +1290,7 @@ class Farm extends Phaser.Scene {
     if (this.p.act || this.p.step || this.battle || this.sleeping || this.picking) return;
     if (!wp()) { const [ax, ay] = this.front(this.p); autoTool(ax, ay); }
     if (wp() && !this.facingThing()) return this.heroAttack(wp());
-    const [fx, fy] = this.front(this.p), k = fx + ',' + fy, s = S.soil[k], h = held(), tool = !h ? 'hand' : ITEMS[h.id].tool ? h.id : ITEMS[h.id].seed ? 'seeds' : 'item';
+    const [fx, fy] = this.front(this.p), k = fx + ',' + fy, s = S.soil[k], h = held(), tool = !h ? 'hand' : ITEMS[h.id].tool ? (ITEMS[h.id].as || h.id) : ITEMS[h.id].seed ? 'seeds' : 'item';
     if (fy === DOOR.y && fx >= DOOR.x - 1 && fx <= DOOR.x) return this.enterHouse();
     if (fy === BIN.y && fx >= BIN.x && fx <= BIN.x + 1) return openBin();
     if (fx === ROOTGATE.door[0] && fy === ROOTGATE.door[1]) return openRootgate();
@@ -1308,6 +1311,7 @@ class Farm extends Phaser.Scene {
     if (d) {
       const D = DEBRIS[d.k];
       if (tool !== D.tool) return toast(tool === 'hand' || tool === 'item' || tool === 'seeds' ? 'Hold the ' + D.tool + ' to clear that' :{ axe: 'Use the axe on that', pickaxe: 'Use the pickaxe on that', scythe: 'Use the scythe on that' }[D.tool]);
+      if (D.need && h.id !== D.need) return toughWood();
       return this.act(tool === 'scythe' ? 'pick' : tool === 'pickaxe' ? 'mine' : 'chop', tool === 'scythe' ? 0 : 2, () => this.hit(d));
     }
     if (tool === 'hoe') {
@@ -1342,7 +1346,7 @@ class Farm extends Phaser.Scene {
     const D = DEBRIS[d.k]; d.hp--;
     this.chips(d.x * T + 8, d.y * T + 6, D.tool === 'pickaxe' ? 0x978072 : D.tool === 'scythe' ? 0x64B63B : 0xB5754D);
     if (d.hp > 0) { const x0 = d.x * T + 8; this.tweens.add({ targets: d.spr, x: x0 + 1.5, duration: 45, yoyo: true, repeat: 1, onComplete: () => d.spr && d.spr.setX(x0) }); return; }
-    const items = D.drop(); for (const [id, n] of Object.entries(items)) addItem(id, n); questEv('clear', D.tool);
+    const items = D.drop(); for (const [id, n] of Object.entries(items)) addItem(id, n); questEv('clear', D.tool); if (D.need) axeDone();
     this.pop(d.x, d.y, items); toast(Object.entries(items).map(([id, n]) => `+${n} ${itemName(id)}`).join('   '));
     const key = d.x + ',' + d.y;
     if (D.tree) {
@@ -1672,7 +1676,9 @@ function hudEdit(on) {
 function autoTool(fx, fy) {
   if (!opts.autoTool) return; const h = held(); if (h && !ITEMS[h.id].tool) return;
   const d = debAt(fx, fy), s = S.soil[fx + ',' + fy], want = d && !DEBRIS[d.k].forage ? DEBRIS[d.k].tool : s && s.c && !s.w ? 'can' : (ter[fy] && ter[fy][fx] === 2) && S.water < CAN_MAX ? 'can' : null;
-  if (!want || (h && h.id === want)) return; const i = S.inv.findIndex((q, k) => k < HOT && q && q.id === want); if (i >= 0) { S.sel = i; ui(); }
+  const is = id => id === want || (ITEMS[id] && ITEMS[id].as === want), need = d && DEBRIS[d.k].need;   /* the copper axe counts as the axe; Ironbark wants it */
+  if (!want || (h && is(h.id) && (!need || h.id === need))) return;
+  let i = need ? S.inv.findIndex((q, k) => k < HOT && q && q.id === need) : -1; if (i < 0) i = S.inv.findIndex((q, k) => k < HOT && q && is(q.id)); if (i >= 0) { S.sel = i; ui(); }
 }
 function backupSave() { save(); const txt = btoa(unescape(encodeURIComponent(localStorage.getItem(SAVE) || '')));
   modal(`<h2>Back up</h2><p>This is your whole save. Copy it and keep it somewhere safe, like a note on your phone.</p><textarea id="mSave" readonly style="width:100%;height:110px;font:12px monospace;user-select:text;-webkit-user-select:text">${txt}</textarea>
@@ -1705,7 +1711,7 @@ function teamUi() { const el = $('team'); if (!el) return; const team = S.team |
   el.innerHTML = list.map(q => { const sp = q.c.sp || monSp(), src = ASSETS['pt_' + sp];
     return `<button class="tm${q.i < 0 ? ' on' : ''}${q.c.down ? ' dn' : ''}" data-i="${q.i}" aria-label="${q.c.name}">${src ? `<img src="${src}" alt="">` : `<span>${(q.c.name || '?')[0]}</span>`}</button>`; }).join('');
   for (const b of el.querySelectorAll('.tm')) b.onclick = e => { e.stopPropagation(); const i = +b.dataset.i; if (i >= 0 && !document.body.classList.contains('hudEdit')) { monSwap(i); teamUi(); } }; }
-function ui() { teamUi(); if (!(S.quest && QUESTS[S.intro]) && homeQuest()) questUi();   /* the home quest's counts follow your satchel and gold */
+function ui() { teamUi(); if (!(S.quest && QUESTS[S.intro]) && (axeQuest() || homeQuest())) questUi();   /* the home quest's counts follow your satchel and gold */
   if (S.freeMats && S.gold < 999999) S.gold = 999999;   // test mode: money never runs out
   $('goldN').textContent = S.gold.toLocaleString() + 'g'; $('dateS').textContent = `${WEEK[(S.day - 1) % 7].toUpperCase()} · DAY ${S.day}`; $('timeT').textContent = timeStr();
   { const night = S.time >= 20 * 60 || S.time < 6 * 60, w = night && (S.weather || 'sun') === 'sun' ? 'night' : (S.weather || 'sun'), k = 'ui_hud_wx_' + w; $('wxI').style.backgroundImage = ASSETS[k] ? `url(${ASSETS[k]})` : ''; $('wxI').title = night && w === 'night' ? 'Night' : (WX[S.weather || 'sun'] || {}).name || ''; }
@@ -2019,7 +2025,7 @@ function questUi() {
   if (S.intro === 'gate') { q.style.display = 'block'; q.innerHTML = S.gateTold ? `<b>A Voice Beneath the Roots</b><div>The Rootgate is awake</div><small>• Enter the Rootgate: step into the hollow at its foot</small><small>• Find the source of the mysterious voice</small>` : `<b>Into the Unknown</b><div>The Rootgate</div><small>• Follow Hollis to the Rootgate</small>`; return; }
   if (!L && (S.runeQ === 'stone' || S.runeQ === 'socket')) { const has = hasRune(); q.style.display = 'block';   /* the Runestone quest, when nothing else is in the box */
     q.innerHTML = `<b>Power Within the Stone</b><div>Bram's Runestones</div><small class="${has ? 'ok' : ''}">${has ? '✓' : '•'} Find a Runestone (the Rootwood's Chief carries one)</small><small>• ${S.runeQ === 'socket' ? 'Set it in a weapon at Bram\'s smithy' : 'Bring it to Bram at his smithy'}</small>`; return; }
-  if (!L) { const hq = homeQuest(); if (hq) { q.style.display = 'block'; q.innerHTML = hq; return; } }
+  if (!L) { const hq = axeQuest() || homeQuest(); if (hq) { q.style.display = 'block'; q.innerHTML = hq; return; } }
   if (!L) { q.style.display = 'none'; return; }
   q.style.display = 'block';
   q.innerHTML = `<b>${L.title || QUEST_TITLE[S.intro] + (Q.length > 1 ? ` ${S.quest.i + 1}/${Q.length}` : '')}</b><div>${L.name}</div>${L.goals.map(g => `<small class="${questDone(g) ? 'ok' : ''}">${questDone(g) ? '✓' : '•'} ${g[2]}${g[1] > 1 ? ` (${Math.min(S.quest.n[g[0]] || 0, g[1])}/${g[1]})` : ''}</small>`).join('')}`;
@@ -2158,6 +2164,14 @@ const RESIDENTS = {
 const resRec = id => (S.res && S.res[id]) || null;
 // A Place to Call Home (6 Dec 2026, the developer's ask): once a rescued villager is ready to set up shop, the quest box shows their
 // building's cost with what you have, then where to go; while it is being built, that it will be ready in the morning
+// Tougher Than Timber (6 Dec 2026, the developer's ask): the first time Ironbark beats your old axe, a side quest starts: build Bram's
+// smithy, have him make a copper axe, then chop an Ironbark tree. S.axeQ (new field): 'need', then 'done'.
+function toughWood() { const first = !S.axeQ; if (first) { S.axeQ = 'need'; save(); questUi(); }
+  toast(first ? 'Ironbark is too tough for your old axe! New quest: Tougher Than Timber.' : `Too tough for your old axe. ${smithBuilt() ? 'Bram can make you a copper axe.' : "Bram could make a copper axe, once his smithy is built."}`, 3000); return true; }
+function axeDone() { if (S.axeQ !== 'need') return; S.axeQ = 'done'; save(); questUi(); setTimeout(() => toast('Quest complete: Tougher Than Timber.', 2600), 600); }
+const smithBuilt = () => resState('bram') === 'resident';
+function axeQuest() { if (S.axeQ !== 'need' || !smithBuilt()) return ''; const has = invCount('copper_axe') > 0;
+  return `<b>Tougher Than Timber</b><div>Ironbark needs a sharper axe</div><small class="ok">✓ Bram's smithy is open</small><small class="${has ? 'ok' : ''}">${has ? '✓' : '•'} Have Bram make you a copper axe <span style="opacity:.75">(your axe, 2 copper bars, 5 wood)</span></small><small>• Chop an Ironbark tree</small>`; }
 function homeQuest() { for (const id of Object.keys(RESIDENTS)) { if (!(S.villagers && S.villagers[id])) continue;
     const R = RESIDENTS[id], B = TOWN_B[R.b], st = resState(id), following = window.scene && scene.resFollow === id;
     if (st === 'resident' || st === 'tutorial') continue;
@@ -2165,7 +2179,8 @@ function homeQuest() { for (const id of Object.keys(RESIDENTS)) { if (!(S.villag
     if (st === 'construction') return head + `<small class="ok">✓ Spot chosen and paid for</small><small>• ${R.first}'s ${R.place || R.what} will be built overnight</small>`;
     const need = Object.entries(B.cost || {}).map(([k, n]) => { const have = k === 'gold' ? S.gold : invCount(k), ok = have >= n;
       return `<small class="${ok ? 'ok' : ''}">${ok ? '✓' : '•'} ${k === 'gold' ? n + 'g' : n + ' ' + itemName(k)} <span style="opacity:.75">(${Math.min(have, n)}/${n})</span></small>`; }).join('');
-    return head + need + (following ? `<small>• Lead ${R.first} to the town grounds (east of your farm) and talk to ${R.first} on a good spot</small>` : `<small>• Talk to ${R.first} at Hollis's camp</small>`); }
+    const axe = id === 'bram' && S.axeQ === 'need' ? `<small>• Then have Bram make a copper axe for the Ironbark</small>` : '';
+    return head + need + axe + (following ? `<small>• Lead ${R.first} to the town grounds (east of your farm) and talk to ${R.first} on a good spot</small>` : `<small>• Talk to ${R.first} at Hollis's camp</small>`); }
   return ''; }
 const resState = id => { const r = resRec(id); return r && r.state ? r.state : RESIDENTS[id].ready() ? 'ready' : 'tutorial'; };
 const inTownXY = (x, y) => x >= TOWN.x0 && x <= TOWN.x1 && y >= TOWN.y0 && y <= TOWN.y1;
@@ -3518,7 +3533,7 @@ class House extends Farm {
       const hrt = Math.floor((d.love || 0) / 200); return toast(`${P.name} ${P.mood[Math.floor(Math.random() * 3)]}. ${'♥'.repeat(hrt)}${'♡'.repeat(5 - hrt)}`); }
     if (!f) { if (h && (ITEMS[h.id].eat || ITEMS[h.id].mfood)) return eatHeld(); return; }
     const F = FURN[f.id];
-    if (h && (h.id === 'axe' || h.id === 'pickaxe')) {
+    if (h && ((ITEMS[h.id].as || h.id) === 'axe' || h.id === 'pickaxe')) {
       if (f.id === 'f_bed' && S.furn.filter(g => g.id === 'f_bed').length < 2) return toast("Keep a bed: you'll need somewhere to sleep.");
       if (f.items && Object.keys(f.items).length) return toast('Empty it first');
       if (!invRoom(f.id)) return toast('Your backpack is full!');

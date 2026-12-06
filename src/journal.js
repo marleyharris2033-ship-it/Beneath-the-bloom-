@@ -323,8 +323,10 @@ JP.craft = {
     if (a === 'fall' || a === 'fnow') { st.only = a === 'fnow'; jSheetClose(); return J.draw('content'); }
     if (a === 'rec') { st.pick = +el.dataset.i; st.n = 1; return recSheet(st); }
     if (a === 'qty') { const r = RECIPES[st.pick], m = Math.max(1, craftMax(r)); st.n = el.dataset.d === 'max' ? m : jClamp(st.n + +el.dataset.d, 1, Math.max(1, m)); return recSheet(st); }
-    if (a === 'make') { const r = RECIPES[st.pick], n = st.n; if (!craftCan(r, n)) return toast('Not enough materials'); if (!invRoom(r.out, r.n * n)) return toast('Your backpack is full!');
+    if (a === 'make') { const r = RECIPES[st.pick], n = st.n; if (!craftCan(r, n)) return toast('Not enough materials'); const as = ITEMS[r.out].as, slot = as ? S.inv.findIndex(q => q && q.id === as) : -1;   /* a better tool takes the old one's place (the copper axe) */
+      if (!invRoom(r.out, r.n * n) && slot < 0) return toast('Your backpack is full!');
       for (let k = 0; k < n; k++) { for (const [id, c] of Object.entries(r.need)) invRemove(id, c); addItem(r.out, r.n); questEv('craft', r.out); } gainXP(2 * n);
+      if (slot >= 0 && !S.inv[slot]) { const j = S.inv.findIndex(q => q && q.id === r.out); if (j >= 0) { S.inv[slot] = S.inv[j]; S.inv[j] = null; } }
       save(); ui(); toast(`Made ${itemName(r.out)}${r.n * n > 1 ? ' ×' + r.n * n : ''}`, 1400); st.n = 1;
       const sh = $('jb').querySelector('.jsheet'); if (sh && jMotion()) sh.animate([{ boxShadow: '0 -6px 30px #f8d23988' }, { boxShadow: '0 -5px 24px #192c2540' }], { duration: 300 });
       J.draw('content'); return recSheet(st); } },

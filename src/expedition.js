@@ -472,12 +472,13 @@ class Expedition extends Farm {
   harvest(nd) {
     if (nd.lock) return toast('Deal with the foes first!', 1200);
     const D = RW_NODE[nd.k], anim = D.anim;
+    if (D.need && !invCount(D.need)) return toughWood();   /* Ironbark: the copper axe */
     this.p.act = anim; this.pspr.play('f_' + anim + '_' + this.p.dir);
     this.pspr.anims.timeScale = 1 / (1 - Math.min(50, (anim === 'mine' ? sk('mine_time') : anim === 'chop' ? sk('chop_time') : 0) + sk('eff_harvest')) / 100);   // explorer skills make the swing quicker
     this.pspr.once('animationcomplete', () => { this.pspr.anims.timeScale = 1; this.p.act = null; if (nd.gone) return;
       nd.hp--; this.chips(nd.x * T + 8, nd.y * T + 6, D.chip);
       if (nd.hp > 0 && nd.spr) { const x0 = nd.spr.x; this.tweens.add({ targets: nd.spr, x: x0 + 1.5, duration: 45, yoyo: true, repeat: 1, onComplete: () => nd.spr && nd.spr.setX(x0) }); return; }
-      const items = D.drop(this.room.flav), got = {};
+      const items = D.drop(this.room.flav), got = {}; if (D.need) axeDone();
       { const prim = Object.keys(items)[0]; let ex = 0; if (Math.random() * 100 < sk('forage_extra') + Math.min(30, heroStat('luck'))) ex++; if ((nd.k === 'copper' || nd.k === 'iron') && Math.random() * 100 < sk('ore_extra')) ex++; if (prim) items[prim] += ex; } for (const [id, k] of Object.entries(items)) { const n = rwGain(id, k); if (n) got[id] = n; }
       if (Object.keys(got).length) { this.pop(nd.x, nd.y, got); toast(Object.entries(got).map(([id, k]) => `+${k} ${itemName(id)}`).join('   '), 1600); }
       nd.gone = true; if (nd.mark) nd.mark.destroy(); if (nd.pin) nd.pin.destroy(); if (nd.ring) nd.ring.destroy(); S.run.rooms[this.roomKey].taken.push(nd.i); glowOff(this, nd.glowIm); if (nd.k !== 'forage' && nd.k !== 'berry' && nd.k !== 'glowroot') this.room.grid[nd.y][nd.x] = 0;
@@ -592,9 +593,11 @@ const rwStumpOf = nd => (nd.tex || (nd.spr && nd.spr.texture.key) || '').include
 // forage spots in nine are a wild Glowroot. Balance: change only with the developer's say.
 const RW_SEED = { ironbark: .06, glowroot: .08, wild: 9 };
 const RW_NODE = {
-  tree: { tex: ['rw_oak_g_s', 'rw_pine_s', 'rw_oak_y_s'], anim: 'chop', hp: 4, tree: 1, chip: 0xB5754D, drop: () => ({ wood: 6 + Math.floor(Math.random() * 3), ...(Math.random() < RW_SEED.ironbark ? { ironbark_seed: 1 } : {}) }) },   /* now and then an Ironbark seed falls */
-  stump: { tex: ['rw_stump', 'rw_stump_moss'], anim: 'chop', hp: 2, chip: 0xB5754D, drop: () => ({ wood: 3 + Math.floor(Math.random() * 2), ...(Math.random() < .4 ? { chanterelle: 1 } : {}) }) },
-  rock: { tex: ['rw_rock_a', 'rw_rock_b', 'rw_rock_c', 'rw_rock_d'], anim: 'mine', hp: 2, chip: 0x978072, drop: () => ({ stone: 3 + Math.floor(Math.random() * 3), ...(Math.random() < .25 ? { copper_ore: 1 } : {}) }) },
+  // the developer, 6 Dec 2026: the farm has plenty of wood and stone, so Rootwood's trees are Ironbark (logs, and they need the copper axe),
+  // its stumps are lilac herb grass (Medicinal Herb, for healers), and its rocks give more copper and less stone
+  tree: { tex: ['rw_oak_g_s', 'rw_pine_s', 'rw_oak_y_s'], anim: 'chop', hp: 4, tree: 1, need: 'copper_axe', chip: 0xB5754D, drop: () => ({ ironbark_log: 2 + Math.floor(Math.random() * 2), ...(Math.random() < RW_SEED.ironbark ? { ironbark_seed: 1 } : {}) }) },   /* now and then an Ironbark seed falls */
+  stump: { tex: ['rw_herb_b', 'rw_herb_d', 'rw_herb_c'], anim: 'pick', hp: 1, chip: 0xB58AD6, drop: () => ({ herb: 1 + (Math.random() < .35 ? 1 : 0), ...(Math.random() < .3 ? { fiber: 1 } : {}) }) },
+  rock: { tex: ['rw_rock_a', 'rw_rock_b', 'rw_rock_c', 'rw_rock_d'], anim: 'mine', hp: 2, chip: 0x978072, drop: () => ({ stone: 1 + Math.floor(Math.random() * 2), ...(Math.random() < .5 ? { copper_ore: 1 + (Math.random() < .3 ? 1 : 0) } : {}) }) },
   copper: { tex: ['o_copper_rock'], anim: 'mine', hp: 3, chip: 0xCA8854, drop: f => ({ copper_ore: 2 + Math.floor(Math.random() * 2) + (f === 'ore' ? 1 : 0), stone: 1 }) },
   iron: { tex: ['o_iron_rock'], anim: 'mine', hp: 4, chip: 0x9DA3B7, drop: () => ({ iron_ore: 2 + Math.floor(Math.random() * 2), stone: 1 }) },
   crystal: { tex: ['rw_crystal_a', 'rw_crystal_c'], anim: 'mine', hp: 3, chip: 0x5BC9D2, drop: () => ({ crystal: 1 + (Math.random() < .3 ? 1 : 0) }) },
