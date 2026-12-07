@@ -50,7 +50,7 @@ function openJournal(tab = 'you', o = {}) { sfx('open');
       ${P.sum ? `<section class="jsum">${P.sum}</section>` : ''}${tabs}
       <section class="jcontent" aria-label="${P.title}">${P.main}</section>
       ${P.foot ? `<div class="jfoot">${P.foot}</div>` : ''}
-      <nav class="jnav" aria-label="Journal sections">${JSEC.map(([k, l, ic]) => `<button class="${k === J.tab ? 'on' : ''}${(k === 'you' && (S.hero.pts || 0) > 0) || (k === 'mon' && (S.mon.pts || 0) > 0) ? ' dot' : ''}" data-a="sec" data-s="${k}" ${k === J.tab ? 'aria-current="page"' : ''}>${jIcon('nav_' + ic + (k === J.tab ? '_sel' : ''), '2px')}<span>${l}</span></button>`).join('')}</nav></div>`;
+      <nav class="jnav" aria-label="Journal sections">${JSEC.map(([k, l, ic]) => `<button class="${k === J.tab ? 'on' : ''}${(k === 'you' && (S.hero.pts || 0) > 0) || (k === 'mon' && ((S.mon.pts || 0) > 0 || dexDue())) ? ' dot' : ''}" data-a="sec" data-s="${k}" ${k === J.tab ? 'aria-current="page"' : ''}>${jIcon('nav_' + ic + (k === J.tab ? '_sel' : ''), '2px')}<span>${l}</span></button>`).join('')}</nav></div>`;
     const c = bk.querySelector('.jcontent'); if (c && top) c.scrollTop = top;
     const t = bk.querySelector('.jtabs .on'); if (t && t.parentElement.classList.contains('chips')) t.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     if (after) after(s);
@@ -176,13 +176,13 @@ function eqSheet(sl) {
   const e = EQ9.find(x => x && x[0] === sl) || ['charm', 'Necklace', 'neck'], nm = e[1];
   if (sl === 'weapon') { const hw = heldWeapon(), cur = hw ? WEAPONS[hw] : null, own = [];
     S.inv.forEach((s, i) => { if (s && WEAPONS[s.id] && !own.some(o => o.id === s.id)) own.push({ id: s.id, i }); });
-    const body = `${hw ? `<div class="jcur"><img src="${ASSETS[itemIcon(hw)]}" alt=""><div><b>${itemName(hw)}</b><small>In your hand · ${RAR[rarity(hw) || '']} · ${tierOf(hw)} · Attack ${cur.atk} · ${cur.kind}</small></div></div>` : '<p class="jp dim">Nothing in your hand. Weapons are held from your hotbar.</p>'}
-      ${own.filter(o => o.id !== hw).map(o => { const W = WEAPONS[o.id], d = cur ? W.atk - cur.atk : W.atk; return `<div class="jpick"><img src="${ASSETS[itemIcon(o.id)]}" alt=""><div><b>${itemName(o.id)}</b><small>${RAR[rarity(o.id) || '']} · ${tierOf(o.id)} · ${W.kind} · Attack ${W.atk} <span class="${d > 0 ? 'ok' : d < 0 ? 'lack' : ''}">${d > 0 ? '+' + d : d < 0 ? d : '='}</span></small></div><button class="jbtn go sm" data-a="hold" data-i="${o.i}">Hold</button></div>`; }).join('') || (hw ? '' : '<p class="jp">You have no weapons yet.</p>')}`;
+    const body = `${hw ? `<div class="jcur"><img src="${ASSETS[itemIcon(hw)]}" alt=""><div><b>${itemName(hw)}</b><small>In your hand · ${RAR[rarity(hw) || '']} · ${tierOf(hw)} · Attack ${gupAtk(hw)} · ${cur.kind}</small></div></div>` : '<p class="jp dim">Nothing in your hand. Weapons are held from your hotbar.</p>'}
+      ${own.filter(o => o.id !== hw).map(o => { const W = WEAPONS[o.id], d = +(cur ? gupAtk(o.id) - gupAtk(hw) : gupAtk(o.id)).toFixed(1); return `<div class="jpick"><img src="${ASSETS[itemIcon(o.id)]}" alt=""><div><b>${itemName(o.id)}</b><small>${RAR[rarity(o.id) || '']} · ${tierOf(o.id)} · ${W.kind} · Attack ${gupAtk(o.id)} <span class="${d > 0 ? 'ok' : d < 0 ? 'lack' : ''}">${d > 0 ? '+' + d : d < 0 ? d : '='}</span></small></div><button class="jbtn go sm" data-a="hold" data-i="${o.i}">Hold</button></div>`; }).join('') || (hw ? '' : '<p class="jp">You have no weapons yet.</p>')}`;
     return jSheet('Weapon', body, `<button class="jbtn" data-a="tocraft">Make weapons</button>`); }
   const id = S.equip[sl], cur = id ? ARMOUR[id] : null, cand = [...new Set(S.inv.filter(s => s && ITEMS[s.id].armour === (sl === 'ring1' || sl === 'ring2' ? 'ring' : sl)).map(s => s.id))];
   const bonus = A => Object.entries(A).filter(([k, v]) => ['vit', 'agi', 'str', 'luck'].includes(k) && v).map(([k, v]) => `+${v} ${k === 'agi' ? 'Dexterity' : HERO_STATS[k] ? HERO_STATS[k][0] : k}`).join(', ');
-  const body = `${cur ? `<div class="jcur"><img src="${ASSETS[itemIcon(id)]}" alt=""><div><b>${itemName(id)}</b><small>Wearing · ${RAR[rarity(id) || '']} · ${tierOf(id)} · Defence ${cur.def}${bonus(cur) ? ' · ' + bonus(cur) : ''}</small></div><button class="jbtn sm" data-a="unequip" data-s="${sl}">Take off</button></div>` : ''}
-    ${cand.map(c => { const A = ARMOUR[c], d = A.def - (cur ? cur.def : 0); return `<div class="jpick"><img src="${ASSETS[itemIcon(c)]}" alt=""><div><b>${itemName(c)}</b><small>${RAR[rarity(c) || '']} · ${tierOf(c)} · Defence ${A.def} <span class="${d > 0 ? 'ok' : d < 0 ? 'lack' : ''}">${d > 0 ? '+' + d : d < 0 ? d : '='}</span>${bonus(A) ? ' · ' + bonus(A) : ''}</small></div><button class="jbtn go sm" data-a="equip" data-id="${c}" data-s="${sl}">Wear</button></div>`; }).join('')}
+  const body = `${cur ? `<div class="jcur"><img src="${ASSETS[itemIcon(id)]}" alt=""><div><b>${itemName(id)}</b><small>Wearing · ${RAR[rarity(id) || '']} · ${tierOf(id)} · Defence ${cur.def + gupDef(id)}${bonus(cur) ? ' · ' + bonus(cur) : ''}</small></div><button class="jbtn sm" data-a="unequip" data-s="${sl}">Take off</button></div>` : ''}
+    ${cand.map(c => { const A = ARMOUR[c], d = A.def + gupDef(c) - (cur ? cur.def + gupDef(id) : 0); return `<div class="jpick"><img src="${ASSETS[itemIcon(c)]}" alt=""><div><b>${itemName(c)}</b><small>${RAR[rarity(c) || '']} · ${tierOf(c)} · Defence ${A.def + gupDef(c)} <span class="${d > 0 ? 'ok' : d < 0 ? 'lack' : ''}">${d > 0 ? '+' + d : d < 0 ? d : '='}</span>${bonus(A) ? ' · ' + bonus(A) : ''}</small></div><button class="jbtn go sm" data-a="equip" data-id="${c}" data-s="${sl}">Wear</button></div>`; }).join('')}
     ${!cur && !cand.length ? `<p class="jp dim">${sl === 'ring1' || sl === 'ring2' ? "You don't have a ring to put on. You can make a Leaf Ring in Crafting." : "You don't have anything for this slot."}</p>` : ''}`;
   jSheet(nm, body, `<button class="jbtn" data-a="tocraft">Make armour</button>`);
 }
@@ -240,6 +240,23 @@ function elGuide(pick, chart) { J.elg = { el: pick || (J.elg && J.elg.el) || SPE
       <p class="jhint">${EL.order.map(t => `${t}`).join(' · ')}: in that order, across and down.</p>`; }
   jSheet('Elemental Guide', body, `<button class="jbtn" data-a="elchart">${J.elg.chart ? 'One element at a time' : 'Full chart'}</button>`); }
 const elGuideAct = (a, el) => { if (a === 'elguide') return elGuide(el.dataset.k || null, false), true; if (a === 'elpick') return elGuide(el.dataset.k, false), true; if (a === 'elchart') return elGuide(null, !(J.elg && J.elg.chart)), true; return false; };
+// the Bloombeast collection (7 Dec 2026, the developer's ask, no friendships): the ten Rootwood Bloombeasts you can rescue, each a silhouette
+// until one is yours, with a reward at 5 and at 10 (DEX_REWARD, starting values for the developer to tune; S.dexClaim, new field).
+// Found = rescued once (S.seen) or any Bloombeast you have of that line, so saves from before S.seen count too.
+const DEX_REWARD = { 5: { gold: 300, veg_biscuit: 3 }, 10: { gold: 1000, rune: 2, glow_treat: 5 } };
+const DEX_ROOM = { rocky: 'rocky', logs: 'fallen-log', clearing: 'clearing', pond: 'pond', ruins: 'ruined', workshop: 'workshop', roots: 'root', crossroads: 'crossroads' };
+function dexFound() { const have = new Set(Object.keys(S.seen || {})); for (const c of monAll()) if (c && SPECIES[c.sp]) have.add(SPECIES[c.sp].line || c.sp); return RW_CREATURES.filter(q => have.has(q.sp)).map(q => q.sp); }
+function dexDue() { const n = dexFound().length, cl = S.dexClaim || {}; return Object.keys(DEX_REWARD).some(k => n >= +k && !cl[k]); }
+const dexGift = n => Object.entries(DEX_REWARD[n]).map(([k, v]) => k === 'gold' ? [k, v] : k === 'rune' ? [runeId(SPECIES[monSp()].type, v), 1] : [k, v]);
+function dexSheet() { const got = new Set(dexFound()), n = got.size, cl = S.dexClaim || {};
+  const cells = RW_CREATURES.map(q => { const P = SPECIES[q.sp], on = got.has(q.sp);
+    return `<div style="background:#5a46280f;border:1px solid #c9b48a;border-radius:10px;padding:6px;text-align:center;line-height:1.25"><div style="height:58px;display:flex;align-items:center;justify-content:center;${on ? '' : 'filter:brightness(0) opacity(.28)'}">${ASSETS['pt_' + q.sp] ? monPortrait(q.sp, 52) : monPic(q.sp, 52)}</div><b style="display:block">${on ? P.name : '???'}</b><small style="display:block">${q.rarity}${on ? ' · ' + P.type : ''}</small><small style="display:block;opacity:.75;font-size:12px">${on ? 'Rescued' : `Caged in ${q.kinds.map(k => DEX_ROOM[k] || k).join(' or ')} rooms, depth ${q.d0}-${q.d1}`}</small></div>`; }).join('');
+  const rew = Object.keys(DEX_REWARD).map(Number).map(k => { const txt = dexGift(k).map(([id, v]) => id === 'gold' ? v + 'g' : `${v > 1 ? v + ' ' : 'a '}${itemName(id)}`).join(', ');
+    return `<div class="jcard" style="display:flex;gap:8px;align-items:center;padding:6px 8px"><div style="flex:1"><b style="display:block">${k} of ${RW_CREATURES.length} found</b><small>${txt}</small></div>${cl[k] ? '<small class="ok">✓ Claimed</small>' : `<button class="jbtn go sm" data-a="dexclaim" data-k="${k}"${n >= k ? '' : ' disabled'}>${n >= k ? 'Claim' : `${n}/${k}`}</button>`}</div>`; }).join('');
+  return jSheet(`Rootwood Bloombeasts · ${n} of ${RW_CREATURES.length}`, `<p class="jp">Every Bloombeast caged in the Rootwood that you set free is written in here.</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px">${cells}</div><h3 class="jh3">Rewards</h3>${rew}`); }
+function dexClaim(k) { const cl = S.dexClaim = S.dexClaim || {}; if (cl[k] || dexFound().length < k || !DEX_REWARD[k]) return;
+  const g = dexGift(k); if (g.some(([id, v]) => id !== 'gold' && !invRoom(id, v))) return toast('Your backpack is full!');
+  for (const [id, v] of g) { if (id === 'gold') S.gold += v; else addItem(id, v); } cl[k] = 1; save(); ui(); sfx('quest'); toast('Collection reward: ' + g.map(([id, v]) => id === 'gold' ? `+${v}g` : `+${v} ${itemName(id)}`).join(', '), 3000); dexSheet(); }
 JP.mon = {
   render(st) { const sp = monSp(), P = SPECIES[sp], R = ROLES[monRole()], job = monJob(), named = S.named;
     if (!named) return { title: 'Bloombeasts', main: '<p class="jhint">You haven\'t met your partner yet.</p>' };
@@ -252,10 +269,10 @@ JP.mon = {
         <span class="badges"><span title="${Q.type}">${jIcon(elBadge(Q.type))}</span><span title="${ROLES[Q.role].name}">${jIcon('role_' + Q.role)}</span></span><small class="job">${where}</small></button>`; };
     const team = S.team || [], ranch = S.ranch || [], total = 1 + team.length + ranch.length;
     if (!st.view && J.tall) { const show = st.f === 'all' || st.f === job, cards = (show ? card() : '') + (st.f === 'all' || st.f === 'party' ? team.map(c => other(c, 'In your team')).join('') : '') + (st.f === 'all' || st.f === 'none' ? ranch.map(c => other(c, 'Resting at home')).join('') : '');
-      return { title: 'Bloombeasts', sub: total === 1 ? '1 partner' : `${total} Bloombeasts`, tabs: filters, chips: true, tab: st.f, main: `<button class="jbtn" data-a="elguide" style="width:100%;margin-bottom:8px">Elemental Guide: strengths, weaknesses and statuses</button><div class="jgrid2 mons">${cards || `<p class="jhint" style="grid-column:1/-1">No monsters here yet.${st.f === 'town' ? ' Town defenders come with the town.' : ''}</p>`}</div><p class="jhint">Free trapped Bloombeasts deep in the Rootwood and they join you. Up to ${TEAM_MAX} travel together; the rest wait at home.</p>` }; }
+      return { title: 'Bloombeasts', sub: total === 1 ? '1 partner' : `${total} Bloombeasts`, tabs: filters, chips: true, tab: st.f, main: `<div class="row" style="display:flex;gap:6px;margin-bottom:8px"><button class="jbtn" data-a="elguide" style="flex:1">Elemental Guide</button><button class="jbtn" data-a="dex" style="flex:1">Collection ${dexFound().length}/${RW_CREATURES.length}${dexDue() ? ' •' : ''}</button></div><div class="jgrid2 mons">${cards || `<p class="jhint" style="grid-column:1/-1">No monsters here yet.${st.f === 'town' ? ' Town defenders come with the town.' : ''}</p>`}</div><p class="jhint">Free trapped Bloombeasts deep in the Rootwood and they join you. Up to ${TEAM_MAX} travel together; the rest wait at home.</p>` }; }
     // a monster's profile (and, in landscape, the profile is shown straight away beside the journal's left column)
     const sum = `<div class="jport sm">${monPic(sp, 60)}</div><div class="jsd"><b>${S.mon.name} · Lv ${S.mon.lv}</b><span class="badges row">${jIcon(elBadge(P.type))}<small>${P.type}</small>${jIcon('role_' + monRole())}<small>${R.name}</small></span>
-      ${S.mon.down ? '<small class="lack">Fainted: back on its feet soon</small>' : jMeter('HP', S.mon.hp, monMax(), 'hp')}${jMeter('XP', S.mon.xp, monNext(), 'xp')}<small>Special: <b>${P.move}</b></small><button class="jbtn" data-a="elguide" data-k="${P.type}" style="margin-top:6px;padding:4px 10px;font-size:13px">Elemental Guide</button></div>`;
+      ${S.mon.down ? '<small class="lack">Fainted: back on its feet soon</small>' : jMeter('HP', S.mon.hp, monMax(), 'hp')}${jMeter('XP', S.mon.xp, monNext(), 'xp')}<small>Special: <b>${P.move}</b></small><span style="display:flex;gap:6px;margin-top:6px"><button class="jbtn" data-a="elguide" data-k="${P.type}" style="padding:4px 10px;font-size:13px">Elemental Guide</button><button class="jbtn" data-a="dex" style="padding:4px 10px;font-size:13px">Collection ${dexFound().length}/${RW_CREATURES.length}${dexDue() ? ' •' : ''}</button></span></div>`;
     let main = '', foot = '';
     if (st.t === 'grow') { const pts = S.mon.pts || 0, p = st.pend, left = pts - pendSum(p);
       main = `<div class="jpts">${pts ? `<b>${left}</b> point${left === 1 ? '' : 's'} to spend` : 'No points to spend. It gets 3 each level.'}</div>${Object.keys(MON_STATS).map(k => jStatRow(jIcon('st_' + MSK[k]), MON_STATS[k][0], monStat(k), p[k] || 0, pts ? left > 0 : null, k, 'm')).join('')}`;
@@ -282,6 +299,8 @@ JP.mon = {
   tab(st, t) { if (!st.view && J.tall) st.f = t; else st.t = t; },
   act(a, el, st) { const p = st.pend, k = el.dataset.k, pts = S.mon.pts || 0;
     if (elGuideAct(a, el)) return;
+    if (a === 'dex') return dexSheet();
+    if (a === 'dexclaim') return dexClaim(+el.dataset.k);
     if (a === 'prof') { st.view = 'prof'; J.dir = 1; return J.draw('sec'); }
     if (a === 'team') { st.view = 'prof'; st.t = 'team'; J.dir = 1; return J.draw('sec'); }
     if (a === 'tswap') { monSwap(+k); return J.draw(); }
@@ -299,7 +318,7 @@ JP.mon = {
 };
 
 // ================= Crafting =================
-const craftHave = id => freeMat(id) ? 999 : (S.bag[id] || 0);
+const craftHave = id => matHave(id);   /* your satchel, and your chests once Abel's workshop is at tier 2 (storeOn) */
 const craftCan = (r, n = 1) => Object.entries(r.need).every(([id, k]) => craftHave(id) >= k * n);
 const craftMax = r => Math.min(99, ...Object.entries(r.need).map(([id, k]) => Math.floor(craftHave(id) / k)));
 const craftState = r => craftCan(r) ? 'ready' : Object.entries(r.need).some(([id, k]) => craftHave(id) >= k) ? 'part' : 'miss';
@@ -324,7 +343,7 @@ JP.craft = {
     if (a === 'qty') { const r = RECIPES[st.pick], m = Math.max(1, craftMax(r)); st.n = el.dataset.d === 'max' ? m : jClamp(st.n + +el.dataset.d, 1, Math.max(1, m)); return recSheet(st); }
     if (a === 'make') { const r = RECIPES[st.pick], n = st.n; if (!craftCan(r, n)) return toast('Not enough materials'); const as = ITEMS[r.out].as, slot = as ? S.inv.findIndex(q => q && q.id === as) : -1;   /* a better tool takes the old one's place (the copper axe) */
       if (!invRoom(r.out, r.n * n) && slot < 0) return toast('Your backpack is full!');
-      for (let k = 0; k < n; k++) { for (const [id, c] of Object.entries(r.need)) invRemove(id, c); addItem(r.out, r.n); questEv('craft', r.out); } gainXP(2 * n);
+      for (let k = 0; k < n; k++) { for (const [id, c] of Object.entries(r.need)) matTake(id, c); addItem(r.out, r.n); questEv('craft', r.out); } gainXP(2 * n);
       if (slot >= 0 && !S.inv[slot]) { const j = S.inv.findIndex(q => q && q.id === r.out); if (j >= 0) { S.inv[slot] = S.inv[j]; S.inv[j] = null; } }
       save(); ui(); toast(`Made ${itemName(r.out)}${r.n * n > 1 ? ' ×' + r.n * n : ''}`, 1400); st.n = 1;
       const sh = $('jb').querySelector('.jsheet'); if (sh && jMotion()) sh.animate([{ boxShadow: '0 -6px 30px #f8d23988' }, { boxShadow: '0 -5px 24px #192c2540' }], { duration: 300 });

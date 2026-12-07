@@ -6,12 +6,15 @@
 - Leggings (6 Dec 2026, the developer: "No leg armour"): a drawn pair of leggings in each tier's colours, taken from that tier's boots
   (i_fiber_leggings, i_leather_leggings, i_bark_greaves, i_iron_greaves), until drawn ones come; and the empty Legs slot in the satchel
   (ui_eq_legs: the plain slot with a leggings shape in the same faint colour as the other slots' shapes).
+- Farm dishes (7 Dec 2026): Glowroot Stew is the chowder pot with its soup turned glowing amber and two bright glints
+  (i_glow_stew); Fish Stew is the soup bowl with its soup turned creamy (i_fish_stew); Grilled Trout is the trout browned with three
+  dark grill marks (i_grilled_trout); Fish Bites (Bloombeast food) the minnow with the paw (i_fish_bites). Until drawn ones come.
 - Abel's building plans (6 Dec 2026): a small drawn sheet with rolled ends lying in a Rootwood ruin (rw_plans), until a drawn one comes."""
 import base64, io, colorsys
 from PIL import Image
 PAW = ['.S.S.S.', 'ScScScS', '.S.S.S.', '.SSSSS.', 'ScccccS', 'ScccccS', '.SSSSS.']
 COL = { 'S': (58, 58, 80, 255), 'c': (248, 224, 176, 255) }
-TREATS = { 'i_kibble': 'i_turnip', 'i_veg_biscuit': 'i_carrot', 'i_glow_treat': 'i_glowroot' }
+TREATS = { 'i_kibble': 'i_turnip', 'i_veg_biscuit': 'i_carrot', 'i_glow_treat': 'i_glowroot', 'i_fish_bites': 'i_minnow' }
 HERB_HUE = .76   # lilac
 COPPER = { (70, 70, 94): (112, 58, 44), (108, 110, 133): (176, 96, 56), (157, 163, 183): (222, 140, 80), (235, 228, 242): (246, 196, 130), (248, 248, 248): (255, 228, 180) }
 def _img(A, k): return Image.open(io.BytesIO(base64.b64decode(A[k].split(',')[1]))).convert('RGBA')
@@ -70,6 +73,21 @@ def treat_icons(A, uri):
             for x, ch in enumerate(row):
                 if ch == '#': im.putpixel((6 + x, 6 + y), (152, 111, 100, 255))
         out['ui_eq_legs'] = uri(im)
+    soupy = lambda r, g, b: r > 150 and g > 110 and b < 140   # the warm soup inside a bowl or pot, not its rim or outline
+    if 'i_corn_chowder' in A:
+        im = _recolour(_img(A, 'i_corn_chowder'), soupy, .14, sat=1.0, lit=1.2)
+        for xy in ((5, 6), (9, 5), (11, 7), (7, 8)): im.putpixel(xy, (255, 248, 214, 255))
+        for xy in ((6, 6), (8, 5)): im.putpixel(xy, (100, 182, 59, 255))   # a sprig of glowroot leaf
+        out['i_glow_stew'] = uri(im)
+    if 'i_veg_soup' in A: out['i_fish_stew'] = uri(_recolour(_img(A, 'i_veg_soup'), lambda r, g, b: r > 120 and r > b + 20, .1, sat=.35, lit=1.25))
+    if 'i_brook_trout' in A:
+        im = _recolour(_img(A, 'i_brook_trout'), lambda r, g, b: r + g + b > 200 and not (r < 70 and g < 70), .07, sat=.8, lit=.95)
+        px = im.load()
+        for x0 in (6, 9, 12):
+            for d in range(4):
+                x, y = x0 - d // 2, 9 + d
+                if 0 <= x < 16 and px[x, y][3] and px[x, y][:3] != (58, 58, 80): px[x, y] = (74, 44, 40, 255)
+        out['i_grilled_trout'] = uri(im)
     im = Image.new('RGBA', (16, 11))
     for y, row in enumerate(PLANS):
         for x, ch in enumerate(row):

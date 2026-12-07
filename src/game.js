@@ -78,6 +78,12 @@ const ITEMS = {
   kibble: { name: 'Crunchy Kibble', icon: 'i_kibble', mfood: 40, sell: 40, desc: 'Bloombeast food. Heals your Bloombeast 40 health.' },
   veg_biscuit: { name: 'Veggie Biscuit', icon: 'i_veg_biscuit', mfood: 90, sell: 150, desc: 'Bloombeast food. Heals your Bloombeast 90 health.' },
   glow_treat: { name: 'Glowroot Treat', icon: 'i_glow_treat', mfood: 160, sell: 260, desc: 'Bloombeast food, from a Rootwood crop. Heals your Bloombeast 160 health.' },
+  // farm dishes (7 Dec 2026, from the farm-tie-in doc): a Rootwood stew and fish meals. Numbers are starting values, the developer's to tune;
+  // icons are stand-ins made at build time by tools/art/treat_icons.py until drawn ones come.
+  glow_stew: { name: 'Glowroot Stew', icon: 'i_glow_stew', eat: 180, sell: 520, desc: 'A Rootwood stew that glows faintly in the bowl. Restores 180 energy.' },
+  fish_stew: { name: 'Fish Stew', icon: 'i_fish_stew', eat: 110, sell: 260, desc: 'Carp and potato in a creamy broth. Restores 110 energy.' },
+  grilled_trout: { name: 'Grilled Trout', icon: 'i_grilled_trout', eat: 70, sell: 150, desc: 'Smoky and crisp-skinned. Restores 70 energy.' },
+  fish_bites: { name: 'Fish Bites', icon: 'i_fish_bites', mfood: 70, sell: 90, desc: 'Bloombeast food. Heals your Bloombeast 70 health.' },
   pumpkin_pie: { name: 'Pumpkin Pie', icon: 'i_pumpkin_pie', eat: 220, sell: 650, desc: 'A proper autumn treat. Restores 220 energy.' },
   chest: { name: 'Chest', icon: 'chest2', place: 'obj', desc: 'Stores your things. Hit it with the axe to pick it up (empty it first).' },
   sprinkler: { name: 'Sprinkler', icon: 'sprinkler', place: 'obj', desc: 'Waters the 8 soil tiles all around it every morning, corners included.' },
@@ -104,7 +110,7 @@ Object.assign(ITEMS, {
 });
 for (const [k, c] of Object.entries(CROPS)) if (c.rare) { ITEMS[k].desc = `A rare crop from ${c.rare}. Sells for ${c.sell}g, but it is worth more cooked.`; ITEMS['seed_' + k].desc = `Found on expeditions to ${c.rare}. Plant on dug soil. Ready in ${c.days} days; a harvest sometimes gives a seed back.`; }
 for (const it of Object.values(ITEMS)) it.stack = it.tool ? 1 : it.place === 'obj' ? 99 : 999;
-const itemName = id => ITEMS[id].name, itemSell = id => ITEMS[id].sell || 0, itemIcon = id => ITEMS[id].icon;
+const itemName = id => ITEMS[id].name + (typeof S !== 'undefined' && S && S.gup && S.gup[id] ? ' +' + S.gup[id] : ''), itemSell = id => ITEMS[id].sell || 0, itemIcon = id => ITEMS[id].icon;
 // the original game's recipes for these items
 const RECIPES = [
   { out: 'copper_axe', n: 1, need: { axe: 1, copper_bar: 2, wood: 5 }, smith: 1 },   /* at Bram's smithy only; your old axe goes into it */
@@ -129,6 +135,7 @@ const COOKING = [
   { out: 'roast_turnip', need: { turnip: 2 } }, { out: 'glazed_carrots', need: { carrot: 2, honey: 1 } }, { out: 'tomato_salad', need: { tomato: 2 } },
   { out: 'corn_chowder', need: { corn: 2, potato: 1 } }, { out: 'jacket_potato', need: { potato: 1, fiber: 1 } }, { out: 'veg_soup', need: { turnip: 1, carrot: 1, potato: 1 } }, { out: 'pumpkin_pie', need: { pumpkin: 1, honey: 1 } },
   { out: 'kibble', need: { turnip: 1, fiber: 2 } }, { out: 'veg_biscuit', need: { carrot: 1, potato: 1 } }, { out: 'glow_treat', need: { glowroot: 1, turnip: 1 } },
+  { out: 'glow_stew', need: { glowroot: 1, potato: 1, carrot: 1 } }, { out: 'fish_stew', need: { carp: 1, potato: 1 } }, { out: 'grilled_trout', need: { brook_trout: 1 } }, { out: 'fish_bites', need: { minnow: 2 } },
 ];
 // coop and barn: the original prices, capacity 4; built overnight once paid for
 const SITES = {
@@ -401,7 +408,8 @@ const TEAM_MAX = 3;
 const monAll = () => [S.mon, ...(S.team || []), ...(S.ranch || [])];
 function monNew(sp, lv, fabled) { S.monSeq = (S.monSeq || 1) + 1; const P = SPECIES[sp]; return { id: S.monSeq, sp, name: P.name, lv, xp: 0, hp: 20 + (MON_BASE.vit + lv - 1) * 6, st: {}, pts: (lv - 1) * 3, bond: 0, ...(fabled ? { fabled: true } : {}) }; }
 // a rescued Fablemon joins the team if there's room; otherwise you choose who goes home (called once per rescue)
-function monGrant(c, done) { S.team = S.team || []; S.ranch = S.ranch || []; (S.seen = S.seen || {})[c.sp] = 1;
+function monGrant(c, done) { S.team = S.team || []; S.ranch = S.ranch || []; const newRW = !(S.seen || {})[c.sp] && RW_CREATURES.some(q => q.sp === c.sp); (S.seen = S.seen || {})[c.sp] = 1;
+  if (newRW) setTimeout(() => toast(`New in your collection: ${dexFound().length} of ${RW_CREATURES.length} Rootwood Bloombeasts${dexDue() ? '. A reward is waiting in your journal' : ''}.`, 3200), 2600);
   if (1 + S.team.length < TEAM_MAX) { S.team.push(c); save(); toast(`${c.name} joins your team!`, 2400); return done && done(); }
   modal(`<h2>${c.name} wants to come along</h2><p>Your team is full. Who goes back to the valley? They'll be waiting at home, and you can change your team from the journal.</p>
     <div class="row" style="flex-direction:column;align-items:stretch;gap:6px"><button class="mbtn go" data-w="-1">Send ${c.name} home</button>${S.team.map((t, i) => `<button class="mbtn" data-w="${i}">Keep ${c.name}; send ${t.name} home</button>`).join('')}</div>`, () => {
@@ -552,6 +560,14 @@ function invAdd(id, n = 1) {
 const FREE_MATS = ['wood', 'stone', 'fiber'], freeMat = id => S.freeMats && FREE_MATS.includes(id);
 const invCount = id => freeMat(id) ? 999 : S.inv.reduce((a, s) => a + (s && s.id === id ? s.n : 0), 0);
 function invRemove(id, n) { if (freeMat(id)) return; for (let i = INV - 1; i >= 0 && n > 0; i--) { const s = S.inv[i]; if (s && s.id === id) { const k = Math.min(n, s.n); s.n -= k; n -= k; if (!s.n) S.inv[i] = null; } } }
+// shared storage (7 Dec 2026, the master design's "shared storage for material costs at home"): once Abel's workshop is at tier 2, crafting,
+// cooking, building and upgrading count what is in your chests (on the farm and in the house) as well as your satchel, and take from
+// the satchel first. matHave/matTake are for costs only; everything else still counts the satchel alone.
+const storeOn = () => bTier('abel') >= 2;
+const storeBoxes = () => [...Object.values(S.objs || {}).filter(o => o && o.t === 'chest'), ...(S.furn || []).filter(f => FURN[f.id] && FURN[f.id].use === 'chest')].filter(o => o.items);
+const matHave = id => freeMat(id) ? 999 : invCount(id) + (storeOn() ? storeBoxes().reduce((a, o) => a + (o.items[id] || 0), 0) : 0);
+function matTake(id, n) { if (freeMat(id)) return; const a = Math.min(n, invCount(id)); invRemove(id, a); n -= a; if (n <= 0 || !storeOn()) return;
+  for (const o of storeBoxes()) { const k = Math.min(n, o.items[id] || 0); if (!k) continue; o.items[id] -= k; n -= k; if (!o.items[id]) delete o.items[id]; if (n <= 0) return; } }
 const invRoom = (id, n = 1) => S.inv.reduce((a, s) => a + (!s ? ITEMS[id].stack : s.id === id ? ITEMS[id].stack - s.n : 0), 0) >= n;
 { // older saves (a loose bag and seed counts) move into slots
   const oldBag = S.bag || {}, oldSeeds = S.seeds || (S.inv ? {} : { turnip: 6 }); delete S.bag; delete S.seeds; delete S.hand; delete S.slot; delete S.seed;
@@ -598,7 +614,11 @@ const foeStats = (lv, RL, E = {}) => ({ max: Math.round((24 + 5.5 * lv) * RL.hp 
 const monNext = () => Math.round(xpNext(S.mon.lv) * .9), heroNext = () => xpNext(S.hero.lv);
 const monStat = k => MON_BASE[k] + ((S.mon.st || {})[k] || 0) + S.mon.lv - 1;
 const monMax = () => Math.round((20 + monStat('vit') * 6) * (1 + sk('mon_hp') / 100));
-const eqBonus = k => Object.values(S.equip || {}).reduce((a, id) => a + ((id && ARMOUR[id] && (ARMOUR[id][k] || (k === 'dex' && ARMOUR[id].agi))) || 0), 0);   // gear written as Agility counts as Dexterity
+// gear upgrades at Bram's smithy (7 Dec 2026, the master design: "upgrade up to +5, always successful"): S.gup (new field) = { item id: level }.
+// A weapon hits GUP.atk harder a level; armour gains GUP.def of its defence a level (at least 1). Every copy of that item counts it.
+const GUP = { atk: .1, def: .2, cost: [null, { gold: 100, copper_bar: 1 }, { gold: 200, copper_bar: 2 }, { gold: 300, iron_bar: 1 }, { gold: 400, iron_bar: 2 }, { gold: 600, iron_bar: 3 }], cap: [0, 2, 4, 5] };
+const gupAtk = id => +(WEAPONS[id].atk * (1 + GUP.atk * gupLv(id))).toFixed(1), gupLv = id => (S.gup && S.gup[id]) || 0, gupMul = Wp => 1 + GUP.atk * gupLv(wpnId(Wp)), gupDef = (id, lv = gupLv(id)) => lv ? Math.max(1, Math.round(ARMOUR[id].def * GUP.def * lv)) : 0;
+const eqBonus = k => Object.values(S.equip || {}).reduce((a, id) => a + ((id && ARMOUR[id] && (ARMOUR[id][k] || (k === 'dex' && ARMOUR[id].agi))) || 0) + (k === 'def' && id && ARMOUR[id] ? gupDef(id) : 0), 0);   // gear written as Agility counts as Dexterity
 const heroStat = k => HERO_BASE[k] + ((S.hero.st || {})[k] || 0) + eqBonus(k);
 const heroMax = () => Math.round((40 + heroStat('vit') * 8) * (1 + sk('hp') / 100)), heroDef = () => (heroStat('end') + eqBonus('def')) * stMul((window.scene && scene.p) || {}, 'def');
 // ---------- skill trees (3 Dec 2026): six trees, permanent points, bought at home. Design: design/Skill_Tree_Design_v1.0.docx ----------
@@ -686,7 +706,7 @@ function skBoss(id) { const K = skS(); if (K.bosses[id]) return; K.bosses[id] = 
 // better ones (balance audit, 5 Dec 2026: the Dagger was matching the Golden Sword)
 // the 7 Dec 2026 audit (the developer's yes): your attribute counts STAT_PT a point and weapons hit harder, so a better weapon is a real step up
 const STAT_PT = .6, STAT_SPEED = Wp => Math.max(.6, Math.min(2, (Wp.cd || .5) / .5));
-function heroHit(Wp) { const k = Wp.kind; return { atk: (Wp.atk + heroStat(k === 'melee' ? 'str' : k === 'ranged' ? 'dex' : 'int') * STAT_PT * STAT_SPEED(Wp)) * (1 + sk(k + '_dmg') / 100), crit: Math.min(75, sk(k + '_crit')) / 100, mul: 1.5 + (k === 'ranged' ? sk('ranged_critmul') / 100 : 0), pen: Math.min(60, sk(k + '_pen')) / 100 }; }
+function heroHit(Wp) { const k = Wp.kind; return { atk: (Wp.atk * gupMul(Wp) + heroStat(k === 'melee' ? 'str' : k === 'ranged' ? 'dex' : 'int') * STAT_PT * STAT_SPEED(Wp)) * (1 + sk(k + '_dmg') / 100), crit: Math.min(75, sk(k + '_crit')) / 100, mul: 1.5 + (k === 'ranged' ? sk('ranged_critmul') / 100 : 0), pen: Math.min(60, sk(k + '_pen')) / 100 }; }
 const heroTaken = dmg => Math.max(1, Math.round(dmg * (1 - Math.min(60, sk('dmg_taken') + (S.hero.hp < heroMax() * .25 ? sk('last_stand') : 0)) / 100)));
 const monMul = () => 1 + sk('mon_dmg') / 100 + heroStat('aff') * .02;
 // ultimates: up to two equipped, each with its own cooldown (kept in the save so reloading doesn't refresh them)
@@ -1414,7 +1434,7 @@ class Farm extends Phaser.Scene {
   newDay(passedOut) {
     let paid = 0; for (const [id, n] of Object.entries(S.ship)) paid += itemSell(id) * n; S.ship = {}; S.gold += paid; if (paid) setTimeout(() => sfx('coin'), 900); if (paid) gainXP(Math.min(25, Math.ceil(paid / 50)), true);
     S.day++; S.time = 360; S.energy = passedOut ? Math.round(MAX_EN * .75) : MAX_EN; S.mon.hp = monMax(); S.hero.hp = heroMax(); S.mon.down = false;
-    for (const r of Object.values(S.res || {})) if (r.state === 'construction' && S.day > r.day) { r.state = 'resident'; r.fresh = 1; if (r.b === 'blacksmith' && !S.prologue) S.prologue = 'due'; }   /* S.prologue (new field, 5 Dec 2026): the end of the opening plays at the new smithy */   /* a resident's building is finished overnight */
+    townMorning(); for (const r of Object.values(S.res || {})) if (r.state === 'construction' && S.day > r.day) { r.state = 'resident'; r.fresh = 1; if (r.b === 'blacksmith' && !S.prologue) S.prologue = 'due'; }   /* S.prologue (new field, 5 Dec 2026): the end of the opening plays at the new smithy */   /* a resident's building is finished overnight */
     const newSeason = false; let died = 0;
     for (const s of Object.values(S.soil)) {
       if (s.c && s.w && !cropRipe(s.c)) { s.c.g++;
@@ -1897,7 +1917,7 @@ function ui() { teamUi(); SND.music(musicNow()); if (!(S.quest && QUESTS[S.intro
   { const night = S.time >= 20 * 60 || S.time < 6 * 60, w = night && (S.weather || 'sun') === 'sun' ? 'night' : (S.weather || 'sun'), k = 'ui_hud_wx_' + w; $('wxI').style.backgroundImage = ASSETS[k] ? `url(${ASSETS[k]})` : ''; $('wxI').title = night && w === 'night' ? 'Night' : (WX[S.weather || 'sun'] || {}).name || ''; }
   $('enFill').style.width = (S.energy / MAX_EN * 100) + '%'; $('monRow').classList.toggle('down', !!S.mon.down); const monOn = S.named && !S.mon.job; $('monRow').style.display = monOn ? '' : 'none'; $('monSt').style.display = monOn ? '' : 'none';   /* no bar while no Fablemon is with you (not chosen yet, or out working) */
   healUi();
-  { const hp = (S.hero.pts || 0) > 0, mp = (S.mon.pts || 0) > 0; if ($('bJournal')) $('bJournal').classList.toggle('dot', hp || mp); if ($('lvB')) $('lvB').classList.toggle('dot', hp); }   /* points waiting to be spent (balance check, 5 Dec 2026) */
+  { const hp = (S.hero.pts || 0) > 0, mp = (S.mon.pts || 0) > 0, dx = (() => { try { return dexDue(); } catch (e) { return false; } })(); if ($('bJournal')) $('bJournal').classList.toggle('dot', hp || mp || dx); if ($('lvB')) $('lvB').classList.toggle('dot', hp); }   /* points waiting to be spent (balance check, 5 Dec 2026) */
   $('heroHp').style.width = Math.max(0, S.hero.hp / heroMax() * 100) + '%'; $('monHp').style.width = Math.max(0, S.mon.hp / monMax() * 100) + '%'; $('heroLv').textContent = 'Lv. ' + S.hero.lv + (S.hero.pts ? ' ✦' : '');
   $('heroXp').style.width = Math.min(100, S.hero.xp / heroNext() * 100) + '%';
   if (ui.lv && S.hero.lv > ui.lv) { const b = $('lvB'); b.classList.remove('up'); void b.offsetWidth; b.classList.add('up'); setTimeout(() => b.classList.remove('up'), 1400); } ui.lv = S.hero.lv;   /* a level up: the level box pops gold */
@@ -2377,7 +2397,7 @@ const RESIDENTS = {
     lead: "{happy}Lead on, then. The town ground's east of your farm, past my camp. Talk to me when you've found the spot.",
     here: "{idea}Here? Let's see how she'd sit.", away: "{think}We're not on the town ground yet. It's the open land east of your farm.",
     building: "{happy}She'll be standing by morning. I'll not leave the site till she is.", open: () => Math.random() < .5 ? `{happy}Ah, ${S.hero.name || 'Farmer'}! What can I do for you?` : RESIDENTS.bram.chat[Math.floor(Math.random() * RESIDENTS.bram.chat.length)],
-    service: ['Smithing', () => openSmithy()], runes: 1 },
+    service: ['Smithing', () => openSmithy()], runes: 1, extra: [['Shop', () => openBramShop()], ['Upgrade gear', () => openUpgrade()]] },
   // the three rescued in the Rootwood: ready once their introductory quest is done (S.vq), and until then they wait at Hollis's camp
   iris: { name: 'Iris Fenwick', first: 'Iris', b: 'clinic', spr: 'v_iris', anim: 'v_iris_', what: 'healer', place: 'clinic', ready: () => (S.vq || {}).iris === 'done',
     offerSeq: [['Iris', ["{think}I've been patching people up in the corner of a tent for long enough, I think.", "{idea}With those herbs, I could run a proper clinic again. Beds, clean linen, shelves of remedies.", "{happy}Would you help me find somewhere for it on the old town ground?"]]],
@@ -2389,7 +2409,7 @@ const RESIDENTS = {
     lead: "{happy}Lead the way. The town ground's east of your farm, isn't it? Talk to me when you've found a good spot.",
     here: "{think}Here? Let me picture it.", away: "{think}This isn't the town ground yet, dear. It's the open land east of your farm.",
     building: "{happy}It'll be ready by morning. I'm not leaving my herbs with the builders.", open: () => Math.random() < .5 ? `{happy}Hello, ${S.hero.name || 'dear'}. Come in, come in.` : RESIDENTS.iris.chat[Math.floor(Math.random() * RESIDENTS.iris.chat.length)],
-    service: ['Treatment', () => clinicTreat()] },
+    service: ['Treatment', () => clinicTreat()], gift: { veg_soup: 1, veg_biscuit: 1 }, giftSay: "{happy}Oh, I made these up for you this morning. Take them, I insist." },
   rowan: { name: 'Rowan Vale', first: 'Rowan', b: 'ranch', spr: 'v_rowan', anim: 'v_rowan_', what: 'rancher', place: 'ranch', ready: () => (S.vq || {}).rowan === 'done',
     offerSeq: [['Rowan', ["{happy}My herd's home, near enough. I can't thank you enough for that.", "{think}But they can't sleep in Hollis's turnip patch forever.", "{idea}Help me find some land on the old town ground, and I'll build them a proper ranch."]]],
     offer: "{happy}Find me some good open land on the town ground, and I'll build a ranch. Ready when you are.",
@@ -2411,12 +2431,66 @@ const RESIDENTS = {
     lead: "{happy}After you. The town ground's east of your farm. Tell me when you've found the place.",
     here: "{think}Here? Let me take a look at the ground.", away: "{think}We're not on the town ground yet. It's the open land east of your farm.",
     building: "{happy}It'll be standing by morning. I'll sleep on site, if it's all the same.", open: () => Math.random() < .5 ? `{happy}${S.hero.name || 'Friend'}! Mind the shavings.` : RESIDENTS.abel.chat[Math.floor(Math.random() * RESIDENTS.abel.chat.length)],
-    service: ['Woodwork', () => { const c = CRAFT_TABS.findIndex(t => t[0] === 'Lights & decor'); if (c >= 0) craftTab = c; openJournal('craft'); }] },
+    service: ['Woodwork', () => { const c = CRAFT_TABS.findIndex(t => t[0] === 'Lights & decor'); if (c >= 0) craftTab = c; openJournal('craft'); }], extra: [['Building work', () => openBuildWork()]],
+    gift: { wood: 10, ironbark_log: 2 }, giftSay: "{happy}Offcuts from this morning. Too good to burn, so they're yours." },
 };
 // Iris's treatment: you and the Bloombeast with you back to full health, free (a knocked-out Bloombeast too)
-function clinicTreat() { const hurt = S.hero.hp < heroMax() || S.mon.hp < monMax() || S.mon.down;
-  S.hero.hp = heroMax(); S.mon.hp = monMax(); if (S.mon.down) { S.mon.down = false; if (window.scene && scene.mspr) scene.mspr.setAlpha(1); } save(); ui();
-  scene.guideTalk([[hurt ? `{happy}There. Good as new, the pair of you. ${S.mon.name} too.` : "{laugh}Not a scratch on either of you! Come back when there is. Or better, don't."]], null, 'Iris'); if (hurt) sfx('level_up'); }
+function clinicTreat() { const en = bTier('iris') >= 2, hurt = S.hero.hp < heroMax() || S.mon.hp < monMax() || S.mon.down || (en && S.energy < MAX_EN);
+  if (en) S.energy = Math.max(S.energy, MAX_EN); S.hero.hp = heroMax(); S.mon.hp = monMax(); if (S.mon.down) { S.mon.down = false; if (window.scene && scene.mspr) scene.mspr.setAlpha(1); } save(); ui();
+  scene.guideTalk([[hurt ? `{happy}There. Good as new, the pair of you. ${S.mon.name} too.` : "{laugh}Not a scratch on either of you! Come back when there is. Or better, don't."]], null, 'Iris'); if (hurt) sfx('heal'); }
+// ---------- Abel's building work (7 Dec 2026; the master design: three upgrade tiers per building, what it does changes, not how it looks) ----------
+// S.res[id].tier (new field, 1 when missing); an upgrade is paid at Abel's workshop and done overnight (S.res[id].up, .upDay). Costs and
+// effects are starting values, the developer's to tune.
+const B_UP = { 2: { gold: 300, wood: 40, ironbark_log: 10, copper_bar: 2 }, 3: { gold: 600, wood: 60, ironbark_log: 20, iron_bar: 3 } };
+const RANCH_XP = [0, 0, 50, 120];   // a morning's XP at the ranch for each Bloombeast not with you, by tier (never past the one with you)
+const B_UP_FX = {
+  bram: ['Gear upgrades up to +2. Copper bars and coal in his shop', 'Gear upgrades up to +4. Iron bars in his shop too', 'Gear upgrades up to +5. Crystal and gold bars in his shop too'],
+  iris: ['Treatment: you and your Bloombeast back to full health', 'Treatment restores your energy too', 'And a remedy each morning: a Garden Soup and a Veggie Biscuit'],
+  rowan: ['The herd: look over your Bloombeasts', `Bloombeasts not with you train: ${RANCH_XP[2]} XP each morning`, `They train harder: ${RANCH_XP[3]} XP each morning`],
+  abel: ['Woodwork: lights and decor', 'Shared storage: crafting, cooking, building and upgrades use what is in your chests too', 'And offcuts each morning: 10 wood and 2 Ironbark logs'],
+};
+function bTier(id) { const r = resRec(id); return r && r.state === 'resident' ? r.tier || 1 : 0; }
+function openBuildWork() {
+  const ids = Object.keys(RESIDENTS).filter(id => bTier(id));
+  const rows = ids.map(id => { const R = RESIDENTS[id], B = TOWN_B[R.b], r = resRec(id), t = bTier(id), fx = B_UP_FX[id] || [], nx = t + 1, c = B_UP[nx];
+    const now = `<small>${fx.slice(0, t).join('. ')}.</small>`;
+    const act = r.up ? `<small class="ok">Being upgraded: ready tomorrow</small>` : !c ? `<small>Finished: the best it can be</small>` :
+      `<small><b>Tier ${nx}:</b> ${fx[nx - 1]}.<br>${costText(c)}${costLack(c).length ? ` · <span style="color:#b04040">needs ${costLack(c).join(', ')}</span>` : ''}</small><button class="mbtn go" data-up="${id}"${costLack(c).length ? ' disabled' : ''}>Upgrade</button>`;
+    return `<div class="row shop" style="flex-wrap:wrap"><span style="flex:1 1 100%"><b>${B.name}</b> · tier ${t} of 3<br>${now}</span>${act}</div>`; }).join('');
+  modal(`<h2>Building work</h2><p style="font-size:13px">Abel can extend each building twice. It looks the same from outside; what changes is what its owner can do for you. The work is done overnight.${storeOn() ? ' Costs come from your satchel and your chests.' : ''}</p>${rows}${closeBtn}`, () => { $('mClose').onclick = closeModal;
+    for (const b of document.querySelectorAll('[data-up]')) b.onclick = () => { const id = b.dataset.up, r = resRec(id), nx = bTier(id) + 1, c = B_UP[nx]; if (!c || r.up || costLack(c).length) return;
+      costPay(c); r.up = nx; r.upDay = S.day; save(); ui(); sfx('coin'); toast(`${TOWN_B[RESIDENTS[id].b].name} will be tier ${nx} by morning.`, 2600); openBuildWork(); }; });
+}
+// mornings: finished upgrades, then the ranch's training
+function townMorning() {
+  for (const r of Object.values(S.res || {})) if (r.up && S.day > r.upDay) { r.tier = r.up; delete r.up; delete r.upDay; }
+  const xp = RANCH_XP[bTier('rowan')] || 0; if (!xp) return;
+  for (const c of [...(S.team || []), ...(S.ranch || [])]) { if (!c || c.lv >= S.mon.lv) continue; c.xp = (c.xp || 0) + xp;
+    while (c.lv < S.mon.lv && c.xp >= Math.round(xpNext(c.lv) * .9)) { c.xp -= Math.round(xpNext(c.lv) * .9); c.lv++; c.pts = (c.pts || 0) + PTS_PER_LV; } if (c.lv >= S.mon.lv) c.xp = 0; }
+}
+// a tier-3 building's owner has something for you once a day (R.gift), handed over when you speak to them (S.res[id].gift = the day)
+function resGift(id) { const R = RESIDENTS[id], r = resRec(id); if (!R.gift || bTier(id) < 3 || r.gift === S.day) return false;
+  if (Object.entries(R.gift).some(([k, n]) => !invRoom(k, n))) return false;
+  for (const [k, n] of Object.entries(R.gift)) addItem(k, n); r.gift = S.day; save(); ui(); sfx('get'); toast('+' + Object.entries(R.gift).map(([k, n]) => `${n} ${itemName(k)}`).join(', +'), 2400); return R.giftSay; }
+// ---------- Bram's Shop and Upgrade (7 Dec 2026; the town doc: "equipment purchases, equipment upgrades") ----------
+// the shop: [item, price, how many a day, smithy tier it needs]. S.bshop (new field) = { day, n: { id: bought today } }
+const BSHOP = [['copper_bar', 150, 5, 1], ['coal', 40, 10, 1], ['iron_bar', 300, 3, 2], ['crystal', 360, 1, 3], ['gold_bar', 600, 1, 3]];
+function openBramShop() { const t = bTier('bram'); if (!S.bshop || S.bshop.day !== S.day) S.bshop = { day: S.day, n: {} };
+  const rows = BSHOP.map(([id, pr, a, need]) => { const left = a - (S.bshop.n[id] || 0), why = t < need ? `Once Abel has made the smithy tier ${need}` : !left ? 'Sold out till tomorrow' : S.gold < pr ? `Needs ${pr}g` : '';
+    return `<div class="row shop"><img src="${ASSETS[itemIcon(id)]}" alt=""><span>${itemName(id)} · ${pr}g<br><small>${t < need ? why : `${left} left today${why ? ' · ' + why : ''}`}</small></span>${t >= need ? `<button class="mbtn go" data-buy="${id}"${why ? ' disabled' : ''}>Buy</button>` : ''}</div>`; }).join('');
+  modal(`<h2>Bram's Shop</h2><p style="font-size:13px">Bars, coal and crystal, fresh each morning. You have ${S.gold}g.</p>${rows}${closeBtn}`, () => { $('mClose').onclick = closeModal;
+    for (const b of document.querySelectorAll('[data-buy]')) b.onclick = () => { const id = b.dataset.buy, e = BSHOP.find(x => x[0] === id); if (!e || S.gold < e[1] || (S.bshop.n[id] || 0) >= e[2]) return;
+      if (!invRoom(id, 1)) return toast('Your backpack is full!'); S.gold -= e[1]; S.bshop.n[id] = (S.bshop.n[id] || 0) + 1; addItem(id, 1); sfx('coin'); save(); ui(); openBramShop(); }; });
+}
+function openUpgrade() { const cap = GUP.cap[bTier('bram')] || 0, gear = [...new Set([...S.inv.filter(q => q && (WEAPONS[q.id] || ARMOUR[q.id])).map(q => q.id), ...Object.values(S.equip || {}).filter(id => id && ARMOUR[id])])];
+  const stat = (id, lv) => WEAPONS[id] ? `attack ${+(WEAPONS[id].atk * (1 + GUP.atk * lv)).toFixed(1)}` : `defence ${ARMOUR[id].def + gupDef(id, lv)}`;
+  const rows = gear.map(id => { const lv = gupLv(id), nx = lv + 1, c = GUP.cost[nx];
+    const why = lv >= 5 ? '' : nx > cap ? `The smithy goes to +${cap}; Abel can extend it` : costLack(c).length ? `Needs ${costLack(c).join(', ')}` : '';
+    return `<div class="row shop"><img src="${ASSETS[itemIcon(id)]}" alt=""><span><b>${itemName(id)}</b>${S.equip && Object.values(S.equip).includes(id) ? ' (worn)' : ''}<br><small>${lv >= 5 ? `${stat(id, lv)} · as good as it gets` : `${stat(id, lv)} → ${stat(id, nx)} · ${costText(c)}${why ? `<br><span style="color:#b04040">${why}</span>` : ''}`}</small></span>${lv < 5 ? `<button class="mbtn go" data-gup="${id}"${why ? ' disabled' : ''}>+${nx}</button>` : ''}</div>`; }).join('');
+  modal(`<h2>Upgrade gear</h2><p style="font-size:13px">Bram works your gear up a level at a time, to +5. It always takes. Weapons hit ${GUP.atk * 100}% harder a level; armour gains ${GUP.def * 100}% of its defence a level (at least 1). The smithy can go to +${cap} for now.</p>${rows || '<p style="opacity:.75">Carry or wear a weapon or a piece of armour to upgrade it.</p>'}${closeBtn}`, () => { $('mClose').onclick = closeModal;
+    for (const b of document.querySelectorAll('[data-gup]')) b.onclick = () => { const id = b.dataset.gup, nx = gupLv(id) + 1, c = GUP.cost[nx]; if (!c || nx > cap || costLack(c).length) return;
+      costPay(c); (S.gup = S.gup || {})[id] = nx; save(); ui(); sfx('level'); toast(`${itemName(id)}: ${stat(id, nx)}`, 2400); openUpgrade(); }; });
+}
 const resRec = id => (S.res && S.res[id]) || null;
 // A Place to Call Home (6 Dec 2026, the developer's ask): once a rescued villager is ready to set up shop, the quest box shows their
 // building's cost with what you have, then where to go; while it is being built, that it will be ready in the morning
@@ -2489,7 +2563,8 @@ function homeQuests() { const out = []; for (const id of Object.keys(RESIDENTS))
 const resState = id => { const r = resRec(id); return r && r.state ? r.state : RESIDENTS[id].ready() ? 'ready' : 'tutorial'; };
 const inTownXY = (x, y) => x >= TOWN.x0 && x <= TOWN.x1 && y >= TOWN.y0 && y <= TOWN.y1;
 const costText = c => Object.entries(c).map(([k, n]) => k === 'gold' ? n + 'g' : `${n} ${itemName(k).toLowerCase()}`).join(', ');
-const costLack = c => Object.entries(c).filter(([k, n]) => k === 'gold' ? S.gold < n : invCount(k) < n).map(([k, n]) => k === 'gold' ? `${n - S.gold}g` : `${n - invCount(k)} ${itemName(k).toLowerCase()}`);
+const costLack = c => Object.entries(c).filter(([k, n]) => k === 'gold' ? S.gold < n : matHave(k) < n).map(([k, n]) => k === 'gold' ? `${n - S.gold}g` : `${n - matHave(k)} ${itemName(k).toLowerCase()}`);
+const costPay = c => { for (const [k, n] of Object.entries(c)) { if (k === 'gold') S.gold -= n; else matTake(k, n); } };
 // going in at the door of a resident's building that has a room (once it is built)
 function shopOf(id) { const r = resRec(id), B = r && TOWN_B[r.b]; return r && r.state === 'resident' && B && B.inside && window.scene && scene.textures.exists(B.inside.img) ? B : null; }
 function enterShop(sc, id) { if (sc.going || sc.sleeping || !shopOf(id)) return false; sc.going = true; fadeThen(() => { sc.going = false; window._shop = id; save(); sc.scene.start('shop'); }); return true; }
@@ -2555,9 +2630,9 @@ function resTalk(sc, id) { const R = RESIDENTS[id], B = TOWN_B[R.b], st = sc.res
       if ($('rHere')) $('rHere').onclick = () => { closeModal(); resPlace(sc, id); }; $('rKeep').onclick = closeModal;
       $('rBack').onclick = () => { closeModal(); resHome(sc, id); questUi(); toast(`${R.first} heads back to camp. The offer stands.`, 2600); }; }); return true; }
   if (st === 'construction') { say(R.building, `<button class="mbtn" id="rTell">Tell me about ${R.service[0].toLowerCase()}</button><button class="mbtn go" id="mClose">OK</button>`, () => { $('rTell').onclick = tell; $('mClose').onclick = closeModal; }); return true; }
-  if (st === 'resident') { if (R.runes && runeQuestTalk(sc)) return true; const rn = R.runes && (S.runeQ === 'socket' || S.runeQ === 'done');
-    say(typeof R.open === 'function' ? R.open() : R.open, `<button class="mbtn go" id="rShop">${R.service[0]}</button>${rn ? '<button class="mbtn go" id="rRune">Runestones</button>' : ''}<button class="mbtn" id="rTell">Tell me about ${R.service[0].toLowerCase()}</button><button class="mbtn" id="mClose">Goodbye</button>`, () => {
-      $('rShop').onclick = () => { closeModal(); R.service[1](); }; if ($('rRune')) $('rRune').onclick = () => { closeModal(); openRunes('socket'); }; $('rTell').onclick = tell; $('mClose').onclick = closeModal; }); return true; }
+  if (st === 'resident') { if (R.runes && runeQuestTalk(sc)) return true; const rn = R.runes && (S.runeQ === 'socket' || S.runeQ === 'done'), gift = resGift(id), ex = R.extra || [];
+    say(gift || (typeof R.open === 'function' ? R.open() : R.open), `<button class="mbtn go" id="rShop">${R.service[0]}</button>${ex.map((e, i) => `<button class="mbtn go" data-ex="${i}">${e[0]}</button>`).join('')}${rn ? '<button class="mbtn go" id="rRune">Runestones</button>' : ''}<button class="mbtn" id="rTell">Tell me about ${R.service[0].toLowerCase()}</button><button class="mbtn" id="mClose">Goodbye</button>`, () => {
+      $('rShop').onclick = () => { closeModal(); R.service[1](); }; for (const b of document.querySelectorAll('[data-ex]')) b.onclick = () => { closeModal(); ex[+b.dataset.ex][1](); }; if ($('rRune')) $('rRune').onclick = () => { closeModal(); openRunes('socket'); }; $('rTell').onclick = tell; $('mClose').onclick = closeModal; }); return true; }
   return false; }
 // back to where rwValley stands them at camp (cancelling, or leaving the farm, costs nothing and builds nothing)
 function resHome(sc, id) { const R = RESIDENTS[id], v = sc[R.spr]; sc.resFollow = null; questUi(); if (!v) return; const [cx, cy] = GUIDE.camp, [dx, dy] = CAMP_SPOT[id] || [2, 0], x = (cx + dx) * T, y = (cy + dy) * T + 2; v.setPosition(x, y).setDepth(y); if (sc.anims.exists(R.anim + 'idle_down')) v.play(R.anim + 'idle_down', true); }
@@ -2568,7 +2643,7 @@ function resPlace(sc, id) { const R = RESIDENTS[id], B = TOWN_B[R.b]; if (resRec
   sc.pickSpot({ w: B.w, h: B.h + 1, img: [B.img, 0, B.h], title: `Choose where ${B.name} goes: tap or drag, then Place. Costs ${costText(B.cost)}.`, why: 'It needs clear, open ground inside the town (the red squares are in the way)',
     bad: (x, y) => { const k = x + ',' + y, d = debAt(x, y); return !inTownXY(x, y) || solid[y][x] || !!ter[y][x] || (d && !light(d)) || !!S.objs[k] || !!S.soil[k] || !!S.fences[k] || !!S.paths[k] || dynBlock(x, y) || boardAt(x, y, 1); },
     done: (x0, y0) => { if (resRec(id) && resRec(id).x != null) return; if (costLack(B.cost).length) return toast('You no longer have what it costs.');
-      for (const [k, n] of Object.entries(B.cost)) { if (k === 'gold') S.gold -= n; else if (!freeMat(k)) invRemove(k, n); }
+      costPay(B.cost);
       for (let j = 0; j < B.h + 1; j++) for (let i = 0; i < B.w; i++) { const d = debAt(x0 + i, y0 + j); if (!d) continue; d.gone = true; if (d.spr) { d.spr.destroy(); d.spr = null; } if (d.extra) S.extra = S.extra.filter(([x, y]) => x !== d.x || y !== d.y); else S.cleared[d.x + ',' + d.y] = 'gone'; }
       (S.res = S.res || {})[id] = { state: 'construction', b: R.b, x: x0, y: y0, day: S.day }; sc.resFollow = null; save(); ui(); sc.drawSites(); townNpcs(sc);
       if (sc.p.tx >= x0 && sc.p.tx < x0 + B.w && sc.p.ty >= y0 && sc.p.ty < y0 + B.h) sc.setTile(x0 + B.door, y0 + B.h);   /* you are never walled in */
@@ -3199,12 +3274,12 @@ function openChest(k) {
   });
 }
 function openCooking() {
-  const need = r => ({ ...r.need, wood: 1 }), can = r => Object.entries(need(r)).every(([id, n]) => (S.bag[id] || 0) >= n);
+  const need = r => ({ ...r.need, wood: 1 }), can = r => Object.entries(need(r)).every(([id, n]) => matHave(id) >= n);
   modal(`<h2>Cooking Pot</h2><p style="font-size:13px;opacity:.8">Each meal uses 1 wood for the fire. Eat meals from your backpack, or hold one and press USE. Bloombeast food is for your Bloombeast: hold it and press USE to feed it.</p>${COOKING.map((r, i) => {
     const it = ITEMS[r.out]; return `<div class="row shop"><img src="${ASSETS[it.icon]}"><span>${it.name}<br><small>${it.mfood ? `🐾 +${it.mfood} Bloombeast health` : `⚡ +${it.eat} energy`} · ${Object.entries(need(r)).map(([id, n]) => n + ' ' + itemName(id).toLowerCase()).join(', ')}</small></span><button class="mbtn" data-cook="${i}" ${can(r) ? '' : 'disabled'}>Cook</button></div>`; }).join('')}${closeBtn}`, () => {
     $('mClose').onclick = closeModal;
     for (const b of document.querySelectorAll('[data-cook]')) b.onclick = () => { const r = COOKING[+b.dataset.cook]; if (!can(r)) return; if (!invRoom(r.out)) return toast('Your backpack is full!');
-      for (const [id, n] of Object.entries(need(r))) invRemove(id, n); addItem(r.out, 1); gainXP(3); save(); ui(); toast('Cooked ' + itemName(r.out)); openCooking(); };
+      for (const [id, n] of Object.entries(need(r))) matTake(id, n); addItem(r.out, 1); gainXP(3); save(); ui(); toast('Cooked ' + itemName(r.out)); openCooking(); };
   });
 }
 const EAT_FIGHT_CD = 4;
