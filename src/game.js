@@ -823,6 +823,7 @@ const fenceAt = (x, y) => !!((S.fences[x + ',' + y] && S.fences[x + ',' + y] !==
 function dynBlock(x, y) {
   const k = x + ',' + y; if (S.objs[k] || fenceAt(x, y)) return true;
   for (const r of Object.values(S.res || {})) { const B = r.x != null && TOWN_B[r.b]; if (B && x >= r.x && x < r.x + B.w && y >= r.y && y < r.y + B.h) return true; }   /* a resident's building in the town */
+  if (boardAt(x, y)) return true;   /* the notice board */
   for (const [id, st] of Object.entries(SITES)) {
     if (S[id] && S[id].built) { if (inR(x, y, st.solid) || (y === st.manger[1] && (x === st.manger[0] || x === st.manger[0] + 1))) return true; }
     else if (x === st.sign[0] && y === st.sign[1]) return true;
@@ -1343,6 +1344,7 @@ class Farm extends Phaser.Scene {
     if (wp() && !this.facingThing()) return this.heroAttack(wp());
     const [fx, fy] = this.front(this.p), k = fx + ',' + fy, s = S.soil[k], h = held(), tool = !h ? 'hand' : ITEMS[h.id].tool ? (ITEMS[h.id].as || h.id) : ITEMS[h.id].seed ? 'seeds' : 'item';
     if (fy === DOOR.y && fx >= DOOR.x - 1 && fx <= DOOR.x) return this.enterHouse();
+    if (this.scene.key === 'farm' && boardAt(fx, fy)) return openBoard();
     if (fy === BIN.y && fx >= BIN.x && fx <= BIN.x + 1) return openBin();
     if (fx === ROOTGATE.door[0] && fy === ROOTGATE.door[1]) return openRootgate();
     if (this.atBag && this.atBag(fx, fy)) return this.openBagScene();
@@ -2495,6 +2497,37 @@ function townDoorOf(x, y) { for (const [id, r] of Object.entries(S.res || {})) {
 // the buildings: drawn with the farm's own sites, so they fade when you walk behind them. One still being built is drawn dim and blue.
 function townDraw(sc) { for (const r of Object.values(S.res || {})) { const B = r.x != null && TOWN_B[r.b]; if (!B || !sc.textures.exists(B.img)) continue;
     const im = sc.add.image(r.x * T, (r.y + B.h) * T, B.img).setOrigin(0, 1).setDepth((r.y + B.h) * T - 1); if (r.state === 'construction') im.setTint(0x8798C4); sc.siteSpr.push(im); } }
+// The notice board (7 Dec 2026, the developer's ask; no friendship): once a villager lives in town, a board stands where the road's spur
+// meets the town ground (or the nearest clear spot). Each morning it holds up to BOARD_N requests, one from each of Hollis and the
+// villagers who've moved in, picked from BOARD_REQ; delivering pays BOARD_PAY of the items' sell price in gold. S.board (new field):
+// { day, list: [{ who, id, n, gold, done }] }. Numbers are the developer's to tune.
+const BOARD_N = 3, BOARD_PAY = 1.6;
+const BOARD_REQ = {
+  hollis: [['turnip', 5], ['carrot', 4], ['potato', 4], ['tomato', 3], ['cabbage', 3], ['corn', 2], ['strawberry', 2], ['pumpkin', 1], ['egg', 4]],
+  bram: [['copper_ore', 8], ['iron_ore', 5], ['stone', 40], ['coal', 6], ['copper_bar', 2], ['wood', 40]],
+  iris: [['herb', 6], ['wild_mushroom', 4], ['hearthberry', 5], ['carrot', 3], ['dandelion', 4], ['veg_soup', 1]],
+  rowan: [['kibble', 3], ['veg_biscuit', 2], ['hay', 10], ['carrot', 4], ['wool', 2], ['pumpkin', 1]],
+  abel: [['ironbark_log', 8], ['wood', 50], ['fiber', 30], ['stone', 30], ['copper_bar', 2]],
+};
+const BOARD_WHO = id => id === 'hollis' ? 'Hollis' : (RESIDENTS[id] || {}).first || id;
+const boardOn = () => Object.entries(S.res || {}).some(([id, r]) => r && r.state === 'resident');
+const boardAt = (x, y, all) => { if (!boardOn()) return false; const at = boardSpot(); return !!at && x >= at[0] && x < at[0] + 2 && (all ? y >= at[1] && y <= at[1] + 1 : y === at[1] + 1); };   /* the bottom row is solid; `all` = both rows (kept clear of buildings) */
+function boardSpot() { if (S.boardAt) return S.boardAt; if (!boardOn()) return null; const taken = (x, y) => Object.values(S.res || {}).some(r => { const B = r && r.x != null && TOWN_B[r.b]; return B && x >= r.x - 1 && x <= r.x + B.w && y >= r.y - 1 && y <= r.y + B.h + 1; });
+  for (const [x, y] of [[86, 57], [83, 57], [83, 52], [83, 62], [86, 48], [90, 57], [83, 44], [83, 68]]) { let ok = true; for (let j = 0; j <= 1 && ok; j++) for (let i = 0; i < 2 && ok; i++) if (taken(x + i, y + j) || solid[y + j][x + i] || debAt(x + i, y + j)) ok = false; if (ok) return S.boardAt = [x, y]; }   /* chosen once and kept (S.boardAt, new field) */
+  return null; }
+function boardToday() { const B = S.board; if (B && B.day === S.day) return B.list;
+  const who = ['hollis', ...Object.keys(RESIDENTS).filter(id => (S.res || {})[id] && S.res[id].state === 'resident')], r = mulberry((S.day * 7919 + 17) >>> 0), list = [];
+  for (const w of rwShuffle(who, r)) { if (list.length >= BOARD_N) break; const opts = (BOARD_REQ[w] || []).filter(([id]) => ITEMS[id] && ITEMS[id].sell); if (!opts.length) continue;
+    const [id, n] = opts[Math.floor(r() * opts.length)]; list.push({ who: w, id, n, gold: Math.max(40, Math.round(ITEMS[id].sell * n * BOARD_PAY / 5) * 5), done: false }); }
+  S.board = { day: S.day, list }; save(); return list; }
+function openBoard() { const list = boardToday();
+  const card = (q, i) => { const have = invCount(q.id), ok = !q.done && have >= q.n; return `<div class="row shop"><img src="${ASSETS[itemIcon(q.id)] || ''}" style="width:28px;image-rendering:pixelated"><span><b>${BOARD_WHO(q.who)}</b> needs ${q.n} ${itemName(q.id)}<br><small>${q.done ? '✓ Delivered' : `You have ${have} · pays ${q.gold}g`}</small></span>${q.done ? '' : `<button class="mbtn${ok ? ' go' : ''}" data-q="${i}" ${ok ? '' : 'disabled'}>Deliver</button>`}</div>`; };
+  const draw = () => modal(`<h2>Notice board</h2><p>Requests from the valley. New ones go up every morning.</p>${list.length ? list.map(card).join('') : '<p><i>Nothing pinned up today.</i></p>'}<div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Done</button></div>`, () => {
+    $('mClose').onclick = closeModal; document.querySelectorAll('#modal [data-q]').forEach(b => b.onclick = () => { const q = list[+b.dataset.q]; if (!q || q.done || invCount(q.id) < q.n) return;
+      invRemove(q.id, q.n); q.done = true; S.gold += q.gold; sfx('coin'); toast(`${BOARD_WHO(q.who)} paid you ${q.gold}g.`, 2000); ui(); save(); if (list.every(x => x.done)) SND.jingle && SND.jingle('quest'); draw(); }); });
+  draw(); }
+function boardDraw(sc) { if (sc.boardSpr) { sc.boardSpr.destroy(); sc.boardSpr = null; } if (!boardOn() || !sc.textures.exists('o_noticeboard')) return; const at = boardSpot(); if (!at) return;
+  sc.boardSpr = sc.add.image((at[0] + 1) * T, (at[1] + 2) * T, 'o_noticeboard').setOrigin(.5, 1).setDepth((at[1] + 2) * T - 1); }
 // residents stand at their building once it is placed; before that they wait at Hollis's camp (where rwValley puts them)
 function townNpcs(sc) { for (const [id, R] of Object.entries(RESIDENTS)) { const v = sc[R.spr], r = resRec(id), B = r && r.x != null && TOWN_B[r.b]; if (!v || !B) continue;
     if (shopOf(id)) { v.setPosition(-999, -999).setVisible(false); if (r.fresh) { delete r.fresh; save(); toast(`${B.name} is open!`, 3200); } continue; }   /* indoors, at work */
@@ -2533,7 +2566,7 @@ function resHome(sc, id) { const R = RESIDENTS[id], v = sc[R.spr]; sc.resFollow 
 function resPlace(sc, id) { const R = RESIDENTS[id], B = TOWN_B[R.b]; if (resRec(id) && resRec(id).x != null) return;
   const light = d => d && !DEBRIS[d.k].tree && DEBRIS[d.k].hp <= 2;
   sc.pickSpot({ w: B.w, h: B.h + 1, img: [B.img, 0, B.h], title: `Choose where ${B.name} goes: tap or drag, then Place. Costs ${costText(B.cost)}.`, why: 'It needs clear, open ground inside the town (the red squares are in the way)',
-    bad: (x, y) => { const k = x + ',' + y, d = debAt(x, y); return !inTownXY(x, y) || solid[y][x] || !!ter[y][x] || (d && !light(d)) || !!S.objs[k] || !!S.soil[k] || !!S.fences[k] || !!S.paths[k] || dynBlock(x, y); },
+    bad: (x, y) => { const k = x + ',' + y, d = debAt(x, y); return !inTownXY(x, y) || solid[y][x] || !!ter[y][x] || (d && !light(d)) || !!S.objs[k] || !!S.soil[k] || !!S.fences[k] || !!S.paths[k] || dynBlock(x, y) || boardAt(x, y, 1); },
     done: (x0, y0) => { if (resRec(id) && resRec(id).x != null) return; if (costLack(B.cost).length) return toast('You no longer have what it costs.');
       for (const [k, n] of Object.entries(B.cost)) { if (k === 'gold') S.gold -= n; else if (!freeMat(k)) invRemove(k, n); }
       for (let j = 0; j < B.h + 1; j++) for (let i = 0; i < B.w; i++) { const d = debAt(x0 + i, y0 + j); if (!d) continue; d.gone = true; if (d.spr) { d.spr.destroy(); d.spr = null; } if (d.extra) S.extra = S.extra.filter(([x, y]) => x !== d.x || y !== d.y); else S.cleared[d.x + ',' + d.y] = 'gone'; }
@@ -2898,7 +2931,7 @@ Object.assign(Farm.prototype, {
       this.fenceSpr.push(this.add.image(x * T + 8, (y + 1) * T, 'fences', t[1] * 32 + t[0]).setOrigin(.5, 1).setDepth((y + 1) * T - 3)); }
   },
   drawSites() {
-    for (const o of this.siteSpr || []) o.destroy(); this.siteSpr = []; townDraw(this);
+    for (const o of this.siteSpr || []) o.destroy(); this.siteSpr = []; townDraw(this); boardDraw(this);
     for (const [id, st] of Object.entries(SITES)) {
       if (S[id] && S[id].built) {
         this.siteSpr.push(this.add.image(st.x * T, (st.y + st.h) * T, st.img).setOrigin(0, 1).setDepth((st.y + st.h) * T - 1));
@@ -2927,7 +2960,7 @@ Object.assign(Farm.prototype, {
   },
   // everything on the farm that USE can do before the plain tool actions; true when handled
   // is there something in front of you that the button would use (a door, a person, a machine, an animal, a ripe crop)?
-  facingThing() { const [fx, fy] = this.front(this.p), k = fx + ',' + fy, px = fx * T + 8, py = fy * T + 12, near = (o, dy, r = 14) => o && Math.hypot(o.x - px, o.y - (py + dy)) < r;
+  facingThing() { if (this.scene.key === 'farm' && (() => { const [a, b] = this.front(this.p); return boardAt(a, b); })()) return true; const [fx, fy] = this.front(this.p), k = fx + ',' + fy, px = fx * T + 8, py = fy * T + 12, near = (o, dy, r = 14) => o && Math.hypot(o.x - px, o.y - (py + dy)) < r;
     if (fy === DOOR.y && fx >= DOOR.x - 1 && fx <= DOOR.x) return true;
     if (fy === BIN.y && fx >= BIN.x && fx <= BIN.x + 1) return true;
     if (fx === ROOTGATE.door[0] && fy === ROOTGATE.door[1]) return true;

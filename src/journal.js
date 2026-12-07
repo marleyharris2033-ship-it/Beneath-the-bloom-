@@ -362,6 +362,7 @@ const MAPGLYPH = { // tiny pixel symbols, 9×9, drawn once
   rw_cursed: ['....P....', '...PPP...', '..PPpPP..', '..PpppP..', '...PPP...', '..SSSSS..', '.SSSSSSS.', '.........', '.........'],
   rw_shrine: ['....Y....', '...YgY...', '..YgggY..', '..YgggY..', '...YYY...', '..SSSSS..', '.SSSSSSS.', '.........', '.........'],
   rw_waystone: ['...SSS...', '..SSSSS..', '..SSUSS..', '..SUUUS..', '..SSUSS..', '..SSSSS..', '.SSSSSSS.', '.........', '.........'],
+  board: ['.........', '.NNNNNNN.', '.NWWWWWN.', '.NWWYWWN.', '.NWWWWWN.', '.NNNNNNN.', '..N...N..', '..N...N..', '.........'],
   smithy: ['......Y..', '.....Y.Y.', 'AAAAAAA..', '.AAAAAAAA', '..AAAAA..', '...AAA...', '..AAAAA..', '.AAAAAAA.', '.........'] };
 const MAPCOL = { N: '#8A5A3A', S: '#8C8A9A', U: '#4E86C6', P: '#7E5AA8', p: '#C7A6E8', A: '#6C6E85', R: '#A34E46', W: '#F2E6CA', D: '#5C4A44', L: '#659DA7', G: '#4F7A5C', g: '#9BC246', B: '#3A3A50', F: '#3A3A50', Y: '#F2B22B', T: '#C6A46A', K: '#A34E46', '.': null };
 const glyph = (() => { const C = {}; return k => { if (C[k]) return C[k]; const g = MAPGLYPH[k], c = document.createElement('canvas'); c.width = 11; c.height = 11; const x = c.getContext('2d');
@@ -370,6 +371,7 @@ const glyph = (() => { const C = {}; return k => { if (C[k]) return C[k]; const 
   return C[k] = c.toDataURL(); }; })();
 const mapPlaces = () => [['Your farm', HOUSE.x + 4, HOUSE.y + 4, 'house'], ['The Rootgate', ROOTGATE.door[0] + .5, ROOTGATE.y + 1, 'gate'], ['Town ground', (TOWN.x0 + TOWN.x1) / 2, TOWN.y0 + 3, 'town']   /* at the top of the ground, clear of the buildings */,
   ["Hollis's camp", STAND.x + 1.5, STAND.y + 2, 'camp'],
+  ...(boardOn() && boardSpot() ? [['Notice board', boardSpot()[0] + 1, boardSpot()[1] + 1.5, 'board']] : []),
   ...Object.values(S.res || {}).filter(r => r && r.x != null && TOWN_B[r.b]).map(r => { const B = TOWN_B[r.b]; return [B.name + (r.state === 'resident' ? '' : ' (being built)'), r.x + B.door + .5, r.y + B.h - 1, B.glyph || 'smithy']; })];   /* the town's buildings, as they go up */
 JP.map = {
   render(st) { const inRun = S.run && window.scene && scene.scene.key === 'rootwood';
