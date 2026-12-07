@@ -55,6 +55,13 @@ const RW_THEME_KINDS = { ore: ['rocky', 'ruins', 'workshop'], forage: ['pond', '
 const RW_SINGLE_KINDS = ['clearing', 'logs', 'pond', 'rocky', 'ruins', 'crossroads'];
 const RW_RESCUE_DEPTHS = [6, 7];
 function rwShuffle(a, rand) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+// trainers met on runs (7 Dec 2026): their names and the Bloombeasts they might have (only species with a sheet are sent out)
+const RW_TRAINER_NAMES = ['Wren', 'Tobin', 'Mira', 'Fen', 'Cass', 'Juniper', 'Pell', 'Rook', 'Sorrel', 'Linnet'];
+const RW_TRAINER_SP = ['pipsprout', 'cobbleshell', 'rippletail', 'mossgrunt', 'gloamfox', 'acorrel', 'brookdart', 'sootander', 'joltpick', 'duskowl'];
+const RW_TRAINER_SAY = { hello: ["Hey! You there with the {mon}!", "A trainer, down here? Let's battle!", "Bet my {foe} can beat your {mon}!"],
+  go: ['Go, {foe}!', "{foe}, you're up!", 'Show them, {foe}!'], next: ['Back, {prev}! Go, {foe}!'],
+  lose: ["Wow... you and {mon} are something else.", "Ah, we lost! Good battle, though.", "We'll train harder. Here, you earned this."],
+  after: ['Good battle back there!', "We're resting up. You go on.", 'Your {mon} is really strong!'] };
 function rwGraphMake(seed, o) {   // o: { tut, rescue } -> { v, start, nodes: { id: { id, d, col, kind, flav, seed, tpl, to: [ids], dead, shrine } } }
   const rand = mulberry((seed ^ 0x51ED270B) >>> 0), nodes = {}, used = {}, usedT = {}, int = (a, b) => a + Math.floor(rand() * (b - a + 1));
   if (o && o.tut) { const mk = (id, d, kind) => nodes[id] = { id, d, col: .5, kind, flav: null, seed: Math.floor(rand() * 1e9), tpl: null, to: [] }; mk('1', 1, 'clearing'); mk('2', 2, rand() < .5 ? 'logs' : 'pond'); mk('3', 3, 'workshop'); nodes['1'].to = ['2']; nodes['2'].to = ['3']; return { v: RW_GRAPH_V, start: '1', nodes }; }
@@ -81,6 +88,12 @@ function rwGraphMake(seed, o) {   // o: { tut, rescue } -> { v, start, nodes: { 
     if (t) usedT[t.id] = (usedT[t.id] || 0) + 1; n.tpl = t && !t.classic ? t.id : null; nodes[n.id] = n; }
   // 4. one trapped Fablemon every run, late on (a passage may bypass it): the species suits the depth and the kind of room, picked by weight
   { const c = all.filter(n => RW_RESCUE_DEPTHS.includes(n.d) && n.id !== rescueAt), n = c[int(0, c.length - 1)], sp = n && rwCreaturePick(n.d, n.kind, rand); if (sp) n.creature = { sp, ...(rand() < 1 / FABLED_ODDS ? { fabled: true } : {}) }; }
+  // 5. surprises (7 Dec 2026, the developer's ask): a side room is a shrine, a wandering trader or (late on) a cursed shrine; a dead end
+  // often hides a treasure chest; and most runs hold one Bloombeast trainer (one Bloombeast in the Rootwood, `team` can hold more later)
+  for (const n of all) if (n.shrine) { const r = rand(); n.alc = n.d <= 3 ? (r < .35 ? 'trader' : 'shrine') : (r < .3 ? 'cursed' : r < .55 ? 'trader' : 'shrine'); }
+  for (const n of all) if (n.dead && rand() < .65) n.ev = 'treasure';
+  { const c = all.filter(n => n.d >= 3 && n.d <= 6 && !n.dead && !n.creature && n.id !== rescueAt && !n.ev && n.kind !== 'workshop'); const pick = rand(), who = int(0, 2), nm = int(0, RW_TRAINER_NAMES.length - 1), sp = int(0, RW_TRAINER_SP.length - 1);
+    if (c.length && pick < .8) { const n = c[int(0, c.length - 1)]; n.ev = 'trainer'; n.trainer = { who: ['trainer_a', 'trainer_b', 'trainer_c'][who], name: RW_TRAINER_NAMES[nm], team: [RW_TRAINER_SP[sp]] }; } }
   return { v: RW_GRAPH_V, start: '1', nodes };
 }
 // every room can be reached from the first and the guardian can be reached (a passage may lead only to a dead end); passages only go one depth deeper;
@@ -128,6 +141,16 @@ function rwNode(R) { if (!R.graph || !R.graph.nodes) { if (R.cage === undefined)
 const rwKey = (R, alcove) => rwNode(R).id + (alcove ? '~a' : '');
 
 // ---------- the run ----------
+// run surprises (7 Dec 2026, numbers the developer's to tune): a trainer's Bloombeast's health, attack and defence multipliers (it fights alone);
+// the trainer's reward; an elite's twists; the cursed shrine's bargain and its gift; the treasure chest; the trader's stock and prices
+const TRAINER_MON = { hp: 2.6, atk: 1.15, def: 1.1 }, TRAINER_PAY = d => 30 + d * 15;
+const RW_TWIST = { burn: { name: 'Burning', col: 0xE8862A, say: 'leaves burning ground behind it' }, shield: { name: 'Shielding', col: 0x5BA8E0, say: 'shields the foes around it' }, split: { name: 'Splitting', col: 0x9BC246, say: 'splits in two when beaten' } }, RW_TWISTS = Object.keys(RW_TWIST);
+const CURSE = { rooms: 2, hp: 1.4, atk: 1.3, gold: 150 }, SHIELD_R = 70;
+const CHEST = { gold: d => 40 + d * 15, uncommon: .25 };
+const TRADER = [['veg_biscuit', 240, 2], ['jacket_potato', 220, 2], ['kibble', 70, 3], ['seed_glowroot', 160, 1], ['iron_ore', 60, 3], ['rune', 450, 1]];
+const aOrAn = w => (/^[AEIOU]/i.test(w) ? 'an ' : 'a ') + w;
+function rwSay(kind, sc, f, prev) { const L = RW_TRAINER_SAY[kind]; if (!L) return ''; const t = L[Math.floor(Math.random() * L.length)], nm = w => w && SPECIES[w.sp] ? SPECIES[w.sp].name : 'Bloombeast';
+  return t.replace('{mon}', S.mon.name || 'Bloombeast').replace('{foe}', f ? nm(f) : (sc.trainer && SPECIES[sc.trainer.team[0]] ? SPECIES[sc.trainer.team[0]].name : 'Bloombeast')).replace('{prev}', nm(prev)); }
 function rwStart() {
   S.run = { seed: Math.floor(Math.random() * 1e9), depth: 1, flav: {}, rooms: {}, got: {}, gold0: S.gold, xp0: S.hero.xp, lv0: S.hero.lv, kills: 0, shrines: {}, time0: S.time };   /* time0 (new field): the clock when you left */
   // the first trip (new opening, 4 Dec 2026): three gentle rooms straight to Bram, no side paths, home as soon as he's free
@@ -168,7 +191,7 @@ function rwHud(on, sc) {
   if (!on) { $('boss').style.display = 'none'; if (q.dataset.rw) { q.dataset.rw = ''; q.style.display = 'none'; } if (window.scene) scene.facing = false; useBtn(); return; }
   const R = S.run, room = sc.room, left = sc.wilds.filter(w => w.hp > 0 && w.en && !w.en.ambient).length;
   const cb = sc.bram, caged = cb && !cb.free && cb.who !== 'bram' ? VILLAGER[cb.who].split(' ')[0] : '';
-  const goal = caged && (sc.cleared || sc.won) ? (cb.met ? `Free ${caged}` : 'Someone is in the cage') : room.kind === 'alcove' ? 'A quiet shrine' : room.kind === 'guardian' ? (sc.won ? 'Step into the light to go home' : `Defeat ${EN.en_orc_chief.name}`) : sc.cleared ? (sc.crit && !sc.crit.free ? 'Free the trapped Bloombeast' : room.dead ? 'A dead end: head back' : 'Find the way on') : room.creature && !room.creature.done ? 'Beat the captors' : sc.sealed ? 'Defeat every foe' : 'Explore the forest';
+  const goal = caged && (sc.cleared || sc.won) ? (cb.met ? `Free ${caged}` : 'Someone is in the cage') : room.kind === 'alcove' ? ({ trader: 'A wandering trader', cursed: 'A cursed shrine' }[room.alc] || 'A quiet shrine') : sc.trainer && !sc.cleared ? (sc.sealed ? `Beat ${sc.trainer.name}'s Bloombeast` : `${sc.trainer.name} wants to battle`) : sc.chest && sc.cleared && !sc.chest.open ? 'Open the treasure chest' : room.kind === 'guardian' ? (sc.won ? 'Step into the light to go home' : `Defeat ${EN.en_orc_chief.name}`) : sc.cleared ? (sc.crit && !sc.crit.free ? 'Free the trapped Bloombeast' : room.dead ? 'A dead end: head back' : 'Find the way on') : room.creature && !room.creature.done ? 'Beat the captors' : sc.sealed ? 'Defeat every foe' : 'Explore the forest';
   q.dataset.rw = 1; q.style.display = 'block';
   { const tot = R.tut ? 3 : RW_DEPTHS; $('rwR').textContent = 'ROOTWOOD'; $('rwD').textContent = `Room ${R.depth} / ${tot}`;   /* the clock's place on a run: region, room, a pip per room */
     $('rwP').innerHTML = Array.from({ length: tot }, (_, i) => `<i class="${i + 1 < R.depth ? 'on' : i + 1 === R.depth ? 'here' : ''}"></i>`).join(''); }
@@ -288,8 +311,9 @@ function rwBuild(R, depth, alcove, tpl, salt) {
   if (K === 'workshop') { const s = [c + 5, 9]; if (inb(s[0], s[1])) { block(s[0], s[1], 2); prop('o_anvil', (s[0] + 1) * T, (s[1] + 1) * T); }
     const f = [c - 6, 10]; block(f[0], f[1], 2, 2); prop('o_forge', (f[0] + 1) * T, (f[1] + 1) * T); }
   if (K === 'crossroads') { block(c + 2, c - 3); prop('o_signpost', (c + 2.5) * T, (c - 2) * T); }
-  if (K === 'alcove') { block(c - 1, c - 1, 2, 2); prop('site_runestone_big', c * T, c * T, { glow: [0x9BE8E0, 30, -16], shrine: 1 });
-    room.shrine = [c - 1, c - 1, 2, 2];
+  if (K === 'alcove' && N.alc === 'trader') { room.trader = [c, c - 1]; block(c, c - 1); block(c + 1, c - 1, 2); prop('camp_worktable', (c + 2) * T, c * T); prop('camp_barrel', (c - 1.5) * T, c * T - 4); room.alc = 'trader'; }   /* the wandering trader and their stall */
+  else if (K === 'alcove') { const cur = N.alc === 'cursed'; block(c - 1, c - 1, 2, 2); prop('site_runestone_big', c * T, c * T, { glow: cur ? [0xB07BE0, 34, -16] : [0x9BE8E0, 30, -16], shrine: 1, tint: cur ? 0xB993E8 : 0 });
+    room.shrine = [c - 1, c - 1, 2, 2]; room.alc = cur ? 'cursed' : 'shrine';
     for (const [x, y] of [[c - 4, c - 3], [c + 3, c - 3]]) { block(x, y); prop(x < c ? 'site_lantern_l' : 'site_lantern_r', (x + .5) * T, (y + 1) * T, { glow: [0xFFC878, 26, -21] }); }
     for (const [k, x, y] of [['rw_crystal_a', c - 5, c + 2], ['rw_crystal_b', c + 4, c + 3], ['rw_crystal_c', c - 3, c + 4]]) { block(x, y); prop(k, (x + .5) * T, (y + 1) * T, { glow: [0x5BC9D2, 16, -10] }); }
     for (const [k, x, y] of [['site_flowers_pink', c - 2, c + 2], ['site_flowers_white', c + 1, c + 2], ['site_bush_pink', c - 6, c - 1], ['site_bush_white', c + 5, c - 1], ['site_flowers_pink_big', c + 2, c - 4], ['site_fern', c - 3, c - 5]]) prop(k, (x + .5) * T, (y + 1) * T - 1);
@@ -339,11 +363,14 @@ function rwBuild(R, depth, alcove, tpl, salt) {
     const pool = RW_POOL[Math.min(7, depth)] || RW_POOL[1]; let budget = 4 + depth * 1.6 + (room.flav === 'danger' ? 3 : 0); const list = [];
     if (R.tut) list.push(...[['en_slime', 'en_slime'], ['en_slime', 'en_wolf', 'en_slime'], ['en_gob_thief', 'en_gob_mace', 'en_gob_thief']][Math.min(2, depth - 1)]);
     else if (kind === 'guardian') list.push('en_orc_chief', 'en_gob_spear', 'en_gob_archer', 'en_gob_spear');
+    else if (N.ev === 'trainer' && N.trainer) { const t = [Math.round(c), 4]; for (let j = 0; j <= 2; j++) for (let i = -1; i <= 1; i++) if (inb(t[0] + i, t[1] + j)) { G[t[1] + j][t[0] + i] = 0; room.ter[t[1] + j][t[0] + i] = 0; }
+      room.trainer = { x: t[0], y: t[1], ...N.trainer }; G[t[1]][t[0]] = 3; list.push('mon:' + N.trainer.team[0]); }   /* a trainer at the far side; their first Bloombeast comes out */
     else { if (room.creature) { list.push('en_orc_grunt'); budget -= 5; }   /* its captor */
       if (room.flav === 'danger' || (depth >= 6 && rand() < (depth === 6 ? .5 : .35))) { list.push('en_orc_grunt'); budget -= 5; }
       while ((budget > 0 && list.length < 10) || list.length < 4) { const k = pick(pool); list.push(k); budget -= EN[k].w; } }
     for (const k of list) { let s = null; for (let t = 0; t < 60 && !s; t++) { const q = (t < 12 && sock(foeS, 0)) || spot(0, 1); if (q && q[1] < h - 7 && !room.spawns.some(o => Math.abs(o.x - q[0]) + Math.abs(o.y - q[1]) < 2)) s = q; }
       if (!s) s = tpl ? [mid[0] + Math.floor(rand() * 3) - 1, mid[1] + Math.floor(rand() * 3) - 1] : [c + Math.floor(rand() * 6) - 3, 5 + Math.floor(rand() * 4)];
+      if (room.trainer && k.startsWith('mon:')) s = [room.trainer.x, room.trainer.y + 2];
       room.spawns.push({ k, x: k === 'en_orc_chief' ? c - .5 : s[0], y: k === 'en_orc_chief' ? 7 : s[1] }); }
   }
   // events
@@ -352,6 +379,7 @@ function rwBuild(R, depth, alcove, tpl, salt) {
     if (kind === 'guardian' && who === 'abel') { const at = [Math.round(c) + 5, 9]; for (let j = -1; j <= 2; j++) for (let i = -1; i <= 1; i++) if (inb(at[0] + i, at[1] + j)) { G[at[1] + j][at[0] + i] = 0; room.ter[at[1] + j][at[0] + i] = 0; }
       room.rescue = at; room.who = who; G[at[1]][at[0]] = 3; } }   /* the Chief's prisoner, beside its throne */
   if (RW_EXTRACT.includes(depth) && !alcove && !R.tut) room.extract = stone;
+  if (N.ev === 'treasure' && !alcove && !R.tut) { const s = spot(2) || spot(1); if (s) { room.chest = s; G[s[1]][s[0]] = 3; } }   /* a dead end's treasure, opened once the room is cleared */
   if (kind === 'ruins' && !R.tut && (S.vq || {}).abel === 'plans') { const s = spot(1); if (s) { room.plans = s; G[s[1]][s[0]] = 3; } }   /* Abel's building plans lie in old ruins */
   return room;
 }
@@ -403,13 +431,26 @@ class Expedition extends Farm {
     save();
   }
   addFoe(k, tx, ty) {
+    if (k.startsWith('mon:')) return this.addMonFoe(k.slice(4), tx, ty);
     // Rootwood is region 1: foes go from level 1 at depth 1 to 9 at depth 7, elites two above, the guardian at 12
     const E = EN[k], depth = S.run.depth, lv = E.boss ? 12 : S.run.tut ? depth : 1 + Math.round((depth - 1) * 8 / 6) + (E.elite ? 2 : 0), RL = WILD_ROLE[E.role];
     const w = { sp: k, en: E, x: tx * T + 8, y: ty * T + 12, dir: 'down', face: Math.random() < .5 ? 'left' : 'right', t: Math.random(), lv, cool: 1e9, act: null, aggro: false,
       ...foeStats(lv, RL, E), home: [tx * T + 8, ty * T + 12],
       zone: { x0: tx - 1, y0: ty - 1, x1: tx + 1, y1: ty + 1 }, slam: 4 };
     w.hp = w.max; w.spr = this.add.sprite(w.x, w.y, k, 0).setOrigin(.5, RWM.base / RWM.cell); w.spr.sp = k; w.spr.en = true; w.spr.play(k + '_idle_down');
-    if (E.boss || E.elite) { w.aura = this.add.ellipse(w.x, w.y, E.boss ? 30 : 22, E.boss ? 10 : 7, E.boss ? 0xB07BE0 : 0xF2B22B, .35).setDepth(-2).setBlendMode(Phaser.BlendModes.ADD); }
+    if (E.elite && !E.boss) w.twist = RW_TWISTS[Math.floor(Math.random() * RW_TWISTS.length)];   /* an elite's twist (7 Dec 2026): burning ground, a shield for its friends, or splitting in two */
+    if (E.boss || E.elite) { w.aura = this.add.ellipse(w.x, w.y, E.boss ? 30 : 22, E.boss ? 10 : 7, E.boss ? 0xB07BE0 : w.twist ? RW_TWIST[w.twist].col : 0xF2B22B, .35).setDepth(-2).setBlendMode(Phaser.BlendModes.ADD); }
+    this.curseFoe(w); this.wilds.push(w); return w;
+  }
+  // a cursed shrine's bargain: foes in the next rooms are tougher (not the Chief)
+  curseFoe(w) { const C = S.run && S.run.curse; if (!C || !(C.left > 0) || (w.en && w.en.boss)) return; w.max = w.hp = Math.round(w.max * CURSE.hp); w.atk *= CURSE.atk; w.cursed = 1; this.cursedRoom = true;
+    w.spr.setTint(0xD6B8F2); }
+  // a trainer's Bloombeast: one of the species' own sheets, a sturdy single foe at the depth's level
+  addMonFoe(sp, tx, ty) { if (!SPECIES[sp] || !this.textures.exists(monTex(sp))) sp = RW_TRAINER_SP.find(q => SPECIES[q] && this.textures.exists(monTex(q))) || 'pipsprout';
+    const Q = SPECIES[sp], depth = S.run.depth, lv = 1 + Math.round((depth - 1) * 8 / 6), tr = this.trainer;
+    const E = { name: (tr ? tr.name + "'s " : '') + Q.name, el: Q.type, role: Q.role || 'melee', hp: TRAINER_MON.hp, atk: TRAINER_MON.atk, def: TRAINER_MON.def, spd: 1.1, fx: Q.fx || 'leaf_whirl', w: 0, trainer: 1 };
+    const w = { sp, en: E, x: tx * T + 8, y: ty * T + 12, dir: 'down', t: 1, lv, cool: 1e9, act: null, aggro: false, ...foeStats(lv, WILD_ROLE[E.role] || WILD_ROLE.melee, E), home: [tx * T + 8, ty * T + 12], zone: { x0: tx - 1, y0: ty - 1, x1: tx + 1, y1: ty + 1 } };
+    w.hp = w.max; w.spr = this.add.sprite(w.x, w.y, monTex(sp), 1).setOrigin(.5, spOY(sp)); w.spr.sp = sp;
     this.wilds.push(w); return w;
   }
   // ---- collision on the room's own grid ----
@@ -426,7 +467,7 @@ class Expedition extends Farm {
   }
   placeAll() {
     Farm.prototype.placeAll.call(this);
-    for (const w of this.wilds) { if (w.dir === 'left' || w.dir === 'right') w.face = w.dir; const side = RWM.en[w.sp].side;
+    for (const w of this.wilds) { if (!RWM.en[w.sp]) continue; if (w.dir === 'left' || w.dir === 'right') w.face = w.dir; const side = RWM.en[w.sp].side;
       w.spr.setFlipX(side ? w.face === 'left' : w.dir === 'left'); if (w.aura) w.aura.setPosition(Math.round(w.x), Math.round(w.y) - 1); }
   }
   // ---- gaps: thorny roots grow across a closed way ----
@@ -450,6 +491,9 @@ class Expedition extends Farm {
       const ex = this.add.text(w.x, w.y - 34, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '14px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setDepth(9999).setResolution(4); this.time.delayedCall(600, () => ex.destroy()); }));
     const h = held(); if (!h || !ITEMS[h.id].weapon) { const i = S.inv.findIndex((q, k) => k < HOT && q && ITEMS[q.id].weapon); if (i >= 0) { S.sel = i; ui(); } }
     rwHud(true, this); battleUi(true);
+    { const e = this.wilds.find(w => w.twist && w.hp > 0); if (e) this.time.delayedCall(2200, () => toast(`A ${RW_TWIST[e.twist].name.toLowerCase()} ${e.en.name}! It ${RW_TWIST[e.twist].say}.`, 2600)); }
+    if (this.trainer) { const f = this.wilds.find(w => w.en && w.en.trainer); this.trainerSay(rwSay('hello', this)); if (f) this.time.delayedCall(1500, () => this.trainerSay(rwSay('go', this, f))); }
+    if (this.cursedRoom) this.time.delayedCall(2200, () => toast('The curse is on this room: the foes are stronger.', 2200));
   }
   afterClear(quiet) {
     this.cleared = true; this.sealed = false; const R = S.run, st = R.rooms[this.roomKey]; st.cleared = true;
@@ -459,6 +503,7 @@ class Expedition extends Farm {
     if (S.mon.down && !S.mon.job) { S.mon.down = false; S.mon.hp = Math.max(S.mon.hp, Math.round(monMax() * .3)); this.mspr.setAlpha(1); if (this.mon) this.mon.act = null; ui();   /* a knocked-out Bloombeast gets back up once the room is clear (balance check, 5 Dec 2026) */
       if (!quiet) this.time.delayedCall(2300, () => toast(`${S.mon.name} is back on its feet.`, 2000)); }
     if (!quiet) { this.cam.flash(200, 220, 255, 220); sfx('clear'); toast(this.room.kind === 'guardian' ? 'The Bramble Chief falls!' : 'Clear! The thorns pull back.', 2200); save(); }
+    if (!quiet && this.cursedRoom && R.curse && R.curse.left > 0) { R.curse.left--; this.cursedRoom = false; if (!R.curse.left) this.time.delayedCall(2600, () => this.curseGift()); }
     if (this.room.kind !== 'guardian' && this.room.kind !== 'alcove' && RWM.en.wl_deer && Math.random() < .7) this.time.delayedCall(quiet ? 0 : 1500, () => rwWildlife(this));
     rwHud(true, this);
   }
@@ -469,7 +514,10 @@ class Expedition extends Farm {
     if (this.p.step && !this.p.act && !this.sleeping && wpnHeld()) return this.attack();   // on the move a weapon just attacks
     if (this.p.act || this.p.step || this.sleeping) return;
     const [fx, fy] = this.front(this.p), room = this.room, at = (x, y, w = 1, h = 1) => fx >= x && fx < x + w && fy >= y && fy < y + h;
-    if (room.shrine && at(...room.shrine)) return this.shrine();
+    if (room.shrine && at(...room.shrine)) return room.alc === 'cursed' ? this.cursedShrine() : this.shrine();
+    if (this.trader && room.trader && at(room.trader[0], room.trader[1])) return this.openTrader();
+    if (this.chest && room.chest && at(room.chest[0], room.chest[1])) return this.openChest();
+    if (this.trainer && at(this.trainer.x, this.trainer.y)) return this.trainerSay(this.cleared ? rwSay('after', this) : rwSay('hello', this));
     if (this.stone && room.extract && at(room.extract[0], room.extract[1])) return this.extractAsk();
     if (this.portal && Math.hypot(this.portal[0] - (fx * T + 8), this.portal[1] - (fy * T + 8)) < 20) return this.victoryAsk();
     if (this.bram && !this.bram.free && at(room.rescue[0], room.rescue[1])) return this.freeBram();
@@ -516,6 +564,35 @@ class Expedition extends Farm {
       if (D.tree) this.add.image(nd.x * T + 8, (nd.y + 1) * T + 2, rwStumpOf(nd)).setOrigin(.5, 1).setDepth((nd.y + 1) * T - 1);
       ui(); save(); });
   }
+  // ---- run surprises (7 Dec 2026) ----
+  trainerSay(t) { const tr = this.trainer; if (!tr || !tr.spr || !tr.spr.active || !t) return; if (tr.say && tr.say.active) tr.say.destroy();
+    const x = this.add.text(tr.spr.x, tr.spr.y - 40, tr.name + ': ' + t, { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '8px', color: '#FCE7A8', stroke: '#3A3A50', strokeThickness: 3, align: 'center', wordWrap: { width: 130 } }).setOrigin(.5, 1).setResolution(4).setDepth(9999); tr.say = x;
+    this.tweens.add({ targets: x, alpha: 0, y: x.y - 6, delay: 2300, duration: 400, onComplete: () => x.destroy() }); }
+  trainerNext(w) { const tr = this.trainer;
+    if (tr.left && tr.left.length) { const sp = tr.left.shift(); this.time.delayedCall(1100, () => { const f = this.addMonFoe(sp, tr.x, tr.y + 2); f.aggro = true; f.target = 'hero'; f.cool = 0; this.fx(f.x, f.y - 10, 'level_up'); this.trainerSay(rwSay('next', this, f, w)); rwHud(true, this); }); return; }
+    // beaten: the trainer pays up
+    const d = S.run.depth, gold = TRAINER_PAY(d), got = {}; S.gold += gold; const gift = Math.random() < .5 ? ['kibble', 2] : ['veg_biscuit', 1]; const k = rwGain(gift[0], gift[1]); if (k) got[gift[0]] = k;
+    if (Math.random() < .25) { const id = runeId(EL.order[Math.floor(Math.random() * EL.order.length)], 0), k2 = rwGain(id, 1); if (k2) got[id] = k2; }
+    (S.run.trainers = (S.run.trainers || 0) + 1);
+    this.time.delayedCall(900, () => { this.trainerSay(rwSay('lose', this)); if (Object.keys(got).length) this.pop(this.trainer.x, this.trainer.y + 1, got); toast(`${this.trainer.name} gave you ${gold}g.`, 2200); sfx('coin'); ui(); save(); }); }
+  splitFoe(w) { const tx = Math.round(w.x / T), ty = Math.round((w.y - 4) / T);
+    for (const dx of [-1, 1]) { const f = this.addFoe(w.sp, tx + dx, ty); f.small = true; f.twist = null; if (f.aura) { f.aura.destroy(); f.aura = null; } f.max = f.hp = Math.max(10, Math.round(w.max * .35)); f.lv = w.lv; f.spr.setScale(.75); f.aggro = true; f.target = 'hero'; f.cool = 0; f.t = .6; this.fx(f.x, f.y - 8, 'leaf_whirl'); }
+    toast('It split in two!', 1400); }
+  openChest() { const c = this.chest; if (!c || c.open) return toast('Empty now.', 1200); if (!this.cleared) return toast('Deal with the foes first!', 1400);
+    const d = S.run.depth, gold = CHEST.gold(d), got = {}; c.open = true; (S.run.rooms[this.roomKey] || {}).chest = 1; S.gold += gold; c.spr.setTint(0x9A8A7A); sfx('coin'); this.cam.flash(200, 255, 230, 160);
+    const id = runeId(EL.order[Math.floor(Math.random() * EL.order.length)], Math.random() < CHEST.uncommon ? 1 : 0), k = rwGain(id, 1); if (k) got[id] = k; const a = rwGain('amber', 1); if (a) got.amber = a;
+    this.pop(this.room.chest[0], this.room.chest[1], got); toast(`Treasure! ${gold}g${k ? ' and ' + aOrAn(itemName(id)) : ''}.`, 2600); ui(); save(); rwHud(true, this); }
+  openTrader() { const R = S.run, key = this.roomKey, stock = (R.trade = R.trade || {})[key] = R.trade[key] || TRADER.map(([id, p, n]) => [id === 'rune' ? runeId(EL.order[Math.floor(Math.random() * EL.order.length)], 0) : id, p, n]);
+    const row = (q, i) => { const [id, p, n] = q, ok = n > 0 && S.gold >= p; return `<div class="row shop"><img src="${ASSETS[itemIcon(id)] || ''}" style="width:28px;image-rendering:pixelated"><span>${itemName(id)}${n > 1 ? ' ×' + n : ''}<br><small>${n ? p + 'g' : 'Sold out'}</small></span><button class="mbtn${ok ? ' go' : ''}" data-b="${i}" ${ok ? '' : 'disabled'}>Buy</button></div>`; };
+    const draw = () => modal(`<h2>A wandering trader</h2><p>"Ah, a customer! Not many come this deep. Everything's fair priced, more or less." You have ${S.gold}g.</p>${stock.map(row).join('')}<div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Done</button></div>`, () => {
+      $('mClose').onclick = closeModal; document.querySelectorAll('#modal [data-b]').forEach(b => b.onclick = () => { const q = stock[+b.dataset.b]; if (!q || q[2] <= 0 || S.gold < q[1]) return; if (!rwGain(q[0], 1)) return toast('Your satchel is full.', 1400); S.gold -= q[1]; q[2]--; sfx('coin'); ui(); save(); draw(); }); });
+    draw(); }
+  cursedShrine() { const R = S.run, k = rwNode(R).id + 'c', used = R.shrines[k];
+    modal(`<h2>A cursed shrine</h2><p>The stone is cold, and something purple moves in the carvings. ${used ? 'Its bargain is already struck.' : `Take its curse and the foes in your next ${CURSE.rooms} rooms will be much stronger. Clear them both and it will reward you.`}</p>
+      <div class="row" style="justify-content:flex-end;gap:6px">${used ? '' : '<button class="mbtn go" id="mTake">Take the curse</button>'}<button class="mbtn" id="mClose">${used ? 'OK' : 'Leave it'}</button></div>`, () => {
+      $('mClose').onclick = closeModal; if (!used) $('mTake').onclick = () => { R.shrines[k] = 1; R.curse = { left: CURSE.rooms }; closeModal(); save(); this.cam.flash(400, 150, 80, 200); sfx('seal'); toast(`Cursed! The next ${CURSE.rooms} rooms will be harder.`, 2400); }; }); }
+  curseGift() { const got = {}, id = runeId(EL.order[Math.floor(Math.random() * EL.order.length)], Math.random() < .5 ? 1 : 0), k = rwGain(id, 1); if (k) got[id] = k; const a = rwGain('amber', 2); if (a) got.amber = a; S.gold += CURSE.gold; S.run.curse = null;
+    this.pop(Math.floor(this.p.x / T), Math.floor(this.p.y / T) - 1, got); toast(`The curse lifts! The shrine pays ${CURSE.gold}g${k ? ' and ' + aOrAn(itemName(id)) : ''}.`, 3000); sfx('coin'); ui(); save(); }
   shrine() {
     const R = S.run, sk0 = rwNode(R).id, used = R.shrines[sk0], lore = RW_LORE[(R.depth <= 3 ? 0 : 1) + (S.villagers && S.villagers.bram && R.depth >= 5 ? 1 : 0)];
     modal(`<h2>Shrine of the Wardens</h2><p>${lore}</p><p>${used ? 'The light has gone quiet. It already gave you its rest.' : 'A soft light gathers in the carvings, waiting.'}</p>
@@ -580,7 +657,8 @@ class Expedition extends Farm {
     Farm.prototype.defeat.call(this, w); if (!w.en) return; S.run.kills++; if (w.aura) this.tweens.add({ targets: w.aura, alpha: 0, duration: 500, onComplete: () => w.aura.destroy() });
     const drops = {}, r = Math.random(), add = (id, n) => { if (ITEMS[id]) drops[id] = (drops[id] || 0) + n; };
     if (w.en.boss) { add('amber', 2); add('iron_ore', 6); add('crystal', 2); add('copper_ore', 6); S.gold += 150; }
-    else if (w.en.elite) { add('copper_ore', 3); if (r < .5) add('amber', 1); else add('iron_ore', 2); }
+    else if (w.en.elite && !w.small) { add('copper_ore', 3); if (r < .5) add('amber', 1); else add('iron_ore', 2); }
+    else if (w.en.trainer) { }
     else { if (r < .35) add('fiber', 1 + (Math.random() < .3 ? 1 : 0)); else if (r < .5) add(Math.random() < .5 ? 'acorn' : 'pine_cone', 1); else if (r < .6) add('wild_feather', 1); else if (r < .63 || (this.room.flav === 'danger' && r < .72)) add('amber', 1); }
     // Runestones: the guardian's first defeat gives one of the region's element for sure (once ever), later defeats and elites a chance
     if (w.en.boss) { if (!(S.runeFirst || {}).rootwood && !(skS().bosses.rootwood && S.runeQ)) { (S.runeFirst = S.runeFirst || {}).rootwood = 1; add(runeId(RUNE_REGION.rootwood, RUNE_FIRST_R), 1); this.time.delayedCall(1600, () => toast(`The Chief dropped a ${itemName(runeId(RUNE_REGION.rootwood, RUNE_FIRST_R))}! ${S.runeQ === 'stone' ? 'Take it to Bram.' : 'Bram might know what it is.'}`, 3200)); }
@@ -589,6 +667,8 @@ class Expedition extends Farm {
     const got = {}; for (const [id, n] of Object.entries(drops)) { const k = rwGain(id, n); if (k) got[id] = k; }
     if (Object.keys(got).length) this.pop(Math.floor(w.x / T), Math.floor((w.y - 4) / T), got);
     if (w.en.boss) { skBoss('rootwood'); return this.time.delayedCall(900, () => this.victory()); }
+    if (w.twist === 'split') this.splitFoe(w);
+    if (w.en.trainer && this.trainer) this.trainerNext(w);
     this.time.delayedCall(50, () => this.checkClear());
   }
   checkClear() { if (this.sealed && !this.wilds.some(w => w.hp > 0 && w.en)) this.afterClear(); rwHud(true, this); }
@@ -613,6 +693,14 @@ class Expedition extends Farm {
       if (w.slam <= 0 && !w.act && !stStun(w)) { const all = ph2 ? ['slam', 'roots', 'charge'] : ['slam', 'roots'], pick = all.filter(m => m !== w.last); const mv = pick[Math.floor(Math.random() * pick.length)];
         w.last = mv; w.slam = ph2 ? rnd(3, 4.5) : rnd(4.5, 6); if (mv === 'slam') this.bossSlam(w, ph2); else if (mv === 'roots') this.bossRoots(w, ph2); else this.bossCharge(w); }
       if (!w.called && ph2) { w.called = true; toast('The Chief roars! It is angry now.', 1800); this.cam.shake(250, .006); sfx('growl'); for (const [dx, dy] of [[-4, 2], [4, 2]]) { const f = this.addFoe('en_wolf', Math.round(w.x / T) + dx, Math.round(w.y / T) + dy); f.cool = 0; f.aggro = true; f.target = 'hero'; this.fx(f.x, f.y - 10, 'shadow_puff'); } } }
+    // elite twists (7 Dec 2026): a Burning elite leaves fire on the ground behind it; a Shielding one wraps the foes near it in a blue ring
+    { const now = this.time.now, g = this.twistG || (this.twistG = this.add.graphics().setDepth(-1.5)); g.clear();
+      for (const w of this.wilds) { if (w.hp <= 0 || !w.twist) continue;
+        if (w.twist === 'burn' && w.aggro && (w.burnT = (w.burnT || 0) - dt) <= 0) { w.burnT = .45; this.patches.push({ x: w.x, y: w.y - 1, t: 3.5 }); }
+        if (w.twist === 'shield') for (const o of this.wilds) if (o !== w && o.hp > 0 && o.en && Math.hypot(o.x - w.x, o.y - w.y) < SHIELD_R) { g.lineStyle(1.5, 0x8FD3F4, .8 + .2 * Math.sin(now / 120)).strokeEllipse(o.x, o.y - 1, 22, 9); } }
+      this.patches = this.patches.filter(f => (f.t -= dt) > 0);
+      for (const f of this.patches) { const a = Math.min(1, f.t / 1.2); g.fillStyle(0xE8862A, .35 * a).fillEllipse(f.x, f.y, 22, 9); g.fillStyle(0xF8D239, .35 * a).fillEllipse(f.x, f.y, 11, 4);
+        if (Math.hypot((p.x - f.x) / 11, (p.y - f.y) / 5) < 1 && (this.fireHurtT || 0) < now) { this.fireHurtT = now + 650; const src = this.wilds.find(w => w.twist === 'burn') || null; this.hurtHero(Math.max(2, Math.round(dmgCalc(src ? wAtk(src) * .35 : 6, heroDef()))), src); } } }
     // foes keep their distance from each other instead of piling onto one spot
     { const L = this.wilds.filter(w => w.hp > 0 && w.en);
       for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), min = (a.en.boss || b.en.boss) ? 22 : (a.en.elite || b.en.elite) ? 18 : 14;
@@ -621,7 +709,7 @@ class Expedition extends Farm {
     { const m = this.mon; if (!S.mon.job && S.named && !this.free(m.x, m.y) && !this.going) { m.x = p.x; m.y = p.y; } }
     // the main button shows a hand when you face something to use, otherwise your attack
     { const [fx, fy] = this.front(p), room = this.room, at = (b) => b && fx >= b[0] && fx < b[0] + (b[2] || 1) && fy >= b[1] && fy < b[1] + (b[3] || 1);
-      const f = !!(at(room.shrine) || (this.stone && room.extract && at(room.extract)) || (this.bram && !this.bram.free && at(room.rescue)) || (this.plans && room.plans && at(room.plans)) || (this.crit && !this.crit.free && at([room.creature.x, room.creature.y])) || (this.portal && Math.hypot(this.portal[0] - (fx * T + 8), this.portal[1] - (fy * T + 8)) < 20) || this.nodes.some(q => !q.gone && !q.lock && q.x === fx && q.y === fy));
+      const f = !!(at(room.shrine) || (this.trader && at(room.trader)) || (this.chest && !this.chest.open && at(room.chest)) || (this.trainer && at([this.trainer.x, this.trainer.y])) || (this.stone && room.extract && at(room.extract)) || (this.bram && !this.bram.free && at(room.rescue)) || (this.plans && room.plans && at(room.plans)) || (this.crit && !this.crit.free && at([room.creature.x, room.creature.y])) || (this.portal && Math.hypot(this.portal[0] - (fx * T + 8), this.portal[1] - (fy * T + 8)) < 20) || this.nodes.some(q => !q.gone && !q.lock && q.x === fx && q.y === fy));
       if (f !== this.facing) { this.facing = f; useBtn(); } }
     { const b = this.wilds.find(w => w.en && w.en.boss), el = $('boss'), show = !!b && b.aggro && b.hp > 0;
       if (show !== this.bossShown) { this.bossShown = show; el.style.display = show ? 'block' : 'none'; $('bossN').textContent = b ? b.en.name : ''; }
@@ -739,7 +827,7 @@ function rwGround(sc, room) {
   const out = sc.add.graphics().setDepth(-11); out.fillStyle(0x0e2a22, 1).fillRect(-200, -200, w * T + 400, h * T + 400);
 }
 function rwDress(sc, room) {
-  const n = room.w, nh = room.h, R = room.rand; sc.crit = null; sc.bram = null; sc.stone = null; sc.portal = null; sc.plans = null; sc.plansTag = null; sc.tallProps = [];   /* the scene object is reused room to room: nothing from the last room may linger (a leftover stone crashed USE, 6 Dec 2026) */ sc.lights = []; sc.nodes = []; sc.rwdeco = [];
+  const n = room.w, nh = room.h, R = room.rand; sc.crit = null; sc.bram = null; sc.stone = null; sc.portal = null; sc.plans = null; sc.plansTag = null; sc.tallProps = []; sc.trainer = null; sc.trader = null; sc.chest = null; sc.patches = []; sc.cursedRoom = false;   /* the scene object is reused room to room: nothing from the last room may linger (a leftover stone crashed USE, 6 Dec 2026) */ sc.lights = []; sc.nodes = []; sc.rwdeco = [];
   const flats = sc.add.graphics().setDepth(-4);
   if (room.pond) for (let y = 1; y < nh - 1; y++) for (let x = 1; x < n - 1; x++) { if (room.ter[y][x] !== 2 || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => room.ter[y + j][x + i] !== 2) || R() > .18) continue;
     const cx = x * T + 4 + R() * 8, cy = y * T + 4 + R() * 8; flats.fillStyle(0x17704B, 1).fillEllipse(cx, cy + 1, 11, 6); flats.fillStyle(0x49A92F, 1).fillEllipse(cx, cy, 10, 5); flats.fillStyle(0x3A93B0, 1).fillRect(cx, cy - 1, 4, 1);
@@ -747,7 +835,7 @@ function rwDress(sc, room) {
   for (const [k, x, y, sway] of room.deco) { if (!sc.textures.exists(k)) continue; const flat = k.startsWith('rw_leaves') || k.startsWith('tuft') || k.startsWith('dc_pebble') || k.startsWith('rw_branch');
     const im = sc.add.image(x * T + 8 + (R() - .5) * 8, (y + 1) * T - 2 + (R() - .5) * 4, k).setOrigin(.5, 1).setDepth(flat ? -5 : (y + 1) * T - 3); if (R() < .5) im.setFlipX(true);
     if (sway) sc.rwdeco.push({ im, bx: im.x, ph: R() * 6, a: .5 + R() * .8 }); }
-  for (const pr of room.props) { if (!sc.textures.exists(pr.k)) continue; const im = sc.add.image(pr.x, pr.y, pr.k).setOrigin(pr.ox ?? .5, 1).setDepth(pr.flat ? -4.5 : pr.y - 1 + (pr.d || 0)); if (pr.flip) im.setFlipX(true);
+  for (const pr of room.props) { if (!sc.textures.exists(pr.k)) continue; const im = sc.add.image(pr.x, pr.y, pr.k).setOrigin(pr.ox ?? .5, 1).setDepth(pr.flat ? -4.5 : pr.y - 1 + (pr.d || 0)); if (pr.flip) im.setFlipX(true); if (pr.tint) im.setTint(pr.tint);
     if (pr.glow) sc.lights.push([pr.x, pr.y + pr.glow[2], pr.glow[1], pr.glow[0], 1]); if (pr.tall || im.height > 40) sc.tallProps.push(im); if (pr.bush) sc.rwdeco.push({ im, bx: im.x, ph: R() * 6, a: .25 }); }
   // trees on the forest tiles: the biggest that fits without its crown hiding more than a sliver of the clearing; undergrowth right at the edge
   const open = (x, y) => x >= 0 && y >= 0 && x < n && y < nh && room.grid[y][x] !== 1;
@@ -781,6 +869,12 @@ function rwDress(sc, room) {
     sc.lights.push([x * T + 8, y * T + 10, 14, 0xFFE8A8, 1]); const tag = sc.add.text(x * T + 8, y * T - 6, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '12px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9999);
     sc.plansTag = tag; sc.tweens.add({ targets: tag, y: tag.y - 3, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); }
   // Bram in a cage of thorns
+  // run surprises (7 Dec 2026): the trainer at the far side of their room, the wandering trader at their stall, a dead end's chest
+  const npcAt = (who, x, y) => { const bx = x * T + 8, by = (y + 1) * T - 1, sp = sc.add.sprite(bx, by + 1, 'npc_' + who, 75).setOrigin(.5, 1).setDepth(by); if (sc.anims.exists(npcAnim(who) + 'idle_down')) sp.play(npcAnim(who) + 'idle_down'); return sp; };
+  if (room.trainer && sc.textures.exists('npc_' + room.trainer.who)) sc.trainer = { ...room.trainer, spr: npcAt(room.trainer.who, room.trainer.x, room.trainer.y), left: room.trainer.team.slice(1) };
+  if (room.trader && sc.textures.exists('npc_trader')) { sc.trader = { spr: npcAt('trader', room.trader[0], room.trader[1]) }; sc.lights.push([room.trader[0] * T + 8, room.trader[1] * T, 22, 0xFFC878, 1]); }
+  if (room.chest) { const [x, y] = room.chest, st = (S.run.rooms[rwKey(S.run, false)] || {}); sc.chest = { spr: sc.add.image(x * T + 8, (y + 1) * T, 'chest').setOrigin(.5, 1).setDepth((y + 1) * T - 1), open: !!st.chest };
+    if (sc.chest.open) sc.chest.spr.setTint(0x9A8A7A); else sc.lights.push([x * T + 8, y * T + 4, 16, 0xF8D239, 1]); }
   if (room.rescue) { const [x, y] = room.rescue, bx = x * T + 8, by = (y + 1) * T - 1, who = room.who || 'bram'; const b = sc.bram = { free: false, cage: [], who };
     b.spr = sc.add.sprite(bx, by + 1, 'npc_' + who, 75).setOrigin(.5, 1).setDepth(by); if (sc.anims.exists(npcAnim(who) + 'idle_down')) b.spr.play(npcAnim(who) + 'idle_down');
     for (const [dx, dy, k] of [[-13, -3, 'rw_twig_a'], [13, -3, 'rw_twig_b'], [-15, 2, 'rw_twig_c'], [15, 2, 'rw_twig_a'], [-7, -7, 'rw_twig_d'], [8, -7, 'rw_twig_c']]) { const im = sc.add.image(bx + dx, by + dy, k).setOrigin(.5, 1).setDepth(by + dy - 1).setTint(0x8A6A5A); if (dx > 0) im.setFlipX(true); b.cage.push(im); }
@@ -806,7 +900,7 @@ function rwDress(sc, room) {
 function rwAnims(sc) {
   const A = sc.anims; if (!RWM) return;
   const DIR = { right: 0, up: 1, left: 2, down: 3 };
-  for (const id of Object.keys(VILLAGER)) { const key = 'npc_' + id, pre = npcAnim(id); if (!sc.textures.exists(key) || A.exists(pre + 'idle_down')) continue;
+  for (const id of [...Object.keys(VILLAGER), 'trainer_a', 'trainer_b', 'trainer_c', 'trader']) { const key = 'npc_' + id, pre = npcAnim(id); if (!sc.textures.exists(key) || A.exists(pre + 'idle_down')) continue;
     for (const d of Object.keys(DIR)) { const fr = (row, n) => Array.from({ length: n }, (_, i) => ({ key, frame: row * 56 + DIR[d] * n + i }));
       A.create({ key: pre + 'idle_' + d, frames: fr(1, 6), frameRate: 6, repeat: -1 }); A.create({ key: pre + 'walk_' + d, frames: fr(2, 6), frameRate: 11, repeat: -1 }); } }
   for (const [k, M] of Object.entries(RWM.en)) { if (!sc.textures.exists(k) || A.exists(k + '_hit')) continue; const fr = (name, rate, rep) => { const [r, n] = M.rows[name]; return { frames: Array.from({ length: n }, (_, i) => ({ key: k, frame: r * M.cols + i })), frameRate: rate, repeat: rep }; };

@@ -275,6 +275,9 @@ VILLAGERS = {
     'iris': (90, 96, 354, 156),         # Iris Fenwick, the healer: long ginger hair, a green and white healer's top
     'rowan': (87, 96, 384, 241, 48),    # Rowan Vale, the rancher: a red beanie and a red work shirt (the brown hat and green shirt looked too much like Hollis)
     'abel': (90, 96, 403, 195, 63),     # Abel Ashgrove, the carpenter (was Mabel; the developer wanted a man): grey hair, round glasses, work dungarees
+    # run surprises (7 Dec 2026): Bloombeast trainers met in the Rootwood (three looks, all in peaked caps) and the wandering trader (maroon hat, beard)
+    'trainer_a': (84, 97, 300, 200, 19), 'trainer_b': (85, 95, 330, 140, 27), 'trainer_c': (87, 93, 360, 170, 31),
+    'trader': (85, 96, 385, 150, 50, 46),
 }
 def villager(LN, layers):
     top_l = Image.new('RGBA', (896, 640))

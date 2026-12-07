@@ -427,7 +427,7 @@ function rwMapRender() { const R = S.run, G = R.graph, N = G.nodes, here = rwNod
   o += `<g>${img('gate', gate[0], gate[1], 20)}<text x="${gate[0]}" y="${gate[1] + (wide ? 22 : 20)}" class="jmpn">Rootgate</text></g>`;
   // rooms
   for (const id of ids) { const n = N[id], st = R.rooms[id] || {}, vis = seen.has(id), cur = id === here.id, x = X(n), y = Y(n), boss = n.kind === 'guardian', r = boss ? 17 : 14;
-    const tags = []; if (vis) { if (RW_EXTRACT.includes(n.d) && !R.tut) tags.push('Waystone'); if (n.shrine) tags.push('Shrine'); if (n.creature) tags.push(n.creature.done ? 'Freed' : 'Rescue'); if (n.dead) tags.push('Dead end'); if (n.flav && st.cleared) tags.push(RW_FLAV[n.flav].name); }
+    const tags = []; if (vis) { if (RW_EXTRACT.includes(n.d) && !R.tut) tags.push('Waystone'); if (n.shrine) tags.push({ trader: 'Trader', cursed: 'Cursed shrine' }[n.alc] || 'Shrine'); if (n.ev === 'treasure') tags.push(st.chest ? 'Opened' : 'Treasure'); if (n.ev === 'trainer') tags.push('Trainer'); if (n.creature) tags.push(n.creature.done ? 'Freed' : 'Rescue'); if (n.dead) tags.push('Dead end'); if (n.flav && st.cleared) tags.push(RW_FLAV[n.flav].name); }
     const pic = boss ? 'rw_guardian' : RW_MAP_EXTRA[n.ev] && vis ? RW_MAP_EXTRA[n.ev] : MAPGLYPH['rw_' + n.kind] ? 'rw_' + n.kind : MAPGLYPH[n.kind] ? n.kind : 'rw_clearing';
     o += `<g class="jmpr${vis || boss ? ' vis' : ''}${cur ? ' cur' : ''}${st.cleared ? ' done' : ''}">`;
     if (cur) o += `<circle cx="${x}" cy="${y}" r="${r + 5}" class="jmpy"/>`;
