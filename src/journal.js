@@ -347,8 +347,23 @@ const MAPGLYPH = { // tiny pixel symbols, 9×9, drawn once
   clinic: ['.........', '...ggg...', '...gGg...', '.gggGggg.', '.gGGGGGg.', '.gggGggg.', '...gGg...', '...ggg...', '.........'],
   ranch: ['.........', '.R.R.R.R.', '.R.R.R.R.', '.........', '..RRRRR..', '.RRRRRRR.', '.RRRRRRR.', '..RR.RR..', '.........'],
   workshop: ['.........', '.AAAAA...', '.AAAAAT..', '.....T...', '....T....', '...T.....', '..T......', '.T.......', '.........'],
+  // the Rootwood's rooms on the run map (7 Dec 2026)
+  rw_clearing: ['...ggg...', '..ggggg..', '.ggGggGg.', '.gggGggg.', '..ggggg..', '....N....', '....N....', '...NNN...', '.........'],
+  rw_logs: ['.........', '.........', 'NNNNNNTT.', 'NNNNNNTT.', '.........', '.NNNNNNTT', '.NNNNNNTT', '.........', '.........'],
+  rw_pond: ['.........', '..UUUUU..', '.UULUUUU.', 'UUUUUULUU', 'UULUUUUUU', '.UUUUUUU.', '..UUUUU..', '.........', '.........'],
+  rw_rocky: ['.........', '..SS.....', '.SSSS....', '.SSSS.SS.', 'SSSSSSSSS', 'SSSSSSSSS', '.........', '.........', '.........'],
+  rw_ruins: ['.SS......', '.SS..SS..', '.SS..SS..', '.SS..SS..', '.SS..SS..', '.SS..SS..', 'SSSSSSSSS', '.........', '.........'],
+  rw_crossroads: ['....N....', '.TTTTTT..', '.TTTTTTT.', '....N....', '..TTTTTT.', '.TTTTTT..', '....N....', '....N....', '...NNN...'],
+  rw_roots: ['..NNNNN..', '.NN...NN.', 'NN.....NN', 'N.......N', 'N.......N', 'N.......N', 'NN.....NN', '.........', '.........'],
+  rw_guardian: ['.........', 'Y...Y...Y', 'YY.YYY.YY', 'YYYYYYYYY', 'YRYYRYYRY', 'YYYYYYYYY', '.........', '.........', '.........'],
+  rw_treasure: ['.........', '.NNNNNNN.', 'NNNNYNNNN', 'YYYYYYYYY', 'NNNNYNNNN', 'NNNNNNNNN', 'NNNNNNNNN', '.........', '.........'],
+  rw_trader: ['...NN....', '....N....', '..TTTTT..', '.TTTTTTT.', 'TTTYYYTTT', 'TTTYTTTTT', 'TTTYYYTTT', '.TTTTTTT.', '.........'],
+  rw_trainer: ['.F.......', '.FRRRR...', '.FRRRRRR.', '.FRRRR...', '.F.......', '.F.......', '.F.......', 'FFF......', '.........'],
+  rw_cursed: ['....P....', '...PPP...', '..PPpPP..', '..PpppP..', '...PPP...', '..SSSSS..', '.SSSSSSS.', '.........', '.........'],
+  rw_shrine: ['....Y....', '...YgY...', '..YgggY..', '..YgggY..', '...YYY...', '..SSSSS..', '.SSSSSSS.', '.........', '.........'],
+  rw_waystone: ['...SSS...', '..SSSSS..', '..SSUSS..', '..SUUUS..', '..SSUSS..', '..SSSSS..', '.SSSSSSS.', '.........', '.........'],
   smithy: ['......Y..', '.....Y.Y.', 'AAAAAAA..', '.AAAAAAAA', '..AAAAA..', '...AAA...', '..AAAAA..', '.AAAAAAA.', '.........'] };
-const MAPCOL = { A: '#6C6E85', R: '#A34E46', W: '#F2E6CA', D: '#5C4A44', L: '#659DA7', G: '#4F7A5C', g: '#9BC246', B: '#3A3A50', F: '#3A3A50', Y: '#F2B22B', T: '#C6A46A', K: '#A34E46', '.': null };
+const MAPCOL = { N: '#8A5A3A', S: '#8C8A9A', U: '#4E86C6', P: '#7E5AA8', p: '#C7A6E8', A: '#6C6E85', R: '#A34E46', W: '#F2E6CA', D: '#5C4A44', L: '#659DA7', G: '#4F7A5C', g: '#9BC246', B: '#3A3A50', F: '#3A3A50', Y: '#F2B22B', T: '#C6A46A', K: '#A34E46', '.': null };
 const glyph = (() => { const C = {}; return k => { if (C[k]) return C[k]; const g = MAPGLYPH[k], c = document.createElement('canvas'); c.width = 11; c.height = 11; const x = c.getContext('2d');
   for (let y = 0; y < 9; y++) for (let i = 0; i < 9; i++) { const col = MAPCOL[g[y][i]]; if (col) { x.fillStyle = '#3A3A50'; x.fillRect(i, y, 3, 3); } }
   for (let y = 0; y < 9; y++) for (let i = 0; i < 9; i++) { const col = MAPCOL[g[y][i]]; if (col) { x.fillStyle = col; x.fillRect(i + 1, y + 1, 1, 1); } }
@@ -386,25 +401,46 @@ JP.map = {
     if (a === 'drawer') { st.open = !st.open; return J.draw(); }
     if (a === 'go') { const p = st.PL[+el.dataset.i]; st.cam.x = p[1] * P; st.cam.y = p[2] * P; st.cam.z = Math.max(st.cam.z, 2); if (J.tall) { st.open = false; J.draw(); } return J.mapApply(); } },
 };
-// the Rootwood: the rooms you've found so far, in order
-// the Rootwood: a map of the rooms you've found. A room shows what it is only once you've been in it; a passage you haven't taken ends in a "?".
+// the Rootwood's run map (redrawn 7 Dec 2026, the developer: "improve the expedition map it looks horrible"): a parchment trail map. Each room
+// is a medallion with a pixel picture of its kind (MAPGLYPH rw_<kind>), named underneath once you've been in; a room you haven't entered
+// is a faded "?"; trails are dotted ink curves, the one you've walked solid red; the Rootgate is where you came in and the Chief's crown
+// waits at the far end. Upright the trail climbs from the bottom; sideways it runs left to right.
+const RW_MAP_EXTRA = { treasure: 'rw_treasure', trader: 'rw_trader', trainer: 'rw_trainer', cursed: 'rw_cursed' };
 function rwMapRender() { const R = S.run, G = R.graph, N = G.nodes, here = rwNode(R), seen = new Set(R.path || [here.id]), inAlc = !!(window.scene && scene.room && scene.room.alcove);
-  const known = new Set(Object.keys(N));   // the whole web is drawn from the start, every room a "?" until you step inside
-  const wide = innerWidth > innerHeight, maxD = Math.max(...[...known].map(id => N[id].d)), rowH = wide ? 88 : 58, W = wide ? 30 + maxD * rowH : 320, H = wide ? 176 : 36 + maxD * rowH;   // sideways the Rootgate is on the left; upright it's at the bottom
-  const X = n => wide ? 46 + (n.d - 1) * rowH : 34 + n.col * (W - 68), Y = n => wide ? 30 + n.col * (H - 52) : H - 38 - (n.d - 1) * rowH;
-  const short = k => RW_KIND_NAME[k].replace(/^An? /, '').replace(/^The /, '').replace(/^./, c => c.toUpperCase()); let out = '';
-  let lab = ''; for (let d = 1; d <= maxD; d++) lab += wide ? `<text x="${46 + (d - 1) * rowH}" y="${H - 5}" class="jmd" style="text-anchor:middle">${d}</text>` : `<text x="5" y="${H - 34 - (d - 1) * rowH}" class="jmd">${d}</text>`;
-  out += `<rect width="${W}" height="${H}" rx="8" class="jmbg"/><defs><pattern id="jmgrid" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M16 0H0V16" fill="none" stroke="#A0B89B" stroke-opacity=".07"/></pattern></defs><rect width="${W}" height="${H}" rx="8" fill="url(#jmgrid)"/>`;
-  for (const id of known) for (const t of N[id].to) { const a = N[id], b = N[t], went = seen.has(id) && seen.has(t), m = wide ? (X(a) + X(b)) / 2 + (a.col - .5) * 10 : (Y(a) + Y(b)) / 2 + (a.col - .5) * 8;
-    out += `<path d="${wide ? `M${X(a)} ${Y(a)}H${m}V${Y(b)}H${X(b)}` : `M${X(a)} ${Y(a)}V${m}H${X(b)}V${Y(b)}`}" class="jml${went ? ' on' : ''}"/>`; }
-  out += lab;
-  for (const id of known) { const n = N[id], st = R.rooms[id] || {}, vis = seen.has(id), cur = id === here.id, x = X(n), y = Y(n), w = vis ? (wide ? 72 : 78) : 40, tags = [];
-    if (vis) { if (RW_EXTRACT.includes(n.d) && !R.tut) tags.push('Waystone'); if (n.shrine) tags.push('Shrine'); if (n.creature) tags.push(n.creature.done ? 'Freed' : 'Rescue'); if (n.dead) tags.push('Dead end'); if (n.flav && st.cleared) tags.push(RW_FLAV[n.flav].name); }
-    out += `<g class="jmr${vis ? ' vis' : ''}${cur ? ' cur' : ''}${st.cleared ? ' done' : ''}"><rect x="${x - w / 2}" y="${y - 17}" width="${w}" height="34" rx="6"/>` +
-      (vis ? `<text x="${x}" y="${y - (tags.length ? 2 : -4)}" class="jmn">${n.kind === 'guardian' ? 'Guardian' : short(n.kind)}</text>${tags.length ? `<text x="${x}" y="${y + 10}" class="jmt">${tags.slice(0, 2).join(' · ')}</text>` : ''}` : `<text x="${x}" y="${y + 6}" class="jmq">?</text>`) +
-      (cur ? `<text x="${x}" y="${y - 21}" class="jmy">${inAlc ? 'YOU (side path)' : 'YOU'}</text>` : '') + (st.cleared && !cur ? `<path d="M${x + w / 2 - 14} ${y - 10}l3 3 6-7" class="jmc"/>` : '') + `</g>`; }
+  const ids = Object.keys(N), wide = innerWidth > innerHeight, maxD = Math.max(...ids.map(id => N[id].d));
+  const step = wide ? 92 : 64, W = wide ? 96 + maxD * step : 340, H = wide ? 236 : 104 + maxD * step;
+  const X = n => wide ? 62 + n.d * step - step / 2 : 46 + n.col * (W - 92), Y = n => wide ? 40 + n.col * (H - 96) : H - 58 - n.d * step + step / 2;
+  const gate = wide ? [30, H / 2 - 6] : [W / 2, H - 34];
+  const short = k => (RW_KIND_NAME[k] || k).replace(/^An? /, '').replace(/^The /, '').replace(/^./, c => c.toUpperCase());
+  const img = (k, x, y, sz) => `<image href="${glyph(k)}" x="${x - sz / 2}" y="${y - sz / 2}" width="${sz}" height="${sz}" class="jmpx"/>`;
+  const curve = (x1, y1, x2, y2) => wide ? `M${x1} ${y1}C${(x1 + x2) / 2} ${y1} ${(x1 + x2) / 2} ${y2} ${x2} ${y2}` : `M${x1} ${y1}C${x1} ${(y1 + y2) / 2} ${x2} ${(y1 + y2) / 2} ${x2} ${y2}`;
+  let o = `<defs><radialGradient id="jmpg" cx="50%" cy="50%" r="75%"><stop offset="60%" stop-color="#F3E7C6"/><stop offset="100%" stop-color="#D9C08E"/></radialGradient>
+    <filter id="jmpr"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 .45  0 0 0 0 .33  0 0 0 0 .2  0 0 0 .09 0"/></filter></defs>
+    <rect width="${W}" height="${H}" rx="10" fill="url(#jmpg)"/><rect width="${W}" height="${H}" rx="10" filter="url(#jmpr)"/><rect x="5" y="5" width="${W - 10}" height="${H - 10}" rx="7" class="jmpf"/>`;
+  // depth marks down the side (upright) or along the bottom (sideways)
+  for (let d = 1; d <= maxD; d++) o += wide ? `<text x="${62 + d * step - step / 2}" y="${H - 10}" class="jmpd">${d === maxD ? 'Chief' : 'Depth ' + d}</text>` : `<text x="12" y="${H - 58 - d * step + step / 2 + 3}" class="jmpd" style="text-anchor:start">${d}</text>`;
+  // trails: the Rootgate to the first room, then every passage
+  const first = ids.map(id => N[id]).filter(n => n.d === 1);
+  for (const n of first) o += `<path d="${curve(gate[0], gate[1], X(n), Y(n))}" class="jmpt on"/>`;
+  for (const id of ids) for (const t of N[id].to) { const a = N[id], b = N[t], went = seen.has(id) && seen.has(t);
+    o += `<path d="${curve(X(a), Y(a), X(b), Y(b))}" class="jmpt${went ? ' on' : ''}"/>`; }
+  o += `<g>${img('gate', gate[0], gate[1], 20)}<text x="${gate[0]}" y="${gate[1] + (wide ? 22 : 20)}" class="jmpn">Rootgate</text></g>`;
+  // rooms
+  for (const id of ids) { const n = N[id], st = R.rooms[id] || {}, vis = seen.has(id), cur = id === here.id, x = X(n), y = Y(n), boss = n.kind === 'guardian', r = boss ? 17 : 14;
+    const tags = []; if (vis) { if (RW_EXTRACT.includes(n.d) && !R.tut) tags.push('Waystone'); if (n.shrine) tags.push('Shrine'); if (n.creature) tags.push(n.creature.done ? 'Freed' : 'Rescue'); if (n.dead) tags.push('Dead end'); if (n.flav && st.cleared) tags.push(RW_FLAV[n.flav].name); }
+    const pic = boss ? 'rw_guardian' : RW_MAP_EXTRA[n.ev] && vis ? RW_MAP_EXTRA[n.ev] : MAPGLYPH['rw_' + n.kind] ? 'rw_' + n.kind : MAPGLYPH[n.kind] ? n.kind : 'rw_clearing';
+    o += `<g class="jmpr${vis || boss ? ' vis' : ''}${cur ? ' cur' : ''}${st.cleared ? ' done' : ''}">`;
+    if (cur) o += `<circle cx="${x}" cy="${y}" r="${r + 5}" class="jmpy"/>`;
+    o += `<circle cx="${x}" cy="${y}" r="${r}" class="jmpm"/>`;
+    o += vis || boss ? img(pic, x, y, boss ? 24 : 20) : `<text x="${x}" y="${y + 5}" class="jmpq">?</text>`;
+    if (st.cleared && !cur) o += `<g transform="translate(${x + r - 3} ${y - r + 3})"><circle r="5.5" class="jmpk"/><path d="M-2.6 0l1.8 1.9 3.4-3.8" class="jmpc"/></g>`;
+    const lab = vis ? (boss ? 'The Chief' : short(n.kind)) : boss ? 'The Chief' : '';
+    if (lab) o += `<text x="${x}" y="${y + r + 11}" class="jmpn">${lab}</text>`;
+    if (tags.length) o += `<text x="${x}" y="${y + r + 20}" class="jmpg">${tags.slice(0, 2).join(' · ')}</text>`;
+    if (cur) o += `<g transform="translate(${x} ${y - r - 12})"><path d="M0 9L-6 0A6 6 0 1 1 6 0Z" class="jmpp"/><circle cy="-1" r="2.3" fill="#F3E7C6"/></g><text x="${x + r + 8}" y="${y - r - 4}" class="jmpu" style="text-anchor:start">${inAlc ? 'You (side path)' : 'You'}</text>`;
+    o += `</g>`; }
   const found = seen.size, clr = [...seen].filter(id => (R.rooms[id] || {}).cleared).length;
-  return { title: 'The Rootwood', sub: `Depth ${R.depth} of ${RW_DEPTHS}`, main: `<div class="jmap"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Map of the rooms you have found">${out}</svg></div><p class="jhint">${found} room${found === 1 ? '' : 's'} found, ${clr} cleared. You only learn what a room holds by going in. Some passages end in a dead end: walk back out the way you came in and try another.</p>` };
+  return { title: 'The Rootwood', sub: `Depth ${R.depth} of ${RW_DEPTHS}`, main: `<div class="jmap jmapp"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Map of the Rootwood">${o}</svg></div><p class="jhint">${found} room${found === 1 ? '' : 's'} found, ${clr} cleared. A room shows what it holds once you've been inside. A dead end means walking back the way you came.</p>` };
 }
 
 // ================= Settings =================
