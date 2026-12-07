@@ -27,7 +27,7 @@ const EN = {
   en_gob_archer: { name: 'Goblin Archer', el: 'Gale', role: 'ranged', hp: .75, atk: .95, def: .7, spd: 1, fx: 'pebble_hit', w: 2 },
   en_orc_archer: { name: 'Orc Hunter', el: 'Gale', role: 'ranged', hp: 1.05, atk: 1.15, def: .9, spd: .95, fx: 'pebble_hit', w: 2 },
   en_orc_grunt: { name: 'Orc Brute', el: 'Stone', role: 'tank', hp: 2.4, atk: 1.35, def: 1.3, spd: .95, fx: 'rock_smash', w: 5, elite: 1 },
-  en_orc_chief: { name: 'The Bramble Chief', el: 'Leaf', role: 'tank', hp: 7, atk: 1.5, def: 1.4, spd: 1, fx: 'rock_smash', w: 0, boss: 1 },
+  en_orc_chief: { name: 'The Bramble Chief', el: 'Leaf', role: 'tank', hp: 9, atk: 1.5, def: 1.4, spd: 1, fx: 'rock_smash', w: 0, boss: 1 },
 };
 const RW_POOL = {
   1: ['en_slime', 'en_slime', 'en_wolf', 'en_gob_thief'], 2: ['en_slime', 'en_slime_b', 'en_wolf', 'en_gob_thief', 'en_boar'],
@@ -595,15 +595,18 @@ class Expedition extends Farm {
     Farm.prototype.update.call(this, t, ms);
     // the room seals once you're past the arrival pocket
     if (!this.cleared && !this.sealed && p.ty < n - 4 && this.wilds.some(w => w.hp > 0)) this.seal();
-    // the guardian: a slow, readable ground slam (a red ring that fills, then bursts) and a call for help at half health
-    for (const w of this.wilds) { if (!w.en || !w.en.boss || w.hp <= 0 || !w.aggro) continue; w.slam -= dt;
-      if (w.slam <= 0 && !w.act) { w.slam = rnd(5, 7); const tx = p.x, ty = p.y - 4, ring = this.add.graphics().setDepth(-1); let k = 0;
-        const tick = this.time.addEvent({ delay: 30, repeat: 33, callback: () => { k++; ring.clear(); ring.fillStyle(0xCB2A2A, .12 + k / 33 * .2).fillEllipse(tx, ty, 76 * k / 33, 30 * k / 33); ring.lineStyle(1, 0xFCE7A8, .8).strokeEllipse(tx, ty, 76, 30);
-          if (k >= 33) { ring.destroy(); this.fx(tx, ty - 6, 'rock_smash'); this.fx(tx - 18, ty - 2, 'rock_smash'); this.fx(tx + 18, ty - 2, 'rock_smash'); this.cam.shake(220, .008);
-            if (w.hp > 0 && Math.hypot((p.x - tx) / 38, (p.y - 4 - ty) / 15) < 1) this.hurtHero(dmgCalc(wAtk(w) * 1.4, heroDef()), w);
-            if (!S.mon.down && !S.mon.job && Math.hypot((this.mon.x - tx) / 38, (this.mon.y - 4 - ty) / 15) < 1) this.hurtMon(dmgCalc(wAtk(w), monStat('def')), wEl(w)); } } });
-        w.spr.play(w.sp + '_atk_' + w.dir); w.act = 'strike'; w.spr.once('animationcomplete', () => { if (w.act === 'strike') w.act = null; }); }
-      if (!w.called && w.hp < w.max / 2) { w.called = true; toast('The Chief roars for help!', 1800); for (const [dx, dy] of [[-4, 2], [4, 2]]) { const f = this.addFoe('en_wolf', Math.round(w.x / T) + dx, Math.round(w.y / T) + dy); f.cool = 0; f.aggro = true; f.target = 'hero'; this.fx(f.x, f.y - 10, 'shadow_puff'); } } }
+    // the guardian (7 Dec 2026, the developer's yes): it doesn't flinch; your hits fill a stagger bar that dazes it for a moment. It has three
+    // telegraphed moves (bossSlam, bossRoots, bossCharge); at half health it calls wolves and turns quicker, and starts to charge.
+    for (const w of this.wilds) { if (!w.en || !w.en.boss) continue;
+      if (w.hp <= 0) { if (w.move) { w.move.cancel(); w.move = null; } continue; }
+      if (!w.aggro) continue; const ph2 = w.hp <= w.max / 2;
+      w.poise = Math.max(0, (w.poise || 0) - w.max * BOSS_POISE_FADE * dt);
+      if (w.act === 'stagger') { w.stT -= dt; if (w.stT <= 0) { w.act = null; w.t = .6; w.poise = 0; this.idleMon(w, w.spr); } continue; }
+      if (w.act === 'charge') { this.chargeTick(w, dt); continue; }
+      w.slam -= dt;
+      if (w.slam <= 0 && !w.act && !stStun(w)) { const all = ph2 ? ['slam', 'roots', 'charge'] : ['slam', 'roots'], pick = all.filter(m => m !== w.last); const mv = pick[Math.floor(Math.random() * pick.length)];
+        w.last = mv; w.slam = ph2 ? rnd(3, 4.5) : rnd(4.5, 6); if (mv === 'slam') this.bossSlam(w, ph2); else if (mv === 'roots') this.bossRoots(w, ph2); else this.bossCharge(w); }
+      if (!w.called && ph2) { w.called = true; toast('The Chief roars! It is angry now.', 1800); this.cam.shake(250, .006); sfx('growl'); for (const [dx, dy] of [[-4, 2], [4, 2]]) { const f = this.addFoe('en_wolf', Math.round(w.x / T) + dx, Math.round(w.y / T) + dy); f.cool = 0; f.aggro = true; f.target = 'hero'; this.fx(f.x, f.y - 10, 'shadow_puff'); } } }
     // foes keep their distance from each other instead of piling onto one spot
     { const L = this.wilds.filter(w => w.hp > 0 && w.en);
       for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), min = (a.en.boss || b.en.boss) ? 22 : (a.en.elite || b.en.elite) ? 18 : 14;
@@ -616,10 +619,61 @@ class Expedition extends Farm {
       if (f !== this.facing) { this.facing = f; useBtn(); } }
     { const b = this.wilds.find(w => w.en && w.en.boss), el = $('boss'), show = !!b && b.aggro && b.hp > 0;
       if (show !== this.bossShown) { this.bossShown = show; el.style.display = show ? 'block' : 'none'; $('bossN').textContent = b ? b.en.name : ''; }
-      if (show && b.hp !== this.bossHp) { this.bossHp = b.hp; $('bossHp').style.width = (b.hp / b.max * 100) + '%'; } }
+      if (show && b.hp !== this.bossHp) { this.bossHp = b.hp; $('bossHp').style.width = (b.hp / b.max * 100) + '%'; }
+      if (show) { const dz = b.act === 'stagger', f = dz ? b.stT / BOSS_DAZE : Math.min(1, (b.poise || 0) / (b.max * BOSS_POISE)), v = Math.round(f * 100);
+        if (v !== this.bossSt) { this.bossSt = v; $('bossSt').style.width = v + '%'; } el.classList.toggle('dazed', dz); } }
     rwTick(this, dt);
   }
+  // ---- the guardian's moves ----
+  bossHit(w, dmg) {   // a hit: a white flash, and the stagger bar fills (not while it's already dazed)
+    const sp = w.spr; sp.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL); this.time.delayedCall(70, () => { if (sp.active) sp.setTintMode(Phaser.TintModes.MULTIPLY).clearTint(); });
+    if (w.hp <= 0 || w.act === 'stagger') return; w.aggro = true; w.poise = (w.poise || 0) + dmg;
+    if (w.poise >= w.max * BOSS_POISE) this.bossStagger(w, BOSS_DAZE, 'Staggered!'); }
+  bossStagger(w, secs, say) { if (w.move) { w.move.cancel(); w.move = null; } w.act = 'stagger'; w.stT = secs; w.poise = 0; w.slam = Math.max(w.slam, 1.5);
+    w.spr.anims.timeScale = 1; w.spr.play(w.sp + '_hit');   /* it holds the last frame of its hurt pose while dazed */
+    this.dazeMark(w, secs); popNum(this, w.x, w.y - 46, say, '#F8D239', 9, 900); this.cam.shake(120, .005); sfx('crit'); }
+  // the slam: a red ring under you fills, then bursts (quicker at half health)
+  bossSlam(w, ph2) { const p = this.p, tx = p.x, ty = p.y - 4, ring = this.add.graphics().setDepth(-1), N = ph2 ? 24 : 33; let k = 0;
+    const tick = this.time.addEvent({ delay: 30, repeat: N, callback: () => { k++; ring.clear(); ring.fillStyle(0xCB2A2A, .12 + k / N * .2).fillEllipse(tx, ty, 76 * k / N, 30 * k / N); ring.lineStyle(1, 0xFCE7A8, .8).strokeEllipse(tx, ty, 76, 30);
+      if (k >= N) { ring.destroy(); w.move = null; this.fx(tx, ty - 6, 'rock_smash'); this.fx(tx - 18, ty - 2, 'rock_smash'); this.fx(tx + 18, ty - 2, 'rock_smash'); this.cam.shake(220, .008); sfx('boom');
+        if (w.hp > 0 && Math.hypot((p.x - tx) / 38, (p.y - 4 - ty) / 15) < 1) this.hurtHero(dmgCalc(wAtk(w) * 1.4, heroDef()), w);
+        if (!S.mon.down && !S.mon.job && Math.hypot((this.mon.x - tx) / 38, (this.mon.y - 4 - ty) / 15) < 1) this.hurtMon(dmgCalc(wAtk(w), monStat('def')), wEl(w)); } } });
+    w.move = { cancel: () => { tick.remove(); ring.destroy(); } };
+    w.spr.play(w.sp + '_atk_' + w.dir); w.act = 'strike'; w.spr.once('animationcomplete', () => { if (w.act === 'strike') w.act = null; }); }
+  // thorn roots: a line of marks runs out towards you and bursts one after another (three lines at half health)
+  bossRoots(w, ph2) { const p = this.p, a0 = Math.atan2(p.y - 4 - w.y, p.x - w.x), bits = [], evs = []; let hitP = false, hitM = false;
+    w.act = 'cast'; w.dir = this.dirOf(p.x - w.x, p.y - w.y, w.dir); w.spr.play(w.sp + '_atk_' + w.dir); this.time.delayedCall(700, () => { if (w.act === 'cast') { w.act = null; this.idleMon(w, w.spr); } });
+    const ek = elFxKey('Leaf'), lines = ph2 ? [0, -.45, .45] : [0];
+    for (const da of lines) { const ux = Math.cos(a0 + da), uy = Math.sin(a0 + da);
+      for (let i = 0; i < (ph2 ? 8 : 9); i++) { const x = w.x + ux * (18 + i * 15), y = w.y + uy * (18 + i * 15); if (this.solidAt(Math.floor(x / T), Math.floor((y - 2) / T))) break;
+        evs.push(this.time.delayedCall(i * 90, () => { const m = this.add.graphics().setDepth(-1); m.lineStyle(1, 0xFCE7A8, .9).strokeEllipse(x, y, 20, 9); m.fillStyle(0xCB2A2A, .25).fillEllipse(x, y, 20, 9); bits.push(m);
+          this.tweens.add({ targets: m, alpha: { from: .5, to: 1 }, duration: 160, yoyo: true, repeat: 1 }); }));
+        evs.push(this.time.delayedCall(i * 90 + 650, () => { if (ek) this.elFx(ek, 'burst', x, y + 2); else this.fx(x, y - 6, 'rock_smash'); if (i % 3 === 0) sfx('mine');
+          if (w.hp <= 0) return; if (!hitP && Math.hypot((p.x - x) / 12, (p.y - 3 - y) / 7) < 1) { hitP = true; this.hurtHero(dmgCalc(wAtk(w) * 1.1, heroDef()), w); }
+          if (!hitM && !S.mon.down && !S.mon.job && Math.hypot((this.mon.x - x) / 12, (this.mon.y - 3 - y) / 7) < 1) { hitM = true; this.hurtMon(dmgCalc(wAtk(w) * .9, monStat('def')), wEl(w)); } })); } }
+    const clean = () => { for (const m of bits) if (m.active) m.destroy(); }; evs.push(this.time.delayedCall(9 * 90 + 720, () => { clean(); if (w.move && w.move.roots) w.move = null; }));
+    w.move = { roots: 1, cancel: () => { evs.forEach(e => e.remove()); clean(); if (w.act === 'cast') w.act = null; } }; }
+  // the charge: a band on the ground shows where it will run, then it runs; a wall it runs into dazes it
+  bossCharge(w) { const p = this.p, dx = p.x - w.x, dy = p.y - w.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d; let L = 0;
+    while (L < 7 * T && this.free(w.x + ux * (L + 4), w.y + uy * (L + 4))) L += 4;
+    w.dir = this.dirOf(ux, uy, w.dir); this.idleMon(w, w.spr); w.act = 'cast';
+    const g = this.add.graphics().setDepth(-1), ang = Math.atan2(uy, ux); let k = 0;
+    const draw = () => { g.clear(); g.fillStyle(0xCB2A2A, .1 + k * .25); g.lineStyle(1, 0xFCE7A8, .5 + k * .4);
+      const px = -uy * 11, py = ux * 11, ex = w.x + ux * (L + 10), ey = w.y - 3 + uy * (L + 10), sx = w.x, sy = w.y - 3; g.beginPath(); g.moveTo(sx + px, sy + py); g.lineTo(ex + px, ey + py); g.lineTo(ex - px, ey - py); g.lineTo(sx - px, sy - py); g.closePath(); g.fillPath(); g.strokePath(); };
+    const ex = this.add.text(w.x, w.y - 40, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '16px', color: '#CB2A2A', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setDepth(9999).setResolution(4);
+    const tw = this.tweens.addCounter({ from: 0, to: 1, duration: 800, onUpdate: t => { k = t.getValue(); draw(); w.spr.x = w.x + (Math.random() - .5) * 1.5; } });
+    const go = this.time.delayedCall(800, () => { g.destroy(); ex.destroy(); w.spr.x = w.x; if (w.hp <= 0) return; w.act = 'charge'; w.ch = { ux, uy, left: L, hitP: false, hitM: false }; sfx('swing'); w.spr.play(w.sp + '_walk_' + w.dir, true); w.spr.anims.timeScale = 2.2; });
+    w.move = { cancel: () => { tw.remove(); go.remove(); if (g.active) g.destroy(); if (ex.active) ex.destroy(); w.spr.x = w.x; w.spr.anims.timeScale = 1; w.ch = null; } }; }
+  chargeTick(w, dt) { const c = w.ch, p = this.p, m = this.mon; if (!c) { w.act = null; return; }
+    const st = Math.min(c.left, 290 * dt), x0 = w.x, y0 = w.y; this.moveBy(w, c.ux * st, c.uy * st); c.left -= st; const moved = Math.hypot(w.x - x0, w.y - y0);
+    if ((this._dust = (this._dust || 0) + dt) > .06) { this._dust = 0; const q = this.add.ellipse(w.x, w.y, 8, 4, 0xC9B48A, .7).setDepth(-1); this.tweens.add({ targets: q, alpha: 0, scale: 1.8, duration: 300, onComplete: () => q.destroy() }); }
+    if (!c.hitP && Math.hypot(p.x - w.x, p.y - w.y) < 18) { c.hitP = true; this.hurtHero(dmgCalc(wAtk(w) * 1.3, heroDef()), w); }
+    if (!c.hitM && !S.mon.down && !S.mon.job && Math.hypot(m.x - w.x, m.y - w.y) < 18) { c.hitM = true; this.hurtMon(dmgCalc(wAtk(w) * 1.1, monStat('def')), wEl(w)); }
+    if (c.left <= 0 || moved < st * .5) { w.spr.anims.timeScale = 1; w.ch = null; w.move = null; this.fx(w.x + c.ux * 8, w.y - 8 + c.uy * 8, 'rock_smash'); this.cam.shake(140, .006);
+      if (moved < st * .5 && c.left > 8) this.bossStagger(w, 1.4, 'Thud!'); else { w.act = null; w.t = .8; this.idleMon(w, w.spr); } } }
 }
+// the guardian's stagger: damage worth BOSS_POISE of its health dazes it for BOSS_DAZE seconds; the bar drains BOSS_POISE_FADE of its health a second
+const BOSS_POISE = .2, BOSS_DAZE = 2.2, BOSS_POISE_FADE = .02;
 
 // harvest nodes: what they look like, the swing, how many hits, what they give
 // a felled tree leaves a stump its own size (the big rooted stump is a harvestable of its own)

@@ -443,6 +443,7 @@ body.exped #use{background:var(--hp)}body.exped #use.hand{background:var(--moss)
 #boss{position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);width:242px;height:60px;background:var(--bl-banner) 0 0/100% 100%;z-index:5;display:none;pointer-events:none}
 #boss b{position:absolute;left:44px;right:44px;top:22px;height:28px;display:grid;place-items:center;font:700 13px/1 Fable,Georgia,serif;color:var(--ink);white-space:nowrap}
 #boss .bar{position:absolute;left:36px;right:36px;top:60px;margin:0;height:8px}#boss .bar i{background-image:var(--bl-fill-red)}
+#boss .stag{top:72px;left:56px;right:56px;height:4px}#boss .stag i{background:#F2B22B;background-image:none;transition:width .15s}#boss.dazed .stag i{background:#FCE7A8;animation:stagBlink .3s steps(2) infinite}@keyframes stagBlink{50%{opacity:.4}}
 @media (orientation:portrait){#boss{top:calc(196px + env(safe-area-inset-top))}}
 /* ---- the journal in the new kit ---- */
 #jbook{padding:calc(8*var(--u));margin-left:calc(-12*var(--u));color:var(--ink)}
@@ -827,7 +828,7 @@ body.bagopen #hotbar{z-index:24}
 <div class="hbar mn" id="monRow"><em class="ic m"></em><span class="bar mb"><i id="monHp"></i></span><s class="num" id="monN"></s></div><div class="sts" id="monSt"></div></div>
 </div></div>
 <div id="team"></div><div id="topR"><div id="topRb"><div id="bMap" class="panel sq" title="Map"></div><div id="bJournal" class="panel sq" title="Journal (Tab)">J</div><div id="bBag" class="panel sq" title="Bag (I)">🎒</div></div><div id="purse"><div class="hd" id="goldB"><i class="coin"></i><span id="goldN">0g</span></div><div class="hd" id="lvB"><b id="heroLv">Lv 1</b><span class="xpb"><i id="heroXp"></i></span></div></div></div>
-<div id="energy"></div><div id="boss"><b id="bossN"></b><span class="bar"><i id="bossHp"></i></span></div>
+<div id="energy"></div><div id="boss"><b id="bossN"></b><span class="bar"><i id="bossHp"></i></span><span class="bar stag"><i id="bossSt"></i></span></div>
 <div id="battle"><div class="panel hp"><div id="myName">You</div><div class="bar"><i id="myHp"></i></div><div class="bar x"><i id="myXp"></i></div></div><div class="panel hp"><div id="foeName">Wild</div><div class="bar"><i id="foeHp"></i></div></div></div>
 <div id="hotbar" class="panel"></div>
 <div id="stick"><div id="knob"></div></div><div id="dpad"><i class="u">▲</i><i class="l">◀</i><i class="r">▶</i><i class="d">▼</i></div>
@@ -851,7 +852,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '06 Dec 23:34';
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '07 Dec 03:26';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -2078,7 +2079,9 @@ class Farm extends Phaser.Scene {
   snapNear(px, py) { const cx = Math.floor(px / T), cy = Math.floor((py - 2) / T); for (let r = 0; r < 6; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if ((Math.abs(dx) === r || Math.abs(dy) === r) && this.passable(cx + dx, cy + dy)) return this.setTile(cx + dx, cy + dy); }
   // grid walking from the original game: a light push or a quick tap turns you; keep pushing to walk; two directions walk diagonally
   walk(dt, vx, vy) {
-    const p = this.p;
+    const p = this.p, fm = this.freeMove();
+    if (fm !== !!p.free) { p.free = fm; if (!fm) this.toGrid(); }
+    if (fm) return this.glide(dt, vx, vy);
     if (p.step) { const st = p.step; st.t += dt / st.d; const k = Math.min(1, st.t); p.x = st.x0 + (st.x1 - st.x0) * k; p.y = st.y0 + (st.y1 - st.y0) * k;
       if (k >= 1) p.step = null; else return true; }
     if (!vx && !vy) { p.idleT += dt; p.turnT = 0; return false; }
@@ -2095,6 +2098,31 @@ class Farm extends Phaser.Scene {
       p.step = { x0: p.x, y0: p.y, x1: nx * T + 8, y1: ny * T + 14, t: 0, d: (dx && dy ? 1.41 : 1) * T / 96 / (S.paths[p.tx + ',' + p.ty] || S.paths[nx + ',' + ny] ? 1.25 : 1) / mv }; p.tx = nx; p.ty = ny; return true;
     }
     p.dir = want; if (!p.step && this.bump) this.bump(p.tx + DV[want][0], p.ty + DV[want][1]); return false;
+  }
+  // Free movement in fights (7 Dec 2026, the developer's ask): while foes are on you (or a run's room is sealed) you glide any way you
+  // push, at the same speed as walking, with no pause to turn; out of a fight you settle back onto the tile grid the farm's tools need.
+  freeMove() { return !!this.wasFighting || (!!this.sealed && !this.cleared && !this.won); }
+  freeP(px, py) { for (const [dx, dy] of [[-5, -5], [5, -5], [-5, -1], [5, -1]]) if (!this.passable(Math.floor((px + dx) / T), Math.floor((py + dy) / T))) return false; return true; }
+  tileSync() { const p = this.p; p.tx = Math.floor(p.x / T); p.ty = Math.floor((p.y - 6) / T); }
+  toGrid() { const p = this.p; this.tileSync(); if (p.step) return; const x1 = p.tx * T + 8, y1 = p.ty * T + 14;
+    if (Math.abs(p.x - x1) > .5 || Math.abs(p.y - y1) > .5) p.step = { x0: p.x, y0: p.y, x1, y1, t: 0, d: .1 }; }
+  glide(dt, vx, vy) {
+    const p = this.p;
+    if (p.step) { const st = p.step; st.t += dt / st.d; const k = Math.min(1, st.t); p.x = st.x0 + (st.x1 - st.x0) * k; p.y = st.y0 + (st.y1 - st.y0) * k; this.tileSync();
+      if (k >= 1) p.step = null; else return true; }
+    const mag = Math.hypot(vx, vy); if (mag < .15) { p.idleT += dt; return false; }
+    const mv = stMul(p, 'move'); if (mv === 0 || stStun(p)) { p.idleT += dt; return false; }
+    p.idleT = 0; p.turnT = 0; p.dir = this.dirOf(vx, vy, p.dir);
+    const n = Math.max(1, mag), s = 96 * mv * (S.paths[p.tx + ',' + p.ty] ? 1.25 : 1) * Math.min(1, mag / .6) * dt, mx = vx / n * s, my = vy / n * s;
+    let moved = false;
+    // a corner you just clip: slide round it instead of stopping dead
+    const slip = (ax, ay, side) => { for (let o = 1; o <= 7; o++) for (const sg of [1, -1]) { const ox = side === 'y' ? 0 : sg * o, oy = side === 'y' ? sg * o : 0;
+      if (this.freeP(p.x + ox + ax, p.y + oy + ay) && this.freeP(p.x + Math.sign(ox) * Math.min(o, s), p.y + Math.sign(oy) * Math.min(o, s))) { p.x += Math.sign(ox) * Math.min(o, s); p.y += Math.sign(oy) * Math.min(o, s); return true; } } return false; };
+    if (mx) { if (this.freeP(p.x + mx, p.y)) { p.x += mx; moved = true; } else if (Math.abs(my) < Math.abs(mx) * .5 && slip(mx, 0, 'y')) moved = true; }
+    if (my) { if (this.freeP(p.x, p.y + my)) { p.y += my; moved = true; } else if (Math.abs(mx) < Math.abs(my) * .5 && slip(0, my, 'x')) moved = true; }
+    this.tileSync();
+    if (!moved && this.bump) { const d = DV[p.dir]; this.bump(p.tx + d[0], p.ty + d[1]); }
+    return moved;
   }
   makeGhost() {
     this.ghostRect = this.add.rectangle(0, 0, T, T).setOrigin(0).setDepth(9400).setVisible(false);
@@ -4027,7 +4055,7 @@ Object.assign(Farm.prototype, {
     if (Wp.kind === 'melee') {
       const reach = Wp.reach * (1 + sk('melee_reach') / 100), style = Wp.style || 'sweep', ang = Math.atan2(d[1], d[0]) * 180 / Math.PI;
       const hit = (w, mul = 1) => { const c = Math.random() < H.crit + (Wp.crit || 0); this.hitWild(w, dmgCalc(atk * mul * (c ? H.mul : 1), wDef(w) * (1 - H.pen)), p, c, gem ? { gem: { ...gem, add: gem.add * mul } } : null);
-        if (w.hp > 0) { if (Wp.kb) { const kx = w.x - p.x, ky = w.y - p.y, kd = Math.hypot(kx, ky) || 1; for (let i = 0; i < Wp.kb * 3; i++) this.moveBy(w, kx / kd * 3, ky / kd * 3); }
+        if (w.hp > 0 && !(w.en && w.en.boss)) { if (Wp.kb) { const kx = w.x - p.x, ky = w.y - p.y, kd = Math.hypot(kx, ky) || 1; for (let i = 0; i < Wp.kb * 3; i++) this.moveBy(w, kx / kd * 3, ky / kd * 3); }
           if (Wp.daze) { w.t = Math.max(w.t || 0, Wp.daze + .4); if (w.act === 'wind') w.act = null; this.dazeMark(w, Wp.daze); } } };
       if (style === 'thrust') {   // the spear: a long narrow line, through everything on it
         const L = reach * 1.45, x0 = p.x + d[0] * 6, y0 = p.y - 8 + d[1] * 6; this.thrustFx(x0, y0, d, L);
@@ -4083,8 +4111,12 @@ Object.assign(Farm.prototype, {
     if (p.atk) { p.act = null; p.atk = false; this.pspr.off('animationcomplete'); }   // a dodge cancels a swing
     { const v = stickVec(this); if (v[0] || v[1]) p.dir = this.dirOf(v[0], v[1], p.dir); }   // dive the way you're pushing
     this.dodgeLen = Math.max(500, 1200 - heroStat('dex') * 20); this.dodgeCd = now + this.dodgeLen; this.heroInv = now + 400;
-    const d = DV[p.dir], far = stHas(p, 'soaked') ? 1 : 2; let n = 0; while (n < far && this.passable(p.tx + d[0] * (n + 1), p.ty + d[1] * (n + 1))) n++;
-    if (n) { p.step = { x0: p.x, y0: p.y, x1: (p.tx + d[0] * n) * T + 8, y1: (p.ty + d[1] * n) * T + 14, t: 0, d: .16 }; p.tx += d[0] * n; p.ty += d[1] * n; }
+    if (p.free) {   // free movement: a dash the way you push (or face), as far as it's clear
+      let [ux, uy] = stickVec(this); const n = Math.hypot(ux, uy); if (n > .15) { ux /= n; uy /= n; } else [ux, uy] = DV[p.dir];
+      const L = stHas(p, 'soaked') ? 16 : 32; let k = 0; while (k + 2 <= L && this.freeP(p.x + ux * (k + 2), p.y + uy * (k + 2))) k += 2;
+      if (k) p.step = { x0: p.x, y0: p.y, x1: p.x + ux * k, y1: p.y + uy * k, t: 0, d: .16 * k / 32 + .04 };
+    } else { const d = DV[p.dir], far = stHas(p, 'soaked') ? 1 : 2; let n = 0; while (n < far && this.passable(p.tx + d[0] * (n + 1), p.ty + d[1] * (n + 1))) n++;
+    if (n) { p.step = { x0: p.x, y0: p.y, x1: (p.tx + d[0] * n) * T + 8, y1: (p.ty + d[1] * n) * T + 14, t: 0, d: .16 }; p.tx += d[0] * n; p.ty += d[1] * n; } }
     this.pspr.setAlpha(.5); this.time.delayedCall(380, () => this.pspr.setAlpha(1));
   },
   shoot(x, y, dx, dy, o) { const n = Math.hypot(dx, dy) || 1; const b = { x, y, x0: x, y0: y, vx: dx / n * o.spd, vy: dy / n * o.spd, life: 1.4, ...o };
@@ -4106,8 +4138,9 @@ Object.assign(Farm.prototype, {
     if (stHas(w, 'exposed')) dmg = Math.max(1, Math.round(dmg * STATUS.exposed.inc));
     if (el && ch && Math.random() < ch) this.statusOn(w, EL.status[el], dmg);
     w.hp = Math.max(0, w.hp - dmg); w.aggro = true; w.target = from === this.p ? 'hero' : 'mon';
-    const kx = w.x - from.x, ky = w.y - from.y, kd = Math.hypot(kx, ky) || 1; for (let i = 0; i < 3; i++) this.moveBy(w, kx / kd * 3, ky / kd * 3);
-    this.floatNum(w.x, w.y - 30, dmg, crit ? '#F8D239' : '#fff'); w.act = 'hit'; w.spr.play(w.spr.sp + '_hit'); w.spr.once('animationcomplete', () => { if (w.act === 'hit') w.act = null; });
+    if (w.en && w.en.boss && this.bossHit) { this.floatNum(w.x, w.y - 30, dmg, crit ? '#F8D239' : '#fff'); this.bossHit(w, dmg); }   /* a guardian doesn't flinch: it flashes, and its stagger bar fills */
+    else { const kx = w.x - from.x, ky = w.y - from.y, kd = Math.hypot(kx, ky) || 1; for (let i = 0; i < 3; i++) this.moveBy(w, kx / kd * 3, ky / kd * 3);
+    this.floatNum(w.x, w.y - 30, dmg, crit ? '#F8D239' : '#fff'); w.act = 'hit'; w.spr.play(w.spr.sp + '_hit'); w.spr.once('animationcomplete', () => { if (w.act === 'hit') w.act = null; }); }
     if (w.hp <= 0) this.defeat(w);
   },
   // a reaction: a status already on the foe meets a blow of its trigger element. Returns the blow's new damage.
@@ -4228,7 +4261,7 @@ Object.assign(Farm.prototype, {
       if (!w.aggro && w.cool <= 0 && dp < 56 && !this.sleeping) { w.aggro = true; w.target = 'hero'; }
       if (w.aggro && !w.en && (Math.hypot(w.x - w.home[0], w.y - w.home[1]) > 200 || dp > 220)) { w.aggro = false; w.hp = w.max; }
       if (!w.aggro) { this.wander(w, dt, w.zone || MEADOW, 22); continue; }
-      if (w.act === 'hit') continue;
+      if (w.act === 'hit' || w.act === 'stagger' || w.act === 'charge' || w.act === 'cast') continue;   /* a guardian busy with one of its moves (src/expedition.js) */
       const tgt = w.target === 'mon' && !S.mon.down && !S.mon.job ? m : p, dx = tgt.x - w.x, dy = tgt.y - w.y, d = Math.hypot(dx, dy) || 1;
       w.t -= dt * stMul(w, 'aspd');
       const SPw = w.en || SPECIES[w.sp], RL = WILD_ROLE[SPw.role], far = SPw.role === 'ranged' || SPw.role === 'magic', spd = RL.spd * (SPw.spd || 1) * stMul(w, 'move');
@@ -5125,7 +5158,7 @@ const EN = {
   en_gob_archer: { name: 'Goblin Archer', el: 'Gale', role: 'ranged', hp: .75, atk: .95, def: .7, spd: 1, fx: 'pebble_hit', w: 2 },
   en_orc_archer: { name: 'Orc Hunter', el: 'Gale', role: 'ranged', hp: 1.05, atk: 1.15, def: .9, spd: .95, fx: 'pebble_hit', w: 2 },
   en_orc_grunt: { name: 'Orc Brute', el: 'Stone', role: 'tank', hp: 2.4, atk: 1.35, def: 1.3, spd: .95, fx: 'rock_smash', w: 5, elite: 1 },
-  en_orc_chief: { name: 'The Bramble Chief', el: 'Leaf', role: 'tank', hp: 7, atk: 1.5, def: 1.4, spd: 1, fx: 'rock_smash', w: 0, boss: 1 },
+  en_orc_chief: { name: 'The Bramble Chief', el: 'Leaf', role: 'tank', hp: 9, atk: 1.5, def: 1.4, spd: 1, fx: 'rock_smash', w: 0, boss: 1 },
 };
 const RW_POOL = {
   1: ['en_slime', 'en_slime', 'en_wolf', 'en_gob_thief'], 2: ['en_slime', 'en_slime_b', 'en_wolf', 'en_gob_thief', 'en_boar'],
@@ -5693,15 +5726,18 @@ class Expedition extends Farm {
     Farm.prototype.update.call(this, t, ms);
     // the room seals once you're past the arrival pocket
     if (!this.cleared && !this.sealed && p.ty < n - 4 && this.wilds.some(w => w.hp > 0)) this.seal();
-    // the guardian: a slow, readable ground slam (a red ring that fills, then bursts) and a call for help at half health
-    for (const w of this.wilds) { if (!w.en || !w.en.boss || w.hp <= 0 || !w.aggro) continue; w.slam -= dt;
-      if (w.slam <= 0 && !w.act) { w.slam = rnd(5, 7); const tx = p.x, ty = p.y - 4, ring = this.add.graphics().setDepth(-1); let k = 0;
-        const tick = this.time.addEvent({ delay: 30, repeat: 33, callback: () => { k++; ring.clear(); ring.fillStyle(0xCB2A2A, .12 + k / 33 * .2).fillEllipse(tx, ty, 76 * k / 33, 30 * k / 33); ring.lineStyle(1, 0xFCE7A8, .8).strokeEllipse(tx, ty, 76, 30);
-          if (k >= 33) { ring.destroy(); this.fx(tx, ty - 6, 'rock_smash'); this.fx(tx - 18, ty - 2, 'rock_smash'); this.fx(tx + 18, ty - 2, 'rock_smash'); this.cam.shake(220, .008);
-            if (w.hp > 0 && Math.hypot((p.x - tx) / 38, (p.y - 4 - ty) / 15) < 1) this.hurtHero(dmgCalc(wAtk(w) * 1.4, heroDef()), w);
-            if (!S.mon.down && !S.mon.job && Math.hypot((this.mon.x - tx) / 38, (this.mon.y - 4 - ty) / 15) < 1) this.hurtMon(dmgCalc(wAtk(w), monStat('def')), wEl(w)); } } });
-        w.spr.play(w.sp + '_atk_' + w.dir); w.act = 'strike'; w.spr.once('animationcomplete', () => { if (w.act === 'strike') w.act = null; }); }
-      if (!w.called && w.hp < w.max / 2) { w.called = true; toast('The Chief roars for help!', 1800); for (const [dx, dy] of [[-4, 2], [4, 2]]) { const f = this.addFoe('en_wolf', Math.round(w.x / T) + dx, Math.round(w.y / T) + dy); f.cool = 0; f.aggro = true; f.target = 'hero'; this.fx(f.x, f.y - 10, 'shadow_puff'); } } }
+    // the guardian (7 Dec 2026, the developer's yes): it doesn't flinch; your hits fill a stagger bar that dazes it for a moment. It has three
+    // telegraphed moves (bossSlam, bossRoots, bossCharge); at half health it calls wolves and turns quicker, and starts to charge.
+    for (const w of this.wilds) { if (!w.en || !w.en.boss) continue;
+      if (w.hp <= 0) { if (w.move) { w.move.cancel(); w.move = null; } continue; }
+      if (!w.aggro) continue; const ph2 = w.hp <= w.max / 2;
+      w.poise = Math.max(0, (w.poise || 0) - w.max * BOSS_POISE_FADE * dt);
+      if (w.act === 'stagger') { w.stT -= dt; if (w.stT <= 0) { w.act = null; w.t = .6; w.poise = 0; this.idleMon(w, w.spr); } continue; }
+      if (w.act === 'charge') { this.chargeTick(w, dt); continue; }
+      w.slam -= dt;
+      if (w.slam <= 0 && !w.act && !stStun(w)) { const all = ph2 ? ['slam', 'roots', 'charge'] : ['slam', 'roots'], pick = all.filter(m => m !== w.last); const mv = pick[Math.floor(Math.random() * pick.length)];
+        w.last = mv; w.slam = ph2 ? rnd(3, 4.5) : rnd(4.5, 6); if (mv === 'slam') this.bossSlam(w, ph2); else if (mv === 'roots') this.bossRoots(w, ph2); else this.bossCharge(w); }
+      if (!w.called && ph2) { w.called = true; toast('The Chief roars! It is angry now.', 1800); this.cam.shake(250, .006); sfx('growl'); for (const [dx, dy] of [[-4, 2], [4, 2]]) { const f = this.addFoe('en_wolf', Math.round(w.x / T) + dx, Math.round(w.y / T) + dy); f.cool = 0; f.aggro = true; f.target = 'hero'; this.fx(f.x, f.y - 10, 'shadow_puff'); } } }
     // foes keep their distance from each other instead of piling onto one spot
     { const L = this.wilds.filter(w => w.hp > 0 && w.en);
       for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), min = (a.en.boss || b.en.boss) ? 22 : (a.en.elite || b.en.elite) ? 18 : 14;
@@ -5714,10 +5750,61 @@ class Expedition extends Farm {
       if (f !== this.facing) { this.facing = f; useBtn(); } }
     { const b = this.wilds.find(w => w.en && w.en.boss), el = $('boss'), show = !!b && b.aggro && b.hp > 0;
       if (show !== this.bossShown) { this.bossShown = show; el.style.display = show ? 'block' : 'none'; $('bossN').textContent = b ? b.en.name : ''; }
-      if (show && b.hp !== this.bossHp) { this.bossHp = b.hp; $('bossHp').style.width = (b.hp / b.max * 100) + '%'; } }
+      if (show && b.hp !== this.bossHp) { this.bossHp = b.hp; $('bossHp').style.width = (b.hp / b.max * 100) + '%'; }
+      if (show) { const dz = b.act === 'stagger', f = dz ? b.stT / BOSS_DAZE : Math.min(1, (b.poise || 0) / (b.max * BOSS_POISE)), v = Math.round(f * 100);
+        if (v !== this.bossSt) { this.bossSt = v; $('bossSt').style.width = v + '%'; } el.classList.toggle('dazed', dz); } }
     rwTick(this, dt);
   }
+  // ---- the guardian's moves ----
+  bossHit(w, dmg) {   // a hit: a white flash, and the stagger bar fills (not while it's already dazed)
+    const sp = w.spr; sp.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL); this.time.delayedCall(70, () => { if (sp.active) sp.setTintMode(Phaser.TintModes.MULTIPLY).clearTint(); });
+    if (w.hp <= 0 || w.act === 'stagger') return; w.aggro = true; w.poise = (w.poise || 0) + dmg;
+    if (w.poise >= w.max * BOSS_POISE) this.bossStagger(w, BOSS_DAZE, 'Staggered!'); }
+  bossStagger(w, secs, say) { if (w.move) { w.move.cancel(); w.move = null; } w.act = 'stagger'; w.stT = secs; w.poise = 0; w.slam = Math.max(w.slam, 1.5);
+    w.spr.anims.timeScale = 1; w.spr.play(w.sp + '_hit');   /* it holds the last frame of its hurt pose while dazed */
+    this.dazeMark(w, secs); popNum(this, w.x, w.y - 46, say, '#F8D239', 9, 900); this.cam.shake(120, .005); sfx('crit'); }
+  // the slam: a red ring under you fills, then bursts (quicker at half health)
+  bossSlam(w, ph2) { const p = this.p, tx = p.x, ty = p.y - 4, ring = this.add.graphics().setDepth(-1), N = ph2 ? 24 : 33; let k = 0;
+    const tick = this.time.addEvent({ delay: 30, repeat: N, callback: () => { k++; ring.clear(); ring.fillStyle(0xCB2A2A, .12 + k / N * .2).fillEllipse(tx, ty, 76 * k / N, 30 * k / N); ring.lineStyle(1, 0xFCE7A8, .8).strokeEllipse(tx, ty, 76, 30);
+      if (k >= N) { ring.destroy(); w.move = null; this.fx(tx, ty - 6, 'rock_smash'); this.fx(tx - 18, ty - 2, 'rock_smash'); this.fx(tx + 18, ty - 2, 'rock_smash'); this.cam.shake(220, .008); sfx('boom');
+        if (w.hp > 0 && Math.hypot((p.x - tx) / 38, (p.y - 4 - ty) / 15) < 1) this.hurtHero(dmgCalc(wAtk(w) * 1.4, heroDef()), w);
+        if (!S.mon.down && !S.mon.job && Math.hypot((this.mon.x - tx) / 38, (this.mon.y - 4 - ty) / 15) < 1) this.hurtMon(dmgCalc(wAtk(w), monStat('def')), wEl(w)); } } });
+    w.move = { cancel: () => { tick.remove(); ring.destroy(); } };
+    w.spr.play(w.sp + '_atk_' + w.dir); w.act = 'strike'; w.spr.once('animationcomplete', () => { if (w.act === 'strike') w.act = null; }); }
+  // thorn roots: a line of marks runs out towards you and bursts one after another (three lines at half health)
+  bossRoots(w, ph2) { const p = this.p, a0 = Math.atan2(p.y - 4 - w.y, p.x - w.x), bits = [], evs = []; let hitP = false, hitM = false;
+    w.act = 'cast'; w.dir = this.dirOf(p.x - w.x, p.y - w.y, w.dir); w.spr.play(w.sp + '_atk_' + w.dir); this.time.delayedCall(700, () => { if (w.act === 'cast') { w.act = null; this.idleMon(w, w.spr); } });
+    const ek = elFxKey('Leaf'), lines = ph2 ? [0, -.45, .45] : [0];
+    for (const da of lines) { const ux = Math.cos(a0 + da), uy = Math.sin(a0 + da);
+      for (let i = 0; i < (ph2 ? 8 : 9); i++) { const x = w.x + ux * (18 + i * 15), y = w.y + uy * (18 + i * 15); if (this.solidAt(Math.floor(x / T), Math.floor((y - 2) / T))) break;
+        evs.push(this.time.delayedCall(i * 90, () => { const m = this.add.graphics().setDepth(-1); m.lineStyle(1, 0xFCE7A8, .9).strokeEllipse(x, y, 20, 9); m.fillStyle(0xCB2A2A, .25).fillEllipse(x, y, 20, 9); bits.push(m);
+          this.tweens.add({ targets: m, alpha: { from: .5, to: 1 }, duration: 160, yoyo: true, repeat: 1 }); }));
+        evs.push(this.time.delayedCall(i * 90 + 650, () => { if (ek) this.elFx(ek, 'burst', x, y + 2); else this.fx(x, y - 6, 'rock_smash'); if (i % 3 === 0) sfx('mine');
+          if (w.hp <= 0) return; if (!hitP && Math.hypot((p.x - x) / 12, (p.y - 3 - y) / 7) < 1) { hitP = true; this.hurtHero(dmgCalc(wAtk(w) * 1.1, heroDef()), w); }
+          if (!hitM && !S.mon.down && !S.mon.job && Math.hypot((this.mon.x - x) / 12, (this.mon.y - 3 - y) / 7) < 1) { hitM = true; this.hurtMon(dmgCalc(wAtk(w) * .9, monStat('def')), wEl(w)); } })); } }
+    const clean = () => { for (const m of bits) if (m.active) m.destroy(); }; evs.push(this.time.delayedCall(9 * 90 + 720, () => { clean(); if (w.move && w.move.roots) w.move = null; }));
+    w.move = { roots: 1, cancel: () => { evs.forEach(e => e.remove()); clean(); if (w.act === 'cast') w.act = null; } }; }
+  // the charge: a band on the ground shows where it will run, then it runs; a wall it runs into dazes it
+  bossCharge(w) { const p = this.p, dx = p.x - w.x, dy = p.y - w.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d; let L = 0;
+    while (L < 7 * T && this.free(w.x + ux * (L + 4), w.y + uy * (L + 4))) L += 4;
+    w.dir = this.dirOf(ux, uy, w.dir); this.idleMon(w, w.spr); w.act = 'cast';
+    const g = this.add.graphics().setDepth(-1), ang = Math.atan2(uy, ux); let k = 0;
+    const draw = () => { g.clear(); g.fillStyle(0xCB2A2A, .1 + k * .25); g.lineStyle(1, 0xFCE7A8, .5 + k * .4);
+      const px = -uy * 11, py = ux * 11, ex = w.x + ux * (L + 10), ey = w.y - 3 + uy * (L + 10), sx = w.x, sy = w.y - 3; g.beginPath(); g.moveTo(sx + px, sy + py); g.lineTo(ex + px, ey + py); g.lineTo(ex - px, ey - py); g.lineTo(sx - px, sy - py); g.closePath(); g.fillPath(); g.strokePath(); };
+    const ex = this.add.text(w.x, w.y - 40, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '16px', color: '#CB2A2A', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setDepth(9999).setResolution(4);
+    const tw = this.tweens.addCounter({ from: 0, to: 1, duration: 800, onUpdate: t => { k = t.getValue(); draw(); w.spr.x = w.x + (Math.random() - .5) * 1.5; } });
+    const go = this.time.delayedCall(800, () => { g.destroy(); ex.destroy(); w.spr.x = w.x; if (w.hp <= 0) return; w.act = 'charge'; w.ch = { ux, uy, left: L, hitP: false, hitM: false }; sfx('swing'); w.spr.play(w.sp + '_walk_' + w.dir, true); w.spr.anims.timeScale = 2.2; });
+    w.move = { cancel: () => { tw.remove(); go.remove(); if (g.active) g.destroy(); if (ex.active) ex.destroy(); w.spr.x = w.x; w.spr.anims.timeScale = 1; w.ch = null; } }; }
+  chargeTick(w, dt) { const c = w.ch, p = this.p, m = this.mon; if (!c) { w.act = null; return; }
+    const st = Math.min(c.left, 290 * dt), x0 = w.x, y0 = w.y; this.moveBy(w, c.ux * st, c.uy * st); c.left -= st; const moved = Math.hypot(w.x - x0, w.y - y0);
+    if ((this._dust = (this._dust || 0) + dt) > .06) { this._dust = 0; const q = this.add.ellipse(w.x, w.y, 8, 4, 0xC9B48A, .7).setDepth(-1); this.tweens.add({ targets: q, alpha: 0, scale: 1.8, duration: 300, onComplete: () => q.destroy() }); }
+    if (!c.hitP && Math.hypot(p.x - w.x, p.y - w.y) < 18) { c.hitP = true; this.hurtHero(dmgCalc(wAtk(w) * 1.3, heroDef()), w); }
+    if (!c.hitM && !S.mon.down && !S.mon.job && Math.hypot(m.x - w.x, m.y - w.y) < 18) { c.hitM = true; this.hurtMon(dmgCalc(wAtk(w) * 1.1, monStat('def')), wEl(w)); }
+    if (c.left <= 0 || moved < st * .5) { w.spr.anims.timeScale = 1; w.ch = null; w.move = null; this.fx(w.x + c.ux * 8, w.y - 8 + c.uy * 8, 'rock_smash'); this.cam.shake(140, .006);
+      if (moved < st * .5 && c.left > 8) this.bossStagger(w, 1.4, 'Thud!'); else { w.act = null; w.t = .8; this.idleMon(w, w.spr); } } }
 }
+// the guardian's stagger: damage worth BOSS_POISE of its health dazes it for BOSS_DAZE seconds; the bar drains BOSS_POISE_FADE of its health a second
+const BOSS_POISE = .2, BOSS_DAZE = 2.2, BOSS_POISE_FADE = .02;
 
 // harvest nodes: what they look like, the swing, how many hits, what they give
 // a felled tree leaves a stump its own size (the big rooted stump is a harvestable of its own)

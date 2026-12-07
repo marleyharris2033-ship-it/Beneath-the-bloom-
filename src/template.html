@@ -443,6 +443,7 @@ body.exped #use{background:var(--hp)}body.exped #use.hand{background:var(--moss)
 #boss{position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);width:242px;height:60px;background:var(--bl-banner) 0 0/100% 100%;z-index:5;display:none;pointer-events:none}
 #boss b{position:absolute;left:44px;right:44px;top:22px;height:28px;display:grid;place-items:center;font:700 13px/1 Fable,Georgia,serif;color:var(--ink);white-space:nowrap}
 #boss .bar{position:absolute;left:36px;right:36px;top:60px;margin:0;height:8px}#boss .bar i{background-image:var(--bl-fill-red)}
+#boss .stag{top:72px;left:56px;right:56px;height:4px}#boss .stag i{background:#F2B22B;background-image:none;transition:width .15s}#boss.dazed .stag i{background:#FCE7A8;animation:stagBlink .3s steps(2) infinite}@keyframes stagBlink{50%{opacity:.4}}
 @media (orientation:portrait){#boss{top:calc(196px + env(safe-area-inset-top))}}
 /* ---- the journal in the new kit ---- */
 #jbook{padding:calc(8*var(--u));margin-left:calc(-12*var(--u));color:var(--ink)}
@@ -827,7 +828,7 @@ body.bagopen #hotbar{z-index:24}
 <div class="hbar mn" id="monRow"><em class="ic m"></em><span class="bar mb"><i id="monHp"></i></span><s class="num" id="monN"></s></div><div class="sts" id="monSt"></div></div>
 </div></div>
 <div id="team"></div><div id="topR"><div id="topRb"><div id="bMap" class="panel sq" title="Map"></div><div id="bJournal" class="panel sq" title="Journal (Tab)">J</div><div id="bBag" class="panel sq" title="Bag (I)">🎒</div></div><div id="purse"><div class="hd" id="goldB"><i class="coin"></i><span id="goldN">0g</span></div><div class="hd" id="lvB"><b id="heroLv">Lv 1</b><span class="xpb"><i id="heroXp"></i></span></div></div></div>
-<div id="energy"></div><div id="boss"><b id="bossN"></b><span class="bar"><i id="bossHp"></i></span></div>
+<div id="energy"></div><div id="boss"><b id="bossN"></b><span class="bar"><i id="bossHp"></i></span><span class="bar stag"><i id="bossSt"></i></span></div>
 <div id="battle"><div class="panel hp"><div id="myName">You</div><div class="bar"><i id="myHp"></i></div><div class="bar x"><i id="myXp"></i></div></div><div class="panel hp"><div id="foeName">Wild</div><div class="bar"><i id="foeHp"></i></div></div></div>
 <div id="hotbar" class="panel"></div>
 <div id="stick"><div id="knob"></div></div><div id="dpad"><i class="u">▲</i><i class="l">◀</i><i class="r">▶</i><i class="d">▼</i></div>

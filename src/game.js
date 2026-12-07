@@ -1234,7 +1234,9 @@ class Farm extends Phaser.Scene {
   snapNear(px, py) { const cx = Math.floor(px / T), cy = Math.floor((py - 2) / T); for (let r = 0; r < 6; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if ((Math.abs(dx) === r || Math.abs(dy) === r) && this.passable(cx + dx, cy + dy)) return this.setTile(cx + dx, cy + dy); }
   // grid walking from the original game: a light push or a quick tap turns you; keep pushing to walk; two directions walk diagonally
   walk(dt, vx, vy) {
-    const p = this.p;
+    const p = this.p, fm = this.freeMove();
+    if (fm !== !!p.free) { p.free = fm; if (!fm) this.toGrid(); }
+    if (fm) return this.glide(dt, vx, vy);
     if (p.step) { const st = p.step; st.t += dt / st.d; const k = Math.min(1, st.t); p.x = st.x0 + (st.x1 - st.x0) * k; p.y = st.y0 + (st.y1 - st.y0) * k;
       if (k >= 1) p.step = null; else return true; }
     if (!vx && !vy) { p.idleT += dt; p.turnT = 0; return false; }
@@ -1251,6 +1253,31 @@ class Farm extends Phaser.Scene {
       p.step = { x0: p.x, y0: p.y, x1: nx * T + 8, y1: ny * T + 14, t: 0, d: (dx && dy ? 1.41 : 1) * T / 96 / (S.paths[p.tx + ',' + p.ty] || S.paths[nx + ',' + ny] ? 1.25 : 1) / mv }; p.tx = nx; p.ty = ny; return true;
     }
     p.dir = want; if (!p.step && this.bump) this.bump(p.tx + DV[want][0], p.ty + DV[want][1]); return false;
+  }
+  // Free movement in fights (7 Dec 2026, the developer's ask): while foes are on you (or a run's room is sealed) you glide any way you
+  // push, at the same speed as walking, with no pause to turn; out of a fight you settle back onto the tile grid the farm's tools need.
+  freeMove() { return !!this.wasFighting || (!!this.sealed && !this.cleared && !this.won); }
+  freeP(px, py) { for (const [dx, dy] of [[-5, -5], [5, -5], [-5, -1], [5, -1]]) if (!this.passable(Math.floor((px + dx) / T), Math.floor((py + dy) / T))) return false; return true; }
+  tileSync() { const p = this.p; p.tx = Math.floor(p.x / T); p.ty = Math.floor((p.y - 6) / T); }
+  toGrid() { const p = this.p; this.tileSync(); if (p.step) return; const x1 = p.tx * T + 8, y1 = p.ty * T + 14;
+    if (Math.abs(p.x - x1) > .5 || Math.abs(p.y - y1) > .5) p.step = { x0: p.x, y0: p.y, x1, y1, t: 0, d: .1 }; }
+  glide(dt, vx, vy) {
+    const p = this.p;
+    if (p.step) { const st = p.step; st.t += dt / st.d; const k = Math.min(1, st.t); p.x = st.x0 + (st.x1 - st.x0) * k; p.y = st.y0 + (st.y1 - st.y0) * k; this.tileSync();
+      if (k >= 1) p.step = null; else return true; }
+    const mag = Math.hypot(vx, vy); if (mag < .15) { p.idleT += dt; return false; }
+    const mv = stMul(p, 'move'); if (mv === 0 || stStun(p)) { p.idleT += dt; return false; }
+    p.idleT = 0; p.turnT = 0; p.dir = this.dirOf(vx, vy, p.dir);
+    const n = Math.max(1, mag), s = 96 * mv * (S.paths[p.tx + ',' + p.ty] ? 1.25 : 1) * Math.min(1, mag / .6) * dt, mx = vx / n * s, my = vy / n * s;
+    let moved = false;
+    // a corner you just clip: slide round it instead of stopping dead
+    const slip = (ax, ay, side) => { for (let o = 1; o <= 7; o++) for (const sg of [1, -1]) { const ox = side === 'y' ? 0 : sg * o, oy = side === 'y' ? sg * o : 0;
+      if (this.freeP(p.x + ox + ax, p.y + oy + ay) && this.freeP(p.x + Math.sign(ox) * Math.min(o, s), p.y + Math.sign(oy) * Math.min(o, s))) { p.x += Math.sign(ox) * Math.min(o, s); p.y += Math.sign(oy) * Math.min(o, s); return true; } } return false; };
+    if (mx) { if (this.freeP(p.x + mx, p.y)) { p.x += mx; moved = true; } else if (Math.abs(my) < Math.abs(mx) * .5 && slip(mx, 0, 'y')) moved = true; }
+    if (my) { if (this.freeP(p.x, p.y + my)) { p.y += my; moved = true; } else if (Math.abs(mx) < Math.abs(my) * .5 && slip(0, my, 'x')) moved = true; }
+    this.tileSync();
+    if (!moved && this.bump) { const d = DV[p.dir]; this.bump(p.tx + d[0], p.ty + d[1]); }
+    return moved;
   }
   makeGhost() {
     this.ghostRect = this.add.rectangle(0, 0, T, T).setOrigin(0).setDepth(9400).setVisible(false);
@@ -3183,7 +3210,7 @@ Object.assign(Farm.prototype, {
     if (Wp.kind === 'melee') {
       const reach = Wp.reach * (1 + sk('melee_reach') / 100), style = Wp.style || 'sweep', ang = Math.atan2(d[1], d[0]) * 180 / Math.PI;
       const hit = (w, mul = 1) => { const c = Math.random() < H.crit + (Wp.crit || 0); this.hitWild(w, dmgCalc(atk * mul * (c ? H.mul : 1), wDef(w) * (1 - H.pen)), p, c, gem ? { gem: { ...gem, add: gem.add * mul } } : null);
-        if (w.hp > 0) { if (Wp.kb) { const kx = w.x - p.x, ky = w.y - p.y, kd = Math.hypot(kx, ky) || 1; for (let i = 0; i < Wp.kb * 3; i++) this.moveBy(w, kx / kd * 3, ky / kd * 3); }
+        if (w.hp > 0 && !(w.en && w.en.boss)) { if (Wp.kb) { const kx = w.x - p.x, ky = w.y - p.y, kd = Math.hypot(kx, ky) || 1; for (let i = 0; i < Wp.kb * 3; i++) this.moveBy(w, kx / kd * 3, ky / kd * 3); }
           if (Wp.daze) { w.t = Math.max(w.t || 0, Wp.daze + .4); if (w.act === 'wind') w.act = null; this.dazeMark(w, Wp.daze); } } };
       if (style === 'thrust') {   // the spear: a long narrow line, through everything on it
         const L = reach * 1.45, x0 = p.x + d[0] * 6, y0 = p.y - 8 + d[1] * 6; this.thrustFx(x0, y0, d, L);
@@ -3239,8 +3266,12 @@ Object.assign(Farm.prototype, {
     if (p.atk) { p.act = null; p.atk = false; this.pspr.off('animationcomplete'); }   // a dodge cancels a swing
     { const v = stickVec(this); if (v[0] || v[1]) p.dir = this.dirOf(v[0], v[1], p.dir); }   // dive the way you're pushing
     this.dodgeLen = Math.max(500, 1200 - heroStat('dex') * 20); this.dodgeCd = now + this.dodgeLen; this.heroInv = now + 400;
-    const d = DV[p.dir], far = stHas(p, 'soaked') ? 1 : 2; let n = 0; while (n < far && this.passable(p.tx + d[0] * (n + 1), p.ty + d[1] * (n + 1))) n++;
-    if (n) { p.step = { x0: p.x, y0: p.y, x1: (p.tx + d[0] * n) * T + 8, y1: (p.ty + d[1] * n) * T + 14, t: 0, d: .16 }; p.tx += d[0] * n; p.ty += d[1] * n; }
+    if (p.free) {   // free movement: a dash the way you push (or face), as far as it's clear
+      let [ux, uy] = stickVec(this); const n = Math.hypot(ux, uy); if (n > .15) { ux /= n; uy /= n; } else [ux, uy] = DV[p.dir];
+      const L = stHas(p, 'soaked') ? 16 : 32; let k = 0; while (k + 2 <= L && this.freeP(p.x + ux * (k + 2), p.y + uy * (k + 2))) k += 2;
+      if (k) p.step = { x0: p.x, y0: p.y, x1: p.x + ux * k, y1: p.y + uy * k, t: 0, d: .16 * k / 32 + .04 };
+    } else { const d = DV[p.dir], far = stHas(p, 'soaked') ? 1 : 2; let n = 0; while (n < far && this.passable(p.tx + d[0] * (n + 1), p.ty + d[1] * (n + 1))) n++;
+    if (n) { p.step = { x0: p.x, y0: p.y, x1: (p.tx + d[0] * n) * T + 8, y1: (p.ty + d[1] * n) * T + 14, t: 0, d: .16 }; p.tx += d[0] * n; p.ty += d[1] * n; } }
     this.pspr.setAlpha(.5); this.time.delayedCall(380, () => this.pspr.setAlpha(1));
   },
   shoot(x, y, dx, dy, o) { const n = Math.hypot(dx, dy) || 1; const b = { x, y, x0: x, y0: y, vx: dx / n * o.spd, vy: dy / n * o.spd, life: 1.4, ...o };
@@ -3262,8 +3293,9 @@ Object.assign(Farm.prototype, {
     if (stHas(w, 'exposed')) dmg = Math.max(1, Math.round(dmg * STATUS.exposed.inc));
     if (el && ch && Math.random() < ch) this.statusOn(w, EL.status[el], dmg);
     w.hp = Math.max(0, w.hp - dmg); w.aggro = true; w.target = from === this.p ? 'hero' : 'mon';
-    const kx = w.x - from.x, ky = w.y - from.y, kd = Math.hypot(kx, ky) || 1; for (let i = 0; i < 3; i++) this.moveBy(w, kx / kd * 3, ky / kd * 3);
-    this.floatNum(w.x, w.y - 30, dmg, crit ? '#F8D239' : '#fff'); w.act = 'hit'; w.spr.play(w.spr.sp + '_hit'); w.spr.once('animationcomplete', () => { if (w.act === 'hit') w.act = null; });
+    if (w.en && w.en.boss && this.bossHit) { this.floatNum(w.x, w.y - 30, dmg, crit ? '#F8D239' : '#fff'); this.bossHit(w, dmg); }   /* a guardian doesn't flinch: it flashes, and its stagger bar fills */
+    else { const kx = w.x - from.x, ky = w.y - from.y, kd = Math.hypot(kx, ky) || 1; for (let i = 0; i < 3; i++) this.moveBy(w, kx / kd * 3, ky / kd * 3);
+    this.floatNum(w.x, w.y - 30, dmg, crit ? '#F8D239' : '#fff'); w.act = 'hit'; w.spr.play(w.spr.sp + '_hit'); w.spr.once('animationcomplete', () => { if (w.act === 'hit') w.act = null; }); }
     if (w.hp <= 0) this.defeat(w);
   },
   // a reaction: a status already on the foe meets a blow of its trigger element. Returns the blow's new damage.
@@ -3384,7 +3416,7 @@ Object.assign(Farm.prototype, {
       if (!w.aggro && w.cool <= 0 && dp < 56 && !this.sleeping) { w.aggro = true; w.target = 'hero'; }
       if (w.aggro && !w.en && (Math.hypot(w.x - w.home[0], w.y - w.home[1]) > 200 || dp > 220)) { w.aggro = false; w.hp = w.max; }
       if (!w.aggro) { this.wander(w, dt, w.zone || MEADOW, 22); continue; }
-      if (w.act === 'hit') continue;
+      if (w.act === 'hit' || w.act === 'stagger' || w.act === 'charge' || w.act === 'cast') continue;   /* a guardian busy with one of its moves (src/expedition.js) */
       const tgt = w.target === 'mon' && !S.mon.down && !S.mon.job ? m : p, dx = tgt.x - w.x, dy = tgt.y - w.y, d = Math.hypot(dx, dy) || 1;
       w.t -= dt * stMul(w, 'aspd');
       const SPw = w.en || SPECIES[w.sp], RL = WILD_ROLE[SPw.role], far = SPw.role === 'ranged' || SPw.role === 'magic', spd = RL.spd * (SPw.spd || 1) * stMul(w, 'move');
