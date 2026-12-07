@@ -9,6 +9,9 @@
 - Farm dishes (7 Dec 2026): Glowroot Stew is the chowder pot with its soup turned glowing amber and two bright glints
   (i_glow_stew); Fish Stew is the soup bowl with its soup turned creamy (i_fish_stew); Grilled Trout is the trout browned with three
   dark grill marks (i_grilled_trout); Fish Bites (Bloombeast food) the minnow with the paw (i_fish_bites). Until drawn ones come.
+- Every tier of tool, weapon and armour (7 Dec 2026, the developer: "tools of every tier and armour and weapons as well"): each new
+  piece is an existing icon with its blue-grey metal (and, for bows, staffs and shields, its wood) laid onto a copper, steel or gold ramp
+  by lightness (METAL_ICONS, RAMPS). The steel ramp is bluer than the starting tools' grey so iron tools read apart from the first ones.
 - Abel's building plans (6 Dec 2026): a small drawn sheet with rolled ends lying in a Rootwood ruin (rw_plans), until a drawn one comes."""
 import base64, io, colorsys
 from PIL import Image
@@ -41,6 +44,35 @@ LEG_COL = {
     'i_leather_leggings': { 'm': (148, 60, 63), 'L': (193, 132, 82), 'b': (168, 95, 70), 'd': (125, 56, 70), 'w': (107, 75, 48), 'k': (202, 136, 84), 'h': (148, 60, 63) },
     'i_bark_greaves': { 'm': (92, 74, 68), 'L': (170, 143, 90), 'b': (123, 91, 58), 'd': (92, 74, 68), 'w': (107, 56, 59), 'k': (155, 194, 70), 'h': (100, 182, 59) },
     'i_iron_greaves': { 'm': (125, 127, 153), 'L': (178, 174, 203), 'b': (139, 139, 171), 'd': (108, 110, 133), 'w': (86, 89, 114), 'k': (216, 208, 224), 'h': (216, 208, 224) },
+}
+RAMPS = { 'copper': [(96, 48, 40), (130, 66, 46), (166, 90, 54), (198, 118, 66), (226, 150, 88), (244, 190, 126), (255, 226, 178)],
+          'iron': [(50, 58, 84), (66, 78, 108), (88, 102, 136), (114, 132, 166), (150, 168, 200), (196, 210, 234), (238, 244, 255)],
+          'gold': [(116, 78, 34), (156, 110, 36), (198, 148, 42), (228, 184, 62), (244, 212, 102), (254, 234, 156), (255, 248, 212)] }
+def _is_metal(r, g, b):
+    h, l, s = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
+    return (r, g, b) != (58, 58, 80) and l >= .3 and (s <= .36 and (.55 <= h <= .8 or s < .05))
+def _is_wood(r, g, b):
+    h, l, s = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
+    return .22 <= l <= .72 and s >= .25 and (h <= .12 or h >= .94)
+def _tint(im, ramp, wood=False, ymin=0):
+    im = im.copy(); px = im.load(); R = RAMPS[ramp]
+    for y in range(im.height):
+        for x in range(im.width):
+            r, g, b, a = px[x, y]
+            if not a: continue
+            if _is_metal(r, g, b): l = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)[1]; px[x, y] = (*R[max(0, min(6, round((l - .3) / .7 * 6)))], a)
+            elif wood and y >= ymin and _is_wood(r, g, b): l = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)[1]; px[x, y] = (*R[max(0, min(5, round((l - .2) / .55 * 5)))], a)
+    return im
+# new icon: (the icon it is made from, ramp, also recolour wood)
+METAL_ICONS = {
+    'i_iron_axe': ('i_axe', 'iron', 0), 'i_gold_axe': ('i_axe', 'gold', 0),
+    **{f'i_{t}_{k}': (f'i_{k}' if k != 'hoe' else 'i_hoe', t, 0) for t in ('copper', 'iron', 'gold') for k in ('pickaxe', 'hoe', 'can', 'scythe')},
+    'i_copper_helm': ('i_iron_helm', 'copper', 0), 'i_copper_chestplate': ('i_iron_chestplate', 'copper', 0), 'i_copper_boots': ('i_iron_boots', 'copper', 0), 'i_copper_greaves': ('i_iron_greaves', 'copper', 0),
+    'i_gold_helm': ('i_iron_helm', 'gold', 0), 'i_gold_chestplate': ('i_iron_chestplate', 'gold', 0), 'i_gold_boots': ('i_iron_boots', 'gold', 0), 'i_gold_greaves': ('i_iron_greaves', 'gold', 0),
+    'i_copper_shield': ('i_wooden_shield', 'copper', 1), 'i_iron_shield': ('i_wooden_shield', 'iron', 1), 'i_gold_shield': ('i_wooden_shield', 'gold', 1),
+    'i_copper_mace': ('i_hammer', 'copper', 0), 'i_gold_hammer': ('i_hammer', 'gold', 0),
+    'i_copper_bow': ('i_bow', 'copper', 1), 'i_gold_bow': ('i_bow', 'gold', 1), 'i_copper_staff': ('i_oak_staff', 'copper', 1), 'i_sun_staff': ('i_ember_staff', 'gold', 1, 8),
+    'i_iron_dagger': ('i_dagger', 'iron', 0), 'i_gold_dagger': ('i_dagger', 'gold', 0), 'i_iron_spear': ('i_spear', 'iron', 0), 'i_gold_spear': ('i_spear', 'gold', 0),
 }
 def treat_icons(A, uri):
     out = {}
@@ -93,4 +125,7 @@ def treat_icons(A, uri):
         for x, ch in enumerate(row):
             if ch in PCOL: im.putpixel((x, y), PCOL[ch])
     out['rw_plans'] = uri(im)
+    for k, (src, ramp, wood, *ym) in METAL_ICONS.items():   # an optional fourth value: recolour wood only from this row down (keeps a staff's gem)
+        if k in A: continue   # a drawn icon wins
+        if src in out or src in A: out[k] = uri(_tint(_img({**A, **out}, src), ramp, wood, *ym))
     return out

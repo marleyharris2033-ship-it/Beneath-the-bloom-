@@ -323,25 +323,30 @@ const craftCan = (r, n = 1) => Object.entries(r.need).every(([id, k]) => craftHa
 const craftMax = r => Math.min(99, ...Object.entries(r.need).map(([id, k]) => Math.floor(craftHave(id) / k)));
 const craftState = r => craftCan(r) ? 'ready' : Object.entries(r.need).some(([id, k]) => craftHave(id) >= k) ? 'part' : 'miss';
 const craftShort = () => { const seen = new Set(); return CRAFT_TABS.map(([nm]) => { const [a, b] = nm.split(' & '); let l = a; if (seen.has(l) && b) l = b[0].toUpperCase() + b.slice(1); if (seen.has(l)) l = nm; seen.add(l); return l; }); };
+// Bram's anvil in three tabs, each copper first, then iron, then gold (7 Dec 2026, once every tool, weapon and armour came in every tier)
+const SMITH_TABS = ['Tools', 'Weapons', 'Armour'];
+const smithGroup = id => ITEMS[id].weapon ? 1 : ARMOUR[id] ? 2 : 0;
+const smithRank = r => { const n = r.need || {}; return n.gold_bar || toolTier(r.out) === 3 ? 3 : n.iron_bar || toolTier(r.out) === 2 ? 2 : n.crystal && !n.copper_bar ? 2 : 1; };
 JP.craft = {
   render(st) { const q = st.q.trim().toLowerCase(), short = craftShort();
     const smith = smithOpen(), gearTab = CRAFT_TABS[st.cat][0] === 'Weapons & armour';
-    let list = RECIPES.map((r, i) => [r, i]).filter(([r]) => ITEMS[r.out] && (smith ? r.smith && (!q || itemName(r.out).toLowerCase().includes(q)) : !r.smith && (q ? itemName(r.out).toLowerCase().includes(q) : CRAFT_TABS[st.cat][1].includes(r.out))));
+    let list = RECIPES.map((r, i) => [r, i]).filter(([r]) => ITEMS[r.out] && (smith ? r.smith && (q ? itemName(r.out).toLowerCase().includes(q) : smithGroup(r.out) === (st.scat || 0)) : !r.smith && (q ? itemName(r.out).toLowerCase().includes(q) : CRAFT_TABS[st.cat][1].includes(r.out))));
+    if (smith) list.sort((a, b) => smithRank(a[0]) - smithRank(b[0]) || a[1] - b[1]);
     if (st.only) list = list.filter(([r]) => craftCan(r));
     const LBL = { ready: 'Ready', part: 'Some materials', miss: 'Missing materials' };
     const cards = list.map(([r, i]) => { const s = craftState(r); return `<button class="jrec" data-a="rec" data-i="${i}"><span class="pic"><img src="${ASSETS[itemIcon(r.out)]}" alt=""></span><b>${itemName(r.out)}${r.n > 1 ? ' ×' + r.n : ''}</b><small class="st ${s}"><i></i>${LBL[s]}</small></button>`; }).join('');
-    const head = smith ? `Made at the anvil${st.only ? ' · craftable now' : ''}` : q ? `${list.length} result${list.length === 1 ? '' : 's'} for “${st.q.trim()}”` : `${CRAFT_TABS[st.cat][0]}${st.only ? ' · craftable now' : ''}${gearTab ? " · better gear is made at Bram's smithy" : ''}`;
+    const head = smith ? `${q ? `${list.length} result${list.length === 1 ? '' : 's'}` : SMITH_TABS[st.scat || 0]} · made at the anvil, copper to gold${st.only ? ' · craftable now' : ''}` : q ? `${list.length} result${list.length === 1 ? '' : 's'} for “${st.q.trim()}”` : `${CRAFT_TABS[st.cat][0]}${st.only ? ' · craftable now' : ''}${gearTab ? " · better gear is made at Bram's smithy" : ''}`;
     return { title: smith ? "Bram's Smithy" : 'Crafting', sum: `<label class="jsearch">${SVGI.search}<input type="search" data-in="q" placeholder="Search recipes" value="${st.q.replace(/"/g, '&quot;')}" autocomplete="off" enterkeyhint="search"></label><button class="jicon${st.only ? ' on' : ''}" data-a="filter" aria-label="Filter recipes">${SVGI.filter}</button>`,
-      tabs: smith ? [] : CRAFT_TABS.map(([nm, ids], i) => { const id = ids.find(x => ITEMS[x]); return [String(i), short[i], id ? `<img src="${ASSETS[itemIcon(id)]}" alt="">` : '']; }), chips: true, tab: q || smith ? '' : String(st.cat),
+      tabs: smith ? SMITH_TABS.map((nm, i) => { const r = RECIPES.find(r => r.smith && ITEMS[r.out] && smithGroup(r.out) === i); return [String(i), nm, r ? `<img src="${ASSETS[itemIcon(r.out)]}" alt="">` : '']; }) : CRAFT_TABS.map(([nm, ids], i) => { const id = ids.find(x => ITEMS[x]); return [String(i), short[i], id ? `<img src="${ASSETS[itemIcon(id)]}" alt="">` : '']; }), chips: true, tab: q ? '' : smith ? String(st.scat || 0) : String(st.cat),
       main: `<small class="jcount">${head}</small><div class="jgrid3">${cards || `<p class="jhint" style="grid-column:1/-1">${st.only ? 'Nothing here you can make right now.' : 'Nothing matches.'}</p>`}</div>`, cls: 'craft' }; },
-  tab(st, t) { st.cat = craftTab = +t; st.q = ''; },
+  tab(st, t) { if (smithOpen()) st.scat = +t; else st.cat = craftTab = +t; st.q = ''; },
   input(k, el, st) { st.q = el.value; J.draw('content'); },
   act(a, el, st) {
     if (a === 'filter') return jSheet('Show', `<button class="jopt${st.only ? '' : ' on'}" data-a="fall"><b>All recipes</b><small>Everything in the category</small></button><button class="jopt${st.only ? ' on' : ''}" data-a="fnow"><b>Craftable now</b><small>Only what your materials cover</small></button>`);
     if (a === 'fall' || a === 'fnow') { st.only = a === 'fnow'; jSheetClose(); return J.draw('content'); }
     if (a === 'rec') { st.pick = +el.dataset.i; st.n = 1; return recSheet(st); }
     if (a === 'qty') { const r = RECIPES[st.pick], m = Math.max(1, craftMax(r)); st.n = el.dataset.d === 'max' ? m : jClamp(st.n + +el.dataset.d, 1, Math.max(1, m)); return recSheet(st); }
-    if (a === 'make') { const r = RECIPES[st.pick], n = st.n; if (!craftCan(r, n)) return toast('Not enough materials'); const as = ITEMS[r.out].as, slot = as ? S.inv.findIndex(q => q && q.id === as) : -1;   /* a better tool takes the old one's place (the copper axe) */
+    if (a === 'make') { const r = RECIPES[st.pick], n = st.n; if (!craftCan(r, n)) return toast('Not enough materials'); const old = toolKind(r.out) && Object.keys(r.need).find(id => toolKind(id) === toolKind(r.out)), slot = old ? S.inv.findIndex(q => q && q.id === old) : -1;   /* a better tool takes the old one's place in your hotbar */
       if (!invRoom(r.out, r.n * n) && slot < 0) return toast('Your backpack is full!');
       for (let k = 0; k < n; k++) { for (const [id, c] of Object.entries(r.need)) matTake(id, c); addItem(r.out, r.n); questEv('craft', r.out); } gainXP(2 * n);
       if (slot >= 0 && !S.inv[slot]) { const j = S.inv.findIndex(q => q && q.id === r.out); if (j >= 0) { S.inv[slot] = S.inv[j]; S.inv[j] = null; } }

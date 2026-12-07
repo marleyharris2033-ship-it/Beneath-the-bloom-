@@ -447,6 +447,18 @@ const WEAPONS = {
   iron_slingshot: { name: 'Iron Slingshot', atk: 19, kind: 'ranged', cd: .6, need: { iron_bar: 2, fiber: 6 }, desc: 'A stronger slingshot.' },
   crystal_staff: { name: 'Crystal Staff', atk: 21, kind: 'magic', cd: .95, need: { crystal: 3, wood: 10 }, fx: 'spark_zap', desc: 'Its bolts burst into sparks.' },
   ember_staff: { name: 'Ember Staff', atk: 26, kind: 'magic', cd: .95, need: { crystal: 2, copper_bar: 2, wood: 10 }, fx: 'fire_claw', desc: 'Its bolts burst into flame.' },
+  // every kind of weapon at every metal tier (7 Dec 2026, the developer: "tools of every tier and armour and weapons as well"): copper, iron
+  // and gold each have a sword, dagger, spear, mace or hammer, a ranged weapon and a staff. Starting numbers on the same curve, the developer's to tune.
+  copper_mace: { name: 'Copper Mace', atk: 15, kind: 'melee', cd: .75, reach: 22, need: { copper_bar: 3, wood: 10 }, desc: 'A copper head on a stout handle.' },
+  copper_bow: { name: 'Copper Bow', atk: 19, kind: 'ranged', cd: .8, need: { copper_bar: 2, wood: 15, fiber: 10 }, desc: 'A bow with copper-capped limbs.' },
+  copper_staff: { name: 'Copper Staff', atk: 16, kind: 'magic', cd: 1, need: { copper_bar: 2, wood: 15 }, desc: 'A staff bound in copper.' },
+  iron_dagger: { name: 'Iron Dagger', atk: 12, kind: 'melee', cd: .3, reach: 18, need: { iron_bar: 2, wood: 3 }, desc: 'Short, quick and iron.' },
+  iron_spear: { name: 'Iron Spear', atk: 18, kind: 'melee', cd: .6, reach: 30, need: { iron_bar: 2, wood: 15 }, desc: 'An iron-tipped spear.' },
+  gold_dagger: { name: 'Golden Dagger', atk: 17, kind: 'melee', cd: .3, reach: 18, need: { gold_bar: 2, crystal: 1 }, desc: 'A gleaming dagger.' },
+  gold_spear: { name: 'Golden Spear', atk: 26, kind: 'melee', cd: .6, reach: 30, need: { gold_bar: 2, crystal: 1, wood: 15 }, desc: 'A golden spear.' },
+  gold_hammer: { name: 'Golden Hammer', atk: 39, kind: 'melee', cd: 1, reach: 24, need: { gold_bar: 3, crystal: 1, wood: 10 }, desc: 'Heavy gold.' },
+  gold_bow: { name: 'Golden Bow', atk: 28, kind: 'ranged', cd: .75, need: { gold_bar: 2, crystal: 1, wood: 15 }, desc: 'A golden bow.' },
+  sun_staff: { name: 'Sunstone Staff', atk: 31, kind: 'magic', cd: .95, need: { gold_bar: 2, crystal: 3, wood: 10 }, fx: 'spark_zap', desc: 'Crowned with a sunstone.' },
 };
 const ARMOUR = {
   straw_hat: { name: 'Straw Hat', slot: 'head', def: 1, need: { fiber: 10 }, desc: 'Better than nothing.' },
@@ -468,6 +480,18 @@ const ARMOUR = {
   bark_greaves: { name: 'Bark Greaves', slot: 'legs', def: 3, need: { wood: 25, fiber: 8 }, desc: 'Bark plates strapped over the shins.' },
   iron_greaves: { name: 'Iron Greaves', slot: 'legs', def: 5, need: { iron_bar: 5 }, desc: 'Iron from hip to ankle.' },
   wooden_shield: { name: 'Wooden Shield', slot: 'hand', def: 3, need: { wood: 25 }, desc: 'Carried in your other hand.' },
+  // a full copper and gold set, and metal shields (7 Dec 2026, the developer's ask; starting numbers between the tiers either side)
+  copper_helm: { name: 'Copper Helm', slot: 'head', def: 4, need: { copper_bar: 3 }, desc: 'A bright copper helm.' },
+  copper_chestplate: { name: 'Copper Chestplate', slot: 'body', def: 5, need: { copper_bar: 5 }, desc: 'Copper plate, lighter than iron.' },
+  copper_boots: { name: 'Copper Boots', slot: 'feet', def: 2, agi: 2, need: { copper_bar: 2 }, desc: 'Light copper boots. +2 Dexterity.' },
+  copper_greaves: { name: 'Copper Greaves', slot: 'legs', def: 4, need: { copper_bar: 4 }, desc: 'Copper from knee to ankle.' },
+  copper_shield: { name: 'Copper Shield', slot: 'hand', def: 5, need: { copper_bar: 3, wood: 10 }, desc: 'Carried in your other hand.' },
+  iron_shield: { name: 'Iron Shield', slot: 'hand', def: 7, need: { iron_bar: 4, wood: 10 }, desc: 'Carried in your other hand.' },
+  gold_helm: { name: 'Golden Helm', slot: 'head', def: 7, need: { gold_bar: 3, crystal: 1 }, desc: 'A shining golden helm.' },
+  gold_chestplate: { name: 'Golden Chestplate', slot: 'body', def: 10, need: { gold_bar: 5, crystal: 1 }, desc: 'Gold plate set with a crystal.' },
+  gold_boots: { name: 'Golden Boots', slot: 'feet', def: 5, agi: 1, need: { gold_bar: 2, crystal: 1 }, desc: 'Golden boots. +1 Dexterity.' },
+  gold_greaves: { name: 'Golden Greaves', slot: 'legs', def: 7, need: { gold_bar: 4, crystal: 1 }, desc: 'Gold from hip to ankle.' },
+  gold_shield: { name: 'Golden Shield', slot: 'hand', def: 10, need: { gold_bar: 3, crystal: 1, wood: 10 }, desc: 'Carried in your other hand.' },
   lucky_charm: { name: 'Lucky Charm', slot: 'charm', def: 0, agi: 3, need: { wild_feather: 1, amber: 1 }, desc: '+3 Agility.' },
   ember_amulet: { name: 'Ember Amulet', slot: 'charm', def: 0, str: 3, need: { amber: 1, copper_bar: 2 }, desc: '+3 Strength.' },
   leaf_ring: { name: 'Leaf Ring', slot: 'ring', def: 1, vit: 2, need: { copper_bar: 1, hazelnut: 2 }, desc: '+2 Vitality.' },
@@ -481,19 +505,48 @@ const WSTYLE = {
   wood_sword: { style: 'sweep' }, stone_sword: { style: 'sweep', kb: 1 }, copper_sword: { style: 'sweep' }, iron_sword: { style: 'sweep' }, golden_sword: { style: 'sweep', crit: .1 },
   dagger: { style: 'stab', crit: .25 }, spear: { style: 'thrust' }, wooden_club: { style: 'smash', kb: 3, daze: .6 }, hammer: { style: 'slam', kb: 2, daze: .9 },
   slingshot: { proj: 'pebble', splash: 14 }, iron_slingshot: { proj: 'iron', splash: 18, pspd: 230, kb: 2 }, bow: { proj: 'arrow', pierce: 2, pspd: 270, range: 1.9 },
-  oak_staff: { proj: 'leaf', splash: 22, fx: 'leaf_whirl' }, crystal_staff: { proj: 'shard', splash: 0, chain: 2, pspd: 170 }, ember_staff: { proj: 'fire', splash: 26, burn: 3 } };
+  oak_staff: { proj: 'leaf', splash: 22, fx: 'leaf_whirl' }, crystal_staff: { proj: 'shard', splash: 0, chain: 2, pspd: 170 }, ember_staff: { proj: 'fire', splash: 26, burn: 3 },
+  copper_mace: { style: 'smash', kb: 3, daze: .6 }, copper_bow: { proj: 'arrow', pierce: 2, pspd: 270, range: 1.9 }, copper_staff: { proj: 'leaf', splash: 24, fx: 'leaf_whirl' },
+  iron_dagger: { style: 'stab', crit: .25 }, iron_spear: { style: 'thrust' }, gold_dagger: { style: 'stab', crit: .3 }, gold_spear: { style: 'thrust', crit: .1 },
+  gold_hammer: { style: 'slam', kb: 2, daze: .9 }, gold_bow: { proj: 'arrow', pierce: 3, pspd: 290, range: 2 }, sun_staff: { proj: 'shard', splash: 0, chain: 3, pspd: 190 } };
 const WTRAIT = { wood_sword: 'Sweeps everything in front of you.', stone_sword: 'Sweeps in front of you and shoves foes back.', copper_sword: 'Sweeps everything in front of you.', iron_sword: 'Sweeps everything in front of you.', golden_sword: 'Sweeps in front of you, with more critical hits.',
   dagger: 'Very fast, short reach, many critical hits.', spear: 'A long thrust that goes through every foe in its line.', wooden_club: 'Slow. Knocks foes back and dazes them.', hammer: 'Very slow. Slams the ground: a shockwave hits and dazes everything round it.',
   slingshot: 'Pebbles burst a little: foes beside the one you hit are hurt too.', iron_slingshot: 'Heavy iron shot: a bigger burst that knocks foes back.', bow: 'Fast arrows fly a long way and go through up to three foes.',
-  oak_staff: 'A slow bolt that bursts over everything near it.', crystal_staff: 'A quick shard: lightning jumps from the foe it hits to two more.', ember_staff: 'A fireball with a wide burst that leaves foes burning.' };
+  oak_staff: 'A slow bolt that bursts over everything near it.', crystal_staff: 'A quick shard: lightning jumps from the foe it hits to two more.', ember_staff: 'A fireball with a wide burst that leaves foes burning.',
+  copper_mace: 'Slow. Knocks foes back and dazes them.', copper_bow: 'Arrows fly a long way and go through up to three foes.', copper_staff: 'A slow bolt that bursts over everything near it.',
+  iron_dagger: 'Very fast, short reach, many critical hits.', iron_spear: 'A long thrust that goes through every foe in its line.', gold_dagger: 'Very fast, short reach, even more critical hits.',
+  gold_spear: 'A long thrust through every foe in its line, with more critical hits.', gold_hammer: 'Very slow. Slams the ground: a shockwave hits and dazes everything round it.',
+  gold_bow: 'Fast arrows fly very far and go through up to four foes.', sun_staff: 'A quick shard: lightning jumps from the foe it hits to three more.' };
 for (const [id, t] of Object.entries(WSTYLE)) if (WEAPONS[id]) { Object.assign(WEAPONS[id], t); WEAPONS[id].desc = WTRAIT[id]; }
-Object.assign(WEAPONS.wooden_club, { anim: 'hammer' }); Object.assign(WEAPONS.hammer, { anim: 'hammer' }); Object.assign(WEAPONS.spear, { anim: 'spear' }); Object.assign(WEAPONS.bow, { anim: 'bow' });
+for (const id of ['wooden_club', 'hammer', 'copper_mace', 'gold_hammer']) WEAPONS[id].anim = 'hammer';
+for (const id of ['spear', 'iron_spear', 'gold_spear']) WEAPONS[id].anim = 'spear'; for (const id of ['bow', 'copper_bow', 'gold_bow']) WEAPONS[id].anim = 'bow';
 for (const [id, Wp] of Object.entries(WEAPONS)) { ITEMS[id] = { name: Wp.name, icon: 'i_' + id, weapon: 1, tool: 1, stack: 1, desc: `${Wp.desc} Attack ${Wp.atk}. Hold it and press USE.` }; RECIPES.push({ out: id, n: 1, need: Wp.need }); }
 for (const [id, Ar] of Object.entries(ARMOUR)) { ITEMS[id] = { name: Ar.name, icon: 'i_' + id, armour: Ar.slot, stack: 1, desc: `${Ar.desc} Defence +${Ar.def}. Wear it from your backpack or your page.` }; RECIPES.push({ out: id, n: 1, need: Ar.need }); }
 CRAFT_TABS.push(['Weapons & armour', [...Object.keys(WEAPONS), ...Object.keys(ARMOUR)]]);
 // Decent gear is made at Bram's smithy, not in your journal (the developer, 5 Dec 2026: "Only make simple items be craftable in our crafting
 // menu we should have to go here to craft anything decent"). A recipe that needs a bar or a crystal is smith-only, apart from the two
 // copper pieces Bram's own lesson has you make before he has a smithy (SMITH_FREE).
+// tool tiers (7 Dec 2026, the developer: "tools of every tier"): each of the five tools comes in copper, iron and gold, made at Bram's smithy
+// from the one a tier below (which goes into it and whose hotbar place it takes). By tier (0 = the one you start with): axes and pickaxes hit
+// harder (TOOL_POW) and tire you less (TOOL_EN); hoes, cans and scythes work an area in front of you (AREA: [across, ahead] from the tile you
+// face); cans hold more (CAN_CAP). On a run the best axe and pickaxe you carry count. Starting numbers, the developer's to tune.
+const TOOL_KIND = { axe: 'Axe', pickaxe: 'Pickaxe', hoe: 'Hoe', can: 'Watering Can', scythe: 'Scythe' }, TOOL_TIER = ['', 'Copper', 'Iron', 'Golden'], TIER_ID = ['', 'copper', 'iron', 'gold'];
+const TOOL_POW = [1, 2, 3, 4], TOOL_EN = [2, 2, 1, 1], CAN_CAP = [40, 60, 90, 140];
+const AREA = [[[0, 0]], [[0, 0], [0, 1], [0, 2]], [[-1, 0], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]], [[-1, 0], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1], [-1, 2], [0, 2], [1, 2]]];
+const TOOL_UP = [null, { copper_bar: 2, wood: 5 }, { iron_bar: 3, wood: 5 }, { gold_bar: 3, crystal: 1 }];
+const TOOL_AREA_TXT = ['', 'three tiles in a line', 'a patch two deep and three wide', 'a patch three by three'];
+const TOOL_DESC = { axe: t => `Chops trees, stumps and bushes ${['', 'twice', 'three times', 'four times'][t]} as hard${t >= 2 ? ', for less energy' : ''}. Cuts Ironbark.`,
+  pickaxe: t => `Breaks rocks ${['', 'twice', 'three times', 'four times'][t]} as hard${t >= 2 ? ', for less energy' : ''}, and breaks up soil and paths.`,
+  hoe: t => `Digs ${TOOL_AREA_TXT[t]} at once.`, can: t => `Waters ${TOOL_AREA_TXT[t]} at once. Holds ${CAN_CAP[t]}; fill it at the pond or the well.`, scythe: t => `Cuts the weeds in ${TOOL_AREA_TXT[t]} at once. Uses no energy.` };
+const toolId = (k, t) => t ? TIER_ID[t] + '_' + k : k;
+for (const k of Object.keys(TOOL_KIND)) for (let t = 1; t <= 3; t++) { const id = toolId(k, t);
+  ITEMS[id] = Object.assign(ITEMS[id] || {}, { name: `${TOOL_TIER[t]} ${TOOL_KIND[k]}`, icon: 'i_' + id, tool: 1, as: k, tier: t, desc: TOOL_DESC[k](t) });
+  if (!RECIPES.some(r => r.out === id)) RECIPES.push({ out: id, n: 1, need: { [toolId(k, t - 1)]: 1, ...TOOL_UP[t] }, smith: 1 }); }
+const toolKind = id => ITEMS[id] ? ITEMS[id].as || (TOOL_KIND[id] ? id : null) : null, toolTier = id => (ITEMS[id] && ITEMS[id].tier) || 0;
+const toolOk = (id, need) => !!id && toolKind(id) === toolKind(need) && toolTier(id) >= toolTier(need);   /* Ironbark asks for the copper axe or better */
+const hasTool = need => S.inv.some(q => q && toolOk(q.id, need));
+const bestTier = k => S.inv.reduce((a, q) => q && toolKind(q.id) === k ? Math.max(a, toolTier(q.id)) : a, -1);
+const canMax = () => CAN_CAP[Math.max(0, bestTier('can'))];
 const SMITH_MATS = ['copper_bar', 'iron_bar', 'gold_bar', 'crystal'], SMITH_FREE = ['dagger', 'spear'];
 for (const r of RECIPES) if ((WEAPONS[r.out] || ARMOUR[r.out]) && !SMITH_FREE.includes(r.out) && Object.keys(r.need).some(id => SMITH_MATS.includes(id))) r.smith = 1;
 const smithOpen = () => !!window._smith;
@@ -1331,9 +1384,9 @@ class Farm extends Phaser.Scene {
       if (h.id === 'sprinkler') this.sprinkRect.setPosition((x - 1) * T, (y - 1) * T).setVisible(true); }
     else if (it.seed) ok = !!s && !s.c;
     else if (h.id === 'fertiliser') ok = !!s && !s.fert;
-    else if (h.id === 'hoe') ok = !s && !blocked(x, y) && !ter[y][x];
-    else if (h.id === 'can') ok = !!s || (ter[y] && ter[y][x] === 2) || (y === WELL.y + 1 && x >= WELL.x && x <= WELL.x + 2);
-    else if (it.tool) ok = d ? DEBRIS[d.k].tool === h.id || !!DEBRIS[d.k].forage : (S.objs[k] || S.fences[k]) && h.id !== 'scythe' ? true : (h.id === 'pickaxe' && (S.paths[k] || (s && !s.c))) ? true : null;
+    else if (toolKind(h.id) === 'hoe') ok = !s && !blocked(x, y) && !ter[y][x];
+    else if (toolKind(h.id) === 'can') ok = !!s || (ter[y] && ter[y][x] === 2) || (y === WELL.y + 1 && x >= WELL.x && x <= WELL.x + 2);
+    else if (it.tool) { const tk = toolKind(h.id) || h.id; ok = d ? DEBRIS[d.k].tool === tk || !!DEBRIS[d.k].forage : (S.objs[k] || S.fences[k]) && tk !== 'scythe' ? true : (tk === 'pickaxe' && (S.paths[k] || (s && !s.c))) ? true : null; }
     const col = ok ? 0x9cf27a : 0xff6a5a, known = ok !== null;
     this.ghostRect.setSize(((it.place && it.w) || 1) * T, T).setPosition(x * T, y * T).setVisible(true).setStrokeStyle(1, known ? col : 0xfffbe8, known ? .95 : .5).setFillStyle(col, known ? .18 : 0);
   }
@@ -1379,25 +1432,34 @@ class Farm extends Phaser.Scene {
     const d = debAt(fx, fy);
     const atWater = (ter[fy] && ter[fy][fx] === 2) || (fy === WELL.y + 1 && fx >= WELL.x && fx <= WELL.x + 2);
     if (tool === 'can' && atWater) {
-      if (S.water >= CAN_MAX) return toast('Your watering can is already full'); return this.act('water', 0, () => { S.water = CAN_MAX; toast('Filled your watering can'); ui(); save(); }); }
+      if (S.water >= canMax()) return toast('Your watering can is already full'); return this.act('water', 0, () => { S.water = canMax(); toast('Filled your watering can'); ui(); save(); }); }
     if (d && DEBRIS[d.k].forage) { if (!invRoom(Object.keys(DEBRIS[d.k].drop())[0])) return toast('Your backpack is full!'); return this.act('pick', 0, () => this.hit(d)); }
     if (d) {
       const D = DEBRIS[d.k];
       if (tool !== D.tool) return toast(tool === 'hand' || tool === 'item' || tool === 'seeds' ? 'Hold the ' + D.tool + ' to clear that' :{ axe: 'Use the axe on that', pickaxe: 'Use the pickaxe on that', scythe: 'Use the scythe on that' }[D.tool]);
-      if (D.need && h.id !== D.need) return toughWood();
-      return this.act(tool === 'scythe' ? 'pick' : tool === 'pickaxe' ? 'mine' : 'chop', tool === 'scythe' ? 0 : 2, () => this.hit(d));
+      if (D.need && !toolOk(h.id, D.need)) return toughWood();
+      const tt = toolTier(h.id);
+      if (tool === 'scythe') { const more = this.area(fx, fy, tt).map(([x, y]) => debAt(x, y)).filter(e => e && e !== d && DEBRIS[e.k].tool === 'scythe' && !DEBRIS[e.k].forage);
+        return this.act('pick', 0, () => { this.hit(d); for (const e of more) if (e.hp > 0) this.hit(e); }); }
+      return this.act(tool === 'pickaxe' ? 'mine' : 'chop', TOOL_EN[tt], () => this.hit(d, TOOL_POW[tt]));
     }
-    if (tool === 'hoe') {
-      if (s) return toast('This soil is already dug');
-      if (blocked(fx, fy) || ter[fy][fx]) return toast("You can't dig there.");
-      if (inCamp(fx, fy)) return toast("That's Hollis's camp.");
-      return this.act('dig', 2, () => { S.soil[k] = { w: S.rain, c: null }; this.drawSoil(k); save(); questEv('dig'); });
+    if (tool === 'hoe') {   // a better hoe digs an area (AREA); energy is one a tile and one more
+      const ok = (x, y) => !S.soil[x + ',' + y] && !blocked(x, y) && ter[y] && ter[y][x] === 0 && !inCamp(x, y) && !debAt(x, y) && !(S.objs[x + ',' + y]);
+      const tt = toolTier(h.id), tiles = tt ? this.area(fx, fy, tt).filter(([x, y]) => ok(x, y)) : ok(fx, fy) ? [[fx, fy]] : [];
+      if (!tiles.length) {
+        if (s) return toast('This soil is already dug');
+        if (blocked(fx, fy) || ter[fy][fx]) return toast("You can't dig there.");
+        if (inCamp(fx, fy)) return toast("That's Hollis's camp.");
+        return toast("You can't dig there.");
+      }
+      return this.act('dig', tiles.length === 1 ? 2 : tiles.length + 1, () => { for (const [x, y] of tiles) { const kk = x + ',' + y; S.soil[kk] = { w: S.rain, c: null }; this.drawSoil(kk); } save(); questEv('dig'); });
     }
     if (tool === 'pickaxe' && s && !s.c) return this.act('mine', 2, () => { delete S.soil[k]; this.drawSoil(k); save(); });
-    if (tool === 'can') {
+    if (tool === 'can') {   // a better can waters an area (AREA), a drop a tile; energy is one a tile and one more
       if (!s) return toast('Water dug soil');
       if (!S.water) return toast('Your can is empty. Fill it at the pond or the well');
-      return this.act('water', 2, () => { S.water--; s.w = true; this.drawSoil(k); ui(); save(); questEv('water'); });
+      const tiles = [[fx, fy], ...this.area(fx, fy, toolTier(h.id)).filter(([x, y]) => (x !== fx || y !== fy) && S.soil[x + ',' + y] && !S.soil[x + ',' + y].w)].slice(0, S.water);
+      return this.act('water', tiles.length === 1 ? 2 : tiles.length + 1, () => { for (const [x, y] of tiles) { const kk = x + ',' + y; if (!S.soil[kk] || !S.water) continue; S.water--; S.soil[kk].w = true; this.drawSoil(kk); } ui(); save(); questEv('water'); });
     }
     if (tool === 'seeds') {
       const c = ITEMS[h.id].seed;
@@ -1415,8 +1477,10 @@ class Farm extends Phaser.Scene {
     S.energy -= cost; ui(); p.act = kind; this.pspr.play('f_' + kind + '_' + p.dir);
     this.pspr.once('animationcomplete', () => { p.act = null; sfx(kind); done(); toolBack(); });   /* back to the path or seeds you were holding */
   }
-  hit(d) {
-    const D = DEBRIS[d.k]; d.hp--;
+  // the tiles a tool of tier t works, from the tile you face (fx, fy) onwards: AREA's [across, ahead] turned to the way you face
+  area(fx, fy, t) { const dx = fx - this.p.tx, dy = fy - this.p.ty; return (AREA[t] || AREA[0]).map(([a, b]) => [fx - a * dy + b * dx, fy + a * dx + b * dy]).filter(([x, y]) => x >= 0 && y >= 0 && x < W && y < H); }
+  hit(d, pow = 1) {
+    const D = DEBRIS[d.k]; d.hp -= pow;
     this.chips(d.x * T + 8, d.y * T + 6, D.tool === 'pickaxe' ? 0x978072 : D.tool === 'scythe' ? 0x64B63B : 0xB5754D);
     if (d.hp > 0) { const x0 = d.x * T + 8; this.tweens.add({ targets: d.spr, x: x0 + 1.5, duration: 45, yoyo: true, repeat: 1, onComplete: () => d.spr && d.spr.setX(x0) }); return; }
     const items = D.drop(); for (const [id, n] of Object.entries(items)) addItem(id, n); questEv('clear', D.tool); if (D.need) axeDone();
@@ -1875,10 +1939,10 @@ function hudEdit(on) {
 const toolBack = () => { if (autoTool.back != null) { S.sel = autoTool.back; autoTool.back = null; ui(); } };
 function autoTool(fx, fy) {
   autoTool.back = null; const h = held(), item = !h || !ITEMS[h.id].tool || !!ITEMS[h.id].weapon;   /* weapons count as tools in the satchel, but come back to your hand like anything else */
-  const d = debAt(fx, fy), s = S.soil[fx + ',' + fy], want = d && !DEBRIS[d.k].forage ? DEBRIS[d.k].tool : s && s.c && !s.w ? 'can' : (ter[fy] && ter[fy][fx] === 2) && S.water < CAN_MAX ? 'can' : null;
-  const is = id => id === want || (ITEMS[id] && ITEMS[id].as === want), need = d && DEBRIS[d.k].need;   /* the copper axe counts as the axe; Ironbark wants it */
-  if (!want || (h && is(h.id) && (!need || h.id === need))) return;
-  let i = need ? S.inv.findIndex((q, k) => k < HOT && q && q.id === need) : -1; if (i < 0) i = S.inv.findIndex((q, k) => k < HOT && q && is(q.id)); if (i >= 0) { if (item) autoTool.back = S.sel; S.sel = i; ui(); }
+  const d = debAt(fx, fy), s = S.soil[fx + ',' + fy], want = d && !DEBRIS[d.k].forage ? DEBRIS[d.k].tool : s && s.c && !s.w ? 'can' : (ter[fy] && ter[fy][fx] === 2) && S.water < canMax() ? 'can' : null;
+  const is = id => toolKind(id) === want, need = d && DEBRIS[d.k].need;   /* any tier of the tool counts; Ironbark wants the copper axe or better */
+  if (!want || (h && is(h.id) && (!need || toolOk(h.id, need)))) return;
+  let i = need ? S.inv.findIndex((q, k) => k < HOT && q && toolOk(q.id, need)) : -1; if (i < 0) i = S.inv.findIndex((q, k) => k < HOT && q && is(q.id)); if (i >= 0) { if (item) autoTool.back = S.sel; S.sel = i; ui(); }
 }
 function backupSave() { save(); const txt = btoa(unescape(encodeURIComponent(localStorage.getItem(SAVE) || '')));
   modal(`<h2>Back up</h2><p>This is your whole save. Copy it and keep it somewhere safe, like a note on your phone.</p><textarea id="mSave" readonly style="width:100%;height:110px;font:12px monospace;user-select:text;-webkit-user-select:text">${txt}</textarea>
@@ -1898,7 +1962,7 @@ function slotSize() { return Math.max(24, Math.min(40, Math.floor((Math.min(inne
 
 function slotHTML(i, sl, cls = '') {
   if (!sl) return `<div class="slot ${cls}" data-i="${i}"></div>`;
-  const it = ITEMS[sl.id], n = sl.n > 1 ? `<b>${sl.n}</b>` : '', wb = sl.id === 'can' ? `<span class="wb"><i style="width:${S.water / CAN_MAX * 100}%"></i></span>` : '';
+  const it = ITEMS[sl.id], n = sl.n > 1 ? `<b>${sl.n}</b>` : '', wb = toolKind(sl.id) === 'can' ? `<span class="wb"><i style="width:${Math.min(100, S.water / CAN_CAP[toolTier(sl.id)] * 100)}%"></i></span>` : '';
   return `<div class="slot ${cls}" data-i="${i}" title="${it.name}"><img src="${ASSETS[it.icon]}">${n}${wb}</div>`;
 }
 function select(i) { S.sel = (i + HOT) % HOT; ui(); const h = held(); if (h) toast(itemName(h.id), 900); }
@@ -2500,7 +2564,7 @@ function toughWood() { toolBack(); const first = !S.axeQ; if (first) { S.axeQ = 
   toast(first ? 'Ironbark is too tough for your old axe! New quest: Tougher Than Timber.' : `Too tough for your old axe. ${smithBuilt() ? 'Bram can make you a copper axe.' : "Bram could make a copper axe, once his smithy is built."}`, 3000); return true; }
 function axeDone() { if (S.axeQ !== 'need') return; S.axeQ = 'done'; save(); questUi(); setTimeout(() => toast('Quest complete: Tougher Than Timber.', 2600), 600); }
 const smithBuilt = () => resState('bram') === 'resident';
-function axeQuest() { if (S.axeQ !== 'need' || !smithBuilt()) return ''; const has = invCount('copper_axe') > 0;
+function axeQuest() { if (S.axeQ !== 'need' || !smithBuilt()) return ''; const has = hasTool('copper_axe');
   return `<b>Tougher Than Timber</b><div>Ironbark needs a sharper axe</div><small class="ok">✓ Bram's smithy is open</small><small class="${has ? 'ok' : ''}">${has ? '✓' : '•'} Have Bram make you a copper axe <span style="opacity:.75">(your axe, 2 copper bars, 5 wood)</span></small><small>• Chop an Ironbark tree</small>`; }
 // The rescues (6 Dec 2026, the developer's ask: a quest to rescue each villager; the last, Abel, is the Bramble Chief's prisoner). Once Bram's
 // smithy stands, each run holds the next one: Iris, then (after her herbs) Rowan, then (after his Bloombeasts) Abel in the Chief's glade.
@@ -2714,7 +2778,7 @@ Object.assign(Farm.prototype, {
   tapAt(ptr) {
     const wp = this.cam.getWorldPoint(ptr.x, ptr.y), p = this.p; let tx = Math.floor(wp.x / T), ty = Math.floor(wp.y / T);
     const w = (this.wilds || []).find(q => q.hp > 0 && Math.hypot(q.x - wp.x, q.y - 6 - wp.y) < 14); if (w) { tx = Math.floor(w.x / T); ty = Math.floor((w.y - 2) / T); }
-    const h = held(), hid = h && h.id, s = S.soil[tx + ',' + ty];
+    const h = held(), hid = h && (toolKind(h.id) || h.id), s = S.soil[tx + ',' + ty];
     const useIt = !!w || !this.passable(tx, ty) || (s && (hid === 'can' || (h && ITEMS[hid].seed) || hid === 'pickaxe' || (s.c && cropRipe && cropRipe(s.c)))) || (hid === 'hoe' && Math.abs(tx - p.tx) + Math.abs(ty - p.ty) === 1);
     if (w && h && ITEMS[hid].weapon && WEAPONS[hid].kind !== 'melee') { { const ax = w.x - p.x, ay = w.y - 8 - (p.y - 10), an = Math.hypot(ax, ay) || 1; this.aim = [ax / an, ay / an]; } p.dir = this.dirOf(w.x - p.x, w.y - p.y, p.dir); this.tap = null; return this.use(); }
     if (useIt && Math.abs(tx - p.tx) + Math.abs(ty - p.ty) === 1) { p.dir = this.dirOf(tx - p.tx, ty - p.ty, p.dir); this.tap = { use: [tx, ty], path: [] }; return; }
@@ -3062,7 +3126,7 @@ Object.assign(Farm.prototype, {
       if (o.t === 'mine' && tool === 'pickaxe') { if (S.energy < 2) { toast("You're exhausted. Go to bed to recover."); return true; }
         this.act('mine', 2, () => { o.dig = (o.dig || 0) + 1; const [ax, ay] = k.split(',').map(Number); this.chips(fx * T + 8, fy * T + 4, 0x978072);
           if (o.dig >= 4) { o.dig = 0; addItem('stone', 1); this.pop(fx, fy, { stone: 1 }); toast('+1 Stone'); } ui(); save(); }); return true; }
-      if (o.t === 'well' && tool === 'can') { if (S.water >= CAN_MAX) toast('Your watering can is already full'); else this.act('water', 0, () => { S.water = CAN_MAX; toast('Filled your watering can'); ui(); save(); }); return true; }
+      if (o.t === 'well' && tool === 'can') { if (S.water >= canMax()) toast('Your watering can is already full'); else this.act('water', 0, () => { S.water = canMax(); toast('Filled your watering can'); ui(); save(); }); return true; }
       if ((tool === 'axe' || tool === 'pickaxe') && MACH[o.t] && o.out) { toast(machReady(o) ? 'Take out what it made first.' : `It's busy. ${machOutName(o)} in about ${machLeft(o)}.`); return true; }
       if (tool === 'axe' || (tool === 'pickaxe' && o.t !== 'mine')) {
         if (o.t === 'chest' && Object.keys(o.items || {}).length) { toast('Empty the chest first'); return true; }
@@ -3987,7 +4051,7 @@ class House extends Farm {
       const hrt = Math.floor((d.love || 0) / 200); return toast(`${P.name} ${P.mood[Math.floor(Math.random() * 3)]}. ${'♥'.repeat(hrt)}${'♡'.repeat(5 - hrt)}`); }
     if (!f) { if (h && (ITEMS[h.id].eat || ITEMS[h.id].mfood)) return eatHeld(); return; }
     const F = FURN[f.id];
-    if (h && ((ITEMS[h.id].as || h.id) === 'axe' || h.id === 'pickaxe')) {
+    if (h && (toolKind(h.id) === 'axe' || toolKind(h.id) === 'pickaxe')) {
       if (f.id === 'f_bed' && S.furn.filter(g => g.id === 'f_bed').length < 2) return toast("Keep a bed: you'll need somewhere to sleep.");
       if (f.items && Object.keys(f.items).length) return toast('Empty it first');
       if (!invRoom(f.id)) return toast('Your backpack is full!');
