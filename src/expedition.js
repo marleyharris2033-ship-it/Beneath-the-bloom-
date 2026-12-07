@@ -569,6 +569,7 @@ class Expedition extends Farm {
 
   // ---- fighting: the run's own settlement on a knock-out, drops, and the room clearing ----
   hurtHero(dmg, from) {
+    if ((this.heroInv || 0) > this.time.now && this.dodgeAt && this.time.now - this.dodgeAt < PERFECT_MS) this.perfectDodge();
     if ((this.heroInv || 0) > this.time.now || this.sleeping) return; this.heroInv = this.time.now + 500; sfx('hurt'); if (stHas(this.p, 'exposed')) dmg *= STATUS.exposed.inc; dmg = heroTaken(dmg);
     S.hero.hp = Math.max(0, S.hero.hp - dmg); this.floatNum(this.p.x, this.p.y - 34, dmg, '#ff8a8a'); this.cam.shake(80, .004); this.pspr.setTint(0xff9a9a); this.time.delayedCall(150, () => this.pspr.clearTint()); ui();
     if (S.hero.hp > 0) this.foeStatus('hero', wEl(from), dmg);
@@ -595,8 +596,8 @@ class Expedition extends Farm {
     const n = this.room.w; this.portal = [n / 2 * T, 7 * T]; this.cam.flash(500, 230, 255, 240); this.fx(this.portal[0], this.portal[1] - 10, 'level_up');
     toast('The Rootgate\'s light opens where the Chief fell. Step into it to go home.', 3200); rwHud(true, this); save(); }
   update(t, ms) {
-    if (this.redirect) return;
-    const dt = Math.min(.05, ms / 1000), p = this.p, n = this.room.h;
+    if (this.redirect || this._hs) return;
+    const dt = Math.min(.05, ms / 1000) * (this._slow || 1), p = this.p, n = this.room.h;
     Farm.prototype.update.call(this, t, ms);
     // the room seals once you're past the arrival pocket
     if (!this.cleared && !this.sealed && p.ty < n - 4 && this.wilds.some(w => w.hp > 0)) this.seal();

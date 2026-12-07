@@ -283,6 +283,11 @@ const stIcon = id => id === 'frozen' ? 'st_chilled' : 'st_' + id;   /* Frozen ha
 // Bloombeast also takes MELEE_GUARD of what hits it, since it has to stand in the fight
 const MON_ROLE_MUL = { melee: 1.5, magic: 1.0, ranged: 1.25 }, MELEE_GUARD = .85;
 const LUNGE = 32;   /* how far a melee foe lunges at you as it strikes (combat, 7 Dec 2026 audit) */
+// how fights feel (7 Dec 2026, the developer's ask): hold attack to charge a heavy blow (HEAVY: damage x mul, charging starts after `after`
+// seconds held and fills in `charge` seconds); melee swings chain three, the third x COMBO_MUL; a tap just before you're ready is kept
+// (BUFFER_MS); a hit you land freezes the moment (HITSTOP_MS, longer on a crit or heavy); a dodge just before a blow lands (PERFECT_MS)
+// slows the world to SLOWMO for SLOWMO_MS.
+const HEAVY = { mul: 2.2, after: .3, charge: .8 }, COMBO_MUL = 1.6, COMBO_GAP = 450, BUFFER_MS = 280, HITSTOP_MS = [40, 85], PERFECT_MS = 230, SLOWMO = .35, SLOWMO_MS = 700;
 const ST_CHANCE = .3, ST_CTL_REST = 6, ST_FOE_REST = 2;   // a Fablemon's attack has this chance to leave its element's status; seconds an elite or guardian can't be controlled again
 // how tall a sprite's drawing really is above its feet (its cell has empty space over it): measured once per sheet from its first frame
 const SPR_TALL = {};
@@ -1272,7 +1277,7 @@ class Farm extends Phaser.Scene {
     const mag = Math.hypot(vx, vy); if (mag < .15) { p.idleT += dt; return false; }
     const mv = stMul(p, 'move'); if (mv === 0 || stStun(p)) { p.idleT += dt; return false; }
     p.idleT = 0; p.turnT = 0; p.dir = this.dirOf(vx, vy, p.dir);
-    const n = Math.max(1, mag), s = 96 * mv * (S.paths[p.tx + ',' + p.ty] ? 1.25 : 1) * Math.min(1, mag / .6) * dt, mx = vx / n * s, my = vy / n * s;
+    const n = Math.max(1, mag), s = 96 * mv * (S.paths[p.tx + ',' + p.ty] ? 1.25 : 1) * (this.charging ? .6 : 1) * Math.min(1, mag / .6) * dt, mx = vx / n * s, my = vy / n * s;
     let moved = false;
     // a corner you just clip: slide round it instead of stopping dead
     const slip = (ax, ay, side) => { for (let o = 1; o <= 7; o++) for (const sg of [1, -1]) { const ox = side === 'y' ? 0 : sg * o, oy = side === 'y' ? sg * o : 0;
@@ -1508,7 +1513,7 @@ class Farm extends Phaser.Scene {
 
   // ---------- frame ----------
   update(_, ms) { if ((this.musT = (this.musT || 0) - ms / 1000) <= 0) { this.musT = .5; SND.music(musicNow()); }   /* the music follows where you are */
-    if (this.redirect) return;
+    if (this.redirect || this._hs) return;
     const dt = Math.min(.05, ms / 1000), p = this.p, m = this.mon, b = this.battle;
     const [vx, vy] = this.moveVec();
     this.tickClock(dt);
@@ -1516,8 +1521,17 @@ class Farm extends Phaser.Scene {
     {
       if (!p.act) { const moving = this.walk(dt, vx, vy); if (moving && (this.stepT = (this.stepT || 0) - dt) <= 0) { this.stepT = .23; sfx('step'); } if (!(p.shootT > this.time.now)) this.pspr.play((moving ? 'f_walk_' : 'f_idle_') + p.dir, true); }
       const useDown = actHeld || this.keys.SPACE.isDown || this.keys.E.isDown, armed = wpnHeld();
-      if (!useDown) this.useLock = false;
-      else if (!this.useLock && !p.act && (!p.step || armed) && !modalOpen() && !this.sleeping) { this.use(); if (!p.act && !armed) this.useLock = true; }   // with a weapon you can attack on the move, and holding keeps attacking
+      if (armed && !modalOpen() && !this.sleeping) {   // a weapon: tap to swing (a tap just early is kept), hold to charge a heavy blow, let go to strike
+        const tn = this.time.now;
+        if (useDown && !this.useWas) { this.holdAt = tn; if (!p.act) this.use(); }
+        else if (useDown && this.holdAt && tn - this.holdAt > HEAVY.after * 1000) this.heavyTick(tn);
+        else if (!useDown && this.useWas) this.heavyEnd(true);
+        if (this.atkBuf && !p.act && (this.heroCd || 0) <= tn) { const ok = tn - this.atkBuf < BUFFER_MS + 200; this.atkBuf = 0; if (ok && !this.charging) this.use(); }
+        this.useLock = false;
+      } else { if (this.charging || this.holdAt) this.heavyEnd(false);
+        if (!useDown) this.useLock = false;
+        else if (!this.useLock && !p.act && !p.step && !modalOpen() && !this.sleeping) { this.use(); if (!p.act) this.useLock = true; } }
+      this.useWas = useDown;
       this.updateGhost(); this.fadeTall(dt);
       // breadcrumb trail of where the farmer has walked, one point per pixel travelled
       const last = this.trail[this.trail.length - 1];
@@ -3203,21 +3217,31 @@ const DMG_FLOOR = 1 / 3;
 Object.assign(Farm.prototype, {
   startBattle() {}, endBattle() {}, attack() {}, dodge() {},
   // the farmer's weapons: swords hit in front, the slingshot fires a pebble, the staff a bolt that bursts
-  heroAttack(Wp) {
-    const p = this.p, now = this.time.now; if (p.act || (this.heroCd || 0) > now || stStun(p)) return;
+  heroAttack(Wp, heavy) {
+    const p = this.p, now = this.time.now; if (p.act || stStun(p)) return;
+    if (!heavy && (this.heroCd || 0) > now) { if (this.heroCd - now < BUFFER_MS) this.atkBuf = now; return; }   /* a tap just early is kept for when you're ready */
+    const slam0 = (Wp.style || 'sweep') === 'slam';
+    if (Wp.kind === 'melee' && !heavy && !slam0) { this.comboN = now - (this.comboT || 0) < Wp.cd * 1000 + COMBO_GAP ? (this.comboN || 0) % 3 + 1 : 1; this.comboT = now; } else this.comboN = 0;
+    const big = heavy ? HEAVY.mul : this.comboN === 3 ? COMBO_MUL : 1;   /* the third swing of a chain, or a charged blow */
+    if (heavy) { sfx('crit'); this.cam.shake(110, .005); }
     this.weaponFx(); questEv('swing'); sfx(Wp.kind === 'magic' ? 'magic' : Wp.kind === 'ranged' ? 'shot' : 'swing'); const H = heroHit(Wp), quick = Wp.kind === 'melee' ? 0 : Math.min(40, sk(Wp.kind + '_interval')) / 100;
     this.heroCd = now + Wp.cd * 1000 * Math.max(.5, 1 - heroStat('dex') * .02) * (1 - quick) / stMul(p, 'aspd');
     const G = runeOf(sockOf(wpnId(Wp))), gem = G ? { el: G.el, add: H.atk * stMul(p, 'out') * G.pct, ch: G.ch * Math.max(.4, Math.min(1.5, (Wp.cd || .5) / .6)) } : null;   /* a stone's status chance is per hit, so quick weapons get less of it a hit */   /* the Runestone in this weapon, if any */
     // every weapon works on the move and any way you aim: nothing here stops you walking. Standing still you see the swing or draw; running, you keep running.
-    const atk = H.atk * stMul(p, 'out'), d = heroAim(this); p.dir = this.dirOf(d[0], d[1], p.dir);
+    const atk = H.atk * stMul(p, 'out') * big, d = heroAim(this), kbx = heavy ? 3 : big > 1 ? 2 : 1; p.dir = this.dirOf(d[0], d[1], p.dir);
     const anim = 'f_' + (Wp.anim || { melee: 'sword', ranged: 'sling', magic: 'staff' }[Wp.kind]) + '_' + p.dir;
     { const A = this.anims.get(anim); p.shootT = now + Math.min(360, A ? A.duration : 320); this.pspr.play(anim); }   // the swing or draw shows even while you run
     if (Wp.kind === 'melee') {
       const reach = Wp.reach * (1 + sk('melee_reach') / 100), style = Wp.style || 'sweep', ang = Math.atan2(d[1], d[0]) * 180 / Math.PI;
-      const hit = (w, mul = 1) => { const c = Math.random() < H.crit + (Wp.crit || 0); this.hitWild(w, dmgCalc(atk * mul * (c ? H.mul : 1), wDef(w) * (1 - H.pen)), p, c, gem ? { gem: { ...gem, add: gem.add * mul } } : null);
+      const hit = (w, mul = 1) => { const c = Math.random() < H.crit + (Wp.crit || 0); this.hitWild(w, dmgCalc(atk * mul * (c ? H.mul : 1), wDef(w) * (1 - H.pen)), p, c, { gem: gem ? { ...gem, add: gem.add * mul * big } : null, kb: kbx, heavy: !!heavy || big > 1 });
         if (w.hp > 0 && !(w.en && w.en.boss)) { if (Wp.kb) { const kx = w.x - p.x, ky = w.y - p.y, kd = Math.hypot(kx, ky) || 1; for (let i = 0; i < Wp.kb * 3; i++) this.moveBy(w, kx / kd * 3, ky / kd * 3); }
           if (Wp.daze) { w.t = Math.max(w.t || 0, Wp.daze + .4); if (w.act === 'wind') w.act = null; this.dazeMark(w, Wp.daze); } } };
-      if (style === 'thrust') {   // the spear: a long narrow line, through everything on it
+      if (heavy) {   // a charged blow: a spin that hits everything round you
+        const R = reach * 1.45, cx = p.x, cy = p.y - 6; this.ringFx(cx, cy + 6, R);
+        for (let k = 0; k < 4; k++) { const sl = this.fx(cx + Math.cos(k * Math.PI / 2) * 12, cy + Math.sin(k * Math.PI / 2) * 10, 'sword_slash', false); if (sl) sl.setAngle(k * 90).setScale(1.15); }
+        if (gem) { const ek = elFxKey(gem.el); if (ek) this.elFx(ek, 'burst', cx, cy + 8); }
+        for (const w of [...this.wilds]) if (w.hp > 0 && Math.hypot(w.x - cx, w.y - 8 - cy) < R) hit(w);
+      } else if (style === 'thrust') {   // the spear: a long narrow line, through everything on it
         const L = reach * 1.45, x0 = p.x + d[0] * 6, y0 = p.y - 8 + d[1] * 6; this.thrustFx(x0, y0, d, L);
         for (const w of [...this.wilds]) { if (w.hp <= 0) continue; const rx = w.x - x0, ry = w.y - 8 - y0, t = rx * d[0] + ry * d[1], side = Math.abs(rx * d[1] - ry * d[0]); if (t > -4 && t < L + 6 && side < 10) hit(w); }
       } else if (style === 'slam') {   // the hammer: it lands in front of you and the shock goes all round
@@ -3225,13 +3249,13 @@ Object.assign(Farm.prototype, {
         this.time.delayedCall(120, () => { this.ringFx(cx, cy + 6, R); this.fx(cx, cy, 'rock_smash'); this.cam.shake(120, .006);
           for (const w of [...this.wilds]) if (w.hp > 0 && Math.hypot(w.x - cx, w.y - 8 - cy) < R) hit(w); });
       } else { const cx = p.x + d[0] * 14, cy = p.y - 6 + d[1] * 14, r = style === 'stab' ? reach : reach;
-        const sl = this.fx(cx, cy, 'sword_slash', false); if (sl) { sl.setAngle(ang); if (d[0] < -.1) sl.setFlipY(true); if (style === 'stab') { sl.setScale(.6); sl.anims.timeScale = 1.6; } if (style === 'smash') sl.setScale(1.2); }
+        const sl = this.fx(cx, cy, 'sword_slash', false); if (sl) { sl.setAngle(ang); if (d[0] < -.1) sl.setFlipY(true); if (style === 'stab') { sl.setScale(.6); sl.anims.timeScale = 1.6; } if (style === 'smash') sl.setScale(1.2); if (this.comboN === 3) sl.setScale((sl.scaleX || 1) * 1.35); if (this.comboN === 2) sl.setFlipY(!sl.flipY); }   /* the chain: back-swing, then a bigger third */
         if (gem) { const ek = elFxKey(gem.el); if (ek) this.elFx(ek, 'melee', cx, cy - 2, p.dir).setScale(.75); }   /* a stone in the blade: its element's slash rides along */
         let any = false; for (const w of [...this.wilds]) if (w.hp > 0 && Math.hypot(w.x - cx, w.y - 8 - cy) < r) { hit(w); any = true; }
         if (style === 'smash' && any) { this.fx(cx, cy, 'rock_smash'); this.cam.shake(70, .004); } }
     } else this.time.delayedCall(140, () => { const x = p.x + d[0] * 8, y = p.y - 10 + d[1] * 6, img = 'pj_' + (Wp.proj || (Wp.kind === 'magic' ? 'leaf' : 'pebble')), tex = this.textures.exists(img) ? img : Wp.kind === 'magic' ? 'bolt' : 'fx_pebble';
-      if (Wp.kind === 'magic') this.shoot(x, y, d[0], d[1], { spd: Wp.pspd || 110, col: 0x9C7BE0, r: 3, dmg: atk * 1.2, splash: (Wp.splash == null ? 22 : Wp.splash) * (1 + sk('magic_area') / 100), from: 'hero', img: tex, rot: 1, fx: Wp.fx || (Wp.proj === 'fire' ? 'fire_claw' : Wp.proj === 'shard' ? 'spark_zap' : 'magic_burst'), H, gem, kind: 'magic', chain: Wp.chain || 0, burn: Wp.burn || 0, trail: Wp.proj === 'fire' ? 0xF2B22B : Wp.proj === 'shard' ? 0x5BC9D2 : 0x7FBF40 });
-      else this.shoot(x, y, d[0], d[1], { spd: (Wp.pspd || 200) * (1 + sk('proj_speed') / 100), col: 0x978072, r: 2, dmg: atk, from: 'hero', img: tex, rot: 1, fx: Wp.proj === 'arrow' ? null : 'pebble_hit', H, gem, kind: 'ranged', basic: 1, life: (Wp.range || 1.4) * (1 + sk('proj_range') / 100), splash: Wp.splash || 0, splashMul: .5, pierce: Wp.pierce || 0, kb: Wp.kb || 0 }); });
+      if (Wp.kind === 'magic') this.shoot(x, y, d[0], d[1], { spd: (Wp.pspd || 110) * (heavy ? 1.2 : 1), col: 0x9C7BE0, r: heavy ? 5 : 3, dmg: atk * 1.2, splash: (Wp.splash == null ? 22 : Wp.splash) * (1 + sk('magic_area') / 100) * (heavy ? 1.6 : 1), big: heavy ? 1.6 : 0, from: 'hero', img: tex, rot: 1, fx: Wp.fx || (Wp.proj === 'fire' ? 'fire_claw' : Wp.proj === 'shard' ? 'spark_zap' : 'magic_burst'), H, gem, kind: 'magic', chain: Wp.chain || 0, burn: Wp.burn || 0, trail: Wp.proj === 'fire' ? 0xF2B22B : Wp.proj === 'shard' ? 0x5BC9D2 : 0x7FBF40 });
+      else this.shoot(x, y, d[0], d[1], { spd: (Wp.pspd || 200) * (1 + sk('proj_speed') / 100), col: 0x978072, r: 2, dmg: atk, from: 'hero', img: tex, rot: 1, fx: Wp.proj === 'arrow' ? null : 'pebble_hit', H, gem, kind: 'ranged', basic: 1, life: (Wp.range || 1.4) * (1 + sk('proj_range') / 100) * (heavy ? 1.3 : 1), splash: Wp.splash || 0, splashMul: .5, pierce: (Wp.pierce || 0) + (heavy ? 3 : 0), kb: (Wp.kb || 0) + (heavy ? 2 : 0), big: heavy ? 1.6 : 0, trail: heavy ? 0xF8D239 : undefined }); });
   },
   // ---- bespoke weapon effects: drawn shots (arrow, iron shot, leaf bolt, crystal shard, fireball), the spear's streak, the hammer's ring, a daze mark ----
   weaponFx() { if (this.textures.exists('pj_arrow')) return;
@@ -3265,12 +3289,33 @@ Object.assign(Farm.prototype, {
     this.hitWild(w, dmgCalc(b.dmg * far * (c ? H.mul : 1), wDef(w) * (1 - H.pen)), src, c, b.gem ? { gem: { ...b.gem, add: b.gem.add * (b.dmg / (b.dmg0 || 1)) } } : null);
     if (b.basic && sk('unerring')) { this.rangedHits = (this.rangedHits || 0) + 1; if (this.rangedHits % 4 === 0 && !b.thru) b.thru = 1; }
   },
+  // a white flash on a sprite that's been hit, keeping any tint it had (a burn's orange, say)
+  flashW(sp) { if (!sp || !sp.active) return; const was = sp.isTinted ? sp.tintTopLeft : null; sp.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+    setTimeout(() => { if (!sp.active) return; sp.setTintMode(Phaser.TintModes.MULTIPLY); if (was != null && was !== 0xffffff) sp.setTint(was); else sp.clearTint(); }, 70); },
+  // hit-stop: the world holds still for a few hundredths of a second (real time, so it can't get stuck)
+  hitStop(ms) { const end = performance.now() + ms; if (this._hs) { this._hsEnd = Math.max(this._hsEnd, end); return; } this._hs = true; this._hsEnd = end;
+    try { this.anims.pauseAll(); this.tweens.timeScale = 0; this.time.timeScale = 0; } catch (e) {}
+    const go = () => { const left = this._hsEnd - performance.now(); if (left > 1) return setTimeout(go, left); this._hs = false;
+      try { this.anims.resumeAll(); const k = this._slow || 1; this.tweens.timeScale = k; this.time.timeScale = k; } catch (e) {} };
+    setTimeout(go, ms); },
+  // a dodge just before a blow lands: the world slows for a moment
+  perfectDodge() { if (this.perfDone) return; this.perfDone = true; popNum(this, this.p.x, this.p.y - 48, 'Perfect!', '#8FD3F4', 10, 900); sfx('sparkle'); this.cam.flash(120, 190, 230, 255);
+    this._slow = SLOWMO; try { this.time.timeScale = SLOWMO; this.tweens.timeScale = SLOWMO; this.anims.globalTimeScale = SLOWMO; } catch (e) {}
+    clearTimeout(this._slowT); this._slowT = setTimeout(() => { this._slow = 0; try { if (!this._hs) { this.time.timeScale = 1; this.tweens.timeScale = 1; } this.anims.globalTimeScale = 1; } catch (e) {} }, SLOWMO_MS); },
+  // holding attack with a weapon: a ring fills round your feet; let go when it's full for a heavy blow
+  heavyTick(now) { const p = this.p, k = Math.min(1, (now - this.holdAt - HEAVY.after * 1000) / (HEAVY.charge * 1000)); if (k <= 0) return; this.charging = true;
+    const g = this.chargeG || (this.chargeG = this.add.graphics()); g.setDepth(p.y - 1).clear(); g.lineStyle(2, 0x3A3A50, .5).strokeEllipse(p.x, p.y - 1, 26, 11);
+    g.lineStyle(2, k >= 1 ? 0xF8D239 : 0xF2E6CA, .95).beginPath(); g.arc(p.x, p.y - 1, 13, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); g.strokePath();
+    if (k >= 1) { g.fillStyle(0xF8D239, .18 + .12 * Math.sin(now / 60)).fillEllipse(p.x, p.y - 1, 26, 11); if (!this.chargeFull) { this.chargeFull = true; sfx('sparkle'); this.fx(p.x, p.y - 18, 'level_up'); } }
+    this.charge = k; },
+  heavyEnd(fire) { const full = this.charge >= 1; if (this.chargeG) { this.chargeG.destroy(); this.chargeG = null; } this.charge = 0; this.charging = false; this.chargeFull = false; this.holdAt = 0;
+    if (fire && full) { const h = held(); if (h && ITEMS[h.id].weapon && WEAPONS[h.id]) { this.p.act = null; this.heroAttack(WEAPONS[h.id], true); } } },
   heroDodge() {
     const p = this.p, now = this.time.now; if ((p.act && !p.atk) || (this.dodgeCd || 0) > now || modalOpen() || this.sleeping || stStun(p)) return;
     sfx('dodge'); if (stHas(p, 'rooted')) { p.st.rooted.t = 0; popNum(this, p.x, p.y - 48, 'Broke free!', '#9BC246', 8, 800); }   /* a dodge tears free of roots */
     if (p.atk) { p.act = null; p.atk = false; this.pspr.off('animationcomplete'); }   // a dodge cancels a swing
     { const v = stickVec(this); if (v[0] || v[1]) p.dir = this.dirOf(v[0], v[1], p.dir); }   // dive the way you're pushing
-    this.dodgeLen = Math.max(500, 1200 - heroStat('dex') * 20); this.dodgeCd = now + this.dodgeLen; this.heroInv = now + 400;
+    this.dodgeLen = Math.max(500, 1200 - heroStat('dex') * 20); this.dodgeCd = now + this.dodgeLen; this.heroInv = now + 400; this.dodgeAt = now; this.perfDone = false; if (this.charging) this.heavyEnd(false);
     if (p.free) {   // free movement: a dash the way you push (or face), as far as it's clear
       let [ux, uy] = stickVec(this); const n = Math.hypot(ux, uy); if (n > .15) { ux /= n; uy /= n; } else [ux, uy] = DV[p.dir];
       const L = stHas(p, 'soaked') ? 16 : 32; let k = 0; while (k + 2 <= L && this.freeP(p.x + ux * (k + 2), p.y + uy * (k + 2))) k += 2;
@@ -3299,8 +3344,10 @@ Object.assign(Farm.prototype, {
     if (el && ch && Math.random() < ch) this.statusOn(w, EL.status[el], dmg);
     w.hp = Math.max(0, w.hp - dmg); w.aggro = true; w.target = from === this.p ? 'hero' : 'mon';
     if (w.en && w.en.boss && this.bossHit) { this.floatNum(w.x, w.y - 30, dmg, crit ? '#F8D239' : '#fff'); this.bossHit(w, dmg, from); }   /* a guardian doesn't flinch: it flashes, and its stagger bar fills */
-    else { const kx = w.x - from.x, ky = w.y - from.y, kd = Math.hypot(kx, ky) || 1; for (let i = 0; i < 3; i++) this.moveBy(w, kx / kd * 3, ky / kd * 3);
+    else { const kx = w.x - from.x, ky = w.y - from.y, kd = Math.hypot(kx, ky) || 1, kb = (o && o.kb) || (crit ? 1.6 : 1); for (let i = 0; i < Math.round(3 * kb); i++) this.moveBy(w, kx / kd * 3, ky / kd * 3);
+    this.flashW(w.spr);
     this.floatNum(w.x, w.y - 30, dmg, crit ? '#F8D239' : '#fff'); w.act = 'hit'; w.spr.play(w.spr.sp + '_hit'); w.spr.once('animationcomplete', () => { if (w.act === 'hit') w.act = null; }); }
+    if (from === this.p) this.hitStop(crit || (o && o.heavy) ? HITSTOP_MS[1] : HITSTOP_MS[0]);   /* the moment freezes when your blow lands */
     if (w.hp <= 0) this.defeat(w);
   },
   // a reaction: a status already on the foe meets a blow of its trigger element. Returns the blow's new damage.
@@ -3367,6 +3414,7 @@ Object.assign(Farm.prototype, {
   },
   // you or your Fablemon take a hit
   hurtHero(dmg, from) {
+    if ((this.heroInv || 0) > this.time.now && this.dodgeAt && this.time.now - this.dodgeAt < PERFECT_MS) this.perfectDodge();
     if ((this.heroInv || 0) > this.time.now || this.sleeping) return; this.heroInv = this.time.now + 500; sfx('hurt'); if (stHas(this.p, 'exposed')) dmg *= STATUS.exposed.inc; dmg = heroTaken(dmg);
     S.hero.hp = Math.max(0, S.hero.hp - dmg); this.floatNum(this.p.x, this.p.y - 34, dmg, '#ff8a8a'); this.cam.shake(80, .004); this.pspr.setTint(0xff9a9a); this.time.delayedCall(150, () => this.pspr.clearTint()); ui();
     if (S.hero.hp > 0 && !this.tutW) this.foeStatus('hero', wEl(from), dmg);
@@ -3414,6 +3462,7 @@ Object.assign(Farm.prototype, {
   // wild Fablemon: wander until you come close or hit them, then chase, wind up ("!") and strike. A melee foe's strike lunges up to LUNGE px
 // at you (7 Dec 2026 audit), so backing off during its wind-up isn't enough: dodge it.
   combat(dt) {
+    dt *= this._slow || 1;   /* a perfect dodge slows the foes */
     const p = this.p, m = this.mon, now = this.time.now; this.statusTick(dt); this.selfStTick(dt);
     for (const w of [...this.wilds]) {
       if (w.hp <= 0 || w.act === 'faint' || w.script) continue; if (w.cool > 0) w.cool -= dt;
