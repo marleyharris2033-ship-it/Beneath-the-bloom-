@@ -282,6 +282,7 @@ const stIcon = id => id === 'frozen' ? 'st_chilled' : 'st_' + id;   /* Frozen ha
 // a Bloombeast's blow by role, as a share of its power (balance check, 5 Dec 2026: melee was 1.3, magic 1.3 with splash, ranged 1.1); a melee
 // Bloombeast also takes MELEE_GUARD of what hits it, since it has to stand in the fight
 const MON_ROLE_MUL = { melee: 1.5, magic: 1.0, ranged: 1.25 }, MELEE_GUARD = .85;
+const LUNGE = 32;   /* how far a melee foe lunges at you as it strikes (combat, 7 Dec 2026 audit) */
 const ST_CHANCE = .3, ST_CTL_REST = 6, ST_FOE_REST = 2;   // a Fablemon's attack has this chance to leave its element's status; seconds an elite or guardian can't be controlled again
 // how tall a sprite's drawing really is above its feet (its cell has empty space over it): measured once per sheet from its first frame
 const SPR_TALL = {};
@@ -418,21 +419,21 @@ const MON_STATS = { pow: ['Power', 'Stronger attacks and spells.'], vit: ['Vital
 const HSK = { str: 'st_strength', dex: 'st_agility', int: 'st_magic', vit: 'st_vitality', end: 'st_defence', luck: 'ic_bloom', aff: 'st_bond' }, MSK = { pow: 'power', vit: 'vitality', def: 'defence', spd: 'speed' };
 const HERO_BASE = { str: 5, dex: 5, int: 5, vit: 5, end: 5, luck: 0, aff: 0 }, MON_BASE = { pow: 6, vit: 5, def: 4, spd: 5 }, PTS_PER_LV = 3;
 const WEAPONS = {
-  wood_sword: { name: 'Wooden Sword', atk: 4, kind: 'melee', cd: .45, reach: 22, need: { wood: 15 }, desc: 'A sturdy practice sword.' },
-  stone_sword: { name: 'Stone Sword', atk: 8, kind: 'melee', cd: .5, reach: 22, need: { stone: 20, wood: 5 }, desc: 'A heavy blade of sharpened stone.' },
-  slingshot: { name: 'Slingshot', atk: 5, kind: 'ranged', cd: .7, need: { wood: 8, fiber: 6 }, desc: 'Fires pebbles at range.' },
-  oak_staff: { name: 'Oak Staff', atk: 6, kind: 'magic', cd: 1, need: { wood: 20, fiber: 10 }, desc: 'Casts a slow bolt that bursts on everything nearby.' },
-  wooden_club: { name: 'Wooden Club', atk: 7, kind: 'melee', cd: .75, reach: 22, need: { wood: 25 }, desc: 'Slow, but it thumps.' },
-  dagger: { name: 'Dagger', atk: 5, kind: 'melee', cd: .3, reach: 18, need: { copper_bar: 1, wood: 3 }, desc: 'Short and very quick.' },
-  spear: { name: 'Spear', atk: 8, kind: 'melee', cd: .6, reach: 30, need: { wood: 15, stone: 10, copper_bar: 1 }, desc: 'Reaches further than a sword.' },
-  copper_sword: { name: 'Copper Sword', atk: 11, kind: 'melee', cd: .5, reach: 22, need: { copper_bar: 3, wood: 5 }, desc: 'A bright copper blade.' },
-  iron_sword: { name: 'Iron Sword', atk: 15, kind: 'melee', cd: .5, reach: 22, need: { iron_bar: 3, wood: 5 }, desc: 'A proper sword.' },
-  hammer: { name: 'War Hammer', atk: 18, kind: 'melee', cd: 1, reach: 24, need: { iron_bar: 2, wood: 10, stone: 20 }, desc: 'Very slow, very heavy.' },
-  golden_sword: { name: 'Golden Sword', atk: 21, kind: 'melee', cd: .45, reach: 22, need: { gold_bar: 3, crystal: 1 }, desc: 'Light, sharp and shining.' },
-  bow: { name: 'Bow', atk: 8, kind: 'ranged', cd: .8, need: { wood: 20, fiber: 15 }, desc: 'Fires arrows at range.' },
-  iron_slingshot: { name: 'Iron Slingshot', atk: 10, kind: 'ranged', cd: .6, need: { iron_bar: 2, fiber: 6 }, desc: 'A stronger slingshot.' },
-  crystal_staff: { name: 'Crystal Staff', atk: 11, kind: 'magic', cd: .95, need: { crystal: 3, wood: 10 }, fx: 'spark_zap', desc: 'Its bolts burst into sparks.' },
-  ember_staff: { name: 'Ember Staff', atk: 14, kind: 'magic', cd: .95, need: { crystal: 2, copper_bar: 2, wood: 10 }, fx: 'fire_claw', desc: 'Its bolts burst into flame.' },
+  wood_sword: { name: 'Wooden Sword', atk: 6, kind: 'melee', cd: .45, reach: 22, need: { wood: 15 }, desc: 'A sturdy practice sword.' },
+  stone_sword: { name: 'Stone Sword', atk: 12, kind: 'melee', cd: .5, reach: 22, need: { stone: 20, wood: 5 }, desc: 'A heavy blade of sharpened stone.' },
+  slingshot: { name: 'Slingshot', atk: 9, kind: 'ranged', cd: .7, need: { wood: 8, fiber: 6 }, desc: 'Fires pebbles at range.' },
+  oak_staff: { name: 'Oak Staff', atk: 11, kind: 'magic', cd: 1, need: { wood: 20, fiber: 10 }, desc: 'Casts a slow bolt that bursts on everything nearby.' },
+  wooden_club: { name: 'Wooden Club', atk: 10, kind: 'melee', cd: .75, reach: 22, need: { wood: 25 }, desc: 'Slow, but it thumps.' },
+  dagger: { name: 'Dagger', atk: 8, kind: 'melee', cd: .3, reach: 18, need: { copper_bar: 1, wood: 3 }, desc: 'Short and very quick.' },
+  spear: { name: 'Spear', atk: 12, kind: 'melee', cd: .6, reach: 30, need: { wood: 15, stone: 10, copper_bar: 1 }, desc: 'Reaches further than a sword.' },
+  copper_sword: { name: 'Copper Sword', atk: 16, kind: 'melee', cd: .5, reach: 22, need: { copper_bar: 3, wood: 5 }, desc: 'A bright copper blade.' },
+  iron_sword: { name: 'Iron Sword', atk: 22, kind: 'melee', cd: .5, reach: 22, need: { iron_bar: 3, wood: 5 }, desc: 'A proper sword.' },
+  hammer: { name: 'War Hammer', atk: 27, kind: 'melee', cd: 1, reach: 24, need: { iron_bar: 2, wood: 10, stone: 20 }, desc: 'Very slow, very heavy.' },
+  golden_sword: { name: 'Golden Sword', atk: 32, kind: 'melee', cd: .45, reach: 22, need: { gold_bar: 3, crystal: 1 }, desc: 'Light, sharp and shining.' },
+  bow: { name: 'Bow', atk: 15, kind: 'ranged', cd: .8, need: { wood: 20, fiber: 15 }, desc: 'Fires arrows at range.' },
+  iron_slingshot: { name: 'Iron Slingshot', atk: 19, kind: 'ranged', cd: .6, need: { iron_bar: 2, fiber: 6 }, desc: 'A stronger slingshot.' },
+  crystal_staff: { name: 'Crystal Staff', atk: 21, kind: 'magic', cd: .95, need: { crystal: 3, wood: 10 }, fx: 'spark_zap', desc: 'Its bolts burst into sparks.' },
+  ember_staff: { name: 'Ember Staff', atk: 26, kind: 'magic', cd: .95, need: { crystal: 2, copper_bar: 2, wood: 10 }, fx: 'fire_claw', desc: 'Its bolts burst into flame.' },
 };
 const ARMOUR = {
   straw_hat: { name: 'Straw Hat', slot: 'head', def: 1, need: { fiber: 10 }, desc: 'Better than nothing.' },
@@ -495,7 +496,7 @@ const FORAGE = {
   daffodil: ['Daffodil', 30, 0, [0]], dandelion: ['Dandelion', 25, 5, [0]], wild_leek: ['Wild Leek', 60, 15, [0]], wild_mushroom: ['Wild Mushroom', 40, 10, [0, 2]],
   hearthberry: ['Hearthberry', 30, 15, [1]], blackberry: ['Blackberry', 20, 10, [1, 2]], wild_feather: ['Feather', 25, 0, [1]],
   hazelnut: ['Hazelnut', 40, 10, [2]], chanterelle: ['Chanterelle', 160, 30, [2]], acorn: ['Acorn', 10, 0, [2, 3]], pine_cone: ['Pine Cone', 15, 0, [2, 3]],
-  holly: ['Holly', 50, 0, [3]], snowdrop: ['Snowdrop', 40, 0, [3]], amber: ['Amber', 200, 0, [0, 1, 2, 3], .15],
+  holly: ['Holly', 50, 0, [3]], snowdrop: ['Snowdrop', 40, 0, [3]], amber: ['Amber', 80, 0, [0, 1, 2, 3], .15],   /* 200 before the 7 Dec audit */
   clam: ['Clam', 50, 0, [0, 1, 2], 0, 1], sea_shell: ['Sea Shell', 30, 0, [0, 1, 2, 3], 0, 1],
 };
 for (const [id, [name, sell, eat]] of Object.entries(FORAGE)) ITEMS[id] = { name, sell, icon: 'i_' + id, stack: 999, ...(eat ? { eat } : {}), desc: `Found growing wild.${eat ? ` Restores ${eat} energy.` : ''} Sells for ${sell}g.` };
@@ -585,6 +586,8 @@ const save = () => { if (saveOff) return; S.savedAt = Date.now();
 // XP: a level takes about 10-15 foes at your own level early on and about 25 near the cap. Foes 4+ levels below you give
 // less XP (down to a tenth), foes above you give up to half as much again, so the next region is the fast way to grow.
 const xpNext = L => Math.round((8 + 4 * L) * (14 + .15 * L));
+// runs (7 Dec 2026 audit, the developer's yes): foes give RUN_XP of their XP and their level x RUN_GOLD in gold, so Rootwood's levels last its content and the farm still pays
+const RUN_XP = .4, RUN_GOLD = 2;
 const foeXP = (foeLv, myLv) => { const gap = myLv - foeLv, m = gap > 3 ? Math.max(.1, 1 - (gap - 3) * .15) : gap < 0 ? Math.min(1.5, 1 - gap * .1) : 1; return Math.max(1, Math.round((8 + 4 * foeLv) * m)); };
 const foeStats = (lv, RL, E = {}) => ({ max: Math.round((24 + 5.5 * lv) * RL.hp * (E.hp || 1)), atk: (13 + .9 * lv) * RL.atk * (E.atk || 1), def: Math.round(.4 * lv * RL.def * (E.def || 1)) });
 const monNext = () => Math.round(xpNext(S.mon.lv) * .9), heroNext = () => xpNext(S.hero.lv);
@@ -676,8 +679,9 @@ function skBoss(id) { const K = skS(); if (K.bosses[id]) return; K.bosses[id] = 
 // what a weapon hit is made of once attributes and skills are counted: strength for melee, dexterity for ranged, intelligence for magic
 // your attribute counts per hit in proportion to how slow the weapon is (a 0.5 s weapon gets it whole), so quick weapons don't out-damage
 // better ones (balance audit, 5 Dec 2026: the Dagger was matching the Golden Sword)
-const STAT_SPEED = Wp => Math.max(.6, Math.min(2, (Wp.cd || .5) / .5));
-function heroHit(Wp) { const k = Wp.kind; return { atk: (Wp.atk + heroStat(k === 'melee' ? 'str' : k === 'ranged' ? 'dex' : 'int') * STAT_SPEED(Wp)) * (1 + sk(k + '_dmg') / 100), crit: Math.min(75, sk(k + '_crit')) / 100, mul: 1.5 + (k === 'ranged' ? sk('ranged_critmul') / 100 : 0), pen: Math.min(60, sk(k + '_pen')) / 100 }; }
+// the 7 Dec 2026 audit (the developer's yes): your attribute counts STAT_PT a point and weapons hit harder, so a better weapon is a real step up
+const STAT_PT = .6, STAT_SPEED = Wp => Math.max(.6, Math.min(2, (Wp.cd || .5) / .5));
+function heroHit(Wp) { const k = Wp.kind; return { atk: (Wp.atk + heroStat(k === 'melee' ? 'str' : k === 'ranged' ? 'dex' : 'int') * STAT_PT * STAT_SPEED(Wp)) * (1 + sk(k + '_dmg') / 100), crit: Math.min(75, sk(k + '_crit')) / 100, mul: 1.5 + (k === 'ranged' ? sk('ranged_critmul') / 100 : 0), pen: Math.min(60, sk(k + '_pen')) / 100 }; }
 const heroTaken = dmg => Math.max(1, Math.round(dmg * (1 - Math.min(60, sk('dmg_taken') + (S.hero.hp < heroMax() * .25 ? sk('last_stand') : 0)) / 100)));
 const monMul = () => 1 + sk('mon_dmg') / 100 + heroStat('aff') * .02;
 // ultimates: up to two equipped, each with its own cooldown (kept in the save so reloading doesn't refresh them)
@@ -3194,7 +3198,8 @@ function openTrough(k) {
 
 
 // ---------- real-time fighting on the map: you, your Fablemon and wild Fablemon ----------
-const dmgCalc = (atk, def) => Math.max(1, Math.round(atk * rnd(.9, 1.1) - def * .5));
+const dmgCalc = (atk, def) => { const a = atk * rnd(.9, 1.1); return Math.max(1, Math.round(Math.max(a * DMG_FLOOR, a - def * .5))); };   /* a blow always does at least DMG_FLOOR of itself, however good the armour (7 Dec 2026 audit) */
+const DMG_FLOOR = 1 / 3;
 Object.assign(Farm.prototype, {
   startBattle() {}, endBattle() {}, attack() {}, dodge() {},
   // the farmer's weapons: swords hit in front, the slingshot fires a pebble, the staff a bolt that bursts
@@ -3293,7 +3298,7 @@ Object.assign(Farm.prototype, {
     if (stHas(w, 'exposed')) dmg = Math.max(1, Math.round(dmg * STATUS.exposed.inc));
     if (el && ch && Math.random() < ch) this.statusOn(w, EL.status[el], dmg);
     w.hp = Math.max(0, w.hp - dmg); w.aggro = true; w.target = from === this.p ? 'hero' : 'mon';
-    if (w.en && w.en.boss && this.bossHit) { this.floatNum(w.x, w.y - 30, dmg, crit ? '#F8D239' : '#fff'); this.bossHit(w, dmg); }   /* a guardian doesn't flinch: it flashes, and its stagger bar fills */
+    if (w.en && w.en.boss && this.bossHit) { this.floatNum(w.x, w.y - 30, dmg, crit ? '#F8D239' : '#fff'); this.bossHit(w, dmg, from); }   /* a guardian doesn't flinch: it flashes, and its stagger bar fills */
     else { const kx = w.x - from.x, ky = w.y - from.y, kd = Math.hypot(kx, ky) || 1; for (let i = 0; i < 3; i++) this.moveBy(w, kx / kd * 3, ky / kd * 3);
     this.floatNum(w.x, w.y - 30, dmg, crit ? '#F8D239' : '#fff'); w.act = 'hit'; w.spr.play(w.spr.sp + '_hit'); w.spr.once('animationcomplete', () => { if (w.act === 'hit') w.act = null; }); }
     if (w.hp <= 0) this.defeat(w);
@@ -3353,10 +3358,10 @@ Object.assign(Farm.prototype, {
     sfx(w.en && w.en.boss ? 'boom' : 'foeDie'); questEv('beat'); if (w.tut && this.tutWon) this.tutWon();
     w.act = 'faint'; w.spr.play(w.spr.sp + '_faint');
     w.spr.once('animationcomplete', () => this.tweens.add({ targets: w.spr, alpha: 0, duration: 400, onComplete: () => { w.spr.destroy(); this.wilds.splice(this.wilds.indexOf(w), 1); this.time.delayedCall(20000, () => this.spawnWild()); } }));
-    const xp = foeXP(w.lv, S.hero.lv), gold = Math.round(w.lv * 5 * (S.run ? 1 + sk('gold_pct') / 100 : 1)); S.gold += gold; let msg = `+${xp} XP, +${gold}g`;
+    const xp = Math.max(1, Math.round(foeXP(w.lv, S.hero.lv) * (S.run ? RUN_XP : 1))), gold = Math.round(w.lv * RUN_GOLD * (S.run ? 1 + sk('gold_pct') / 100 : 1)); S.gold += gold; let msg = `+${xp} XP, +${gold}g`;
     S.hero.xp += xp; while (S.hero.xp >= heroNext() && S.hero.lv < 100) { S.hero.xp -= heroNext(); S.hero.lv++; S.hero.pts += PTS_PER_LV; S.hero.hp = heroMax(); msg = `Level ${S.hero.lv}! +${PTS_PER_LV} attribute points${S.hero.lv % 2 ? '' : ', +1 skill point'}`; }
     const form0 = monSp(), hlv = S.hero.lv;
-    if (!S.mon.job && !S.mon.down) { S.mon.xp += Math.round(foeXP(w.lv, S.mon.lv) * (S.run ? 1 + sk('mon_xp') / 100 : 1)); while (S.mon.xp >= monNext()) { S.mon.xp -= monNext(); S.mon.lv++; S.mon.pts = (S.mon.pts || 0) + PTS_PER_LV; S.mon.hp = monMax(); msg += `. ${S.mon.name} reached level ${S.mon.lv}! (see your journal)`; } }
+    if (!S.mon.job && !S.mon.down) { S.mon.xp += Math.round(foeXP(w.lv, S.mon.lv) * (S.run ? RUN_XP * (1 + sk('mon_xp') / 100) : 1)); while (S.mon.xp >= monNext()) { S.mon.xp -= monNext(); S.mon.lv++; S.mon.pts = (S.mon.pts || 0) + PTS_PER_LV; S.mon.hp = monMax(); msg += `. ${S.mon.name} reached level ${S.mon.lv}! (see your journal)`; } }
     if (S.hero.lv > hlv) this.fx(this.p.x, this.p.y - 16, 'level_up');
     toast(msg, 2400); ui(); save(); if (monSp() !== form0) this.time.delayedCall(900, () => this.evolve(form0));
   },
@@ -3406,11 +3411,13 @@ Object.assign(Farm.prototype, {
     }
     return true;
   },
-  // wild Fablemon: wander until you come close or hit them, then chase, wind up ("!") and strike
+  // wild Fablemon: wander until you come close or hit them, then chase, wind up ("!") and strike. A melee foe's strike lunges up to LUNGE px
+// at you (7 Dec 2026 audit), so backing off during its wind-up isn't enough: dodge it.
   combat(dt) {
     const p = this.p, m = this.mon, now = this.time.now; this.statusTick(dt); this.selfStTick(dt);
     for (const w of [...this.wilds]) {
       if (w.hp <= 0 || w.act === 'faint' || w.script) continue; if (w.cool > 0) w.cool -= dt;
+      if (w.lunge) { const L = w.lunge, st = Math.min(L.left, 260 * dt); this.moveBy(w, L.ux * st, L.uy * st); L.left -= st; if (L.left <= 0) w.lunge = null; }
       if (stStun(w)) { if (w.act !== 'strike' && w.act !== 'hit') this.idleMon(w, w.spr); continue; }   /* stunned or frozen */
       const dp = Math.hypot(w.x - p.x, w.y - p.y);
       if (!w.aggro && w.cool <= 0 && dp < 56 && !this.sleeping) { w.aggro = true; w.target = 'hero'; }
@@ -3421,6 +3428,7 @@ Object.assign(Farm.prototype, {
       w.t -= dt * stMul(w, 'aspd');
       const SPw = w.en || SPECIES[w.sp], RL = WILD_ROLE[SPw.role], far = SPw.role === 'ranged' || SPw.role === 'magic', spd = RL.spd * (SPw.spd || 1) * stMul(w, 'move');
       if (w.act === 'wind') { if (w.t <= 0) { w.act = 'strike'; w.spr.play(w.spr.sp + '_atk_' + w.dir);
+        if (!far && !(w.en && w.en.boss)) { const L = Math.min(LUNGE, d - 14); if (L > 2) w.lunge = { ux: dx / d, uy: dy / d, left: L }; }   /* a melee foe lunges at where you are */
         if (far) this.time.delayedCall(170, () => { if (w.hp > 0) this.shoot(w.x, w.y - 12, tgt.x - w.x, tgt.y - 8 - (w.y - 12), SPw.role === 'magic' ? { spd: 95, col: 0x3A93B0, r: 3, dmg: wAtk(w), splash: 20, from: 'wild', src: w, fx: SPw.fx } : { spd: 150, col: 0x64B63B, r: 2, dmg: wAtk(w), from: 'wild', src: w, fx: 'pebble_hit' }); });
         else this.time.delayedCall(170, () => { if (w.tut && tgt === p && w.hp > 0 && this.time.now - ((this.dodgeCd || 0) - (this.dodgeLen || 0)) < 800 && (Math.hypot(tgt.x - w.x, tgt.y - w.y) >= 26 || (this.heroInv || 0) > this.time.now)) this.tutDodged();
           if (w.hp > 0 && Math.hypot(tgt.x - w.x, tgt.y - w.y) < 26) { const dmg = dmgCalc(wAtk(w), tgt === p ? heroDef() : monStat('def')); this.fx(tgt.x, tgt.y - 12, SPw.fx, w.dir === 'left'); if (tgt === p) this.hurtHero(dmg, w); else this.hurtMon(dmg, wEl(w)); } });

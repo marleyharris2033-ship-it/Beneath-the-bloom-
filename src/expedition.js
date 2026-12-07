@@ -6,7 +6,7 @@
 // valley's story and can take you home; extraction stones stand at depths 4 and 7; the guardian waits at depth 8.
 // Bram the blacksmith is caged in the ruined workshop at depth 3 on your first run.
 // Outcomes: go home through a shrine, an extraction stone or the guardian's portal and keep everything; get knocked out and
-// keep half of what you gathered (gear, XP, gold and rescues are always kept). Town time stands still while you're away.
+// keep half of what you gathered and half the gold earned (gear, XP and rescues are always kept). Town time stands still while you're away, but you come home at 6 pm (rwEnd).
 // Saves: S.run (the run in progress) and S.villagers (who you've rescued) are new; old saves simply don't have them.
 
 const RWM = JSON.parse(ASSETS.ui_rw || 'null');
@@ -17,11 +17,11 @@ const RW_DEPTHS = 8, RW_EXTRACT = [4, 7], RW_BRANCH = [2, 4, 6], RW_SHRINE = [2,
 const EN = {
   en_slime: { name: 'Moss Slime', el: 'Leaf', role: 'melee', hp: .7, atk: .7, def: .5, spd: .7, fx: 'leaf_whirl', w: 1 },
   en_slime_b: { name: 'Dew Slime', el: 'Tide', role: 'magic', hp: .7, atk: .75, def: .5, spd: .7, fx: 'water_splash', w: 2 },
-  en_wolf: { name: 'Briar Wolf', el: 'Shade', role: 'melee', hp: .85, atk: .95, def: .8, spd: 1.35, fx: 'shadow_puff', w: 1 },
+  en_wolf: { name: 'Briar Wolf', el: 'Shade', role: 'melee', hp: .85, atk: .95, def: .8, spd: 1.9, fx: 'shadow_puff', w: 1 },
   en_boar: { name: 'Tusk Boar', el: 'Wild', role: 'tank', hp: 1.15, atk: 1, def: 1, spd: 1.1, fx: 'rock_smash', w: 3 },
   en_stag: { name: 'Wild Stag', el: 'Gale', role: 'melee', hp: 1, atk: 1.1, def: .9, spd: 1.2, fx: 'wind_gust', w: 2 },
   en_bear: { name: 'Bramble Bear', el: 'Wild', role: 'tank', hp: 1.5, atk: 1.25, def: 1.1, spd: .9, fx: 'rock_smash', w: 3 },
-  en_gob_thief: { name: 'Goblin Cutpurse', el: 'Shade', role: 'melee', hp: .8, atk: .9, def: .8, spd: 1.25, fx: 'sword_slash', w: 1 },
+  en_gob_thief: { name: 'Goblin Cutpurse', el: 'Shade', role: 'melee', hp: .8, atk: .9, def: .8, spd: 1.8, fx: 'sword_slash', w: 1 },
   en_gob_mace: { name: 'Goblin Basher', el: 'Stone', role: 'melee', hp: 1, atk: 1.05, def: 1, spd: 1, fx: 'rock_smash', w: 1 },
   en_gob_spear: { name: 'Goblin Spearman', el: 'Wild', role: 'melee', hp: 1, atk: 1.1, def: 1, spd: 1, fx: 'sword_slash', w: 2 },
   en_gob_archer: { name: 'Goblin Archer', el: 'Gale', role: 'ranged', hp: .75, atk: .95, def: .7, spd: 1, fx: 'pebble_hit', w: 2 },
@@ -129,7 +129,7 @@ const rwKey = (R, alcove) => rwNode(R).id + (alcove ? '~a' : '');
 
 // ---------- the run ----------
 function rwStart() {
-  S.run = { seed: Math.floor(Math.random() * 1e9), depth: 1, flav: {}, rooms: {}, got: {}, gold0: S.gold, xp0: S.hero.xp, lv0: S.hero.lv, kills: 0, shrines: {} };
+  S.run = { seed: Math.floor(Math.random() * 1e9), depth: 1, flav: {}, rooms: {}, got: {}, gold0: S.gold, xp0: S.hero.xp, lv0: S.hero.lv, kills: 0, shrines: {}, time0: S.time };   /* time0 (new field): the clock when you left */
   // the first trip (new opening, 4 Dec 2026): three gentle rooms straight to Bram, no side paths, home as soon as he's free
   if (S.intro === 'gate' && !(S.villagers && S.villagers.bram)) S.run.tut = 1;
   S.run.cage = rwCaged(); S.run.graph = rwGraph(S.run.seed, { tut: S.run.tut, rescue: RW_CAGED_IN_WORKSHOP.includes(rwCage(S.run)) }); S.run.node = S.run.graph.start; S.run.path = [S.run.node]; S.run.from = {};   // new fields: the planned web of rooms, where you are, the rooms you've found, and which room you entered each one from
@@ -140,14 +140,19 @@ function rwGain(id, n) { if (!ITEMS[id] || n <= 0) return 0; const left = addIte
 function rwSummary(kind) {
   const R = S.run, got = Object.entries(R.got).filter(([, n]) => n > 0), gold = Math.max(0, S.gold - R.gold0);
   const head = { victory: 'Rootwood cleared!', extract: 'Back in the valley', defeat: 'Knocked out in Rootwood' }[kind];
-  const lead = R.tut && R.rescued ? { extract: 'You came home through the Rootgate, and Bram came with you.' }[kind] || '' : { victory: `You beat ${EN.en_orc_chief.name} and came home through the Rootgate.`, extract: `You came home from depth ${R.depth} of ${RW_DEPTHS}.`, defeat: `You woke up at home. You kept half of what you'd gathered (rounded up), plus your gear, XP and gold.${R.tut ? ' Step into the Rootgate again when you\'re ready.' : ''}` }[kind];
+  const lead = R.tut && R.rescued ? { extract: 'You came home through the Rootgate, and Bram came with you.' }[kind] || '' : { victory: `You beat ${EN.en_orc_chief.name} and came home through the Rootgate.`, extract: `You came home from depth ${R.depth} of ${RW_DEPTHS}.`, defeat: `You woke up at home. You kept half of what you'd gathered (rounded up) and half the gold you'd earned, plus your gear and XP.${R.tut ? ' Step into the Rootgate again when you\'re ready.' : ''}` }[kind];
   const list = got.length ? got.map(([id, n]) => `<span class="rwi"><img src="${ASSETS[itemIcon(id)]}">${n} ${itemName(id)}</span>`).join('') : '<i>Nothing gathered this time.</i>';
   return `<h2>${head}</h2><p>${lead}</p><p style="font-size:13px">Foes beaten: <b>${R.kills}</b> · Gold: <b>+${gold}g</b>${R.rescued ? ` · Rescued: <b>${VILLAGER[R.rescued === 1 ? 'bram' : R.rescued].split(' ')[0]}</b>` : ''}${(R.freed || []).length ? ` · Bloombeasts freed: <b>${R.freed.map(f => f.name).join(', ')}</b>` : ''}</p><div class="rwlist">${list}</div>`;
 }
 // end the run: 'victory' or 'extract' keep everything; 'defeat' keeps half the gathered things; 'lost' = the page closed mid-run
+const RUN_HOME = 18 * 60, RUN_HOURS = 4;
 function rwEnd(kind) {
   const R = S.run; if (!R) return;
-  if (kind === 'defeat') for (const [id, n] of Object.entries(R.got)) { const lose = Math.floor(n / 2); if (lose) { invRemove(id, lose); R.got[id] = n - lose; } }
+  if (kind === 'defeat') { for (const [id, n] of Object.entries(R.got)) { const lose = Math.floor(n / 2); if (lose) { invRemove(id, lose); R.got[id] = n - lose; } }
+    const won = S.gold - (R.gold0 || 0); if (won > 1) S.gold -= Math.floor(won / 2); }   /* a knock-out costs half the gold earned on the run too (7 Dec 2026 audit) */
+  // a run takes your day (7 Dec 2026 audit, the developer's yes): the valley's clock still stands still while you're away, but you come home
+  // at 6 pm, or RUN_HOURS later than you left if that's later (never past 1:30 am). Not on the first trip, which is part of the opening.
+  if (!R.tut && kind !== 'lost') S.time = Math.min(25 * 60 + 30, Math.max(RUN_HOME, (R.time0 != null ? R.time0 : S.time) + RUN_HOURS * 60));
   const html = kind === 'lost' ? null : rwSummary(kind); S.run = null; save();
   return html;
 }
@@ -625,9 +630,9 @@ class Expedition extends Farm {
     rwTick(this, dt);
   }
   // ---- the guardian's moves ----
-  bossHit(w, dmg) {   // a hit: a white flash, and the stagger bar fills (not while it's already dazed)
+  bossHit(w, dmg, from) {   // a hit: a white flash, and the stagger bar fills (not while it's already dazed)
     const sp = w.spr; sp.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL); this.time.delayedCall(70, () => { if (sp.active) sp.setTintMode(Phaser.TintModes.MULTIPLY).clearTint(); });
-    if (w.hp <= 0 || w.act === 'stagger') return; w.aggro = true; w.poise = (w.poise || 0) + dmg;
+    if (w.hp <= 0 || w.act === 'stagger') return; w.aggro = true; w.poise = (w.poise || 0) + dmg * (from && from !== this.p ? BOSS_POISE_MON : 1);
     if (w.poise >= w.max * BOSS_POISE) this.bossStagger(w, BOSS_DAZE, 'Staggered!'); }
   bossStagger(w, secs, say) { if (w.move) { w.move.cancel(); w.move = null; } w.act = 'stagger'; w.stT = secs; w.poise = 0; w.slam = Math.max(w.slam, 1.5);
     w.spr.anims.timeScale = 1; w.spr.play(w.sp + '_hit');   /* it holds the last frame of its hurt pose while dazed */
@@ -673,7 +678,7 @@ class Expedition extends Farm {
       if (moved < st * .5 && c.left > 8) this.bossStagger(w, 1.4, 'Thud!'); else { w.act = null; w.t = .8; this.idleMon(w, w.spr); } } }
 }
 // the guardian's stagger: damage worth BOSS_POISE of its health dazes it for BOSS_DAZE seconds; the bar drains BOSS_POISE_FADE of its health a second
-const BOSS_POISE = .2, BOSS_DAZE = 2.2, BOSS_POISE_FADE = .02;
+const BOSS_POISE = .35, BOSS_DAZE = 1.8, BOSS_POISE_FADE = .02, BOSS_POISE_MON = .5;   /* 7 Dec audit: was .2 and 2.2 s; your Bloombeast's hits fill it at half rate */
 
 // harvest nodes: what they look like, the swing, how many hits, what they give
 // a felled tree leaves a stump its own size (the big rooted stump is a harvestable of its own)
@@ -921,7 +926,7 @@ function rwGateMenu() {
     ${weapon ? '' : '<p style="font-size:13px;color:#943C3F"><b>You have no weapon.</b> Make one in your journal first.</p>'}
     <div class="row" style="justify-content:flex-end;gap:6px"><button class="mbtn" id="mClose">Not yet</button>${weapon ? '<button class="mbtn go" id="mGo">Step through</button>' : ''}</div>`, () => { $('mClose').onclick = closeModal; if ($('mGo')) $('mGo').onclick = () => { closeModal(); rwStart(); }; });
   modal(`<h2>The Rootgate</h2><p>Light moves in the hollow at the tree's foot. Beyond it you can see trees: a deep green forest that isn't in the valley. <b>Rootwood</b>.</p>
-    <p style="font-size:13px">Eight depths down to whatever guards it. Every visit is a new forest. Shrines and extraction stones can bring you home with everything you've found; if you're knocked out you keep half. Time in the valley stands still while you're away.</p>
+    <p style="font-size:13px">Eight depths down to whatever guards it. Every visit is a new forest. Shrines and extraction stones can bring you home with everything you've found; if you're knocked out you keep half. Time in the valley stands still while you're away, but a trip takes the rest of your day: you come home in the evening.</p>
     ${weapon ? '' : '<p style="font-size:13px;color:#943C3F"><b>You have no weapon.</b> Craft a wooden sword in your journal first.</p>'}
     <div class="row" style="justify-content:flex-end;gap:6px"><button class="mbtn" id="mClose">Not yet</button><button class="mbtn go" id="mGo">Step through</button></div>`, () => { $('mClose').onclick = closeModal; $('mGo').onclick = () => { closeModal(); rwStart(); }; });
 }
