@@ -824,6 +824,48 @@ body.bagopen #hotbar{z-index:24}
 #heal b{position:absolute;right:-4px;bottom:-4px;min-width:20px;height:20px;padding:0 4px;border-radius:10px;background:#F6ECD2;border:2px solid var(--ink);font:700 12px/16px Fable,Georgia,serif;color:#3A3A50;text-align:center;pointer-events:none}
 #heal.none{filter:grayscale(1);opacity:.6}
 @media (orientation:portrait){#toast{bottom:calc(env(safe-area-inset-bottom) + 250px)!important}#heal{position:absolute;right:calc(100% + 12px);bottom:8px}}   /* the toast above the dodge and action buttons; the heal button beside the action button */
+/* pick menus and menu motion (8 Dec 2026): windows pop open, rows slide in, a row opens to choose how many, what you made pops */
+#modal.pop{animation:mFade .2s ease-out}#modal.pop #mbox{animation:mPop .34s cubic-bezier(.2,.9,.3,1.25)}
+@keyframes mFade{from{background:rgba(20,20,30,0)}}@keyframes mPop{0%{transform:translateY(14px) scale(.9);opacity:0}60%{opacity:1}100%{transform:none}}
+#modal.pop #mbox .row.shop,#modal.pop #mbox .cell{animation:pkIn .32s both cubic-bezier(.2,.8,.3,1)}
+#mbox .pk.in{animation:pkIn .34s both cubic-bezier(.2,.8,.3,1);animation-delay:calc(var(--i,0) * 32ms + 60ms)}
+@keyframes pkIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+#mbox .pkintro{font-size:13px!important;opacity:.85;margin:0 0 8px!important}
+#mbox .pkt{display:flex;gap:4px;margin:0 0 8px;padding:3px;border:2px solid var(--ink);border-radius:9px;background:var(--aged)}
+#mbox .pkt button{flex:1;border:0;border-radius:6px;background:none;font:700 14px Fable,Georgia,serif;color:var(--ink);padding:7px 4px;cursor:pointer;transition:background .2s,color .2s}
+#mbox .pkt button.on{background:var(--leather);color:#F2E6CA;box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)}
+#mbox .pkl{display:flex;flex-direction:column;gap:6px}
+#mbox .pk{border:2px solid var(--aged);border-radius:10px;background:#FBF3DD;transition:border-color .2s,box-shadow .2s,background .2s;overflow:hidden}
+#mbox .pk.on{border-color:var(--leather);background:#FFF8E6;box-shadow:0 3px 0 rgba(53,79,61,.25)}
+#mbox .pk.no .pki,#mbox .pk.no .pkn{opacity:.55}
+#mbox .pkr{display:flex;align-items:center;gap:10px;width:100%;padding:7px 9px;border:0;background:none;text-align:left;font:inherit;color:var(--ink);cursor:pointer}
+#mbox .pkr:active{background:rgba(53,79,61,.08)}
+#mbox .pki{flex:none;width:40px;height:40px;display:grid;place-items:center;border-radius:8px;background:var(--aged);box-shadow:inset 0 0 0 2px rgba(58,58,80,.15)}
+#mbox .pki img{width:32px;height:32px;image-rendering:pixelated;object-fit:contain}
+#mbox .pkn{flex:1;min-width:0;font-weight:700;font-size:15px;line-height:1.2}
+#mbox .pkn small{display:block;font-weight:400;font-size:12.5px;opacity:.8;margin-top:2px}
+#mbox .pkp{flex:none;font-style:normal;font-weight:700;font-size:13px;padding:3px 8px;border-radius:99px;background:var(--leather);color:#F2E6CA}
+#mbox .pk.no .pkp{background:#B9B4A6;color:#6C6E85}
+#mbox .pkch{flex:none;width:9px;height:9px;border-right:2.5px solid var(--ink);border-bottom:2.5px solid var(--ink);transform:rotate(45deg) translate(-2px,-2px);transition:transform .25s;opacity:.6}
+#mbox .pk.on .pkch{transform:rotate(-135deg) translate(-2px,-2px)}
+#mbox .pkx{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"q go" "c c";align-items:center;gap:8px;padding:2px 10px 10px}
+#mbox .pkx.in{animation:pkOpen .28s cubic-bezier(.2,.8,.3,1)}@keyframes pkOpen{from{opacity:0;transform:translateY(-6px);max-height:0}to{opacity:1;transform:none;max-height:140px}}
+#mbox .pkq{grid-area:q;display:flex;align-items:center;gap:5px}
+#mbox .pkq .mbtn{padding:4px 0!important;min-width:36px;font-size:17px!important;line-height:1}#mbox .pkq .mbtn[data-pq="max"]{min-width:0;padding:5px 9px!important;font-size:13px!important}
+#mbox .pkv{display:inline-block;min-width:30px;text-align:center;font-size:19px}
+#mbox .pkgo{grid-area:go;justify-self:end;min-width:96px;padding:9px 14px!important;font-size:15px!important}
+#mbox .pkgo:not([disabled]){animation:pkGo 2.2s ease-in-out infinite}@keyframes pkGo{50%{box-shadow:inset 0 -3px 0 rgba(0,0,0,.12),0 0 0 3px rgba(242,178,43,.45)}}
+#mbox .pkc{grid-area:c;font-size:12.5px;opacity:.85;min-height:1em}
+#mbox .pkw{color:var(--hp,#A34E46);font-weight:700;opacity:1}
+#mbox .pkfoot{font-size:13px!important;margin-top:10px!important}
+.mpopn{position:fixed;z-index:60;pointer-events:none;font:700 18px Fable,Georgia,serif;font-style:normal;color:#F8D239;text-shadow:0 2px 0 #3A3A50,0 0 6px rgba(0,0,0,.4)}
+.mspark{position:fixed;z-index:60;pointer-events:none;width:6px;height:6px;background:#F8D239;box-shadow:0 0 0 1px #3A3A50,0 0 6px #F8D239}
+.mspark:nth-of-type(3n){background:#FCE7A8}.mspark:nth-of-type(3n+1){background:#9BE07A}
+#jb .jgh{grid-column:1/-1;margin:6px 2px -2px;font-size:13px;letter-spacing:.3px;color:var(--green);display:flex;align-items:center;gap:8px}
+#jb .jgh::after{content:'';flex:1;height:2px;background:var(--edge);opacity:.6}
+#jb .jgh:first-child{margin-top:0}
+#jb .jrec.in,#jb .jgh.in{animation:pkIn .3s both cubic-bezier(.2,.8,.3,1);animation-delay:calc(var(--i,0) * 22ms)}
+@media (prefers-reduced-motion:reduce){#modal.pop,#modal.pop #mbox,#mbox .pk.in,#mbox .pkx.in,#mbox .pkgo,#jb .jrec.in,#jb .jgh.in,#modal.pop #mbox .row.shop,#modal.pop #mbox .cell{animation:none!important}}
 </style>
 </head>
 <body>

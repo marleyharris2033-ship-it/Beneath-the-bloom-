@@ -618,7 +618,7 @@ for (const [id, Wp] of Object.entries(WEAPONS)) { ITEMS[id] = { name: Wp.name, i
 for (const [id, Ar] of Object.entries(ARMOUR)) { ITEMS[id] = { name: Ar.name, icon: 'i_' + id, armour: Ar.slot, stack: 1, desc: `${Ar.desc} Defence +${Ar.def}. Wear it from your backpack or your page.` }; RECIPES.push({ out: id, n: 1, need: Ar.need, ...(GEAR_ST[id] ? { st: GEAR_ST[id] } : {}) }); }
 // stand-in icons for the farm's gear until drawn ones come (the nearest piece's own picture)
 for (const [id, ic] of [['ironbark_bow', 'i_bow'], ['ironbark_staff', 'i_oak_staff'], ['ironbark_shield', 'i_wooden_shield'], ['padded_cap', 'i_hunter_hood'], ['padded_jacket', 'i_hunter_jerkin'], ['padded_trousers', 'i_hunter_trousers']]) if (ITEMS[id] && !ASSETS['i_' + id]) ITEMS[id].icon = ic;
-CRAFT_TABS.push(['Weapons & armour', [...Object.keys(WEAPONS), ...Object.keys(ARMOUR)]]);
+CRAFT_TABS.push(['Weapons', Object.keys(WEAPONS)], ['Armour', Object.keys(ARMOUR)]);   /* two tabs since 8 Dec 2026 (was 'Weapons & armour') */
 // Decent gear is made at Bram's smithy, not in your journal (the developer, 5 Dec 2026: "Only make simple items be craftable in our crafting
 // menu we should have to go here to craft anything decent"). A recipe that needs a bar or a crystal is smith-only, apart from the two
 // copper pieces Bram's own lesson has you make before he has a smithy (SMITH_FREE).
@@ -684,10 +684,12 @@ ITEMS.brambleheart = { name: 'Brambleheart', icon: 'i_brambleheart', weapon: 1, 
 // keepsakes (8 Dec 2026, the plan's rewards map, approved): each early villager gives you something of theirs once their own quest is done,
 // handed over the next time you talk to them (so saves that finished those quests long ago get theirs too). S.keep (new field): id -> 1.
 // Hollis gives his coat once the opening is over. Numbers are starting values, the developer's to tune.
-const KEEP_W = { bram_axe: ['Bram\'s Masterwork Axe', 'iron_battleaxe', 1.25, { kb: 3 }, 'Bram\'s finest work: a heavy sweep that throws foes back.'],
-  iris_staff: ['Mending Staff', 'copper_staff', 1.2, { mend: .1 }, 'Iris\'s staff. Every blow you land sends a little health back to your Bloombeast.'],
-  rowan_crossbow: ['Ranger\'s Crossbow', 'iron_crossbow', 1.15, { crit: .1 }, 'Rowan\'s old crossbow: heavy bolts that pierce, with more critical hits.'],
-  abel_mallet: ['Builder\'s Mallet', 'hammer', 1.1, { daze: 1.2 }, 'Made from the first Ironbark you brought Abel. Its slam dazes for longer.'] };
+// Copper strength (8 Dec 2026, the developer: they came "too powerful for barely having to do anything"): each matches the copper weapon of
+// its kind and keeps only its trick (knock-back, mending, crits, a longer daze); Bram's upgrades can still raise them.
+const KEEP_W = { bram_axe: ['Bram\'s Masterwork Axe', 'copper_battleaxe', 1, { kb: 3 }, 'Bram\'s finest work: a heavy sweep that throws foes back.'],
+  iris_staff: ['Mending Staff', 'copper_staff', 1, { mend: .1 }, 'Iris\'s staff. Every blow you land sends a little health back to your Bloombeast.'],
+  rowan_crossbow: ['Ranger\'s Crossbow', 'copper_crossbow', 1, { crit: .1 }, 'Rowan\'s old crossbow: heavy bolts that pierce, with more critical hits.'],
+  abel_mallet: ['Builder\'s Mallet', 'copper_mace', 1, { daze: 1.2 }, 'Made from the first Ironbark you brought Abel. Its slam dazes for longer.'] };
 for (const [id, [name, base, m, extra, desc]] of Object.entries(KEEP_W)) { const B = WEAPONS[base]; WEAPONS[id] = { ...B, ...extra, name, atk: Math.round(B.atk * m), desc }; delete WEAPONS[id].need; delete WEAPONS[id].learn;
   ITEMS[id] = { name, icon: 'i_' + id, weapon: 1, tool: 1, stack: 1, desc: `${desc} Attack ${WEAPONS[id].atk}. Hold it and press USE.` }; }
 ARMOUR.hollis_coat = { name: 'Hollis\'s Field Coat', slot: 'body', def: 4, vit: 2, desc: 'It has kept Hollis dry through worse than rain. +2 Vitality.' };
@@ -833,7 +835,7 @@ const FISH = { minnow: ['Minnow', 30, 60], brook_trout: ['Brook Trout', 90, 30],
   pike: ['Pike', 220, 8], salmon: ['Salmon', 260, 8, [2]], eel: ['Eel', 180, 8, [1, 2]], catfish: ['Catfish', 200, 8, [0, 2]], rainbow_trout: ['Rainbow Trout', 160, 10, [1]],
   glowfin: ['Glowfin', 600, 1.5], seaweed: ['Seaweed', 15, 6], old_boot: ['Old Boot', 1, 4], treasure_chest: ['Treasure Chest', 750, .6] };
 for (const [id, [name, sell]] of Object.entries(FISH)) ITEMS[id] = Object.assign(ITEMS[id] || {}, { name, sell, icon: 'i_' + id, stack: 999, desc: id === 'treasure_chest' ? 'A little chest of old coins. Sell it for 750g.' : id === 'old_boot' ? 'Somebody lost this.' : `Sells for ${sell}g.` });
-MACH.forge = { name: 'Forge', tex: 'o_forge', fire: 1, need: { stone: 40, copper_ore: 10, coal: 5 }, verb: 'Smelt', ins: { copper_ore: ['copper_bar', 1, 120, 3], iron_ore: ['iron_bar', 1, 180, 3], gold_ore: ['gold_bar', 1, 240, 3] }, desc: 'Smelts 3 ore into a bar: copper takes 2 hours, iron 3 and gold 4.' };
+MACH.forge = { name: 'Forge', tex: 'o_forge', fire: 1, need: { stone: 40, copper_ore: 10, coal: 5 }, verb: 'Smelt', ins: { copper_ore: ['copper_bar', 1, 60, 3], iron_ore: ['iron_bar', 1, 90, 3], gold_ore: ['gold_bar', 1, 120, 3] }, desc: 'Smelts 3 ore into a bar: copper takes 1 hour, iron an hour and a half and gold 2 hours.' };   /* halved, 8 Dec 2026 (the developer: "it's too long") */
 ITEMS.forge = { name: 'Forge', icon: 'o_forge', place: 'obj', mach: 1, w: 2, stack: 99, desc: MACH.forge.desc }; RECIPES.push({ out: 'forge', n: 1, need: MACH.forge.need });
 const DECOR = { mailbox: ['Mailbox', 1, { wood: 8, stone: 2 }], signpost: ['Signpost', 1, { wood: 6 }], noticeboard: ['Noticeboard', 2, { wood: 15 }], well_bucket: ['Bucket', 1, { wood: 4 }],
   bunting: ['Bunting', 3, { fiber: 10, wood: 4 }], market_umbrella: ['Market Umbrella', 2, { wood: 10, cloth: 1 }], produce_crates: ['Produce Crates', 2, { wood: 15 }], shop_counter: ['Shop Counter', 3, { wood: 25 }],
@@ -2472,8 +2474,48 @@ function dialog(html, wire) {
   D.onclick = () => { if (i < pages.length - 1) { i++; show(); } else if (only) only.click(); };
   show(); if (wire) wire();
 }
-function modal(html, wire) { $('modal').classList.remove('tbm'); if (TALKERS.test(html) && ASSETS.dlg_l) return dialog(html, wire); $('modal').classList.remove('dlgm'); $('modal').classList.toggle('talk', TALKERS.test(html)); $('mbox').innerHTML = html; $('modal').style.display = 'flex'; if (wire) wire(); }
+function modal(html, wire) { $('modal').classList.remove('tbm'); if (TALKERS.test(html) && ASSETS.dlg_l) return dialog(html, wire); $('modal').classList.remove('dlgm'); $('modal').classList.toggle('talk', TALKERS.test(html)); $('mbox').innerHTML = html;
+  const was = $('modal').style.display === 'flex'; $('modal').style.display = 'flex';
+  if (!was && !$('modal').classList.contains('talk') && menuMotion()) { const m = $('modal'); m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); clearTimeout(modal.t); modal.t = setTimeout(() => m.classList.remove('pop'), 700); }   /* a window pops open and its rows slide in (8 Dec 2026) */
+  if (wire) wire(); }
+const menuMotion = () => !(opts.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches);
 function closeModal() { $('modal').classList.remove('tbm'); $('modal').style.display = 'none'; $('mbox').style.width = ''; $('mbox').onclick = null; }
+// ---------- pick menus (8 Dec 2026, the developer: "I want all the menus to be more interactive and to be able to select exactly how many I want
+// to cook or make not just 1 at once. Some fancy animations in the menus would be cool"). Tap a row and it opens: −, + and Max choose how many,
+// the button says what it will do ("Cook 3") and what it costs; what you made pops with a few sparks and the count bumps. The cooking pot, the
+// seed shop, Bram's shop (buying and selling), the trader and the shipping bin use it; the journal's crafting has its own picker.
+// o: { id, title, intro, tabs: [[key, label]], tab, onTab(key), rows: [{ k, icon, name, sub, tag, max, why, verb, cost(n), act(n) }], empty, foot, redraw }
+// max: how many you can (0 = none, and why says why); act(n) returns true when it was done; redraw() opens the menu again with fresh numbers.
+const PM = {}, roomFor = id => S.inv.reduce((a, s) => a + (!s ? ITEMS[id].stack : s.id === id ? ITEMS[id].stack - s.n : 0), 0);
+function pickMenu(o) {
+  const st = PM[o.id] = PM[o.id] || { open: null, n: 1 }, sig = o.id + '|' + (o.tab || ''), fresh = !(modalOpen() && PM._on === sig) && menuMotion(); PM._on = sig;
+  if (!o.rows.some(r => r.k === st.open)) st.open = null;
+  const R = () => o.rows.find(r => r.k === st.open), clampN = () => { const r = R(); st.n = r ? Math.max(1, Math.min(st.n, Math.max(1, r.max))) : 1; }; clampN();
+  const pill = r => r.tag != null ? r.tag : r.max > 0 ? `×${r.max > 999 ? '999+' : r.max}` : '';
+  const goLbl = r => r.max > 0 ? `${r.verb} ${st.n}` : r.verb;
+  const panel = r => `<div class="pkx${st.just === r.k ? ' in' : ''}"><div class="pkq"><button class="mbtn" data-pq="-1" aria-label="Fewer">−</button><b class="pkv">${st.n}</b><button class="mbtn" data-pq="1" aria-label="More">+</button><button class="mbtn" data-pq="max">Max</button></div>
+    <div class="pkc">${r.max > 0 ? (r.cost ? r.cost(st.n) : '') : `<span class="pkw">${r.why || 'Not right now'}</span>`}</div><button class="mbtn go pkgo"${r.max > 0 ? '' : ' disabled'}>${goLbl(r)}</button></div>`;
+  const row = (r, i) => `<div class="pk${r.k === st.open ? ' on' : ''}${r.max > 0 ? '' : ' no'}${fresh ? ' in' : ''}" data-pk="${i}" style="--i:${Math.min(i, 14)}"><button class="pkr" data-pr="${i}"><span class="pki"><img src="${ASSETS[r.icon] || ''}" alt=""></span><span class="pkn">${r.name}${r.sub ? `<small>${r.sub}</small>` : ''}</span>${pill(r) ? `<i class="pkp">${pill(r)}</i>` : ''}<i class="pkch"></i></button>${r.k === st.open ? panel(r) : ''}</div>`;
+  const tabs = o.tabs ? `<div class="pkt">${o.tabs.map(([k, l]) => `<button class="${k === o.tab ? 'on' : ''}" data-pt="${k}">${l}</button>`).join('')}</div>` : '';
+  modal(`<h2>${o.title}</h2>${o.intro ? `<p class="pkintro">${o.intro}</p>` : ''}${tabs}<div class="pkl">${o.rows.length ? o.rows.map(row).join('') : `<p class="pkw" style="margin:10px 2px">${o.empty || 'Nothing here.'}</p>`}</div>${o.foot || ''}${closeBtn}`, () => {
+    $('mClose').onclick = closeModal; st.just = null;
+    for (const b of document.querySelectorAll('#mbox [data-pt]')) b.onclick = () => { if (b.dataset.pt === o.tab) return; sfx('click'); st.open = null; o.onTab(b.dataset.pt); };
+    for (const b of document.querySelectorAll('#mbox [data-pr]')) b.onclick = () => { const r = o.rows[+b.dataset.pr]; sfx('click'); st.just = st.open === r.k ? null : r.k; st.open = st.open === r.k ? null : r.k; st.n = 1; pickMenu(o); };
+    const el = document.querySelector('#mbox .pk.on'), r = R(); if (!el || !r) return;
+    const sync = bump => { el.querySelector('.pkv').textContent = st.n; const go = el.querySelector('.pkgo'); go.textContent = goLbl(r); const c = el.querySelector('.pkc'); if (r.max > 0 && r.cost) c.innerHTML = r.cost(st.n);
+      const [dn, up, mx] = el.querySelectorAll('[data-pq]'); dn.disabled = st.n <= 1; up.disabled = st.n >= r.max; mx.disabled = r.max <= 1 || st.n >= r.max;
+      if (bump && menuMotion()) el.querySelector('.pkv').animate([{ transform: 'scale(1.45)', color: '#B04A3A' }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.3,1.2)' }); };
+    for (const b of el.querySelectorAll('[data-pq]')) b.onclick = () => { const d = b.dataset.pq, n0 = st.n; st.n = d === 'max' ? Math.max(1, r.max) : Math.max(1, Math.min(Math.max(1, r.max), st.n + +d)); if (st.n !== n0) { sfx('blip'); sync(1); } };
+    el.querySelector('.pkgo').onclick = () => { if (r.max <= 0) return sfx('no'); const n = st.n; if (!r.act(n)) return; save(); ui(); st.n = 1; (o.redraw || (() => pickMenu(o)))();
+      const now = document.querySelector('#mbox .pk.on .pki'); if (now) menuPop(now, n); };
+    sync(0); if (st.just && menuMotion()) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+}
+// what you made pops, a "+N" rises and a few sparks fly (also the journal's crafting)
+function menuPop(el, n) { if (!menuMotion() || !el) return; el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35) rotate(-6deg)' }, { transform: 'scale(.92)' }, { transform: 'none' }], { duration: 420, easing: 'ease-out' });
+  const b = el.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2, add = (cls, x, y, txt) => { const d = document.createElement('i'); d.className = cls; d.style.left = x + 'px'; d.style.top = y + 'px'; if (txt) d.textContent = txt; document.body.appendChild(d); return d; };
+  if (n) { const t = add('mpopn', cx, b.top, '+' + n); t.animate([{ transform: 'translate(-50%,0) scale(.6)', opacity: 0 }, { transform: 'translate(-50%,-14px) scale(1.15)', opacity: 1, offset: .25 }, { transform: 'translate(-50%,-34px)', opacity: 0 }], { duration: 900, easing: 'ease-out' }).onfinish = () => t.remove(); }
+  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + Math.random() * .5, d = 22 + Math.random() * 16, sp = add('mspark', cx, cy);
+    sp.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${Math.cos(a) * d}px), calc(-50% + ${Math.sin(a) * d}px)) scale(.3)`, opacity: 0 }], { duration: 520 + Math.random() * 200, easing: 'cubic-bezier(.2,.7,.4,1)' }).onfinish = () => sp.remove(); } }
 // ---------- smooth scene changes: the dark sheet (#fade) goes up, the change happens behind it, and it only comes down again once the new
 // scene is really on screen (built, not handing on to another scene, and drawn for a few frames), so the bare green canvas never shows ----------
 function whenSettled(cb, t0) { t0 = t0 || performance.now(); const sc = window.scene, g = game;
@@ -2490,22 +2532,20 @@ function sleepAsk() {
 }
 function itemRows(src, sell) { const ids = Object.keys(src).filter(id => src[id] > 0); if (!ids.length) return '<p style="opacity:.7">Nothing here yet.</p>';
   return '<div class="grid">' + ids.map(id => `<div class="cell" data-id="${id}"><img src="${ASSETS[itemIcon(id)]}">${itemName(id)} ×${src[id]}${sell ? `<small>${itemSell(id)}g each</small>` : ''}</div>`).join('') + '</div>'; }
-function openBin() {
+function openBin() {   // a pick menu since 8 Dec 2026: put in as many as you like
   const shipVal = Object.entries(S.ship).reduce((t, [id, n]) => t + itemSell(id) * n, 0);
-  const sellable = Object.fromEntries(Object.entries(S.bag).filter(([id]) => itemSell(id) > 0 && !sockOf(id)));   /* a weapon with a Runestone set stays out (found weapons sell since 8 Dec 2026) */
-  modal(`<h2>Shipping bin</h2><p>Tap an item to put them all in. You're paid the next morning.</p>${itemRows(sellable, true)}
-    <p><b>In the bin:</b> ${Object.entries(S.ship).map(([id, n]) => `${itemName(id)} ×${n}`).join(', ') || 'nothing'}${shipVal ? ` (${shipVal}g tomorrow)` : ''}</p>${closeBtn}`, () => {
-    $('mClose').onclick = closeModal;
-    for (const c of document.querySelectorAll('.cell[data-id]')) c.onclick = () => { const id = c.dataset.id; S.ship[id] = (S.ship[id] || 0) + S.bag[id]; delete S.bag[id]; save(); ui(); questEv('ship'); openBin(); };
-  });
+  const ids = Object.keys(S.bag).filter(id => S.bag[id] > 0 && itemSell(id) > 0 && !sockOf(id));   /* a weapon with a Runestone set stays out (found weapons sell since 8 Dec 2026) */
+  pickMenu({ id: 'bin', title: 'Shipping bin', intro: "Tap an item to choose how many go in. You're paid the next morning.", redraw: openBin, empty: 'Nothing in your backpack sells.',
+    rows: ids.map(id => ({ k: id, icon: itemIcon(id), name: itemName(id), sub: `${itemSell(id)}g each · you have ${S.bag[id]}`, max: S.bag[id], verb: 'Ship', cost: n => `${(n * itemSell(id)).toLocaleString()}g tomorrow morning`,
+      act: n => { n = Math.min(n, invCount(id)); if (!n) return false; invRemove(id, n); S.ship[id] = (S.ship[id] || 0) + n; questEv('ship'); sfx('coin'); return true; } })),
+    foot: `<p class="pkfoot"><b>In the bin:</b> ${Object.entries(S.ship).map(([id, n]) => `${itemName(id)} ×${n}`).join(', ') || 'nothing'}${shipVal ? ` (${shipVal.toLocaleString()}g tomorrow)` : ''}</p>` });
 }
-function openShop() {
-  const rows = Object.entries(CROPS).filter(([, d]) => !d.rare).map(([c, d]) => { const ok = true;   /* rare crops are never sold: their seeds come from expeditions */
-    return `<div class="row shop"><img src="${ASSETS['i_s_' + c]}"><span>${d.name} seeds<br><small>Ready in ${d.days} days. Sells for ${d.sell}g.</small></span><button class="mbtn" data-buy="${c}" ${ok ? '' : 'disabled'}>${d.seed}g</button></div>`; }).join('');
-  modal(`<h2>Seeds</h2><p>You have ${S.gold.toLocaleString()}g. Everything grows all year round.</p>${rows}${closeBtn}`, () => {
-    $('mClose').onclick = closeModal;
-    for (const b of document.querySelectorAll('[data-buy]')) b.onclick = () => { const c = b.dataset.buy, d = CROPS[c]; if (S.gold < d.seed) return toast('Not enough gold'); if (!invRoom('seed_' + c)) return toast('Your backpack is full!'); S.gold -= d.seed; addItem('seed_' + c, 1); save(); ui(); openShop(); };
-  });
+function openShop() {   // a pick menu since 8 Dec 2026: buy as many packets as you like
+  pickMenu({ id: 'seeds', title: 'Seeds', intro: `You have ${S.gold.toLocaleString()}g. Everything grows all year round.`, redraw: openShop,
+    rows: Object.entries(CROPS).filter(([, d]) => !d.rare).map(([c, d]) => { const id = 'seed_' + c, max = Math.min(99, Math.floor(S.gold / d.seed), roomFor(id));   /* rare crops are never sold: their seeds come from expeditions */
+      return { k: c, icon: 'i_s_' + c, name: `${d.name} seeds`, sub: `Ready in ${d.days} days · sells for ${d.sell}g${invCount(id) ? ` · you have ${invCount(id)}` : ''}`, tag: `${d.seed}g`, max,
+        why: S.gold < d.seed ? `Needs ${d.seed}g` : 'Your backpack is full', verb: 'Buy', cost: n => `${(n * d.seed).toLocaleString()}g`,
+        act: n => { if (S.gold < n * d.seed) return false; S.gold -= n * d.seed; addItem(id, n); sfx('coin'); return true; } }; }) });
 }
 // ---------- the backpack: the satchel flies out of its button and opens, then the inventory grows out of it ----------
 const BAG_TABS = [['all', 'All', 'ui_ic_all'], ['equip', 'Gear and tools', 'ui_ic_equip'], ['items', 'Items', 'ui_ic_items'], ['mats', 'Materials', 'ui_ic_mats'], ['food', 'Food', 'ui_ic_food']];
@@ -3030,12 +3070,31 @@ function resGift(id) { const R = RESIDENTS[id], r = resRec(id); if (!R.gift || b
 // ---------- Bram's Shop and Upgrade (7 Dec 2026; the town doc: "equipment purchases, equipment upgrades") ----------
 // the shop: [item, price, how many a day, smithy tier it needs]. S.bshop (new field) = { day, n: { id: bought today } }
 const BSHOP = [['copper_bar', 150, 5, 1], ['coal', 40, 10, 1], ['iron_bar', 300, 3, 2], ['crystal', 360, 1, 3], ['gold_bar', 600, 1, 3]];
-function openBramShop() { const t = bTier('bram'); if (!S.bshop || S.bshop.day !== S.day) S.bshop = { day: S.day, n: {} };
-  const rows = BSHOP.map(([id, pr, a, need]) => { const left = a * (regular('bram') ? 2 : 1) - (S.bshop.n[id] || 0), why = t < need ? `Once Abel has made the smithy tier ${need}` : !left ? 'Sold out till tomorrow' : S.gold < pr ? `Needs ${pr}g` : '';
-    return `<div class="row shop"><img src="${ASSETS[itemIcon(id)]}" alt=""><span>${itemName(id)} · ${pr}g<br><small>${t < need ? why : `${left} left today${why ? ' · ' + why : ''}`}</small></span>${t >= need ? `<button class="mbtn go" data-buy="${id}"${why ? ' disabled' : ''}>Buy</button>` : ''}</div>`; }).join('');
-  modal(`<h2>Bram's Shop</h2><p style="font-size:13px">Bars, coal and crystal, fresh each morning. You have ${S.gold}g.</p>${rows}${closeBtn}`, () => { $('mClose').onclick = closeModal;
-    for (const b of document.querySelectorAll('[data-buy]')) b.onclick = () => { const id = b.dataset.buy, e = BSHOP.find(x => x[0] === id); if (!e || S.gold < e[1] || (S.bshop.n[id] || 0) >= e[2] * (regular('bram') ? 2 : 1)) return;
-      if (!invRoom(id, 1)) return toast('Your backpack is full!'); S.gold -= e[1]; S.bshop.n[id] = (S.bshop.n[id] || 0) + 1; addItem(id, 1); sfx('coin'); save(); ui(); openBramShop(); }; });
+// Bram's shop: Buy (bars, coal and crystal, fresh each morning) and, since 8 Dec 2026, Sell (the developer: "let me sell weapons to Bram").
+// He pays BUYBACK of what the materials it was made from are worth (a found weapon its own price), +25% for each upgrade level; gifts
+// (the keepsakes) and weapons with a Runestone set aren't bought. Numbers are starting values, the developer's to tune.
+const BUYBACK = .5, BUY_GUP = .25;
+const bramWill = id => (WEAPONS[id] || ARMOUR[id]) && !KEEP_W[id] && id !== 'hollis_coat' && !sockOf(id);
+function bramPrice(id) { const up = 1 + BUY_GUP * ((S.gup || {})[id] || 0); if (itemSell(id)) return Math.round(itemSell(id) * up);
+  const r = RECIPES.find(q => q.out === id); let v = 0; if (r) for (const [m, k] of Object.entries(r.need)) v += (ITEMS[m] ? itemSell(m) : 0) * k;
+  if (!v) v = { legend: 800, epic: 400, rare: 160, uncommon: 60 }[rarity(id)] || 20;
+  return Math.max(5, Math.round(v * BUYBACK / ((r && r.n) || 1) * up)); }
+function openBramShop(tab = 'buy') { const t = bTier('bram'); if (!S.bshop || S.bshop.day !== S.day) S.bshop = { day: S.day, n: {} };
+  const go = k => openBramShop(k), many = regular('bram') ? 2 : 1;
+  if (tab === 'sell') {
+    const ids = [...new Set(S.inv.filter(q => q && (WEAPONS[q.id] || ARMOUR[q.id])).map(q => q.id))].sort((a, b) => bramPrice(b) - bramPrice(a)), held0 = held() && held().id;
+    return pickMenu({ id: 'bram_sell', title: "Bram's Shop", tab, tabs: [['buy', 'Buy'], ['sell', 'Sell']], onTab: go, redraw: () => go('sell'), intro: `"I'll take good metal off your hands." He pays half what it was made from, more for upgraded work. You have ${S.gold.toLocaleString()}g.`,
+      empty: 'Carry a weapon or a piece of armour in your backpack to sell it. Worn armour stays on you.',
+      rows: ids.map(id => { const W = WEAPONS[id], A = ARMOUR[id], ok = bramWill(id), have = invCount(id), p = bramPrice(id);
+        return { k: id, icon: itemIcon(id), name: itemName(id), sub: `${W ? `Attack ${W.atk}` : `Defence ${A.def}`} · you have ${have}${id === held0 ? ' · in your hand' : ''}`, tag: ok ? `${p}g` : '', max: ok ? have : 0,
+          why: KEEP_W[id] || id === 'hollis_coat' ? "A gift like that? Keep it." : 'Take the Runestone out first', verb: 'Sell', cost: n => `+${(n * p).toLocaleString()}g`,
+          act: n => { n = Math.min(n, invCount(id)); if (!n) return false; invRemove(id, n); S.gold += n * p; if (!invCount(id) && !Object.values(S.equip || {}).includes(id) && S.gup) delete S.gup[id]; sfx('coin'); toast(`Sold ${itemName(id)}${n > 1 ? ' ×' + n : ''} for ${(n * p).toLocaleString()}g`, 1600); return true; } }; }) });
+  }
+  pickMenu({ id: 'bram_buy', title: "Bram's Shop", tab, tabs: [['buy', 'Buy'], ['sell', 'Sell']], onTab: go, redraw: () => go('buy'), intro: `Bars, coal and crystal, fresh each morning. You have ${S.gold.toLocaleString()}g.`,
+    rows: BSHOP.map(([id, pr, a, need]) => { const left = Math.max(0, a * many - (S.bshop.n[id] || 0)), max = t < need ? 0 : Math.min(left, Math.floor(S.gold / pr), roomFor(id));
+      return { k: id, icon: itemIcon(id), name: itemName(id), sub: t < need ? `Once Abel has made the smithy tier ${need}` : `${left} left today${invCount(id) ? ` · you have ${invCount(id)}` : ''}`, tag: `${pr}g`, max,
+        why: t < need ? `Once Abel has made the smithy tier ${need}` : !left ? 'Sold out till tomorrow' : S.gold < pr ? `Needs ${pr}g` : 'Your backpack is full', verb: 'Buy', cost: n => `${(n * pr).toLocaleString()}g`,
+        act: n => { if (S.gold < n * pr) return false; S.gold -= n * pr; S.bshop.n[id] = (S.bshop.n[id] || 0) + n; addItem(id, n); sfx('coin'); return true; } }; }) });
 }
 function openUpgrade() { const cap = GUP.cap[bTier('bram')] || 0, gear = [...new Set([...S.inv.filter(q => q && (WEAPONS[q.id] || ARMOUR[q.id])).map(q => q.id), ...Object.values(S.equip || {}).filter(id => id && ARMOUR[id])])];
   const stat = (id, lv) => WEAPONS[id] ? `attack ${+(WEAPONS[id].atk * (1 + GUP.atk * lv)).toFixed(1)}` : `defence ${ARMOUR[id].def + gupDef(id, lv)}`;
@@ -3846,14 +3905,14 @@ function openChest(k) {
     for (const c of document.querySelectorAll('[data-out]')) c.onclick = () => { const id = c.dataset.out; addItem(id, o.items[id]); delete o.items[id]; save(); ui(); openChest(k); };
   });
 }
-function openCooking() {
-  const need = r => ({ ...r.need, wood: 1 }), can = r => Object.entries(need(r)).every(([id, n]) => matHave(id) >= n);
-  modal(`<h2>Cooking Pot</h2><p style="font-size:13px;opacity:.8">Each meal uses 1 wood for the fire. Eat meals from your backpack, or hold one and press USE. Bloombeast food is for your Bloombeast: hold it and press USE to feed it.</p>${COOKING.map((r, i) => {
-    const it = ITEMS[r.out]; return `<div class="row shop"><img src="${ASSETS[it.icon]}"><span>${it.name}<br><small>${it.mfood ? `🐾 +${it.mfood} Bloombeast health` : `⚡ +${it.eat} energy`} · ${Object.entries(need(r)).map(([id, n]) => n + ' ' + itemName(id).toLowerCase()).join(', ')}</small></span><button class="mbtn" data-cook="${i}" ${can(r) ? '' : 'disabled'}>Cook</button></div>`; }).join('')}${closeBtn}`, () => {
-    $('mClose').onclick = closeModal;
-    for (const b of document.querySelectorAll('[data-cook]')) b.onclick = () => { const r = COOKING[+b.dataset.cook]; if (!can(r)) return; if (!invRoom(r.out)) return toast('Your backpack is full!');
-      for (const [id, n] of Object.entries(need(r))) matTake(id, n); addItem(r.out, 1); stat('cook'); gainXP(3); save(); ui(); toast('Cooked ' + itemName(r.out)); openCooking(); };
-  });
+function openCooking() {   // a pick menu since 8 Dec 2026: choose how many to cook
+  const need = r => ({ ...r.need, wood: 1 }), lack = r => Object.entries(need(r)).filter(([id, n]) => matHave(id) < n).map(([id, n]) => `${n - matHave(id)} more ${itemName(id).toLowerCase()}`).join(', ');
+  pickMenu({ id: 'cook', title: 'Cooking Pot', intro: 'Each meal uses 1 wood for the fire. Tap a dish to choose how many. Bloombeast food (🐾) is fed by holding it and pressing USE.', redraw: openCooking,
+    rows: COOKING.map(r => { const it = ITEMS[r.out], can = Math.min(99, ...Object.entries(need(r)).map(([id, n]) => Math.floor(matHave(id) / n))), room = roomFor(r.out), max = Math.min(can, room), own = invCount(r.out);
+      return { k: r.out, icon: it.icon, name: it.name, sub: `${it.mfood ? `🐾 +${it.mfood} Bloombeast health` : `⚡ +${it.eat} energy`} · ${Object.entries(need(r)).map(([id, n]) => n + ' ' + itemName(id).toLowerCase()).join(', ')}${own ? ` · you have ${own}` : ''}`,
+        max, why: !can ? `Need ${lack(r)}` : 'Your backpack is full', verb: 'Cook',
+        cost: n => `Uses ${Object.entries(need(r)).map(([id, k]) => `${k * n} ${itemName(id).toLowerCase()}`).join(', ')}`,
+        act: n => { for (let i = 0; i < n; i++) for (const [id, k] of Object.entries(need(r))) matTake(id, k); addItem(r.out, n); stat('cook', n); gainXP(3 * n); sfx('sparkle'); toast(`Cooked ${it.name}${n > 1 ? ' ×' + n : ''}`, 1400); return true; } }; }) });
 }
 const EAT_FIGHT_CD = 4;
 function eatHeld(slot = S.sel) {
