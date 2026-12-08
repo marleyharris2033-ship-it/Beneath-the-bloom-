@@ -546,11 +546,12 @@ const GEAR_W = {
   crossbow: { n: 'Crossbow', m: 1.25, kind: 'ranged', cd: 1.15, proj: 'arrow', pierce: 4, pspd: 380, range: 2.3, kb: 2, anim: 'bow', bars: 3, x: { wood: 10, fiber: 10 }, t: 'Slow to reload. Heavy bolts fly straight through up to five foes and knock them back.' },
   staff: { n: 'Staff', m: .97, kind: 'magic', cd: .95, proj: 'shard', splash: 0, chain: 2, pspd: 180, bars: 2, x: { crystal: 1, wood: 10 }, t: 'A quick shard: lightning jumps from the foe it hits to two more.' },
   wand: { n: 'Wand', m: .55, kind: 'magic', cd: .45, proj: 'shard', splash: 0, pspd: 260, anim: 'wand', bars: 2, x: { wood: 5 }, t: 'Small, quick bolts, one after another.' },
-  // six more kinds (8 Dec 2026, the developer: all six in; plan "Beneath the Bloom: New Gear and Where It Comes From"). Bram only makes them once
+  // six more kinds (8 Dec 2026, the developer: all six in; balance check the same day, the developer's "Balance everything": greatsword m 1.3 -> 1.6,
+  // katana cd .42 -> .5, rapier m .75 -> .6 and cd .32 -> .35, so none out-damages the sword by much or falls far behind it; plan "Beneath the Bloom: New Gear and Where It Comes From"). Bram only makes them once
   // they're learned (`learn`): by weapon mastery (MAST_LEARN) or a blueprint. Numbers are starting values, the developer's to tune.
-  greatsword: { n: 'Greatsword', m: 1.3, kind: 'melee', cd: .85, reach: 30, style: 'sweep', kb: 3, bars: 4, x: { wood: 10 }, learn: 'greatsword', t: 'A slow, very wide sweep that shoves everything back.' },
-  katana: { n: 'Katana', m: 1, kind: 'melee', cd: .42, reach: 24, style: 'sweep', chainCrit: 1, bars: 3, x: { wood: 5 }, learn: 'katana', t: 'A fast sweep. The third blow of a chain is always a critical hit.' },
-  rapier: { n: 'Rapier', m: .75, kind: 'melee', cd: .32, reach: 30, style: 'thrust', crit: .3, anim: 'spear', bars: 2, x: { wood: 3 }, learn: 'rapier', t: 'A long, quick thrust with many critical hits.' },
+  greatsword: { n: 'Greatsword', m: 1.6, kind: 'melee', cd: .85, reach: 30, style: 'sweep', kb: 3, bars: 4, x: { wood: 10 }, learn: 'greatsword', t: 'A slow, very wide sweep that shoves everything back.' },
+  katana: { n: 'Katana', m: 1, kind: 'melee', cd: .5, reach: 24, style: 'sweep', chainCrit: 1, bars: 3, x: { wood: 5 }, learn: 'katana', t: 'A fast sweep. The third blow of a chain is always a critical hit.' },
+  rapier: { n: 'Rapier', m: .6, kind: 'melee', cd: .35, reach: 30, style: 'thrust', crit: .3, anim: 'spear', bars: 2, x: { wood: 3 }, learn: 'rapier', t: 'A long, quick thrust with many critical hits.' },
   halberd: { n: 'Halberd', m: 1.05, kind: 'melee', cd: .75, reach: 32, style: 'sweep', kb: 2, anim: 'spear', bars: 3, x: { wood: 15 }, learn: 'halberd', t: 'A wide sweep at the end of a long haft.' },
   trident: { n: 'Trident', m: .9, kind: 'melee', cd: .6, reach: 30, style: 'thrust', pull: 1, anim: 'spear', bars: 3, x: { wood: 15 }, learn: 'trident', t: 'A thrust through every foe in its line that drags them a step closer.' },
   scythe: { n: 'Scythe', m: 1.05, kind: 'melee', cd: .7, reach: 28, style: 'sweep', bleed: .25, bars: 3, x: { wood: 10 }, learn: 'scythe', t: 'A wide sweep that can leave foes bleeding.' } };
@@ -655,6 +656,9 @@ for (const T of GEAR_T) for (const k of FOUND_KINDS) { const bid = (GEAR_HAVE[T.
     Wp.desc = `${GEAR_W[k].t} ${bon.map(b => b === 'el' ? `Runed: part of each blow strikes as ${TIER_EL[T.id]}.` : FOUND_T[b]).join(' ')} Found, not forged.`;
     WEAPONS[id] = Wp; FOUND[id] = { kind: k, tier: T.id, d, r, base: bid };
     ITEMS[id] = { name: Wp.name, icon: ASSETS['i_' + id] ? 'i_' + id : 'i_' + bid, weapon: 1, tool: 1, stack: 1, desc: `${Wp.desc} Attack ${Wp.atk}. Hold it and press USE.` }; } }
+// found weapons sell (balance check 8 Dec 2026, the developer's yes): by rarity, half as much again a metal up, so spare finds can go in the bin
+const FOUND_SELL = { uncommon: 40, rare: 80, epic: 150, legend: 300 };
+for (const [id, F] of Object.entries(FOUND)) ITEMS[id].sell = Math.round(FOUND_SELL[F.r] * 1.5 ** (GEAR_T.findIndex(T => T.id === F.tier)) / 5) * 5;
 // guardian gear: the Bramble Chief's (plan: IvoryRed's forest set, items.zip's crown and Brambleheart); later guardians add theirs here
 const GUARD_GEAR = { rootwood: ['bw_helm', 'bw_chest', 'bw_boots', 'bramble_crown', 'brambleheart'] };
 Object.assign(ARMOUR, {
@@ -663,7 +667,7 @@ Object.assign(ARMOUR, {
   bw_boots: { name: 'Bramblewarden Boots', slot: 'feet', def: 4, agi: 1, res: 'Leaf', desc: 'Roots that grip the ground. +1 Dexterity.' },
   bramble_crown: { name: 'Bramble Crown', slot: 'head', def: 4, vit: 3, desc: 'The Chief\'s crown of thorns, bent to fit you. +3 Vitality.' } });
 for (const id of ['bw_helm', 'bw_chest', 'bw_boots', 'bramble_crown']) { const Ar = ARMOUR[id]; ITEMS[id] = { name: Ar.name, icon: 'i_' + id, armour: Ar.slot, stack: 1, desc: `${Ar.desc}${Ar.res ? ` Takes ${EL_RES * 100}% less from ${Ar.res} foes.` : ''} Defence +${Ar.def}. Wear it from your backpack or your page.` }; }
-WEAPONS.brambleheart = { ...WEAPONS.iron_sword, name: 'Brambleheart', atk: Math.round(WEAPONS.iron_sword.atk * 1.3), crit: .1, el: 'Leaf', elp: .5, ech: .2, desc: 'The Bramble Chief\'s thorned blade. Half again of each blow strikes as Leaf, and can root foes.' };
+WEAPONS.brambleheart = { ...WEAPONS.iron_sword, name: 'Brambleheart', atk: Math.round(WEAPONS.iron_sword.atk * 1.15), crit: .1, el: 'Leaf', elp: .35, ech: .2, desc: 'The Bramble Chief\'s thorned blade. Part of each blow strikes as Leaf, and can root foes.' };   /* attack x1.15 and 35% Leaf (was x1.3 and 50%): balance check 8 Dec 2026, the developer's yes */
 delete WEAPONS.brambleheart.need;
 ITEMS.brambleheart = { name: 'Brambleheart', icon: 'i_brambleheart', weapon: 1, tool: 1, stack: 1, desc: `${WEAPONS.brambleheart.desc} Attack ${WEAPONS.brambleheart.atk}. Hold it and press USE.` };
 // keepsakes (8 Dec 2026, the plan's rewards map, approved): each early villager gives you something of theirs once their own quest is done,
@@ -710,7 +714,7 @@ const ACH = [
   ['chief5', 'Thorn in Its Side', 'Beat the Bramble Chief 5 times.', () => cnt('chief') >= 5, 'rootwood_crest'],
   ['tr3', 'Challenger', 'Beat 3 Bloombeast trainers.', () => (S.trainersBeat || 0) >= 3, 'bronze_medal'],
   ['tr10', 'Rival', 'Beat 10 Bloombeast trainers.', () => (S.trainersBeat || 0) >= 10, 'silver_medal'],
-  ['tr10rw', 'Champion of the Rootwood', 'Beat 10 trainers in the Rootwood.', () => (S.trainersBeat || 0) >= 10, 'champion_horns'],
+  ['tr10rw', 'Champion of the Rootwood', 'Beat 15 trainers in the Rootwood.', () => (S.trainersBeat || 0) >= 15, 'champion_horns'],   /* 15, not 10 like Rival (balance check 8 Dec 2026) */
   ['tr25', 'Champion', 'Beat 25 Bloombeast trainers.', () => (S.trainersBeat || 0) >= 25, 'gold_medal'],
   ['dex5', 'Rescuer', 'Find 5 of the Rootwood\'s Bloombeasts.', () => typeof dexFound === 'function' && dexFound().length >= 5],
   ['dex10', 'Every Last One', 'Find all 10 of the Rootwood\'s Bloombeasts.', () => typeof dexFound === 'function' && dexFound().length >= 10, 'diamond_medal'],
@@ -746,13 +750,17 @@ const MAST_MAX = 50, MAST_NEED = L => 15 + 5 * L;   // hits from level L to L+1
 const MAST_NAME = { sword: 'Sword', dagger: 'Dagger', spear: 'Spear', hammer: 'Hammer', mace: 'Mace and club', battleaxe: 'Battle axe', bow: 'Bow and sling', crossbow: 'Crossbow', staff: 'Staff', wand: 'Wand',
   greatsword: 'Greatsword', katana: 'Katana', rapier: 'Rapier', halberd: 'Halberd', trident: 'Trident', scythe: 'Scythe' };
 const MAST_LEARN = { sword: [[10, 'greatsword'], [25, 'katana']], dagger: [[10, 'rapier']], spear: [[10, 'trident'], [25, 'halberd']], battleaxe: [[10, 'scythe']] };
-function mastInfo(k) { let xp = ((S && S.mast) || {})[k] || 0, L = 0; while (L < MAST_MAX && xp >= MAST_NEED(L)) { xp -= MAST_NEED(L); L++; } return { lv: L, xp, need: L < MAST_MAX ? MAST_NEED(L) : 0 }; }
+// family mastery (balance check 8 Dec 2026, the developer's yes): a kind that mastery teaches shares the mastery of the kind that taught it, so
+// switching to it costs nothing. S.mast keeps counting by family; hits saved under a taught kind's own name still count towards its family.
+const MAST_FAM = { greatsword: 'sword', katana: 'sword', rapier: 'dagger', trident: 'spear', halberd: 'spear', scythe: 'battleaxe' }, mastFam = k => MAST_FAM[k] || k;
+const mastFamOf = f => Object.keys(MAST_FAM).filter(k => MAST_FAM[k] === f);
+function mastInfo(k) { k = mastFam(k); const M = (S && S.mast) || {}; let xp = (M[k] || 0) + mastFamOf(k).reduce((a, m) => a + (M[m] || 0), 0), L = 0; while (L < MAST_MAX && xp >= MAST_NEED(L)) { xp -= MAST_NEED(L); L++; } return { lv: L, xp, need: L < MAST_MAX ? MAST_NEED(L) : 0 }; }
 const mastLv = k => k ? mastInfo(k).lv : 0;
 const learned = k => !!((S && S.learn) || {})[k];
 const KIND_NAME = k => k.startsWith('el_') ? `elemental ${GEAR_W[k.slice(3)].n.toLowerCase()}s` : GEAR_W[k] ? GEAR_W[k].n.toLowerCase() + 's' : k;
 function learnKind(k, how) { if (learned(k)) return false; (S.learn = S.learn || {})[k] = 1; save();
   setTimeout(() => { sfx('quest'); toast(`${how || 'Blueprint'}: Bram can make ${KIND_NAME(k)} now!`, 3400); }, 400); return true; }
-function mastHit(id) { const k = wKind(id); if (!k) return; S.mast = S.mast || {}; const was = mastLv(k); S.mast[k] = (S.mast[k] || 0) + 1; const now = mastLv(k); if (now === was) return;
+function mastHit(id) { const k = mastFam(wKind(id)); if (!k) return; S.mast = S.mast || {}; const was = mastLv(k); S.mast[k] = (S.mast[k] || 0) + 1; const now = mastLv(k); if (now === was) return;
   toast(`${MAST_NAME[k] || k} mastery ${now}: +${now}% damage`, 2200);
   for (const [L, nk] of MAST_LEARN[k] || []) if (now >= L) learnKind(nk, `${MAST_NAME[k]} mastery ${L}`);
   if (now >= 25 && GEAR_EL.Ember.w[k]) learnKind('el_' + k, `${MAST_NAME[k]} mastery 25`); }
@@ -2416,7 +2424,7 @@ function itemRows(src, sell) { const ids = Object.keys(src).filter(id => src[id]
   return '<div class="grid">' + ids.map(id => `<div class="cell" data-id="${id}"><img src="${ASSETS[itemIcon(id)]}">${itemName(id)} ×${src[id]}${sell ? `<small>${itemSell(id)}g each</small>` : ''}</div>`).join('') + '</div>'; }
 function openBin() {
   const shipVal = Object.entries(S.ship).reduce((t, [id, n]) => t + itemSell(id) * n, 0);
-  const sellable = Object.fromEntries(Object.entries(S.bag).filter(([id]) => itemSell(id) > 0));
+  const sellable = Object.fromEntries(Object.entries(S.bag).filter(([id]) => itemSell(id) > 0 && !sockOf(id)));   /* a weapon with a Runestone set stays out (found weapons sell since 8 Dec 2026) */
   modal(`<h2>Shipping bin</h2><p>Tap an item to put them all in. You're paid the next morning.</p>${itemRows(sellable, true)}
     <p><b>In the bin:</b> ${Object.entries(S.ship).map(([id, n]) => `${itemName(id)} ×${n}`).join(', ') || 'nothing'}${shipVal ? ` (${shipVal}g tomorrow)` : ''}</p>${closeBtn}`, () => {
     $('mClose').onclick = closeModal;
