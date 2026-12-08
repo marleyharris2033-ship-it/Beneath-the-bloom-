@@ -9,13 +9,14 @@ The developer settled every open question on 8 Dec 2026. The full plan with tabl
 | What comes next | Finish the Rootwood, then Sunken Hollows. Raids come after the second region ("this gives us time to prepare"). |
 | Weapons in hand | Switched on as drawn |
 | The villain | The Forsaken King |
+| Sunken Hollows' guardian | The Bog Mother (renamed from Miremaw, 8 Dec 2026: "it sounds too much like AI made it") |
 | Region 9's guardian | The King's Champion, his loyal knight. The King himself waits in the Hollow Heart as the final fight, after the Root Devourer. |
 | Festivals | None, as the master design says. The winter clothes from the item pack are sold at Luna's tailor shop. |
 | Tridents | A new weapon type at every metal tier (from Sunken Hollows; Arthur's keepsake is the first) |
 | Gold | Stays its own tier between iron and steel (Dustfall Canyon is the gold region) |
 | The Hollow Stag | Guardian of a secret region; the Bramble Chief stays Rootwood's guardian |
 | Guardian gear | Drops from wins: the first win gives one piece, repeat wins can drop the rest |
-| Hard and Nightmare | Open together with raids, after Miremaw |
+| Hard and Nightmare | Open together with raids, after the Bog Mother |
 | The four acts | Kept (below) |
 | Farm trees and crops | All nine pairs as named (below) |
 | Rootwood Restored | A homecoming scene: villagers gather, Hollis speaks, the Rootgate blooms, the swamp path opens, a first hint of the King |
@@ -28,7 +29,7 @@ Still open: stats for every reward, guardian piece and trident (region by region
 ## Story in four acts
 
 1. Coming home (Rootwood): ends with Rootwood Restored; the free demo stops there.
-2. A village again (Sunken Hollows, Dustfall Canyon, Emberdeep): store, tavern, greenhouse, quarry, barracks; raids begin once Miremaw falls; villagers notice the guardians were driven mad.
+2. A village again (Sunken Hollows, Dustfall Canyon, Emberdeep): store, tavern, greenhouse, quarry, barracks; raids begin once the Bog Mother falls; villagers notice the guardians were driven mad.
 3. Something is wrong at the roots (Frostveil, Gloamreach, Stormspire): the corruption spreads from one place; Alder's lab learns what changes the Bloombeasts; a crowned figure is glimpsed.
 4. The heart of it (Deep Roots, Forgotten Kingdom, Hollow Heart): the King's Champion guards the throne room and the ruins show the King caused the fall; the Root Devourer, then the Forsaken King; the corruption is contained, free play goes on.
 
@@ -37,7 +38,7 @@ Still open: stats for every reward, guardian piece and trident (region by region
 | # | Region | Guardian | Rooms | Metal | Villagers | New room rule | Farm tree / crop |
 |---|---|---|---|---|---|---|---|
 | 1 | Rootwood (done) | Bramble Chief | 8 | Copper | Bram, Iris, Rowan, Abel | | Ironbark / Glowroot |
-| 2 | Sunken Hollows | Miremaw | 10 | Iron | Fern, Arthur, Pip, Hazel | Shallow water, poison pools, fog | Mirewillow / Marshlily |
+| 2 | Sunken Hollows | The Bog Mother | 10 | Iron | Fern, Arthur, Pip, Hazel | Shallow water, poison pools, fog | Mirewillow / Marshlily |
 | 3 | Dustfall Canyon | Sand Colossus | 12 | Gold | Magnus, Silas | Sandstorms, quicksand | Sunacacia / Prickle Pear |
 | 4 | Emberdeep | Ash Titan | 14 | Steel (smithy tier 4) | Elara, Gideon | Lava cracks, mine carts | Cinderoak / Fire Pepper |
 | 5 | Frostveil | Frostbound Behemoth | 16 | Steel | Willow | Sliding ice, blizzards | Frostpine / Snow Melon |
@@ -49,7 +50,7 @@ Still open: stats for every reward, guardian piece and trident (region by region
 
 ## Rewards map (item pack numbers, items.zip; stats still to set)
 
-- Guardian gear: Bramble Chief: Brambleheart sword (16), Bramble Crown (205), Rootwood Crest shield (200). Miremaw: Mire Fang (14), Bogvine trident (178), Diver's Helm (313), Mirehopper Boots (279). Sand Colossus: Duneswirl axe (48), Sunburst pick (32), Sandlion Mask (304), Colossus Plate (236). Ash Titan: Cinderblade (17), Firefork (172), Ash Helm (216), Magma Plate (240), Lava Greaves (260). Frostbound Behemoth: Rimeblade (18), Glacier Hammer (64), Frostfork (175), Glacier Staff (145), Icewalk Greaves (254), Furred Frost Coat (234). Dreadweaver: Weaver's Fang (15), Cursebone Staff (146), Duskfork (179), Grinning Skull Helm (208), Shadow Plate (239). Tempest Roc: Stormfork (180), Roc Feather Helm (207), Windstep Boots (276). Crystal Wyrm: Crystal Blade (9), Prism Helm (217). King's Champion: Kingsblade (12), Crown Jewel Sword (13), Crusader Helm (301), Royal Plate (237). Root Devourer: Devourer's Pick (35), Heartfire Helm (220), Demon Mask (303).
+- Guardian gear: Bramble Chief: Brambleheart sword (16), Bramble Crown (205), Rootwood Crest shield (200). The Bog Mother: Mire Fang (14), Bogvine trident (178), Diver's Helm (313), Mirehopper Boots (279). Sand Colossus: Duneswirl axe (48), Sunburst pick (32), Sandlion Mask (304), Colossus Plate (236). Ash Titan: Cinderblade (17), Firefork (172), Ash Helm (216), Magma Plate (240), Lava Greaves (260). Frostbound Behemoth: Rimeblade (18), Glacier Hammer (64), Frostfork (175), Glacier Staff (145), Icewalk Greaves (254), Furred Frost Coat (234). Dreadweaver: Weaver's Fang (15), Cursebone Staff (146), Duskfork (179), Grinning Skull Helm (208), Shadow Plate (239). Tempest Roc: Stormfork (180), Roc Feather Helm (207), Windstep Boots (276). Crystal Wyrm: Crystal Blade (9), Prism Helm (217). King's Champion: Kingsblade (12), Crown Jewel Sword (13), Crusader Helm (301), Royal Plate (237). Root Devourer: Devourer's Pick (35), Heartfire Helm (220), Demon Mask (303).
 - Villager keepsakes (when their introductory quest is done): Hollis Field Coat (233, end of the opening), Bram Masterwork Axe (51), Iris Mending Staff (142, blows heal your Bloombeast), Rowan Ranger's Crossbow (152), Abel Builder's Mallet (68), Fern Vine Hoe (102), Arthur Angler's Trident (174), Hazel Chef's Hat (307, food heals more), Magnus Prospector's Pick (36), Gideon Knight's Helm (204), Elara Sunstar Staff (135), Willow Jade Axe (53).
 - Achievement prizes: trainers beaten 3 / 10 / 25 = Bronze (166) / Silver (168) / Gold (169) Medal necklaces; all ten guardians = Ruby Medal (167); every Bloombeast = Diamond Medal (170); 10 trainers in one region = Champion's Horns (211); 20 notice board requests = Laurel Wreath (310); 50 perfect dodges = Swiftstep Boots (262).
 - Luna's tailor shop: masks (302, 305, 314), astronaut helmet (306), winter set (281, 284, 289, 280). Tobias: rings and necklaces from the pack's gem pieces. Cursed shrines and treasure rooms: the elemental tool sets (29 to 114), one region's set at a time. Tridents: 171 to 185.
@@ -58,7 +59,7 @@ Still open: stats for every reward, guardian piece and trident (region by region
 ## Build order
 
 1. Finish the Rootwood (the free demo): weapons in hand (done 8 Dec), weapon mastery, the first ~20 achievements, the Chief's gear, Hollis's coat and the four keepsakes, Rootwood Restored and the demo's end. Gate: a new save plays from the dream to Rootwood Restored without a gap.
-2. Sunken Hollows (design/sunken-hollows-plan.md): art pilot first; Fern, Arthur, Pip, Hazel; tridents; Mirewillow and Marshlily; Miremaw's gear. Gate: Miremaw beaten, iron gear worth having.
+2. Sunken Hollows (design/sunken-hollows-plan.md): art pilot first; Fern, Arthur, Pip, Hazel; tridents; Mirewillow and Marshlily; the Bog Mother's gear. Gate: the Bog Mother beaten, iron gear worth having.
 3. Night raids (settlement crystal, warning, waves, defenders, repairs, towers) and Hard and Nightmare for regions 1 and 2. Gate: a raid can be won, lost and quit halfway without breaking a save.
 4. Dustfall Canyon and Emberdeep: quarry, Expedition Hall, enchanting, barracks; gold, then steel and smithy tier 4.
 5. Frostveil, Gloamreach and Stormspire: lumber mill, lab, bakery, machines; mithril and tier 5.

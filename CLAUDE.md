@@ -12,10 +12,10 @@ Before any art work (prompts, cutting, cleaning, recolouring, importing or repla
   - Always view the result at game size beside the farmer before shipping, and check the build printed "demo rebuilt".
 
 ## Design
-- The plan for the rest of the game (agreed 8 Dec 2026, the developer's answers): `design/game-plan.md` (also the project doc `btb-game-plan` and the developer's Docs page "Beneath the Bloom: Plan for the Rest of the Game"). Next: finish the Rootwood (the free demo ends at Rootwood Restored), then Sunken Hollows, then night raids with Hard and Nightmare. Where it differs from the master design (raids after region 2, gold kept as a tier, the Forsaken King as villain with his Champion guarding region 9, tridents as a weapon type, the Hollow Stag in a secret region), the plan wins.
+- The plan for the rest of the game (agreed 8 Dec 2026, the developer's answers): `design/game-plan.md` (also the project doc `btb-game-plan` and the developer's Docs page "Beneath the Bloom: Plan for the Rest of the Game"). Next: finish the Rootwood (the free demo ends at Rootwood Restored), then Sunken Hollows, then night raids with Hard and Nightmare (after the Bog Mother, region 2's guardian). Where it differs from the master design (raids after region 2, gold kept as a tier, the Forsaken King as villain with his Champion guarding region 9, tridents as a weapon type, the Hollow Stag in a secret region), the plan wins.
 - `design/Master_Game_Design_v1.1.docx` is the source of truth; `design/Physical_Level_Design_v1.0.docx` covers expedition rooms (v1.1 wins where they differ: no Root Blessings, villager rescues are guaranteed).
 
-- The next region, Sunken Hollows (swamp, 10 rooms, guardian Miremaw, villagers Fern, Arthur, Pip and Hazel): `design/sunken-hollows-plan.md` holds the proposal and every ChatGPT art prompt. Nothing is built; it waits on the developer's art, pilot room first (Art Bible section 7).
+- The next region, Sunken Hollows (swamp, 10 rooms, guardian the Bog Mother (renamed from Miremaw by the developer, 8 Dec 2026), villagers Fern, Arthur, Pip and Hazel): `design/sunken-hollows-plan.md` holds the proposal and every ChatGPT art prompt. Nothing is built; it waits on the developer's art, pilot room first (Art Bible section 7).
 
 - `design/Skill_Tree_Design_v1.0.docx` covers the six skill trees. Nodes live as data in `SK_TREES` (src/game.js); a node with `fx: null` waits on a mechanic the game doesn't have yet and can't take points. Give it an fx name and read it with `sk('name')` when that mechanic is built.
 

@@ -1,6 +1,6 @@
 # Sunken Hollows: plan and art prompts (7 Dec 2026)
 
-Region 2 of the master design: **Sunken Hollows**, a swamp, 10 rooms deep, guardian **Miremaw**, the iron tier, and villagers 5 to 8. It opens once the Bramble Chief is beaten. Nothing here is built yet: the game needs the art first. Everything below is a proposal for the developer to change, and every number is a starting value.
+Region 2 of the master design: **Sunken Hollows**, a swamp, 10 rooms deep, guardian **the Bog Mother**, the iron tier, and villagers 5 to 8. It opens once the Bramble Chief is beaten. Nothing here is built yet: the game needs the art first. Everything below is a proposal for the developer to change, and every number is a starting value.
 
 ## 1. What the land is like
 
@@ -28,12 +28,12 @@ Marsh islands joined by boardwalks and rope bridges, flooded stone, reed beds an
 
 Elites get the same twists as in the Rootwood: burning, shielding and splitting.
 
-**Miremaw, the guardian:** a huge swamp maw that rises out of a bog in the middle of its lair. It is slow and mostly stays put. It has three moves, telegraphed like the Chief's:
+**The Bog Mother, the guardian:** a huge, ancient swamp creature that rises out of a bog in the middle of its lair. It is slow and mostly stays put. It has three moves, telegraphed like the Chief's:
 - **Bog Wave:** a ring of mud spreads out, and you have to dodge through it.
 - **Swallow:** it sucks in hard. Foes and loose things slide towards it, and so do you if you aren't moving.
 - **Spit:** poison globs land on marked spots and leave small poison pools behind.
 
-From half health, the water in the lair rises, so there is less dry ground to stand on. Miremaw uses the same stagger bar as the Chief.
+From half health, the water in the lair rises, so there is less dry ground to stand on. The Bog Mother uses the same stagger bar as the Chief.
 
 ## 3. Bloombeasts to rescue (8 lines, base forms first)
 
@@ -57,7 +57,7 @@ Each line also needs two grown forms, named later. Until they are drawn, the gro
 | 5 | Fern Mossley | Greenhouse | Grows swamp plants, seeds | Caged in a stilt village. Quest: bring her 3 Marshlily bulbs. |
 | 6 | Arthur Deepwell | Fisherman's hut | Rods, bait, fish meals | Caged at a lily pond. Quest: catch him a Glowfin. |
 | 7 | Pip Thistledown | General store | Buys and sells everyday goods | Lost in the fog rooms. Quest: find his three scattered satchels on runs. |
-| 8 | Hazel Copperpot | Tavern | Meals that last a whole run | Miremaw's prisoner, freed when it's beaten. Quest: recover her recipe book. |
+| 8 | Hazel Copperpot | Tavern | Meals that last a whole run | The Bog Mother's prisoner, freed when it's beaten. Quest: recover her recipe book. |
 
 Their walking sprites come from the LimeZu Character Generator, like the Rootwood villagers. Claude builds those, so no prompt is needed. Their talk-box faces (12 moods) and their buildings, outside and inside, are ChatGPT pictures, like Iris's.
 
@@ -68,7 +68,7 @@ Their walking sprites come from the LimeZu Character Generator, like the Rootwoo
 
 ## 6. Music to make
 
-Exploring the swamp, swamp fights, Miremaw, the fog rooms, and one theme each for the greenhouse, fisherman's hut, general store and tavern. The prompts will go into the music plan when the time comes.
+Exploring the swamp, swamp fights, the Bog Mother, the fog rooms, and one theme each for the greenhouse, fisherman's hut, general store and tavern. The prompts will go into the music plan when the time comes.
 
 ## 7. Order of work (Art Bible section 7: one approved still before the rest)
 
@@ -76,7 +76,7 @@ Exploring the swamp, swamp fights, Miremaw, the fog rooms, and one theme each fo
 2. Then the tileset (B) and props (C).
 3. **One foe (D: Bog Toad):** approve it, then the other five, using the approved toad as the reference.
 4. **One Bloombeast (E: Lilyshell):** approve it, then the other seven.
-5. **Miremaw (F).**
+5. **The Bog Mother (F).**
 6. Mirewillow and Marshlily (G), the villagers' faces (H) and their buildings (I), as each villager is reached.
 
 When each picture arrives, Claude cuts it with the same tools as the Rootwood (`cut_rootwood_sheets.py` for creatures) and checks it at game size before it ships.
@@ -196,12 +196,12 @@ Avoid: painterly rendering, soft or blurred edges, gradients, semi-realistic pro
 
 For the other seven, use the same block with ASSET, PALETTE and DESIGN changed to the look in section 3, and attach the approved Lilyshell.
 
-### F. Miremaw, the guardian
+### F. The Bog Mother, the guardian
 
 ```
 Create an original game-ready asset for Fablemon: Wild Roots using the attached LimeZu Modern Farm v1.3 reference as the canonical visual standard. Match the reference's native 16px world tile density, crisp square pixel clusters, dark desaturated indigo outline (#3A3A50 where appropriate), compact forms, discrete material colour ramps and elevated front-facing orthographic RPG perspective. Match the reference's level of detail, scale and lighting; use broad colour clusters and selective highlights. The subject must look like it belongs beside the supplied farmhouse, farmer, crops and animals in the same game.
 
-ASSET: Miremaw, the boss of the swamp region
+ASSET: the Bog Mother, the boss of the swamp region
 GAME CONTEXT: a cosy creature-collecting farm game played on phones; the boss rises out of a bog in the middle of its arena and fights in real time.
 CATEGORY: creature (boss)
 REFERENCE: the attached Modern Farm reference and the approved Bog Toad sheet (for finish and outline only)
