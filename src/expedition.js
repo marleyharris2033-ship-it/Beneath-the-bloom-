@@ -159,7 +159,7 @@ function rwStart() {
   save(); fadeThen(() => { window._rwArrive = 'start'; rwScene(); });
 }
 function rwScene() { if (!game.scene.getScene('rootwood')) game.scene.add('rootwood', Expedition); scene.scene.start('rootwood'); }
-function rwGain(id, n) { if (!ITEMS[id] || n <= 0) return 0; const left = addItem(id, n) || 0, got = n - left; if (got && FOUND[id] && /epic|legend/.test(FOUND[id].r)) stat('epic'); if (S.run && got) S.run.got[id] = (S.run.got[id] || 0) + got; return got; }
+function rwGain(id, n) { if (!ITEMS[id] || n <= 0) return 0; const left = addItem(id, n) || 0, got = n - left; if (got && FOUND[id]) hint('found'); if (got && FOUND[id] && /epic|legend/.test(FOUND[id].r)) stat('epic'); if (S.run && got) S.run.got[id] = (S.run.got[id] || 0) + got; return got; }
 function rwSummary(kind) {
   const R = S.run, got = Object.entries(R.got).filter(([, n]) => n > 0), gold = Math.max(0, S.gold - R.gold0);
   const head = { victory: 'Rootwood cleared!', extract: 'Back in the valley', defeat: 'Knocked out in Rootwood' }[kind];
@@ -667,7 +667,7 @@ class Expedition extends Farm {
     else if (w.en.elite && Math.random() < RUNE_ELITE) add(runeId(EL.order[Math.floor(Math.random() * EL.order.length)], 0), 1);
     // found gear and guardian gear (8 Dec 2026): elites can drop a rare design (a Burning elite's carries an element), the guardian its set
     if (w.en.elite && !w.small && Math.random() < FOUND_ODDS.elite) { const f = foundPick('elite', S.run.depth, { el: w.twist === 'burn' }); if (f) add(f, 1); }
-    if (w.en.boss) { stat('chief'); if (!S.restored && restoreReady()) S.restored = 'due'; }   /* Rootwood Restored waits at the Rootgate */
+    if (w.en.boss) stat('chief');
     if (w.en.boss) for (const id of guardDrop('rootwood', !((S.gGot || {}).rootwood || []).length)) { add(id, 1); this.time.delayedCall(2400, () => toast(`The Chief dropped ${aOrAn(itemName(id))}!`, 3000)); }
     const got = {}; for (const [id, n] of Object.entries(drops)) { const k = rwGain(id, n); if (k) got[id] = k; }
     for (const id of GUARD_GEAR.rootwood) if (got[id]) ((S.gGot = S.gGot || {}).rootwood = S.gGot.rootwood || []).push(id);

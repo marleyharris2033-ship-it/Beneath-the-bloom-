@@ -741,13 +741,27 @@ const ACH = [
   ['gold10k', 'Well Off', 'Have 10,000 gold at once.', () => S.gold >= 10000],
   ['restored', 'Rootwood Restored', 'Bring the Rootwood back to life.', () => S.restored === 'done'] ];
 let _achBusy = false;
-function achCheck() { if (!S || _achBusy || !S.named) return; _achBusy = true; try { S.ach = S.ach || {};
+// one-time hints for the systems added on 8 Dec 2026 (polish pass): queued, then shown as a tutorial card when no fight, talk or window is on
+const HINTS = {
+  awards: ['Awards', ['You earned your first award. Every award is listed in your journal under <b>Character › Awards</b>.', 'Some come with a prize: a medal, a piece of gear or a shield.']],
+  mastery: ['Weapon mastery', ['Every blow you land with a kind of weapon makes you better with it: each level adds 1% damage.', 'Levels 10, 25 and 50 bring a perk, and some levels teach Bram new kinds of weapon. Your progress is in the journal under <b>Character › Attributes</b>.']],
+  ultimate: ['Ultimate learned', ['Its button sits beside your action buttons. It has a long wait before you can use it again.', 'Some ultimates need a particular kind of weapon in your hand.']],
+  regular: ['Becoming a regular', ['Fill 5 of someone\'s notice-board requests and they\'ll thank you with a Runestone.', 'Fill 10 and you\'re their regular: a lasting bonus and a rare gift.']],
+  found: ['A found weapon', ['Weapons found on runs are a little better than the ones Bram makes, and each has a bonus of its own.', 'Spares can go in the shipping bin.']] };
+function hint(id) { const H = S && (S.hints = S.hints || {}); if (!H || H[id] || !HINTS[id]) return; H[id] = 'due'; save(); }
+function hintTick() { const H = S && S.hints; if (!H || modalOpen() || document.body.classList.contains('cine') || document.body.classList.contains('talking')) return;
+  const sc = window.scene; if (sc && (sc.wasFighting || sc.sealed || sc.sleeping)) return; const id = Object.keys(H).find(k => H[k] === 'due'); if (!id) return;
+  H[id] = 1; save(); const [t, ls] = HINTS[id]; modal(`<h2>${t}</h2>${ls.map(x => `<p>${x}</p>`).join('')}<div class="row" style="justify-content:flex-end"><button class="mbtn go" id="mNext">OK</button></div>`, () => { $('modal').classList.add('tbm'); $('mNext').onclick = closeModal; }); }
+setInterval(() => { try { if (typeof S !== 'undefined' && S && S.named && typeof game !== 'undefined' && game) hintTick(); } catch (e) {} }, 1500);
+function achCheck() { if (!S || _achBusy || !S.named) return; _achBusy = true; try { const first = !S.ach; S.ach = S.ach || {}; let quiet = 0;   /* a save from before awards: one summary, not a burst of messages */
   for (const [id, name, , test, prize] of ACH) { if (S.ach[id]) continue; let ok = false; try { ok = test(); } catch (e) {} if (!ok) continue;
     S.ach[id] = S.day || 1; if (prize) { if (invRoom(prize, 1)) addItem(prize, 1); else S.ach[id + '_p'] = 1; }
-    setTimeout(() => { sfx('level'); toast(`Achievement: ${name}${prize ? ` · ${itemName(prize)}` : ''}`, 3000); }, 300); save(); }
+    if (first) quiet++; else setTimeout(() => { sfx('level'); toast(`Achievement: ${name}${prize ? ` · ${itemName(prize)}` : ''}`, 3000); hint('awards'); }, 300); save(); }
+  if (quiet) setTimeout(() => { sfx('level'); toast(`${quiet} award${quiet > 1 ? 's' : ''} already earned: see your journal, Character › Awards`, 3600); hint('awards'); }, 1200);
   for (const [id, , , , prize] of ACH) if (S.ach[id + '_p'] && invRoom(prize, 1)) { addItem(prize, 1); delete S.ach[id + '_p']; toast(`+ ${itemName(prize)}`, 2200); }
   } finally { _achBusy = false; } }
-function keepsake(sc, who) { const K = KEEPSAKE[who]; if (!K || (S.keep || {})[who] || !K[1]() || !invRoom(K[0], 1)) return false;
+function keepsake(sc, who) { const K = KEEPSAKE[who]; if (!K || (S.keep || {})[who] || !K[1]()) return false;
+  if (!invRoom(K[0], 1)) { toast('They have something for you: make room in your satchel first.', 2600); return false; }
   const first = who === 'hollis' ? 'Hollis' : VILLAGER[who] ? VILLAGER[who].split(' ')[0] : RESIDENTS[who].first;
   sc.guideTalk([K[2]], () => { if ((S.keep || {})[who]) return; (S.keep = S.keep || {})[who] = 1; addItem(K[0], 1); sfx('quest'); toast(`+ ${itemName(K[0])}`, 2400); save(); ui(); }, who === 'hollis' ? undefined : first); return true; }
 for (const [id, W] of Object.entries(WEAPONS)) W.id = id;   // every weapon knows its own id (wpnId, mastery)
@@ -761,7 +775,7 @@ const MAST_MAX = 50, MAST_NEED = L => 15 + 5 * L;   // hits from level L to L+1
 const MAST_NAME = { sword: 'Sword', dagger: 'Dagger', spear: 'Spear', hammer: 'Hammer', mace: 'Mace and club', battleaxe: 'Battle axe', bow: 'Bow and sling', crossbow: 'Crossbow', staff: 'Staff', wand: 'Wand',
   greatsword: 'Greatsword', katana: 'Katana', rapier: 'Rapier', halberd: 'Halberd', trident: 'Trident', scythe: 'Scythe' };
 // mastery perks (8 Dec 2026, the plan: a perk at 10, 25 and 50; names and numbers are starting values, the developer's to rename and tune)
-const MAST_PERK = { 10: { name: 'Practised', crit: 5, t: '+5% critical hits' }, 25: { name: 'Expert', charge: .8, t: 'charged blows charge 20% faster' }, 50: { name: 'Masterstroke', t: 'every fifth attack is a critical hit' } };
+const MAST_PERK = { 10: { name: 'Apprentice', crit: 5, t: '+5% critical hits' }, 25: { name: 'Journeyman', charge: .8, t: 'charged blows charge 20% faster' }, 50: { name: 'Master', t: 'every fifth attack is a critical hit' } };
 const MAST_LEARN = { sword: [[10, 'greatsword'], [25, 'katana']], dagger: [[10, 'rapier']], spear: [[10, 'trident'], [25, 'halberd']], battleaxe: [[10, 'scythe']] };
 // family mastery (balance check 8 Dec 2026, the developer's yes): a kind that mastery teaches shares the mastery of the kind that taught it, so
 // switching to it costs nothing. S.mast keeps counting by family; hits saved under a taught kind's own name still count towards its family.
@@ -774,6 +788,7 @@ const KIND_NAME = k => k.startsWith('el_') ? `elemental ${GEAR_W[k.slice(3)].n.t
 function learnKind(k, how) { if (learned(k)) return false; (S.learn = S.learn || {})[k] = 1; save();
   setTimeout(() => { sfx('quest'); toast(`${how || 'Blueprint'}: Bram can make ${KIND_NAME(k)} now!`, 3400); }, 400); return true; }
 function mastHit(id) { const k = mastFam(wKind(id)); if (!k) return; S.mast = S.mast || {}; const was = mastLv(k); S.mast[k] = (S.mast[k] || 0) + 1; const now = mastLv(k); if (now === was) return;
+  if (now === 1) hint('mastery');
   toast(`${MAST_NAME[k] || k} mastery ${now}: +${now}% damage${MAST_PERK[now] ? ` · ${MAST_PERK[now].name}: ${MAST_PERK[now].t}` : ''}`, MAST_PERK[now] ? 3400 : 2200);
   for (const [L, nk] of MAST_LEARN[k] || []) if (now >= L) learnKind(nk, `${MAST_NAME[k]} mastery ${L}`);
   if (now >= 25 && GEAR_EL.Ember.w[k]) learnKind('el_' + k, `${MAST_NAME[k]} mastery 25`); }
@@ -991,6 +1006,7 @@ function skWhy(id) { const n = SKILLS[id], r = skRank(id);
   return null; }
 function skBuy(id) { if (skWhy(id)) return false; const hm = heroMax(), mm = monMax(); skS().ranks[id] = skRank(id) + 1; SKC = null;
   S.hero.hp += heroMax() - hm; S.mon.hp += monMax() - mm;   // a bigger health bar keeps the health you were missing
+  if (SKILLS[id].type === 'ultimate') hint('ultimate');
   if (SKILLS[id].type === 'ultimate') { const u = skS().ults, k = u.indexOf(null); if (k >= 0 && !u.includes(id)) u[k] = id; }
   save(); ui(); return true; }
 const skResetFee = tree => { const pts = skSpent(tree); return pts ? 100 + 10 * pts : 0; };
@@ -2702,7 +2718,7 @@ function questList() { const out = [], Q = QUESTS[S.intro], L = Q && S.quest && 
   else if (S.intro === 'fight') add('story', `<b>An Unexpected Visitor</b><div>Defeat the corrupted wolf</div><small>• Stay near ${S.mon.name} while it fights</small><small>• Dodge when a foe shows a !</small>`, 1);
   else if (S.intro === 'gate') add('story', S.gateTold ? `<b>A Voice Beneath the Roots</b><div>The Rootgate is awake</div><small>• Enter the Rootgate: step into the hollow at its foot</small><small>• Find the source of the mysterious voice</small>` : `<b>Into the Unknown</b><div>The Rootgate</div><small>• Follow Hollis to the Rootgate</small>`, 1);
   else if (L) add('story', `<b>${L.title || QUEST_TITLE[S.intro] + (Q.length > 1 ? ` ${S.quest.i + 1}/${Q.length}` : '')}</b><div>${L.name}</div>${L.goals.map(g => `<small class="${questDone(g) ? 'ok' : ''}">${questDone(g) ? '✓' : '•'} ${g[2]}${g[1] > 1 ? ` (${Math.min(S.quest.n[g[0]] || 0, g[1])}/${g[1]})` : ''}</small>`).join('')}`, 1);
-  else add('story', vQuest() || restoreQuest(), 1);
+  else add('story', vQuest() || restoreQuest() || (S.restored === 'done' ? afterQuest() : ''), 1);
   for (const [id, h] of homeQuests()) add('home_' + id, h);
   if (S.runeQ === 'stone' || S.runeQ === 'socket') { const has = hasRune();
     add('rune', `<b>Power Within the Stone</b><div>Bram's Runestones</div><small class="${has ? 'ok' : ''}">${has ? '✓' : '•'} Find a Runestone (the Rootwood's Chief carries one)</small><small>• ${S.runeQ === 'socket' ? 'Set it in a weapon at Bram\'s smithy' : 'Bring it to Bram at his smithy'}</small>`); }
@@ -2795,13 +2811,12 @@ Object.assign(Farm.prototype, {
 // blooms, a path south towards the Sunken Hollows shows under the blossom (closed in the demo), Abel brings a first hint of the King, and
 // the demo's end card says thank you. S.restored is then 'done': the Rootgate keeps its flowers (rootBloom) and play goes on.
 const RESTORE_WHO = ['bram', 'iris', 'rowan', 'abel'];
-const restoreReady = () => RESTORE_WHO.every(id => bTier(id) > 0) && (S.vq || {}).abel === 'done';
+const restoreReady = () => RESTORE_WHO.every(id => bTier(id) > 0);   /* the developer, 8 Dec 2026: the ending comes once all four homes stand */
 function restoreQuest() { if (S.restored === 'done' || (S.vq || {}).abel !== 'done') return '';
-  const built = RESTORE_WHO.filter(id => bTier(id) > 0).length, all = built === 4, due = S.restored === 'due';
-  return `<b>Rootwood Restored</b><div>${all ? 'The last thorn' : 'A valley again'}</div>`
+  const built = RESTORE_WHO.filter(id => bTier(id) > 0).length, all = built === 4;
+  return `<b>Rootwood Restored</b><div>A valley again</div>`
     + `<small class="${all ? 'ok' : ''}">${all ? '✓' : '•'} Build all four Rootwood homes (${built}/4)</small>`
-    + `<small class="${due ? 'ok' : ''}">${due ? '✓' : '•'} Then defeat ${EN.en_orc_chief.name} once more</small>`
-    + `<small>• Come home through the Rootgate</small>`; }
+    + `<small>• ${all ? 'Go to the Rootgate: everyone is gathering there' : 'Then visit the Rootgate'}</small>`; }
 // flowers on the Rootgate: blossom over its crown and flowers round its roots (the site's own flower pictures); `now` skips the opening
 function rootBloom(sc, now) { const k = sc.textures.exists('site_tree') ? 'site_tree' : 'rootgate', src = sc.textures.get(k).getSourceImage(), W = src.width, H = src.height;
   const cx = (ROOTGATE.door[0] + .5) * T, by = (ROOTGATE.door[1] + 1) * T, x0 = k === 'site_tree' ? cx - W / 2 : ROOTGATE.x * T, top = by - H, out = [];
@@ -2811,11 +2826,19 @@ function rootBloom(sc, now) { const k = sc.textures.exists('site_tree') ? 'site_
   for (const [dx, key] of [[-40, 'site_flowers_pink_big'], [-22, 'site_flowers_white'], [22, 'site_flowers_pink'], [40, 'site_flowers_white_s'], [-56, 'site_petals'], [56, 'site_petals_b']]) put(key, cx + dx, by + 10, by + 10);
   if (!now) for (const im of out) { const y = im.y; im.setAlpha(0).setScale(.4); sc.tweens.add({ targets: im, alpha: 1, scale: 1, y, duration: 700, delay: Math.random() * 1400, ease: 'Back.out' }); }
   return out; }
+// the store page the demo's last card links to (the developer's to give; the button shows once it's set)
+const WISHLIST_URL = '';
+// after the demo's end: something to aim for in free play
+function afterQuest() { const dx = typeof dexFound === 'function' ? dexFound().length : 0, aw = ACH.filter(a => (S.ach || {})[a[0]]).length;
+  return `<b>The Valley Goes On</b><div>Free play</div><small class="${dx >= 10 ? 'ok' : ''}">${dx >= 10 ? '✓' : '•'} Find every Rootwood Bloombeast (${Math.min(dx, 10)}/10)</small>`
+    + `<small class="${aw >= ACH.length ? 'ok' : ''}">${aw >= ACH.length ? '✓' : '•'} Earn every award (${aw}/${ACH.length})</small><small>• The Sunken Hollows open in the full game</small>`; }
 function demoEnd() { modal(`<h2>Thank you for playing</h2><p>You've reached the end of the <b>Beneath the Bloom</b> demo: the Rootwood is restored.</p>
   <p>Your save carries on. Keep farming, finish your Bloombeast collection, earn the rest of your awards and take on the Bramble Chief as often as you like. The Sunken Hollows open in the full game, and this save will carry over to it.</p>
-  <div class="row" style="justify-content:flex-end"><button class="mbtn go" id="mClose">Keep playing</button></div>`, () => { $('mClose').onclick = closeModal; }); }
+  <div class="row" style="justify-content:flex-end;gap:6px">${WISHLIST_URL ? '<button class="mbtn" id="mWish">Wishlist the full game</button>' : ''}<button class="mbtn go" id="mClose">Keep playing</button></div>`, () => { $('mClose').onclick = closeModal;
+    if ($('mWish')) $('mWish').onclick = () => window.open(WISHLIST_URL, '_blank', 'noopener'); }); }
 Object.assign(Farm.prototype, {
-  restoredCheck() { if (S.restored !== 'due' || this.scene.key !== 'farm' || this.restBusy || this.prologueBusy || !this.guide || modalOpen() || this.resFollow) return;
+  restoredCheck() { if (!S.restored && S.named && restoreReady()) S.restored = 'due';
+    if (S.restored !== 'due' || this.scene.key !== 'farm' || this.restBusy || this.prologueBusy || !this.guide || modalOpen() || this.resFollow) return;
     const [dx, dy] = ROOTGATE.door; if (Math.abs(this.p.tx - dx) + Math.abs(this.p.ty - dy) > 8) return;
     this.restBusy = 1; this.restored(); },
   restored() { const p = this.p, g = this.guide, nm = S.hero.name || 'Farmer', [dx, dy] = ROOTGATE.door;
@@ -3110,11 +3133,21 @@ function townDraw(sc) { for (const r of Object.values(S.res || {})) { const B = 
 const BOARD_N = 3, BOARD_PAY = 1.6;
 // town orders (farm-tie-in, 8 Dec 2026): fill ORDER_N of someone's board requests and you're a regular, which improves what they offer.
 // S.orders (new field): who -> requests filled. Starting values, the developer's to tune.
-const ORDER_N = 5, ORDER_PERK = { hollis: 'Every board request pays 25% more', bram: "Bram's shop stocks twice as much each day", iris: 'Your meals heal 15% more',
+// the developer, 8 Dec 2026: a regular takes 10 requests; at 5 they thank you with a Runestone, at 10 with something rare from their trade (ORDER_GIFT)
+const ORDER_HALF = 5, ORDER_GIFT = { hollis: { seed_glowroot: 5, ironbark_seed: 3 }, bram: { gold_bar: 2, crystal: 2 }, iris: { glow_stew: 3, glow_treat: 3 },
+  rowan: { glow_treat: 8 }, abel: { ironbark_log: 20, iron_bar: 3 } };
+const ORDER_N = 10, ORDER_PERK = { hollis: 'Every board request pays 25% more', bram: "Bram's shop stocks twice as much each day", iris: 'Your meals heal 15% more',
   rowan: 'The ranch trains your other Bloombeasts 50% harder', abel: "Abel's building work costs 20% less gold" };
 const regular = id => ((S.orders || {})[id] || 0) >= ORDER_N;
+// the thank-you at 5 (a Common Runestone) and at 10 (ORDER_GIFT and the regular's bonus); anything that doesn't fit waits in S.orderGift (new field)
+function orderGift(who, n) { const nm = BOARD_WHO(who), G = S.orderGift = S.orderGift || [];
+  if (n === ORDER_HALF) { const els = Object.keys(RUNE_GEM), r = runeId(els[Math.floor(Math.random() * els.length)], 0); G.push({ [r]: 1 }); setTimeout(() => toast(`${nm} left you a thank-you: ${itemName(r)}.`, 3400), 2100); }
+  if (n === ORDER_N) { G.push({ ...(ORDER_GIFT[who] || {}) }); setTimeout(() => toast(`${nm} counts you a regular now. ${ORDER_PERK[who] || ''}. And a gift: ${Object.entries(ORDER_GIFT[who] || {}).map(([k, c]) => `${c} ${itemName(k)}`).join(', ')}.`, 4600), 2100); }
+  orderGiftGive(); }
+function orderGiftGive() { const G = S.orderGift || []; while (G.length) { const g = G[0]; if (!Object.entries(g).every(([k, c]) => invRoom(k, c))) { toast('A thank-you gift is waiting for room in your satchel.', 2200); break; }
+    for (const [k, c] of Object.entries(g)) addItem(k, c); G.shift(); } save(); ui(); }
 const orderLine = () => { const who = Object.keys(ORDER_PERK).filter(id => id === 'hollis' || ((S.res || {})[id] && S.res[id].state === 'resident')); if (!who.length) return '';
-  return `<p style="font-size:12px;opacity:.85">Fill ${ORDER_N} of someone's requests to become a regular: ${who.map(id => `${BOARD_WHO(id)} ${regular(id) ? '✓' : `${Math.min(ORDER_N, (S.orders || {})[id] || 0)}/${ORDER_N}`}`).join(' · ')}</p>`; };
+  return `<p style="font-size:12px;opacity:.85">Fill ${ORDER_HALF} of someone's requests for a thank-you, ${ORDER_N} to become a regular: ${who.map(id => `${BOARD_WHO(id)} ${regular(id) ? '✓' : `${Math.min(ORDER_N, (S.orders || {})[id] || 0)}/${ORDER_N}`}`).join(' · ')}</p>`; };
 const BOARD_REQ = {
   hollis: [['turnip', 5], ['carrot', 4], ['potato', 4], ['tomato', 3], ['cabbage', 3], ['corn', 2], ['strawberry', 2], ['pumpkin', 1], ['egg', 4]],
   bram: [['copper_ore', 8], ['iron_ore', 5], ['stone', 40], ['coal', 6], ['copper_bar', 2], ['wood', 40]],
@@ -3133,12 +3166,12 @@ function boardToday() { const B = S.board; if (B && B.day === S.day) return B.li
   for (const w of rwShuffle(who, r)) { if (list.length >= BOARD_N) break; const opts = (BOARD_REQ[w] || []).filter(([id]) => ITEMS[id] && ITEMS[id].sell); if (!opts.length) continue;
     const [id, n] = opts[Math.floor(r() * opts.length)]; list.push({ who: w, id, n, gold: Math.max(40, Math.round(ITEMS[id].sell * n * BOARD_PAY / 5) * 5), done: false }); }
   S.board = { day: S.day, list }; save(); return list; }
-function openBoard() { const list = boardToday();
+function openBoard() { if ((S.orderGift || []).length) orderGiftGive(); const list = boardToday();
   const card = (q, i) => { const have = invCount(q.id), ok = !q.done && have >= q.n; return `<div class="row shop"><img src="${ASSETS[itemIcon(q.id)] || ''}" style="width:28px;image-rendering:pixelated"><span><b>${BOARD_WHO(q.who)}</b> needs ${q.n} ${itemName(q.id)}<br><small>${q.done ? '✓ Delivered' : `You have ${have} · pays ${q.gold}g`}</small></span>${q.done ? '' : `<button class="mbtn${ok ? ' go' : ''}" data-q="${i}" ${ok ? '' : 'disabled'}>Deliver</button>`}</div>`; };
   const draw = () => modal(`<h2>Notice board</h2><p>Requests from the valley. New ones go up every morning.</p>${orderLine()}${list.length ? list.map(card).join('') : '<p><i>Nothing pinned up today.</i></p>'}<div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Done</button></div>`, () => {
     $('mClose').onclick = closeModal; document.querySelectorAll('#modal [data-q]').forEach(b => b.onclick = () => { const q = list[+b.dataset.q]; if (!q || q.done || invCount(q.id) < q.n) return;
       invRemove(q.id, q.n); q.done = true; stat('board'); const pay = Math.round(q.gold * (regular('hollis') ? 1.25 : 1)); S.gold += pay; sfx('coin'); toast(`${BOARD_WHO(q.who)} paid you ${pay}g.`, 2000);
-      { const O = S.orders = S.orders || {}; O[q.who] = (O[q.who] || 0) + 1; if (O[q.who] === ORDER_N && ORDER_PERK[q.who]) setTimeout(() => toast(`${BOARD_WHO(q.who)} counts you a regular now. ${ORDER_PERK[q.who]}.`, 3800), 2100); } ui(); save(); if (list.every(x => x.done)) SND.jingle && SND.jingle('quest'); draw(); }); });
+      { const O = S.orders = S.orders || {}; O[q.who] = (O[q.who] || 0) + 1; orderGift(q.who, O[q.who]); hint('regular'); } ui(); save(); if (list.every(x => x.done)) SND.jingle && SND.jingle('quest'); draw(); }); });
   draw(); }
 function boardDraw(sc) { if (sc.boardSpr) { sc.boardSpr.destroy(); sc.boardSpr = null; } if (!boardOn() || !sc.textures.exists('o_noticeboard')) return; const at = boardSpot(); if (!at) return;
   sc.boardSpr = sc.add.image((at[0] + 1) * T, (at[1] + 2) * T, 'o_noticeboard').setOrigin(.5, 1).setDepth((at[1] + 2) * T - 1); }
