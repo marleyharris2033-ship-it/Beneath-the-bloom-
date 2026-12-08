@@ -16,7 +16,7 @@ from scipy import ndimage
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC, OUT = os.path.join(ROOT, 'art', 'fablemon', 'source', 'sheets'), os.path.join(ROOT, 'art', 'fablemon')
 N, CELL, FEET, SLATE = 8, 40, 37, (0x3A, 0x3A, 0x50)   # 40 px cells put a creature at about 28 px tall, like the game's other base forms beside the 22 px farmer
-NCOL = { 'cragbadger': 16, 'acorrel': 28, 'brookdart': 24, 'fernhart': 24, 'sootander': 24, 'joltpick': 32, 'timberusk': 28, 'duskowl': 28, 'whisperlynx': 28, 'quartzstag': 32, 'flickit': 24, 'skimble': 24, 'knellum': 28 }
+NCOL = { 'otterg': 28, 'treantg': 28, 'foxg': 28, 'flintburrow': 28, 'oakwhisk': 28, 'riverlance': 28, 'briarhart': 28, 'cindermander': 28, 'voltdrum': 28, 'barkboar': 28, 'gloamwing': 28, 'mistpounce': 28, 'geodestag': 28, 'cragbadger': 16, 'acorrel': 28, 'brookdart': 24, 'fernhart': 24, 'sootander': 24, 'joltpick': 32, 'timberusk': 28, 'duskowl': 28, 'whisperlynx': 28, 'quartzstag': 32, 'flickit': 24, 'skimble': 24, 'knellum': 28 }
 # A creature that is nearly all one hue (Quartzstag's purples) loses its one different colour (its peach face) in the plain palette cut;
 # a few rounds of refining the palette keep it.
 KMEANS = { 'quartzstag': 4, 'skimble': 4, 'knellum': 4 }
@@ -29,7 +29,9 @@ KMEANS = { 'quartzstag': 4, 'skimble': 4, 'knellum': 4 }
 # Quartzstag (sheet regridded first by tools/art/regrid_sheet.py): the side frames wrapped in a crystal swirl use the frame after them.
 # Skimble (regridded first): the front throw has the stone and its splash joined to the body; the wind-up before it stands in.
 # Knellum (regridded first): only its front idle and attack are drawn, so standing still or attacking it faces the front whichever way it was going.
-SWAP = { 'knellum': { **{ (r, c): (r % 2, c, False) for r in (2, 3, 4, 5) for c in range(4) }, **{ (7, c): (1, c, False) for c in range(4, 8) } },   # no back faint is drawn: the front's
+SWAP = { **{ n: { (r, 2): (r, 1, False) for r in (1, 3, 5, 7) } for n in ('otterg', 'riverlance', 'cindermander') },   # the water jet or fire breath fired in the third attack frame: the wind-up before it is held instead
+         'mistpounce': { k: v for r in (1, 3, 5, 7) for k, v in (((r, 1), (r, 0, False)), ((r, 2), (r, 3, False))) },   # wind swirls round its feet in the middle attack frames: the crouch and the pounce stand in
+         'knellum': { **{ (r, c): (r % 2, c, False) for r in (2, 3, 4, 5) for c in range(4) }, **{ (7, c): (1, c, False) for c in range(4, 8) } },   # no back faint is drawn: the front's
          'skimble': { (1, 3): (1, 2, False) },
          'quartzstag': { (3, 2): (3, 3, False), (5, 2): (5, 3, False) },
          'whisperlynx': { **{ (r, c): (r + 2, c, False) for r in (2, 3) for c in range(8) }, **{ (r, c): (r - 2, c, False) for r in (4, 5) for c in range(8) },
@@ -39,11 +41,11 @@ SWAP = { 'knellum': { **{ (r, c): (r % 2, c, False) for r in (2, 3, 4, 5) for c 
          'joltpick': { (5, 2): (3, 2, True) },
          'sootander': { (1, 3): (1, 1, False), (3, 3): (3, 1, False), (5, 3): (5, 1, False) },
          'brookdart': { **{ (3, c): (3, c, True) for c in range(4) }, **{ (7, c): (6, 4 + c, False) for c in range(4) } } }
-DARK = { 'sootander': 60 }    # how dark a colour must be to become the slate outline (85 as a rule; lower for a creature whose body is itself very dark)
-LOOSE = { 'sootander': (1200, 5), 'joltpick': (1200, 3), 'timberusk': (1200, 4), 'duskowl': (1200, 4), 'whisperlynx': (1200, 4), 'quartzstag': (1200, 4), 'skimble': (1200, 4) }  # (size, grow): drop loose bits smaller than this many source pixels before reducing (breath, sparks: effects the game draws itself); a smaller grow also trims thin bolts stuck to the body
+DARK = { 'sootander': 60, 'cindermander': 60 }    # how dark a colour must be to become the slate outline (85 as a rule; lower for a creature whose body is itself very dark)
+LOOSE = { 'otterg': (1200, 4), 'treantg': (1200, 4), 'foxg': (1200, 4), 'flintburrow': (1200, 4), 'oakwhisk': (1200, 4), 'riverlance': (1200, 4), 'briarhart': (1200, 4), 'cindermander': (1200, 4), 'voltdrum': (1200, 4), 'barkboar': (1200, 4), 'gloamwing': (1200, 4), 'mistpounce': (1200, 4), 'geodestag': (1200, 4), 'sootander': (1200, 5), 'joltpick': (1200, 3), 'timberusk': (1200, 4), 'duskowl': (1200, 4), 'whisperlynx': (1200, 4), 'quartzstag': (1200, 4), 'skimble': (1200, 4) }  # (size, grow): drop loose bits smaller than this many source pixels before reducing (breath, sparks: effects the game draws itself); a smaller grow also trims thin bolts stuck to the body
 # Bolts and bursts stuck to the creature in a frame: in these source frames (row, column) bright yellow in the lowest part of the frame's art is rubbed out before reducing.
 BOLT = { 'joltpick': [(1, 2), (3, 2)] }
-CELLS = { 'flickit': 32 }   # Flickit fills its frames, so a 32 px cell brings it to about 27 px tall, beside the Rootwood ten   # a slight creature drawn small in its frame gets a bigger cell, so its face keeps enough pixels (feet line = cell - 3)
+CELLS = { 'flickit': 32, 'otterg': 48, 'treantg': 48, 'foxg': 48, 'flintburrow': 48, 'oakwhisk': 48, 'riverlance': 48, 'briarhart': 48, 'cindermander': 48, 'voltdrum': 48, 'barkboar': 48, 'gloamwing': 48, 'mistpounce': 48, 'geodestag': 48 }   # Flickit fills its frames, so a 32 px cell brings it to about 27 px tall, beside the Rootwood ten   # a slight creature drawn small in its frame gets a bigger cell, so its face keeps enough pixels (feet line = cell - 3)
 EYES = {}   # name: (front, side) eyes showing, where the automatic finder should look for other than the usual (2, 1)
 # Eyes followed by sight. Where the automatic finder puts eyes in the wrong place (slanted eyes under a brow, green eyes, small soft
 # pictures), give each eye's spot once: its middle in the FIRST frame of that direction's idle row, in source pixels from the frame's
@@ -74,6 +76,29 @@ EYE_SRC = { 'brookdart': (9, { 0: [(70, 94), (100, 95)], 1: [(61, 84)], 2: [(120
             # Knellum: two glowing slits in a dark hollow. Each is a bar of light three pixels wide, brightest at its outer end
             'knellum': (8, { 0: [(86, 98), (110, 97)], 1: [(80, 102)], 2: [(106, 102)] }, ('mini', 14, { (0, 0): { (0, 0): 'K', (0, 1): 'K', (0, 2): 'K', (2, 0): 'K', (2, 1): 'K', (2, 2): 'K', (1, 0): GLOW_Y, (1, 1): GLOW_Y, (1, 2): GLOW_O }, (0, 1): { (0, 0): 'K', (0, 1): 'K', (0, 2): 'K', (2, 0): 'K', (2, 1): 'K', (2, 2): 'K', (1, 0): GLOW_O, (1, 1): GLOW_Y, (1, 2): GLOW_Y },
                                                                                               (1, 0): { (0, 0): 'K', (0, 1): 'K', (0, 2): 'K', (2, 0): 'K', (2, 1): 'K', (2, 2): 'K', (1, 0): GLOW_Y, (1, 1): GLOW_Y, (1, 2): 'K' }, (2, 0): { (0, 0): 'K', (0, 1): 'K', (0, 2): 'K', (2, 0): 'K', (2, 1): 'K', (2, 2): 'K', (1, 0): 'K', (1, 1): GLOW_Y, (1, 2): GLOW_Y } })) }
+
+# The grown forms (level 20, the developer's ChatGPT sheets of 8 Dec 2026, 48 px cells): eye spots in each direction's first idle frame.
+# otterg, treantg and foxg are the three starters' grown forms (Skimble, Knellum, Flickit), named here for now until the developer names them.
+OWL_Y = (242, 200, 58)   # Gloamwing's yellow eyes, as in the concept picture
+STEADY_NEW = ['otterg', 'treantg', 'foxg', 'flintburrow', 'oakwhisk', 'riverlance', 'briarhart', 'cindermander', 'voltdrum', 'barkboar', 'gloamwing', 'mistpounce', 'geodestag']
+EYE_SRC.update({
+  'otterg': (7, { 0: [(61, 60), (85, 59)], 1: [(51, 55)], 2: [(111, 55)] }, 'dot'),
+  'treantg': (8, { 0: [(69, 62), (89, 62)], 1: [(62, 61)], 2: [(101, 59)] }, ('mini', 10, { (0, 0): { (0, 0): 'K', (0, 1): 'K', (0, 2): 'K', (2, 0): 'K', (2, 1): 'K', (2, 2): 'K', (1, 0): GLOW_Y, (1, 1): GLOW_Y, (1, 2): GLOW_O }, (0, 1): { (0, 0): 'K', (0, 1): 'K', (0, 2): 'K', (2, 0): 'K', (2, 1): 'K', (2, 2): 'K', (1, 0): GLOW_O, (1, 1): GLOW_Y, (1, 2): GLOW_Y },
+      (1, 0): { (0, 0): 'K', (0, 1): 'K', (0, 2): 'K', (2, 0): 'K', (2, 1): 'K', (2, 2): 'K', (1, 0): GLOW_Y, (1, 1): GLOW_Y, (1, 2): 'K' }, (2, 0): { (0, 0): 'K', (0, 1): 'K', (0, 2): 'K', (2, 0): 'K', (2, 1): 'K', (2, 2): 'K', (1, 0): 'K', (1, 1): GLOW_Y, (1, 2): GLOW_Y } })),   # glowing eyes in a dark hollow, like Knellum's
+  'foxg': (8, { 0: [(66, 72), (88, 72)], 1: [(43, 72)], 2: [(115, 56)] }, ('mini', 7, { (0, 0): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): 'O' }, (0, 1): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): 'O' },
+      (1, 0): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): 'O' }, (2, 0): { (0, 0): 'K', (0, 1): 'W', (1, 0): 'O', (1, 1): 'K' } })),
+  'flintburrow': (7, { 0: [(72, 67), (100, 67)], 1: [(41, 63)], 2: [(120, 63)] }, 'dot'),
+  'oakwhisk': (7, { 0: [(82, 73), (101, 73)], 1: [(43, 66)], 2: [(121, 66)] }, ('mini', 7, { (0, 0): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): (150, 190, 60) }, (0, 1): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): (150, 190, 60) }, (1, 0): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): (150, 190, 60) }, (2, 0): { (0, 0): 'K', (0, 1): 'W', (1, 0): (150, 190, 60), (1, 1): 'K' } })),
+  'riverlance': (6, { 0: [(77, 66), (95, 66)], 1: [(68, 50)], 2: [(99, 50)] }, 'dot'),
+  'briarhart': (6, { 0: [(81, 61), (97, 61)], 1: [(50, 55)], 2: [(119, 51)] }, ('mini', 7, { (0, 0): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): (120, 150, 70) }, (0, 1): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): (120, 150, 70) }, (1, 0): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): (120, 150, 70) }, (2, 0): { (0, 0): 'K', (0, 1): 'W', (1, 0): (120, 150, 70), (1, 1): 'K' } })),
+  'cindermander': (7, { 0: [(64, 99), (93, 99)], 1: [(45, 88)], 2: [(119, 85)] }, ('mini', 7, { (0, 0): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): (242, 200, 58) }, (0, 1): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): (242, 200, 58) }, (1, 0): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): (242, 200, 58) }, (2, 0): { (0, 0): 'K', (0, 1): 'W', (1, 0): (242, 200, 58), (1, 1): 'K' } })),
+  'voltdrum': (7, { 0: [(90, 65), (111, 67)], 1: [(55, 58)], 2: [(122, 58)] }, ('mini', 7, { (0, 0): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): (242, 200, 58) }, (0, 1): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): (242, 200, 58) }, (1, 0): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): (242, 200, 58) }, (2, 0): { (0, 0): 'K', (0, 1): 'W', (1, 0): (242, 200, 58), (1, 1): 'K' } })),
+  'barkboar': (8, { 0: [(78, 96), (104, 96)], 1: [(53, 77)], 2: [(113, 77)] }, ('mini', 7, { (0, 0): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): (242, 200, 58) }, (0, 1): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): (242, 200, 58) }, (1, 0): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): (242, 200, 58) }, (2, 0): { (0, 0): 'K', (0, 1): 'W', (1, 0): (242, 200, 58), (1, 1): 'K' } })),
+  'gloamwing': (8, { 0: [(82, 58), (101, 58)], 1: [(54, 59)], 2: [(107, 58)] }, ('mini', 10, { (0, 0): { (0, 0): 'W', (0, 1): OWL_Y, (0, 2): OWL_Y, (1, 0): OWL_Y, (1, 1): 'K', (1, 2): OWL_Y, (2, 0): OWL_Y, (2, 1): OWL_Y, (2, 2): OWL_Y }, (0, 1): { (0, 0): OWL_Y, (0, 1): OWL_Y, (0, 2): 'W', (1, 0): OWL_Y, (1, 1): 'K', (1, 2): OWL_Y, (2, 0): OWL_Y, (2, 1): OWL_Y, (2, 2): OWL_Y }, (1, 0): { (0, 0): 'W', (0, 1): OWL_Y, (0, 2): OWL_Y, (1, 0): OWL_Y, (1, 1): 'K', (1, 2): OWL_Y, (2, 0): OWL_Y, (2, 1): OWL_Y, (2, 2): OWL_Y }, (2, 0): { (0, 0): OWL_Y, (0, 1): OWL_Y, (0, 2): 'W', (1, 0): OWL_Y, (1, 1): 'K', (1, 2): OWL_Y, (2, 0): OWL_Y, (2, 1): OWL_Y, (2, 2): OWL_Y } })),   # round yellow owl eyes with a dark middle
+  'mistpounce': (8, { 0: [(100, 98), (124, 98)], 1: [(60, 72)], 2: [(143, 51)] }, ('mini', 10, { (0, 0): { (1, 0): LYNX_GREEN, (1, 1): 'W', (1, 2): LYNX_GREEN, (2, 0): LYNX_GREEN, (2, 1): 'K', (2, 2): LYNX_GREEN }, (0, 1): { (1, 0): LYNX_GREEN, (1, 1): 'W', (1, 2): LYNX_GREEN, (2, 0): LYNX_GREEN, (2, 1): 'K', (2, 2): LYNX_GREEN }, (1, 0): { (1, 0): LYNX_GREEN, (1, 1): LYNX_GREEN, (1, 2): 'W', (2, 0): LYNX_GREEN, (2, 1): LYNX_GREEN, (2, 2): 'K' }, (2, 0): { (1, 0): 'W', (1, 1): LYNX_GREEN, (1, 2): LYNX_GREEN, (2, 0): 'K', (2, 1): LYNX_GREEN, (2, 2): LYNX_GREEN } })),
+  'geodestag': (6, { 0: [(77, 99), (98, 100)], 1: [(45, 86)], 2: [(113, 77)] }, ('mini', 7, { (0, 0): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): (224, 128, 224) }, (0, 1): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): (224, 128, 224) }, (1, 0): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): (224, 128, 224) }, (2, 0): { (0, 0): 'K', (0, 1): 'W', (1, 0): (224, 128, 224), (1, 1): 'K' } })),
+})
+STEADY = set(STEADY_NEW)   # these hold their eyes in place (steady(), below)
 def follow(name):
     import cv2
     R, E, shape = EYE_SRC[name][:3]; more = EYE_SRC[name][3] if len(EYE_SRC[name]) > 3 else {}; im = Image.open(os.path.join(SRC, name + '.png')).convert('RGBA'); bg = Image.new('RGBA', im.size, (83, 166, 93, 255)); bg.alpha_composite(im)
@@ -95,7 +120,45 @@ def follow(name):
                     P = g[cy + y - R:cy + y + R + 1, cx + x - R:cx + x + R + 1].reshape(-1, 3).astype(int); vivid = P[np.argsort(np.minimum(P[:, 0], P[:, 1]) - P[:, 2])[-9:]]   # the eye's own colour: its most vivid pixels
                     own = tuple(int(v) for v in (np.median(vivid, 0) if shape == 'iris' else np.median(g[cy + y - 1:cy + y + 2, cx + x - 1:cx + x + 2].reshape(-1, 3), 0)))
                     out.append((cx + x, cy + y, d, flip, own, k))   # all of a direction's eyes or none: never a one-eyed face
+    if name in STEADY: out = steady(name, out, im, g)
     return out, shape, im.width / (CELL * N), g
+# Eyes held in place (8 Dec 2026, the grown forms; the developer: "Make sure all the eyes are fixed"). In the idle and walk frames of each
+# direction an eye sits where it usually sits on the face, measured from the top-left of the creature itself (its biggest piece, so loose
+# effects don't move it): the middle value over the frames where it was found. A find more than STEADY_TOL source pixels from that place
+# was a mistake (an ear, a glint on the forehead) and goes back to the usual place; a frame where an eye wasn't found gets it there too.
+# Attack frames keep only finds near the usual place, and fainting frames have none (eyes shut).
+STEADY_TOL = 9
+def steady(name, out, im, g):
+    a = np.asarray(im)[..., 3] >= 128; cw = im.width / N; box = {}
+    def bb(r, c):
+        if (r, c) not in box:
+            sl = (slice(int(r * cw), int((r + 1) * cw)), slice(int(c * cw), int((c + 1) * cw))); lab, n = ndimage.label(a[sl])
+            if not n: box[r, c] = None
+            else:
+                k = 1 + int(np.argmax(ndimage.sum(lab > 0, lab, range(1, n + 1)))); ys, xs = np.where(lab == k); box[r, c] = (int(c * cw) + xs.min(), int(r * cw) + ys.min())
+        return box[r, c]
+    E = EYE_SRC[name][1]; rel = {}; keep = []
+    for X, Y, d, flip, own, k in out:
+        r, c = int(Y // cw), int(X // cw); b = bb(r, c)
+        if b: rel.setdefault((d, k), []).append(((r, c), X - b[0], Y - b[1], flip, own))
+    usual = {}
+    for (d, k), L in rel.items():
+        walk = [q for q in L if q[0][0] == 2 * d]
+        if walk: usual[d, k] = (float(np.median([q[1] for q in walk])), float(np.median([q[2] for q in walk])), walk[0][3], walk[0][4])
+    res = []
+    for d, L in E.items():
+        for k in range(len(L)):
+            if (d, k) not in usual: continue
+            ux, uy, uf, uo = usual[d, k]; found = { q[0]: q for q in rel.get((d, k), []) }
+            for c in range(N):   # idle and walk: always, at the usual place unless found close to it
+                b = bb(2 * d, c)
+                if not b: continue
+                q = found.get((2 * d, c)); x, y = (q[1], q[2]) if q and abs(q[1] - ux) <= STEADY_TOL and abs(q[2] - uy) <= STEADY_TOL else (ux, uy)
+                res.append((b[0] + x, b[1] + y, d, uf, uo, k))
+            for c in range(4):   # attack: only a find near the usual place
+                q = found.get((2 * d + 1, c)); b = bb(2 * d + 1, c)
+                if q and b and abs(q[1] - ux) <= STEADY_TOL and abs(q[2] - uy) <= STEADY_TOL: res.append((b[0] + q[1], b[1] + q[2], d, q[3], q[4], k))
+    return res
 def mini(g, X, Y, n, f, glint=None):
     h = n * f / 2; P = g[int(round(Y - h)):int(round(Y + h)), int(round(X - h)):int(round(X + h))]; q = Image.fromarray(P).quantize(4, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
     idx = np.asarray(q); pal = np.array(q.getpalette()[:12]).reshape(4, 3); m = np.zeros((n, n, 3)); best = (0, None); ed = np.linspace(0, P.shape[0], n + 1).round().astype(int)

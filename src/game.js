@@ -383,12 +383,13 @@ const RW_LINES = [
   [['Whisperlynx', 'Mistpounce', 'Tempestlyx'], 'Gale', 'magic', ['Whisper Gust', 'Vortex Claw', 'Silent Tempest'], 'leaf_whirl', 'ribbonfin', 'a quiet lynx cub with cloud-marked paws that casts bursts of wind.'],
   [['Quartzstag', 'Geodestag', 'Crystitan'], 'Stone', 'melee', ['Quartz Snap', 'Crystal Crush', 'Shatterhorn'], 'rock_smash', 'cobbleshell', 'a proud stag beetle with quartz pincers that snaps at close range.'],
 ];
-// A base form whose sheet has been cut from the user's ChatGPT animation sheet (tools/art/cut_rootwood_sheets.py) uses it: 40 px cells,
-// feet on y = 37, with idle rows. Its grown forms borrow that sheet until they are drawn; the rest still use a stand-in (standin).
-const RW_CELL = {};   // sheets cut at a bigger cell than the usual 40 (CELLS in tools/art/cut_rootwood_sheets.py)
-for (const [names, type, role, moves, fx, art, blurb] of RW_LINES) names.forEach((name, i) => { const id = name.toLowerCase(), own = !!ASSETS['mon_' + names[0].toLowerCase()], A = SPECIES[art];
-  SPECIES[id] = { name, type, role, move: moves[i], fx, ...(own ? { cell: RW_CELL[names[0].toLowerCase()] || 40, base: (RW_CELL[names[0].toLowerCase()] || 40) - 3, idle: 10 } : { cell: A.cell, ...(A.base ? { base: A.base } : {}) }), stage: i + 1, ...(i < 2 ? { evo: [names[i + 1].toLowerCase(), i ? 40 : 20] } : {}),
-    ...(own ? (i ? { art: names[0].toLowerCase(), standin: true } : {}) : { art, standin: true }), line: names[0].toLowerCase(), blurb: i ? `${blurb.replace(/^an? /, 'the grown form of the ').replace(/\.$/, '')}.` : blurb }; });
+// A form whose sheet has been cut from the user's ChatGPT animation sheet (tools/art/cut_rootwood_sheets.py) uses it: 40 px cells for the
+// base forms, 48 for the level 20 forms (8 Dec 2026), feet 3 px above the bottom, with idle rows. A grown form with no sheet of its own yet
+// borrows the one below it (a level 40 form its level 20 form's, if drawn, else the base form's); the rest still use a stand-in (standin).
+const RW_CELL = { flintburrow: 48, oakwhisk: 48, riverlance: 48, briarhart: 48, cindermander: 48, voltdrum: 48, barkboar: 48, gloamwing: 48, mistpounce: 48, geodestag: 48 };   // sheets cut at a bigger cell than the usual 40 (CELLS in tools/art/cut_rootwood_sheets.py)
+for (const [names, type, role, moves, fx, art, blurb] of RW_LINES) names.forEach((name, i) => { const id = name.toLowerCase(), b0 = names[0].toLowerCase(), b1 = names[1].toLowerCase(), up = i === 2 && !!ASSETS['mon_' + b1], mine = !!ASSETS['mon_' + id], own = up || !!ASSETS['mon_' + b0], A = SPECIES[art], k = mine ? id : up ? b1 : b0;
+  SPECIES[id] = { name, type, role, move: moves[i], fx, ...(mine || own ? { cell: RW_CELL[k] || 40, base: (RW_CELL[k] || 40) - 3, idle: 10 } : { cell: A.cell, ...(A.base ? { base: A.base } : {}) }), stage: i + 1, ...(i < 2 ? { evo: [names[i + 1].toLowerCase(), i ? 40 : 20] } : {}),
+    ...(mine ? {} : own ? { art: up ? b1 : b0, standin: true } : { art, standin: true }), line: b0, blurb: i ? `${blurb.replace(/^an? /, 'the grown form of the ').replace(/\.$/, '')}.` : blurb }; });
 // which sheet a species is drawn from: its own, or a stand-in while its art is still to come
 const monTex = sp => 'mon_' + (SPECIES[sp].art || sp);
 // where each can be rescued: rarity, weight (out of 100 across the whole pool), depths, and the kinds of room it likes

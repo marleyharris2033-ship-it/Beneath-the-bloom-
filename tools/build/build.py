@@ -26,7 +26,9 @@ for n in ('flickit', 'knellum', 'skimble'):
     sh = _I.open(os.path.join(ROOT, 'art', 'fablemon', n + '_sheet.png')).convert('RGBA'); A['mon_' + n] = uri(sh)
     c = sh.width // 4; f = sh.crop((c, 0, 2 * c, c)); f = f.crop(f.getbbox()); A['pv_' + n] = uri(f.resize((f.width * 2, f.height * 2), _I.NEAREST))
 # the Rootwood Fablemon whose animation sheets have arrived (cut by tools/art/cut_rootwood_sheets.py), 40 px cells
-for n in ('cragbadger', 'acorrel', 'brookdart', 'fernhart', 'sootander', 'joltpick', 'timberusk', 'duskowl', 'whisperlynx', 'quartzstag'):
+# and their level 20 forms (8 Dec 2026, 48 px cells: RW_CELL in src/game.js)
+for n in ('cragbadger', 'acorrel', 'brookdart', 'fernhart', 'sootander', 'joltpick', 'timberusk', 'duskowl', 'whisperlynx', 'quartzstag',
+          'flintburrow', 'oakwhisk', 'riverlance', 'briarhart', 'cindermander', 'voltdrum', 'barkboar', 'gloamwing', 'mistpounce', 'geodestag'):
     f = os.path.join(ROOT, 'art', 'fablemon', n + '_sheet.png')
     if os.path.exists(f): A['mon_' + n] = uri(_I.open(f).convert('RGBA'))
     else: A.pop('mon_' + n, None)   # no sheet yet: drop any old try left in the build, so the game uses the stand-in
