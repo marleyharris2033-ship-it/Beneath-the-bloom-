@@ -142,8 +142,8 @@ P['plumed_helm'] = {
                                                      '...........rR...........', '...........rR...........', '...........rR...........']),
 }
 # the horned helm: the iron helm with ivory horns curling up from its sides
-_HORN = ['..oo..', '.oVo..', '.oWo..', '.oWWo.', '..oWWo', '..owWo', '...owwo']
-_HORNS = [h + '.' * 12 + h[::-1] for h in _HORN]
+_HORN = ['..oo..', '.oVo..', '.oWo..', '.oWWo.', '..oWWo', '..oWwo', '...owo', '...oo.']   # the left horn, rising from the helm's side, no foot
+_HORNS = [h + '.' * 12 + h[::-1] for h in _HORN]   # the right horn is the left turned round, the same pale bone
 P['horned_helm'] = {
  'down': over(iron('down'), 9, _HORNS),
  'left': over(iron('left'), 8, ['....oo..................', '...oVo..................', '...oWo..................', '...oWWo.................',
