@@ -1104,7 +1104,7 @@ const HELD_ODD = { dagger: ['dagger', 'copper'], spear: ['spear', 'copper'], ham
   bram_axe: ['battleaxe', 'gold'], iris_staff: ['staff', 'copper', 'leaf'], rowan_crossbow: ['crossbow', 'iron'], abel_mallet: ['hammer', 'leaf'] };
 const HELD_GEM = { copper: 'ember', iron: 'frost', gold: 'gold', wood: 'leaf', ember: 'ember', frost: 'frost', leaf: 'leaf', shade: 'shade' };
 // [kind, metal, stone] for a weapon, or null
-const HELD_AS = { greatsword: 'sword', katana: 'sword', rapier: 'dagger', halberd: 'spear', trident: 'spear', scythe: 'battleaxe' };   // the new kinds borrow a drawing until theirs is drawn (plan: pilot first)
+const HELD_AS = {};   // a kind with no drawing of its own borrows one here (kind -> drawn kind); the six new kinds have their own since 8 Dec 2026 (the developer: "I like this")
 function heldOf(id) {
   if (!WEAPONS[id]) return null; if (HELD_ODD[id]) { const [k, m, g] = HELD_ODD[id]; return [k, m, g || HELD_GEM[m] || m]; }
   const x = /^(?:elm_)?([a-z]+)_([a-z]+)$/.exec(id.replace(/^f\d+_/, '')); if (!x) return null; const k = HELD_AS[x[2]] || (x[2] === 'slingshot' ? 'sling' : x[2]), m = x[1] === 'golden' ? 'gold' : x[1];

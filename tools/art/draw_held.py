@@ -250,8 +250,7 @@ K['staff']['side'] = ['.oo............',
                       '.........oohhoo',
                       '...........ooo.']
 
-# the six kinds learned by mastery, blueprint or trainers (pilot 8 Dec 2026, waiting on the developer's yes; until then HELD_AS in
-# src/game.js lends each an older drawing)
+# the six kinds learned by mastery, blueprint or trainers (approved by the developer 8 Dec 2026: "I like this")
 K['greatsword'] = {
  'front': ['.............ooo',
            '............o55o',
