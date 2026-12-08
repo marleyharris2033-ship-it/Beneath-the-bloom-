@@ -945,8 +945,8 @@ function armourTidy() { if (typeof game === 'undefined' || !game) return; for (c
 // While you stand or walk holding a weapon, a small drawing of its kind (tools/art/draw_held.py: hd_<kind>_front, _side) sits in the hand
 // the build found in that frame (ui_hand). Facing you or away it points up and out; side on it's held out in front (a staff leans back
 // behind you). Its metal takes the weapon's material and a staff's or wand's stone its element or tier (heldPaint). Swings still use the
-// attack sheets, which draw their own weapon. HELD_ON stays off until the developer approves the drawings (Art Bible section 7).
-const HELD_ON = false;
+// attack sheets, which draw their own weapon. Approved by the developer on 8 Dec 2026 ("Switch on as drawn"); HELD_ON turns them off.
+const HELD_ON = true;
 const HAND = JSON.parse(ASSETS.ui_hand || '{}'), HELD = JSON.parse(ASSETS.ui_held || '{}');
 Object.assign(WEAR_RAMP, { wood: [[70, 52, 48], [92, 74, 68], [123, 91, 58], [170, 143, 90], [206, 180, 120]], stone: [[70, 70, 94], [96, 92, 100], [124, 118, 120], [156, 150, 144], [190, 184, 172]] });
 const HELD_ODD = { dagger: ['dagger', 'copper'], spear: ['spear', 'copper'], hammer: ['hammer', 'iron'], bow: ['bow', 'wood'], slingshot: ['sling', 'wood'], iron_slingshot: ['sling', 'iron'],
