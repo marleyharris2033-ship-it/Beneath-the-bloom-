@@ -16,6 +16,9 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); PK = os.path.join(ROOT, 'art_private', 'item_pack')
 USE = {'i_hoe': 'tools/hoe_steel', 'i_axe': 'tools/axe_steel', 'i_pickaxe': 'tools/pickaxe_steel', 'i_scythe': 'tools/sickle_steel'}
 GEAR_FROM = {'brambleheart': 16, 'bramble_crown': 205,   # the Bramble Chief's guardian gear (8 Dec 2026 plan)
+             'hollis_coat': 233, 'bram_axe': 51, 'iris_staff': 142, 'rowan_crossbow': 152, 'abel_mallet': 68,   # keepsakes (8 Dec 2026 plan)
+             'bronze_medal': 166, 'silver_medal': 168, 'gold_medal': 169, 'diamond_medal': 170, 'champion_horns': 211, 'laurel_wreath': 310,
+             'swiftstep_boots': 262, 'rootwood_crest': 200,   # achievement prizes and the Chief's shield (8 Dec 2026 plan)
              'copper_axe': 40, 'iron_axe': 41, 'gold_axe': 44, 'copper_pickaxe': 21, 'iron_pickaxe': 22, 'gold_pickaxe': 25,
              'copper_hoe': 93, 'iron_hoe': 94, 'gold_hoe': 97, 'copper_scythe': 106, 'iron_scythe': 111, 'gold_scythe': 109,
              'copper_mace': 59, 'copper_bow': 186, 'copper_staff': 131, 'iron_dagger': 196, 'iron_spear': 118, 'gold_dagger': (196, 'gold'),

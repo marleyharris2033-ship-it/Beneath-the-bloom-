@@ -150,13 +150,19 @@ JP.you = {
       main = `<div class="jpts">${free ? `<b>${free}</b> skill point${free === 1 ? '' : 's'} to spend` : 'No skill points to spend.'} <small>One every second level, two for each guardian's first defeat.</small></div>
         <div class="jgrid2">${Object.entries(SK_TREES).map(([t, D]) => { const sp = skSpent(t); return `<button class="jtree" data-a="tree" data-t="${t}" style="--c:${D.col}"><span class="emb">${jIcon(D.icon, D.icon.startsWith('ic_') ? '3px' : D.icon.startsWith('nav_') ? '2px' : '1px')}</span><b>${D.name}</b><small>${sp} / 35 points</small><span class="prog"><i style="width:${sp / 35 * 100}%"></i></span></button>`; }).join('')}</div>
         <div class="jgrid2"><button class="jtree flat" data-a="ults"><span class="emb">${jIcon('act_special')}</span><b>Ultimates</b><small>${K.ults.filter(Boolean).length} of 2 carried</small></button>
-        <button class="jtree flat off" data-a="mastery"><span class="emb">${jIcon('act_attack')}</span><b>Weapon mastery</b><small>Coming later</small></button></div>`; }
-    return { title: 'Character', sum, tabs: [['attr', 'Attributes'], ['eq', 'Equipment'], ['skills', 'Skills']], tab: st.t, main, foot }; },
+        <button class="jtree flat" data-a="mastery"><span class="emb">${jIcon('act_attack')}</span><b>Weapon mastery</b><small>${Object.keys(MAST_NAME).filter(k => (S.mast || {})[k]).length} kinds practised</small></button></div>`; }
+    if (st.t === 'ach') { const A = S.ach || {}, n = ACH.filter(a => A[a[0]]).length;   /* achievements (8 Dec 2026) */
+      main = `<div class="jpts"><b>${n}</b> of ${ACH.length} achievements</div>` + ACH.map(([id, name, text, , prize]) => { const got = !!A[id];
+        const ic = prize ? `<img src="${ASSETS[itemIcon(prize)]}" alt="" style="width:32px;height:32px;image-rendering:pixelated${got ? '' : ';filter:grayscale(1) brightness(.6)'}">` : `<span style="font-size:22px;${got ? 'color:#c9a227' : 'opacity:.35'}">${got ? '★' : '☆'}</span>`;
+        const sub = text + (prize ? ` <i>Prize: ${itemName(prize)}${A[id + '_p'] ? ' (waiting for room in your satchel)' : ''}</i>` : '') + (got ? ` · Day ${A[id]}` : '');
+        return jRow(ic, got ? name : `<span style="opacity:.7">${name}</span>`, sub, got ? '<span class="jtick">✓</span>' : ''); }).join(''); }
+    return { title: 'Character', sum, tabs: [['attr', 'Attributes'], ['eq', 'Equipment'], ['skills', 'Skills'], ['ach', 'Awards']], tab: st.t, main, foot }; },
   tab(st, t) { st.t = t; },
   act(a, el, st) { const H = S.hero, p = st.pend, k = el.dataset.k;
     if (a === 'ainc' && H.pts - pendSum(p) > 0) { p[k] = (p[k] || 0) + 1; return J.draw(); }
     if (a === 'adec' && p[k]) { p[k]--; if (!p[k]) delete p[k]; return J.draw(); }
     if (a === 'aundo') { st.pend = {}; return J.draw(); }
+    if (a === 'mastery') { st.t = 'attr'; return J.draw(); }
     if (a === 'aok') { const n = Math.min(H.pts, pendSum(p)); if (!n) return; for (const [s, v] of Object.entries(p)) { H.st[s] = (H.st[s] || 0) + v; if (s === 'vit') H.hp += 8 * v; } H.pts -= n; st.pend = {}; save(); ui(); toast(`+${n} attribute point${n > 1 ? 's' : ''} spent`, 1200); return J.draw(); }
     if (a === 'sinfo') return jSheet(HERO_STATS[k][0], `<div class="jinfo"><span class="ji big">${jIcon(HSK[k], HSK[k].startsWith('ic_') ? '4px' : '2px')}</span><div><p class="jp">${HERO_STATS[k][1]}</p><p class="jp dim">${ATTR_MORE[k] || ''}</p><p class="jp">Now <b>${heroStat(k)}</b>${eqBonus(k === 'dex' ? 'agi' : k) ? ` (gear adds ${eqBonus(k === 'dex' ? 'agi' : k)})` : ''}.</p></div></div>`);
     if (a === 'eq') return eqSheet(el.dataset.s);
@@ -167,7 +173,6 @@ JP.you = {
     if (a === 'tree') { st.view = 'tree'; st.tree = el.dataset.t; st.node = null; st.cam = null; J.dir = 1; return J.draw('sec'); }
     if (a === 'ults') return ultSheet();
     if (a === 'ulteq') { const u = skS().ults, id = el.dataset.id, at = u.indexOf(id); if (at >= 0) u[at] = null; else { const f = u.indexOf(null); if (f < 0) return toast('Both slots are full. Take one off first.'); u[f] = id; } save(); skHud(); ultSheet(); return J.draw('content'); }
-    if (a === 'mastery') return toast('Weapon mastery comes in a later update', 1600);
     // skill tree screen
     if (a === 'node') { st.node = el.dataset.id; J.draw('content'); return nodeSheet(st); }
     if (a === 'learn') { if (skBuy(el.dataset.id)) { if (SKILLS[el.dataset.id].type === 'ultimate') skHud(); toast(SKILLS[el.dataset.id].name + ' learned', 1200); } J.draw(); return nodeSheet(st); }

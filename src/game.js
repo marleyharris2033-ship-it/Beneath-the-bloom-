@@ -666,9 +666,78 @@ for (const id of ['bw_helm', 'bw_chest', 'bw_boots', 'bramble_crown']) { const A
 WEAPONS.brambleheart = { ...WEAPONS.iron_sword, name: 'Brambleheart', atk: Math.round(WEAPONS.iron_sword.atk * 1.3), crit: .1, el: 'Leaf', elp: .5, ech: .2, desc: 'The Bramble Chief\'s thorned blade. Half again of each blow strikes as Leaf, and can root foes.' };
 delete WEAPONS.brambleheart.need;
 ITEMS.brambleheart = { name: 'Brambleheart', icon: 'i_brambleheart', weapon: 1, tool: 1, stack: 1, desc: `${WEAPONS.brambleheart.desc} Attack ${WEAPONS.brambleheart.atk}. Hold it and press USE.` };
+// keepsakes (8 Dec 2026, the plan's rewards map, approved): each early villager gives you something of theirs once their own quest is done,
+// handed over the next time you talk to them (so saves that finished those quests long ago get theirs too). S.keep (new field): id -> 1.
+// Hollis gives his coat once the opening is over. Numbers are starting values, the developer's to tune.
+const KEEP_W = { bram_axe: ['Bram\'s Masterwork Axe', 'iron_battleaxe', 1.25, { kb: 3 }, 'Bram\'s finest work: a heavy sweep that throws foes back.'],
+  iris_staff: ['Mending Staff', 'copper_staff', 1.2, { mend: .1 }, 'Iris\'s staff. Every blow you land sends a little health back to your Bloombeast.'],
+  rowan_crossbow: ['Ranger\'s Crossbow', 'iron_crossbow', 1.15, { crit: .1 }, 'Rowan\'s old crossbow: heavy bolts that pierce, with more critical hits.'],
+  abel_mallet: ['Builder\'s Mallet', 'hammer', 1.1, { daze: 1.2 }, 'Made from the first Ironbark you brought Abel. Its slam dazes for longer.'] };
+for (const [id, [name, base, m, extra, desc]] of Object.entries(KEEP_W)) { const B = WEAPONS[base]; WEAPONS[id] = { ...B, ...extra, name, atk: Math.round(B.atk * m), desc }; delete WEAPONS[id].need; delete WEAPONS[id].learn;
+  ITEMS[id] = { name, icon: 'i_' + id, weapon: 1, tool: 1, stack: 1, desc: `${desc} Attack ${WEAPONS[id].atk}. Hold it and press USE.` }; }
+ARMOUR.hollis_coat = { name: 'Hollis\'s Field Coat', slot: 'body', def: 4, vit: 2, desc: 'It has kept Hollis dry through worse than rain. +2 Vitality.' };
+ITEMS.hollis_coat = { name: ARMOUR.hollis_coat.name, icon: 'i_hollis_coat', armour: 'body', stack: 1, desc: `${ARMOUR.hollis_coat.desc} Defence +4. Wear it from your backpack or your page.` };
+const KEEPSAKE = {
+  hollis: ['hollis_coat', () => S.intro === 'done', ["{happy}You've done more for this valley in a season than I managed in ten years.", "{wink}Here: my old field coat. It's kept me dry through worse than rain. Go on, it suits you better."]],
+  bram: ['bram_axe', () => S.runeQ === 'done', ["{happy}You did that stone work proper. I've been at something every night since.", "{happy}My masterwork. Don't you dare use it on firewood."]],
+  iris: ['iris_staff', () => (S.vq || {}).iris === 'done', ["{happy}I made you something. Every blow with this staff sends a little strength back to your Bloombeast.", "{wink}Healer's orders: use it."]],
+  rowan: ['rowan_crossbow', () => (S.vq || {}).rowan === 'done', ["{happy}The beasts like you, so I reckon you can be trusted with this.", "{wink}My old crossbow. Look after it and it'll look after you."]],
+  abel: ['abel_mallet', () => (S.vq || {}).abel === 'done', ["{happy}A mallet, made from the first Ironbark you brought me.", "{wink}Builds a house, cracks a skull. Mind which is which."]] };
+// ---------- achievements (8 Dec 2026, the plan: 100 in the journal, rare ones give a prize; the first set, for the Rootwood) ----------
+// cnt(k) and S.cnt (new field) count things the game didn't count before; ACH holds each achievement's name, what it asks, a test and an
+// optional prize (the rewards map's medals, wreath, horns and boots; the Rootwood Crest for beating the Chief 5 times). achCheck runs from
+// ui(); S.ach (new field): id -> the day it was earned. Prize numbers are starting values, the developer's to tune.
+const cnt = k => ((S && S.cnt) || {})[k] || 0;
+function stat(k, n = 1) { (S.cnt = S.cnt || {})[k] = (S.cnt[k] || 0) + n; }
+Object.assign(ARMOUR, {
+  bronze_medal: { name: 'Bronze Medal', slot: 'charm', def: 1, str: 1, desc: 'For beating 3 Bloombeast trainers. +1 Strength.' },
+  silver_medal: { name: 'Silver Medal', slot: 'charm', def: 1, str: 2, agi: 1, desc: 'For beating 10 Bloombeast trainers. +2 Strength, +1 Dexterity.' },
+  gold_medal: { name: 'Gold Medal', slot: 'charm', def: 2, str: 3, agi: 2, desc: 'For beating 25 Bloombeast trainers. +3 Strength, +2 Dexterity.' },
+  diamond_medal: { name: 'Diamond Medal', slot: 'charm', def: 2, vit: 3, aff: 3, desc: 'For finding every Rootwood Bloombeast. +3 Vitality, +3 Companion Affinity.' },
+  champion_horns: { name: 'Champion\'s Horns', slot: 'head', def: 5, str: 2, desc: 'For beating 10 trainers in the Rootwood. +2 Strength.' },
+  laurel_wreath: { name: 'Laurel Wreath', slot: 'head', def: 1, vit: 2, luck: 2, desc: 'For 20 notice board requests. +2 Vitality, +2 Luck.' },
+  swiftstep_boots: { name: 'Swiftstep Boots', slot: 'feet', def: 3, agi: 3, desc: 'For 50 perfect dodges. +3 Dexterity.' },
+  rootwood_crest: { name: 'Rootwood Crest', slot: 'hand', def: 8, res: 'Leaf', desc: 'For beating the Bramble Chief 5 times. Carried in your other hand.' } });
+for (const id of ['bronze_medal', 'silver_medal', 'gold_medal', 'diamond_medal', 'champion_horns', 'laurel_wreath', 'swiftstep_boots', 'rootwood_crest']) { const Ar = ARMOUR[id];
+  ITEMS[id] = { name: Ar.name, icon: 'i_' + id, armour: Ar.slot, stack: 1, desc: `${Ar.desc}${Ar.res ? ` Takes ${EL_RES * 100}% less from ${Ar.res} foes.` : ''} Defence +${Ar.def}. Wear it from your backpack or your page.` }; }
+const ACH = [
+  ['home', 'Home Again', 'Finish Hollis\'s first lessons.', () => S.intro === 'done'],
+  ['smithy', 'The Forge Is Lit', 'Build Bram\'s smithy.', () => bTier('bram') > 0],
+  ['homes4', 'Neighbours', 'Build all four Rootwood homes.', () => ['bram', 'iris', 'rowan', 'abel'].every(id => bTier(id) > 0)],
+  ['run1', 'Into the Rootwood', 'Come home from a run.', () => cnt('runs') >= 1],
+  ['run10', 'Pathfinder', 'Come home from 10 runs.', () => cnt('runs') >= 10],
+  ['chief', 'Bramble Chief', 'Beat the Bramble Chief.', () => cnt('chief') >= 1 || !!skS().bosses.rootwood],
+  ['chief5', 'Thorn in Its Side', 'Beat the Bramble Chief 5 times.', () => cnt('chief') >= 5, 'rootwood_crest'],
+  ['tr3', 'Challenger', 'Beat 3 Bloombeast trainers.', () => (S.trainersBeat || 0) >= 3, 'bronze_medal'],
+  ['tr10', 'Rival', 'Beat 10 Bloombeast trainers.', () => (S.trainersBeat || 0) >= 10, 'silver_medal'],
+  ['tr10rw', 'Champion of the Rootwood', 'Beat 10 trainers in the Rootwood.', () => (S.trainersBeat || 0) >= 10, 'champion_horns'],
+  ['tr25', 'Champion', 'Beat 25 Bloombeast trainers.', () => (S.trainersBeat || 0) >= 25, 'gold_medal'],
+  ['dex5', 'Rescuer', 'Find 5 of the Rootwood\'s Bloombeasts.', () => typeof dexFound === 'function' && dexFound().length >= 5],
+  ['dex10', 'Every Last One', 'Find all 10 of the Rootwood\'s Bloombeasts.', () => typeof dexFound === 'function' && dexFound().length >= 10, 'diamond_medal'],
+  ['perfect', 'Not Even Close', 'Make a perfect dodge.', () => cnt('perfect') >= 1],
+  ['perfect50', 'Untouchable', 'Make 50 perfect dodges.', () => cnt('perfect') >= 50, 'swiftstep_boots'],
+  ['chest10', 'Treasure Hunter', 'Open 10 treasure chests on runs.', () => cnt('chest') >= 10],
+  ['epic', 'Fortune Favours', 'Find an Epic or Legendary weapon.', () => cnt('epic') >= 1],
+  ['board20', 'Good Neighbour', 'Fill 20 notice board requests.', () => cnt('board') >= 20, 'laurel_wreath'],
+  ['cook50', 'Kitchen Regular', 'Cook 50 dishes.', () => cnt('cook') >= 50],
+  ['crop100', 'Green Thumb', 'Harvest 100 crops.', () => cnt('harvest') >= 100],
+  ['mast10', 'Practised', 'Reach mastery 10 with any weapon.', () => Object.keys(MAST_NAME).some(k => mastLv(k) >= 10)],
+  ['mast25', 'Weapon Master', 'Reach mastery 25 with any weapon.', () => Object.keys(MAST_NAME).some(k => mastLv(k) >= 25)],
+  ['rune', 'Power Within the Stone', 'Set a Runestone in a weapon.', () => S.runeQ === 'done' || Object.keys(S.sock || {}).length > 0],
+  ['gold10k', 'Well Off', 'Have 10,000 gold at once.', () => S.gold >= 10000] ];
+let _achBusy = false;
+function achCheck() { if (!S || _achBusy || !S.named) return; _achBusy = true; try { S.ach = S.ach || {};
+  for (const [id, name, , test, prize] of ACH) { if (S.ach[id]) continue; let ok = false; try { ok = test(); } catch (e) {} if (!ok) continue;
+    S.ach[id] = S.day || 1; if (prize) { if (invRoom(prize, 1)) addItem(prize, 1); else S.ach[id + '_p'] = 1; }
+    setTimeout(() => { sfx('level'); toast(`Achievement: ${name}${prize ? ` · ${itemName(prize)}` : ''}`, 3000); }, 300); save(); }
+  for (const [id, , , , prize] of ACH) if (S.ach[id + '_p'] && invRoom(prize, 1)) { addItem(prize, 1); delete S.ach[id + '_p']; toast(`+ ${itemName(prize)}`, 2200); }
+  } finally { _achBusy = false; } }
+function keepsake(sc, who) { const K = KEEPSAKE[who]; if (!K || (S.keep || {})[who] || !K[1]() || !invRoom(K[0], 1)) return false;
+  const first = who === 'hollis' ? 'Hollis' : VILLAGER[who] ? VILLAGER[who].split(' ')[0] : RESIDENTS[who].first;
+  sc.guideTalk([K[2]], () => { if ((S.keep || {})[who]) return; (S.keep = S.keep || {})[who] = 1; addItem(K[0], 1); sfx('quest'); toast(`+ ${itemName(K[0])}`, 2400); save(); ui(); }, who === 'hollis' ? undefined : first); return true; }
 for (const [id, W] of Object.entries(WEAPONS)) W.id = id;   // every weapon knows its own id (wpnId, mastery)
 // what kind a weapon is, for mastery (old ids by their look, found ones by their record)
-function wKind(id) { if (!WEAPONS[id]) return null; if (FOUND[id]) return FOUND[id].kind; if (id === 'brambleheart') return 'sword';
+function wKind(id) { if (!WEAPONS[id]) return null; if (FOUND[id]) return FOUND[id].kind; if (id === 'brambleheart') return 'sword'; if (KEEP_W[id]) return { bram_axe: 'battleaxe', iris_staff: 'staff', rowan_crossbow: 'crossbow', abel_mallet: 'hammer' }[id];
   const o = { wood_sword: 'sword', stone_sword: 'sword', golden_sword: 'sword', slingshot: 'bow', iron_slingshot: 'bow', wooden_club: 'mace', copper_mace: 'mace', oak_staff: 'staff', crystal_staff: 'staff', ember_staff: 'staff', sun_staff: 'staff', copper_staff: 'staff' }[id];
   if (o) return o; if (GEAR_W[id]) return id; const x = /^(?:elm_)?[a-z]+_([a-z]+)$/.exec(id); return x ? x[1] : null; }
 // weapon mastery (agreed 8 Dec): every hit you land with a kind counts; +1% damage a level up to 50; level 10 and 25 teach new kinds
@@ -960,12 +1029,13 @@ const WEAR_RAMP = {
   shade: [[40, 30, 58], [62, 42, 88], [86, 58, 120], [114, 80, 150], [146, 110, 180], [186, 150, 210]],
   fiber: [[107, 80, 82], [123, 91, 58], [151, 128, 114], [182, 156, 133], [195, 172, 144]],
   leather: [[80, 46, 40], [107, 56, 59], [168, 95, 70], [193, 132, 82], [218, 164, 99]],
-  bark: [[70, 52, 48], [92, 74, 68], [107, 56, 59], [123, 91, 58], [170, 143, 90]] };
+  bark: [[70, 52, 48], [92, 74, 68], [107, 56, 59], [123, 91, 58], [170, 143, 90]],
+  navy: [[36, 40, 64], [48, 56, 88], [62, 74, 110], [86, 100, 140], [120, 134, 170]] };
 // the later light and robe lines wear the hidden metals' colours, as their icons do
 Object.assign(WEAR_RAMP, { stalker: WEAR_RAMP.steel, windrunner: WEAR_RAMP.mithril, nightstalker: WEAR_RAMP.adamantite, rootwarden: WEAR_RAMP.rootsteel,
   sage: WEAR_RAMP.steel, starweaver: WEAR_RAMP.mithril, archmage: WEAR_RAMP.adamantite, rootmage: WEAR_RAMP.rootsteel });
 // guardian armour: the shape and colours it's worn in; null = not shown yet (the crown waits for a drawn head piece)
-const WEAR_GUARD = { bw_helm: { shape: 'iron_helm', mat: 'leaf' }, bw_chest: { shape: 'iron_chestplate', mat: 'leaf' }, bw_boots: { shape: 'iron_boots', mat: 'leaf' }, bramble_crown: null };
+const WEAR_GUARD = { hollis_coat: { shape: 'wool_cloak', mat: 'navy' }, rootwood_crest: { shape: 'wooden_shield', mat: 'leaf' }, swiftstep_boots: { shape: 'leather_boots', mat: 'iron' }, champion_horns: null, laurel_wreath: null, bw_helm: { shape: 'iron_helm', mat: 'leaf' }, bw_chest: { shape: 'iron_chestplate', mat: 'leaf' }, bw_boots: { shape: 'iron_boots', mat: 'leaf' }, bramble_crown: null };
 const WEAR_LEGS = { fiber_leggings: 'fiber', leather_leggings: 'leather', bark_greaves: 'bark', iron_greaves: 'iron' };
 const WEAR_PC = { helm: 'iron_helm', chestplate: 'iron_chestplate', greaves: 'legs', boots: 'iron_boots', shield: 'wooden_shield', hood: 'hood', jerkin: 'leather_vest',
   trousers: 'legs', hat: 'wizard_hat', robe: 'wool_cloak', breeches: 'legs', slippers: 'fiber_boots' };
@@ -1030,7 +1100,8 @@ const HAND = JSON.parse(ASSETS.ui_hand || '{}'), HELD = JSON.parse(ASSETS.ui_hel
 Object.assign(WEAR_RAMP, { wood: [[70, 52, 48], [92, 74, 68], [123, 91, 58], [170, 143, 90], [206, 180, 120]], stone: [[70, 70, 94], [96, 92, 100], [124, 118, 120], [156, 150, 144], [190, 184, 172]] });
 const HELD_ODD = { dagger: ['dagger', 'copper'], spear: ['spear', 'copper'], hammer: ['hammer', 'iron'], bow: ['bow', 'wood'], slingshot: ['sling', 'wood'], iron_slingshot: ['sling', 'iron'],
   wooden_club: ['club', 'wood'], wood_sword: ['sword', 'wood'], stone_sword: ['sword', 'stone'], golden_sword: ['sword', 'gold'], oak_staff: ['staff', 'wood', 'leaf'],
-  crystal_staff: ['staff', 'iron', 'frost'], ember_staff: ['staff', 'copper', 'ember'], sun_staff: ['staff', 'gold', 'gold'], copper_mace: ['mace', 'copper'], brambleheart: ['sword', 'leaf'] };
+  crystal_staff: ['staff', 'iron', 'frost'], ember_staff: ['staff', 'copper', 'ember'], sun_staff: ['staff', 'gold', 'gold'], copper_mace: ['mace', 'copper'], brambleheart: ['sword', 'leaf'],
+  bram_axe: ['battleaxe', 'gold'], iris_staff: ['staff', 'copper', 'leaf'], rowan_crossbow: ['crossbow', 'iron'], abel_mallet: ['hammer', 'leaf'] };
 const HELD_GEM = { copper: 'ember', iron: 'frost', gold: 'gold', wood: 'leaf', ember: 'ember', frost: 'frost', leaf: 'leaf', shade: 'shade' };
 // [kind, metal, stone] for a weapon, or null
 const HELD_AS = { greatsword: 'sword', katana: 'sword', rapier: 'dagger', halberd: 'spear', trident: 'spear', scythe: 'battleaxe' };   // the new kinds borrow a drawing until theirs is drawn (plan: pilot first)
@@ -1700,7 +1771,7 @@ class Farm extends Phaser.Scene {
       return askHollis(this); }
     if (this.useFarm(fx, fy, tool)) return;
     if (S.mon.job && Math.hypot(this.mon.x - (fx * T + 8), this.mon.y - (fy * T + 10)) < 12) return monMenu();
-    if (s && s.c && cropRipe(s.c)) { if (!invRoom(s.c.t)) return toast('Your backpack is full!'); return this.act('pick', 0, () => { addItem(s.c.t, 1); gainXP(2); this.pop(fx, fy, { [s.c.t]: 1 }); { const C = CROPS[s.c.t], back = C.back && Math.random() < C.back && invRoom('seed_' + s.c.t); if (back) addItem('seed_' + s.c.t, 1); toast('+1 ' + C.name + (back ? '   +1 ' + C.name + ' Seeds' : '')); } s.c = null; s.heat = 0; this.drawSoil(k); ui(); save(); }); }
+    if (s && s.c && cropRipe(s.c)) { if (!invRoom(s.c.t)) return toast('Your backpack is full!'); return this.act('pick', 0, () => { addItem(s.c.t, 1); stat('harvest'); gainXP(2); this.pop(fx, fy, { [s.c.t]: 1 }); { const C = CROPS[s.c.t], back = C.back && Math.random() < C.back && invRoom('seed_' + s.c.t); if (back) addItem('seed_' + s.c.t, 1); toast('+1 ' + C.name + (back ? '   +1 ' + C.name + ' Seeds' : '')); } s.c = null; s.heat = 0; this.drawSoil(k); ui(); save(); }); }
     const d = debAt(fx, fy);
     const atWater = (ter[fy] && ter[fy][fx] === 2) || (fy === WELL.y + 1 && fx >= WELL.x && fx <= WELL.x + 2);
     if (tool === 'can' && atWater) {
@@ -2247,7 +2318,7 @@ function teamUi() { const el = $('team'); if (!el) return; const team = S.team |
   el.innerHTML = list.map(q => { const sp = q.c.sp || monSp(), src = ASSETS['pt_' + sp];
     return `<button class="tm${q.i < 0 ? ' on' : ''}${q.c.down ? ' dn' : ''}" data-i="${q.i}" aria-label="${q.c.name}">${src ? `<img src="${src}" alt="">` : `<span>${(q.c.name || '?')[0]}</span>`}</button>`; }).join('');
   for (const b of el.querySelectorAll('.tm')) b.onclick = e => { e.stopPropagation(); const i = +b.dataset.i; if (i >= 0 && !document.body.classList.contains('hudEdit')) { monSwap(i); teamUi(); } }; }
-function ui() { teamUi(); SND.music(musicNow()); if (!(S.quest && QUESTS[S.intro])) questUi();   /* the home quest's counts follow your satchel and gold */
+function ui() { achCheck(); teamUi(); SND.music(musicNow()); if (!(S.quest && QUESTS[S.intro])) questUi();   /* the home quest's counts follow your satchel and gold */
   if (S.freeMats && S.gold < 999999) S.gold = 999999;   // test mode: money never runs out
   $('goldN').textContent = S.gold.toLocaleString() + 'g'; $('dateS').textContent = `${WEEK[(S.day - 1) % 7].toUpperCase()} · DAY ${S.day}`; $('timeT').textContent = timeStr();
   { const night = S.time >= 20 * 60 || S.time < 6 * 60, w = night && (S.weather || 'sun') === 'sun' ? 'night' : (S.weather || 'sun'), k = 'ui_hud_wx_' + w; $('wxI').style.backgroundImage = ASSETS[k] ? `url(${ASSETS[k]})` : ''; $('wxI').title = night && w === 'night' ? 'Night' : (WX[S.weather || 'sun'] || {}).name || ''; }
@@ -2364,7 +2435,7 @@ function openShop() {
 const BAG_TABS = [['all', 'All', 'ui_ic_all'], ['equip', 'Gear and tools', 'ui_ic_equip'], ['items', 'Items', 'ui_ic_items'], ['mats', 'Materials', 'ui_ic_mats'], ['food', 'Food', 'ui_ic_food']];
 const MAT_IDS = new Set(['ironbark_log', 'wood', 'stone', 'fiber', 'hay', 'grain', 'coal', 'crystal', 'copper_ore', 'iron_ore', 'gold_ore', 'copper_bar', 'iron_bar', 'gold_bar', 'wool', 'yarn', 'cloth', 'feather', 'fertiliser', 'wild_feather', 'pine_cone', 'acorn', 'amber', 'sea_shell', 'holly', 'daffodil', 'dandelion', 'snowdrop', 'seaweed', 'old_boot']);
 const itemTab = id => { const t = ITEMS[id]; if (t.weapon || t.armour || t.tool) return 'equip'; if (MAT_IDS.has(id)) return 'mats'; if (t.eat || t.mfood || CROPS[id] || FISH[id] || /milk|egg|cheese|butter|mayonnaise|honey|preserved_/.test(id)) return 'food'; return 'items'; };
-const rarity = id => FOUND[id] ? FOUND[id].r : /^bw_|bramble_crown/.test(id) ? 'epic' : id === 'brambleheart' ? 'legend' : /golden|^gold_|glowfin|treasure/.test(id) ? 'legend' : /crystal|ember_staff|ember_amulet|amber|lucky_charm/.test(id) ? 'epic' : /iron|chanterelle|silver/.test(id) ? 'rare' : /copper|leather|bark|stone_helm|wool_cloak|leaf_ring|flower_crown/.test(id) ? 'uncommon' : '';
+const rarity = id => FOUND[id] ? FOUND[id].r : /^bw_|bramble_crown|_medal$|champion_horns|laurel_wreath|swiftstep_boots|rootwood_crest/.test(id) || KEEP_W[id] || id === 'hollis_coat' ? 'epic' : id === 'brambleheart' ? 'legend' : /golden|^gold_|glowfin|treasure/.test(id) ? 'legend' : /crystal|ember_staff|ember_amulet|amber|lucky_charm/.test(id) ? 'epic' : /iron|chanterelle|silver/.test(id) ? 'rare' : /copper|leather|bark|stone_helm|wool_cloak|leaf_ring|flower_crown/.test(id) ? 'uncommon' : '';
 const EQ_SLOTS = [['head', 'Head'], ['body', 'Body'], ['legs', 'Legs'], ['feet', 'Feet'], ['hand', 'Shield'], ['charm', 'Necklace'], ['ring1', 'Ring I'], ['ring2', 'Ring II']];
 // which slot a piece of gear goes in. Rings (slot 'ring') go on Ring I or Ring II: the one asked for, else the first that's free.
 const wearSlot = (id, want) => { const sl = ARMOUR[id].slot; if (sl !== 'ring') return sl; if (want === 'ring1' || want === 'ring2') return want; return !S.equip.ring1 ? 'ring1' : !S.equip.ring2 ? 'ring2' : 'ring1'; };
@@ -2868,7 +2939,7 @@ const V_CHAT = {
 // what each gives when their introductory quest is done (6 Dec 2026, the developer's ask: modest, and fitting the person)
 const V_REWARD = { iris: { gold: 100, veg_soup: 3 }, rowan: { gold: 100, veg_biscuit: 5 }, abel: { gold: 150, chest: 1, ironbark_log: 5 } };
 const V_GIFT = { iris: "{happy}And take some soup. I made a pot while you were out: healer's orders.", rowan: "{wink}Take these biscuits too. Mine won't miss a few.", abel: "{happy}Here: a chest I knocked together, and some Ironbark offcuts. Payment on account." };
-function villagerTalk(sc, id) { const q = S.vq = S.vq || {}, first = VILLAGER[id].split(' ')[0], talk = (ls, done) => sc.guideTalk(ls, done, first), Rw = V_REWARD[id];
+function villagerTalk(sc, id) { if (keepsake(sc, id)) return true; const q = S.vq = S.vq || {}, first = VILLAGER[id].split(' ')[0], talk = (ls, done) => sc.guideTalk(ls, done, first), Rw = V_REWARD[id];
     const room = () => Object.keys(Rw).every(k => k === 'gold' || invRoom(k, Rw[k]));
     const finish = (title, ls) => { ls[ls.length - 1] = [...ls[ls.length - 1], V_GIFT[id]]; save(); ui(); questUi();
       talk(ls, () => { for (const [k, n] of Object.entries(Rw)) { if (k === 'gold') S.gold += n; else addItem(k, n); } save(); ui();
@@ -2935,7 +3006,7 @@ function openBoard() { const list = boardToday();
   const card = (q, i) => { const have = invCount(q.id), ok = !q.done && have >= q.n; return `<div class="row shop"><img src="${ASSETS[itemIcon(q.id)] || ''}" style="width:28px;image-rendering:pixelated"><span><b>${BOARD_WHO(q.who)}</b> needs ${q.n} ${itemName(q.id)}<br><small>${q.done ? '✓ Delivered' : `You have ${have} · pays ${q.gold}g`}</small></span>${q.done ? '' : `<button class="mbtn${ok ? ' go' : ''}" data-q="${i}" ${ok ? '' : 'disabled'}>Deliver</button>`}</div>`; };
   const draw = () => modal(`<h2>Notice board</h2><p>Requests from the valley. New ones go up every morning.</p>${list.length ? list.map(card).join('') : '<p><i>Nothing pinned up today.</i></p>'}<div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Done</button></div>`, () => {
     $('mClose').onclick = closeModal; document.querySelectorAll('#modal [data-q]').forEach(b => b.onclick = () => { const q = list[+b.dataset.q]; if (!q || q.done || invCount(q.id) < q.n) return;
-      invRemove(q.id, q.n); q.done = true; S.gold += q.gold; sfx('coin'); toast(`${BOARD_WHO(q.who)} paid you ${q.gold}g.`, 2000); ui(); save(); if (list.every(x => x.done)) SND.jingle && SND.jingle('quest'); draw(); }); });
+      invRemove(q.id, q.n); q.done = true; stat('board'); S.gold += q.gold; sfx('coin'); toast(`${BOARD_WHO(q.who)} paid you ${q.gold}g.`, 2000); ui(); save(); if (list.every(x => x.done)) SND.jingle && SND.jingle('quest'); draw(); }); });
   draw(); }
 function boardDraw(sc) { if (sc.boardSpr) { sc.boardSpr.destroy(); sc.boardSpr = null; } if (!boardOn() || !sc.textures.exists('o_noticeboard')) return; const at = boardSpot(); if (!at) return;
   sc.boardSpr = sc.add.image((at[0] + 1) * T, (at[1] + 2) * T, 'o_noticeboard').setOrigin(.5, 1).setDepth((at[1] + 2) * T - 1); }
@@ -2952,7 +3023,7 @@ function resFollowTick(sc, dt) { const id = sc.resFollow; if (!id) return; const
   else if (sc.anims.exists(R.anim + 'idle_' + (v.rdir || 'down'))) v.play(R.anim + 'idle_' + (v.rdir || 'down'), true);
   if (!sc.resTold && inTownXY(sc.p.tx, sc.p.ty)) { sc.resTold = 1; toast(`This is the town ground. Talk to ${R.first} when you've found the spot.`, 3400); } }
 // talking to a villager who has a trade: the offer, the choice of spot, the wait while it's built, and their shop
-function resTalk(sc, id) { const R = RESIDENTS[id], B = TOWN_B[R.b], st = sc.resFollow === id ? 'following' : resState(id);
+function resTalk(sc, id) { if (sc.resFollow !== id && keepsake(sc, id)) return true; const R = RESIDENTS[id], B = TOWN_B[R.b], st = sc.resFollow === id ? 'following' : resState(id);
   const say = (p, btns, wire) => modal(`<h2>${R.name}</h2><p>${p}</p><div class="row" style="flex-direction:column;align-items:stretch;gap:6px">${btns}</div>`, wire), tell = () => { closeModal(); sc.guideTalk(R.tell, null, R.first); };
   if (st === 'ready') { const ask = () => say(R.offer, `<button class="mbtn go" id="rGo">Find a place for your ${R.place || R.what}</button><button class="mbtn" id="rTell">Tell me about ${R.service[0].toLowerCase()}</button><button class="mbtn" id="rNo">Not just yet</button>`, () => {
       $('rGo').onclick = () => { closeModal(); sc.resFollow = id; sc.resTold = 0; questUi(); toast(`${R.first} is following you. Find a spot on the town ground, then talk to ${R.first}.`, 3600);
@@ -3258,7 +3329,7 @@ const HOLLIS = {   /* what Hollis says once the opening is over (the revised scr
     ["{happy}Before we know it, we'll have shops, workshops, gardens and neighbours again!", "{laugh}Although I do hope somebody opens a bakery soon. My bread could be used as building material."]],
   hello: [["{happy}Oh! Well, hello!", "{laugh}Lovely of you to stop by. People don't do enough of that, you know."]],
 };
-function askHollis(sc) { const c = HOLLIS.chat(), hi = Math.random() < .5 ? HOLLIS.hi() : c[Math.floor(Math.random() * c.length)];
+function askHollis(sc) { if (keepsake(sc, 'hollis')) return true; const c = HOLLIS.chat(), hi = Math.random() < .5 ? HOLLIS.hi() : c[Math.floor(Math.random() * c.length)];
   modal(`<h2>Hollis</h2><p>${hi}</p><div class="row" style="flex-wrap:wrap;gap:6px"><button class="mbtn go" id="hSeeds">Shop</button><button class="mbtn go" id="hAnimals">Animals and feed</button></div><div class="row" style="flex-wrap:wrap;gap:6px"><button class="mbtn" data-h="farm">Ask about farming</button><button class="mbtn" data-h="mon">Ask about Bloombeasts</button><button class="mbtn" data-h="gate">Ask about the Rootgate</button><button class="mbtn" data-h="town">Ask about restoring the town</button><button class="mbtn" data-h="hello">Just saying hello</button></div>${closeBtn}`, () => {
     $('mClose').onclick = closeModal; $('hSeeds').onclick = () => openShop(); $('hAnimals').onclick = () => openAnimalStall(); for (const b of document.querySelectorAll('[data-h]')) b.onclick = () => sc.guideTalk(HOLLIS[b.dataset.h]); });
 }
@@ -3615,7 +3686,7 @@ function openCooking() {
     const it = ITEMS[r.out]; return `<div class="row shop"><img src="${ASSETS[it.icon]}"><span>${it.name}<br><small>${it.mfood ? `🐾 +${it.mfood} Bloombeast health` : `⚡ +${it.eat} energy`} · ${Object.entries(need(r)).map(([id, n]) => n + ' ' + itemName(id).toLowerCase()).join(', ')}</small></span><button class="mbtn" data-cook="${i}" ${can(r) ? '' : 'disabled'}>Cook</button></div>`; }).join('')}${closeBtn}`, () => {
     $('mClose').onclick = closeModal;
     for (const b of document.querySelectorAll('[data-cook]')) b.onclick = () => { const r = COOKING[+b.dataset.cook]; if (!can(r)) return; if (!invRoom(r.out)) return toast('Your backpack is full!');
-      for (const [id, n] of Object.entries(need(r))) matTake(id, n); addItem(r.out, 1); gainXP(3); save(); ui(); toast('Cooked ' + itemName(r.out)); openCooking(); };
+      for (const [id, n] of Object.entries(need(r))) matTake(id, n); addItem(r.out, 1); stat('cook'); gainXP(3); save(); ui(); toast('Cooked ' + itemName(r.out)); openCooking(); };
   });
 }
 const EAT_FIGHT_CD = 4;
@@ -3745,7 +3816,7 @@ Object.assign(Farm.prototype, {
       try { this.anims.resumeAll(); const k = this._slow || 1; this.tweens.timeScale = k; this.time.timeScale = k; } catch (e) {} };
     setTimeout(go, ms); },
   // a dodge just before a blow lands: the world slows for a moment
-  perfectDodge() { if (this.perfDone) return; this.perfDone = true; popNum(this, this.p.x, this.p.y - 48, 'Perfect!', '#8FD3F4', 10, 900); sfx('sparkle'); this.cam.flash(120, 190, 230, 255);
+  perfectDodge() { if (this.perfDone) return; this.perfDone = true; stat('perfect'); popNum(this, this.p.x, this.p.y - 48, 'Perfect!', '#8FD3F4', 10, 900); sfx('sparkle'); this.cam.flash(120, 190, 230, 255);
     this._slow = SLOWMO; try { this.time.timeScale = SLOWMO; this.tweens.timeScale = SLOWMO; this.anims.globalTimeScale = SLOWMO; } catch (e) {}
     clearTimeout(this._slowT); this._slowT = setTimeout(() => { this._slow = 0; try { if (!this._hs) { this.time.timeScale = 1; this.tweens.timeScale = 1; } this.anims.globalTimeScale = 1; } catch (e) {} }, SLOWMO_MS); },
   // holding attack with a weapon: a ring fills round your feet; let go when it's full for a heavy blow
@@ -3778,7 +3849,7 @@ Object.assign(Farm.prototype, {
     (this.shots = this.shots || []).push(b); },
   // hit a wild Fablemon (it turns on whoever hit it)
   hitWild(w, dmg, from, crit, o) {   // o: { el: the attack's element (the whole blow is elemental), st: chance of that element's status }
-    if (from === this.p && from) { const h = held(); if (h && WEAPONS[h.id]) mastHit(h.id); }   /* weapon mastery: every blow you land */
+    if (from === this.p && from) { const h = held(), Wh = h && WEAPONS[h.id]; if (Wh) { mastHit(h.id); if (Wh.mend && S.mon && !S.mon.down && !S.mon.job && S.mon.hp < monMax()) { S.mon.hp = Math.min(monMax(), S.mon.hp + Math.max(1, Math.round(dmg * Wh.mend))); ui(); } } }   /* weapon mastery: every blow you land; Iris's staff mends your Bloombeast */
     if (w.hp <= 0 || !w.spr || !w.spr.active) return; sfx(crit ? 'crit' : 'hit');
     // o.el: the whole blow is that element (a Fablemon's attack). o.gem: a weapon's Runestone adds o.gem.add of its element on top of the
     // physical blow, and only that part meets the type chart.

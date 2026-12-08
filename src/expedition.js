@@ -159,7 +159,7 @@ function rwStart() {
   save(); fadeThen(() => { window._rwArrive = 'start'; rwScene(); });
 }
 function rwScene() { if (!game.scene.getScene('rootwood')) game.scene.add('rootwood', Expedition); scene.scene.start('rootwood'); }
-function rwGain(id, n) { if (!ITEMS[id] || n <= 0) return 0; const left = addItem(id, n) || 0, got = n - left; if (S.run && got) S.run.got[id] = (S.run.got[id] || 0) + got; return got; }
+function rwGain(id, n) { if (!ITEMS[id] || n <= 0) return 0; const left = addItem(id, n) || 0, got = n - left; if (got && FOUND[id] && /epic|legend/.test(FOUND[id].r)) stat('epic'); if (S.run && got) S.run.got[id] = (S.run.got[id] || 0) + got; return got; }
 function rwSummary(kind) {
   const R = S.run, got = Object.entries(R.got).filter(([, n]) => n > 0), gold = Math.max(0, S.gold - R.gold0);
   const head = { victory: 'Rootwood cleared!', extract: 'Back in the valley', defeat: 'Knocked out in Rootwood' }[kind];
@@ -170,7 +170,7 @@ function rwSummary(kind) {
 // end the run: 'victory' or 'extract' keep everything; 'defeat' keeps half the gathered things; 'lost' = the page closed mid-run
 const RUN_HOME = 18 * 60, RUN_HOURS = 4;
 function rwEnd(kind) {
-  const R = S.run; if (!R) return;
+  const R = S.run; if (!R) return; if (kind !== 'defeat') stat('runs');
   if (kind === 'defeat') { for (const [id, n] of Object.entries(R.got)) { const lose = Math.floor(n / 2); if (lose) { invRemove(id, lose); R.got[id] = n - lose; } }
     const won = S.gold - (R.gold0 || 0); if (won > 1) S.gold -= Math.floor(won / 2); }   /* a knock-out costs half the gold earned on the run too (7 Dec 2026 audit) */
   // a run takes your day (7 Dec 2026 audit, the developer's yes): the valley's clock still stands still while you're away, but you come home
@@ -579,7 +579,7 @@ class Expedition extends Farm {
     for (const dx of [-1, 1]) { const f = this.addFoe(w.sp, tx + dx, ty); f.small = true; f.twist = null; if (f.aura) { f.aura.destroy(); f.aura = null; } f.max = f.hp = Math.max(10, Math.round(w.max * .35)); f.lv = w.lv; f.spr.setScale(.75); f.aggro = true; f.target = 'hero'; f.cool = 0; f.t = .6; this.fx(f.x, f.y - 8, 'leaf_whirl'); }
     toast('It split in two!', 1400); }
   openChest() { const c = this.chest; if (!c || c.open) return toast('Empty now.', 1200); if (!this.cleared) return toast('Deal with the foes first!', 1400);
-    const d = S.run.depth, gold = CHEST.gold(d), got = {}; c.open = true; (S.run.rooms[this.roomKey] || {}).chest = 1; S.gold += gold; c.spr.setTint(0x9A8A7A); sfx('coin'); this.cam.flash(200, 255, 230, 160);
+    const d = S.run.depth, gold = CHEST.gold(d), got = {}; c.open = true; stat('chest'); (S.run.rooms[this.roomKey] || {}).chest = 1; S.gold += gold; c.spr.setTint(0x9A8A7A); sfx('coin'); this.cam.flash(200, 255, 230, 160);
     const id = runeId(EL.order[Math.floor(Math.random() * EL.order.length)], Math.random() < CHEST.uncommon ? 1 : 0), k = rwGain(id, 1); if (k) got[id] = k; const a = rwGain('amber', 1); if (a) got.amber = a;
     if (Math.random() < FOUND_ODDS.chest) { const f = foundPick('chest', d); if (f && rwGain(f, 1)) got[f] = 1; }   /* found gear (8 Dec 2026): a weapon from the region's metal */
     this.pop(this.room.chest[0], this.room.chest[1], got); toast(`Treasure! ${gold}g${k ? ' and ' + aOrAn(itemName(id)) : ''}.`, 2600); ui(); save(); rwHud(true, this); }
@@ -667,6 +667,7 @@ class Expedition extends Farm {
     else if (w.en.elite && Math.random() < RUNE_ELITE) add(runeId(EL.order[Math.floor(Math.random() * EL.order.length)], 0), 1);
     // found gear and guardian gear (8 Dec 2026): elites can drop a rare design (a Burning elite's carries an element), the guardian its set
     if (w.en.elite && !w.small && Math.random() < FOUND_ODDS.elite) { const f = foundPick('elite', S.run.depth, { el: w.twist === 'burn' }); if (f) add(f, 1); }
+    if (w.en.boss) stat('chief');
     if (w.en.boss) for (const id of guardDrop('rootwood', !((S.gGot || {}).rootwood || []).length)) { add(id, 1); this.time.delayedCall(2400, () => toast(`The Chief dropped ${aOrAn(itemName(id))}!`, 3000)); }
     const got = {}; for (const [id, n] of Object.entries(drops)) { const k = rwGain(id, n); if (k) got[id] = k; }
     for (const id of GUARD_GEAR.rootwood) if (got[id]) ((S.gGot = S.gGot || {}).rootwood = S.gGot.rootwood || []).push(id);
@@ -1009,6 +1010,7 @@ function rwUse(sc, fx, fy) {
 // speaking to a resident, wherever they are standing (at camp, by their building, or inside it)
 function residentTalk(sc, id) {
   if (id !== 'bram') return resTalk(sc, id);
+  if (keepsake(sc, 'bram')) return true;
   {
     const L = S.intro === 'loop' && S.quest && QUESTS.loop[S.quest.i];
     if (L && L.goals.some(g => g[0] === 'talk_bram')) { S.quest.shown = 1; questEv('talk_bram'); return true; }
