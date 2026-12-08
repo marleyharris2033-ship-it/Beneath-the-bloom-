@@ -32,5 +32,5 @@ Some packs are licensed for use in the game but **not for sharing as files**, so
 - Forest, plants, rocks and trees: Pixel Crawler by Anokolisa (anokolisa.itch.io), recoloured to the Art Bible palette.
 - Goblins, orcs and knights: Cute Fantasy Characters by Kenmi (kenmi-art.itch.io).
 - Forest animals: Minifolks by LYASeeK. Slimes: ASSET v1.0 monster pack.
-- Tool icons (hoe, axe, pickaxe, scythe): a free 16×16 item icon pack ("items.zip"), recoloured to the Art Bible palette. Author and store page still to be added here.
+- Tool, weapon and armour icons (the starting tools and the copper, iron and gold tools, weapons and armour): a free 16×16 item icon pack ("items.zip"), recoloured to the Art Bible palette. Author and store page still to be added here.
 - Other art made with ChatGPT image generation and edited for the game; code written with Claude.
