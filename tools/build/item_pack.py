@@ -15,7 +15,8 @@ import os, re, sys, numpy as np
 from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); PK = os.path.join(ROOT, 'art_private', 'item_pack')
 USE = {'i_hoe': 'tools/hoe_steel', 'i_axe': 'tools/axe_steel', 'i_pickaxe': 'tools/pickaxe_steel', 'i_scythe': 'tools/sickle_steel'}
-GEAR_FROM = {'copper_axe': 40, 'iron_axe': 41, 'gold_axe': 44, 'copper_pickaxe': 21, 'iron_pickaxe': 22, 'gold_pickaxe': 25,
+GEAR_FROM = {'brambleheart': 16, 'bramble_crown': 205,   # the Bramble Chief's guardian gear (8 Dec 2026 plan)
+             'copper_axe': 40, 'iron_axe': 41, 'gold_axe': 44, 'copper_pickaxe': 21, 'iron_pickaxe': 22, 'gold_pickaxe': 25,
              'copper_hoe': 93, 'iron_hoe': 94, 'gold_hoe': 97, 'copper_scythe': 106, 'iron_scythe': 111, 'gold_scythe': 109,
              'copper_mace': 59, 'copper_bow': 186, 'copper_staff': 131, 'iron_dagger': 196, 'iron_spear': 118, 'gold_dagger': (196, 'gold'),
              'gold_spear': 119, 'gold_hammer': 63, 'gold_bow': 189, 'sun_staff': 144, 'copper_helm': 296, 'copper_chestplate': 229,

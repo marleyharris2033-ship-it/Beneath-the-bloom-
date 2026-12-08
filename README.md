@@ -33,4 +33,7 @@ Some packs are licensed for use in the game but **not for sharing as files**, so
 - Goblins, orcs and knights: Cute Fantasy Characters by Kenmi (kenmi-art.itch.io).
 - Forest animals: Minifolks by LYASeeK. Slimes: ASSET v1.0 monster pack.
 - Tool, weapon and armour icons (the starting tools and the copper, iron and gold tools, weapons and armour): a free 16×16 item icon pack ("items.zip"), recoloured to the Art Bible palette. Author and store page still to be added here.
+- Found weapons, the six newer weapon kinds and the hidden tiers' weapon icons: 16x16 Weapon RPG Icons by Shade (https://merchant-shade.itch.io/free-16x16-weapon-rpg-icons, CC0), recoloured to the palette.
+- Guardian armour icons: Armor and Accessory pack by IvoryRed (https://ivoryred.itch.io/ivoryreds-free-armor-and-accessory-pack, CC BY 4.0).
+- Kept for later regions (not in the game yet): Weapons Asset 16x16 by DantePixels (credit @pixelahead when used) and Free Pixel Gear by Henry Software (CC0).
 - Other art made with ChatGPT image generation and edited for the game; code written with Claude.

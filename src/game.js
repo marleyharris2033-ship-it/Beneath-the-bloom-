@@ -330,7 +330,7 @@ const runeOf = id => { const m = /^rune_([a-z]+)_(\d)$/.exec(id || ''), el = m &
 for (const el of EL.order) for (let r = 0; r < 5; r++) { const R = RUNE_RAR[r]; ITEMS[runeId(el, r)] = { name: `${R.name} ${RUNE_GEM[el]}`, sell: 0, icon: 'i_' + runeId(el, r), rune: 1, stack: 99,
   desc: `${el} Runestone. Set in a weapon at Bram's smithy: +${R.pct * 100}% of each hit as ${el} damage, and a ${R.ch * 100}% chance to leave ${STATUS[EL.status[el]].name}. Runestones can't be sold.` }; }   /* unsellable (5 Dec 2026, the developer left it to me): they're for weapons, and a stone that took 81 Commons should never go in the bin by mistake */
 const sockOf = wid => (S.sock || {})[wid] || null;   // S.sock (new save field): weapon id -> the Runestone set in it
-const wpnId = Wp => Object.keys(WEAPONS).find(k => WEAPONS[k] === Wp);
+const wpnId = Wp => Wp.id || Object.keys(WEAPONS).find(k => WEAPONS[k] === Wp);
 const hasRune = () => S.inv.some(q => q && runeOf(q.id)) || Object.keys(S.sock || {}).length > 0;
 const stHas = (w, id) => !!(w.st && w.st[id] && w.st[id].t > 0);
 const stMul = (w, k) => { let m = 1; for (const [id, s] of Object.entries(w.st || {})) if (s.t > 0 && STATUS[id][k] != null) m = Math.min(m, STATUS[id][k]); return m; };
@@ -545,7 +545,15 @@ const GEAR_W = {
   bow: { n: 'Bow', m: .88, kind: 'ranged', cd: .78, proj: 'arrow', pierce: 3, pspd: 290, range: 2, anim: 'bow', bars: 2, x: { wood: 15, fiber: 10 }, t: 'Fast arrows fly very far and go through up to four foes.' },
   crossbow: { n: 'Crossbow', m: 1.25, kind: 'ranged', cd: 1.15, proj: 'arrow', pierce: 4, pspd: 380, range: 2.3, kb: 2, anim: 'bow', bars: 3, x: { wood: 10, fiber: 10 }, t: 'Slow to reload. Heavy bolts fly straight through up to five foes and knock them back.' },
   staff: { n: 'Staff', m: .97, kind: 'magic', cd: .95, proj: 'shard', splash: 0, chain: 2, pspd: 180, bars: 2, x: { crystal: 1, wood: 10 }, t: 'A quick shard: lightning jumps from the foe it hits to two more.' },
-  wand: { n: 'Wand', m: .55, kind: 'magic', cd: .45, proj: 'shard', splash: 0, pspd: 260, anim: 'wand', bars: 2, x: { wood: 5 }, t: 'Small, quick bolts, one after another.' } };
+  wand: { n: 'Wand', m: .55, kind: 'magic', cd: .45, proj: 'shard', splash: 0, pspd: 260, anim: 'wand', bars: 2, x: { wood: 5 }, t: 'Small, quick bolts, one after another.' },
+  // six more kinds (8 Dec 2026, the developer: all six in; plan "Beneath the Bloom: New Gear and Where It Comes From"). Bram only makes them once
+  // they're learned (`learn`): by weapon mastery (MAST_LEARN) or a blueprint. Numbers are starting values, the developer's to tune.
+  greatsword: { n: 'Greatsword', m: 1.3, kind: 'melee', cd: .85, reach: 30, style: 'sweep', kb: 3, bars: 4, x: { wood: 10 }, learn: 'greatsword', t: 'A slow, very wide sweep that shoves everything back.' },
+  katana: { n: 'Katana', m: 1, kind: 'melee', cd: .42, reach: 24, style: 'sweep', chainCrit: 1, bars: 3, x: { wood: 5 }, learn: 'katana', t: 'A fast sweep. The third blow of a chain is always a critical hit.' },
+  rapier: { n: 'Rapier', m: .75, kind: 'melee', cd: .32, reach: 30, style: 'thrust', crit: .3, anim: 'spear', bars: 2, x: { wood: 3 }, learn: 'rapier', t: 'A long, quick thrust with many critical hits.' },
+  halberd: { n: 'Halberd', m: 1.05, kind: 'melee', cd: .75, reach: 32, style: 'sweep', kb: 2, anim: 'spear', bars: 3, x: { wood: 15 }, learn: 'halberd', t: 'A wide sweep at the end of a long haft.' },
+  trident: { n: 'Trident', m: .9, kind: 'melee', cd: .6, reach: 30, style: 'thrust', pull: 1, anim: 'spear', bars: 3, x: { wood: 15 }, learn: 'trident', t: 'A thrust through every foe in its line that drags them a step closer.' },
+  scythe: { n: 'Scythe', m: 1.05, kind: 'melee', cd: .7, reach: 28, style: 'sweep', bleed: .25, bars: 3, x: { wood: 10 }, learn: 'scythe', t: 'A wide sweep that can leave foes bleeding.' } };
 const GEAR_HAVE = { copper: { dagger: 'dagger', spear: 'spear', hammer: 'copper_mace' }, iron: { hammer: 'hammer', bow: 'iron_slingshot', staff: 'crystal_staff' }, gold: { sword: 'golden_sword', staff: 'sun_staff' } };
 // armour: [piece, slot, name, bars] for each line; HEAVY_DEF by tier is head, body, legs, feet, hand. Light pieces have 0.6 of the plate's
 // defence and +1 more of their attribute, robes 0.35 and +2 more, so each line pays for its attribute with defence.
@@ -588,7 +596,7 @@ for (const [ei, [El, E]] of Object.entries(GEAR_EL).entries()) {
   const rune = runeId(El, 0), stn = STATUS[EL.status[El]].name;
   for (const [wi, [k, nm]] of Object.entries(E.w).entries()) {
     const id = `elm_${El.toLowerCase()}_${k}`, { n, m, bars, x, t, ...play } = GEAR_W[k]; GEAR_ORD[id] = 380 + ei * 20 + wi;
-    WEAPONS[id] = { name: nm, atk: Math.round(32 * m * .9), need: { gold_bar: 2, crystal: 2, [rune]: 1 }, ...play, ...(k === 'staff' ? E.proj : {}), el: El, elp: .5, ech: .2,
+    WEAPONS[id] = { name: nm, atk: Math.round(32 * m * .9), need: { gold_bar: 2, crystal: 2, [rune]: 1 }, ...play, ...(k === 'staff' ? E.proj : {}), el: El, elp: .5, ech: .2, learn: 'el_' + k,
       desc: `${k === 'staff' ? E.st : t} Half again of each blow strikes as ${El}, and can leave ${stn}. Takes no Runestone.` };
   }
   EL_ARM.forEach(([pc, slot, pn, bars], pi) => { const id = `elm_${El.toLowerCase()}_${pc}`; GEAR_ORD[id] = 380 + ei * 20 + 10 + pi;
@@ -596,7 +604,7 @@ for (const [ei, [El, E]] of Object.entries(GEAR_EL).entries()) {
 }
 // how much of a blow from a foe of element el you take: each worn piece that resists it takes off EL_RES
 const armRes = el => !el ? 1 : Math.max(.4, 1 - EL_RES * Object.values(S.equip || {}).filter(id => id && ARMOUR[id] && ARMOUR[id].res === el).length);
-for (const [id, Wp] of Object.entries(WEAPONS)) { ITEMS[id] = { name: Wp.name, icon: 'i_' + id, weapon: 1, tool: 1, stack: 1, desc: `${Wp.desc} Attack ${Wp.atk}. Hold it and press USE.` }; RECIPES.push({ out: id, n: 1, need: Wp.need, ...(GEAR_ST[id] ? { st: GEAR_ST[id] } : {}) }); }
+for (const [id, Wp] of Object.entries(WEAPONS)) { ITEMS[id] = { name: Wp.name, icon: 'i_' + id, weapon: 1, tool: 1, stack: 1, desc: `${Wp.desc} Attack ${Wp.atk}. Hold it and press USE.` }; RECIPES.push({ out: id, n: 1, need: Wp.need, ...(GEAR_ST[id] ? { st: GEAR_ST[id] } : {}), ...(Wp.learn ? { learn: Wp.learn } : {}) }); }
 for (const [id, Ar] of Object.entries(ARMOUR)) { ITEMS[id] = { name: Ar.name, icon: 'i_' + id, armour: Ar.slot, stack: 1, desc: `${Ar.desc} Defence +${Ar.def}. Wear it from your backpack or your page.` }; RECIPES.push({ out: id, n: 1, need: Ar.need, ...(GEAR_ST[id] ? { st: GEAR_ST[id] } : {}) }); }
 CRAFT_TABS.push(['Weapons & armour', [...Object.keys(WEAPONS), ...Object.keys(ARMOUR)]]);
 // Decent gear is made at Bram's smithy, not in your journal (the developer, 5 Dec 2026: "Only make simple items be craftable in our crafting
@@ -627,6 +635,74 @@ const bestTier = k => S.inv.reduce((a, q) => q && toolKind(q.id) === k ? Math.ma
 const canMax = () => CAN_CAP[Math.max(0, bestTier('can'))];
 const SMITH_MATS = ['copper_bar', 'iron_bar', 'gold_bar', 'crystal', ...Object.keys(GEAR_BARS)], SMITH_FREE = ['dagger', 'spear'];
 for (const r of RECIPES) if ((WEAPONS[r.out] || ARMOUR[r.out]) && !SMITH_FREE.includes(r.out) && Object.keys(r.need).some(id => SMITH_MATS.includes(id))) r.smith = 1;
+
+// ---------- found gear, guardian gear, blueprints and weapon mastery (8 Dec 2026, the developer's yes to the plan "Beneath the Bloom: New
+// Gear and Where It Comes From"; every number a starting value, the developer's to tune) ----------
+// Bram makes design 1 of each kind. Designs 2-10 are only found: chests 2-5, elites 6-9, guardians 10 (FOUND_D: each design's name, fixed
+// bonus and rarity; the developer chose fixed bonuses). Ids are f<design>_<tier>_<kind>; icons are Shade's designs (CC0) recoloured onto the
+// tier's metal by tools/build/gear_packs.py, falling back to the crafted piece's icon when the private pack isn't on the machine.
+const FOUND_KINDS = ['sword', 'dagger', 'spear', 'hammer', 'battleaxe', 'bow', 'greatsword', 'katana', 'rapier', 'halberd', 'trident', 'scythe'];
+const FOUND_D = { 2: ['Keen', ['keen'], 'uncommon'], 3: ['Heavy', ['heavy'], 'uncommon'], 4: ['Swift', ['swift'], 'rare'], 5: ['Long', ['long'], 'rare'],
+  6: ['Brutal', ['keen', 'heavy'], 'rare'], 7: ["Duellist's", ['swift', 'keen'], 'rare'], 8: ['Runed', ['el'], 'epic'], 9: ["Warlord's", ['heavy', 'long'], 'epic'], 10: ['Heirloom', ['keen', 'el'], 'legend'] };
+const FOUND_MUL = { uncommon: 1.08, rare: 1.12, epic: 1.2, legend: 1.3 }, TIER_EL = { copper: 'Ember', iron: 'Frost', gold: 'Glow', steel: 'Spark', mithril: 'Gale', adamantite: 'Shade', rootsteel: 'Leaf' };
+const FOUND_B = { keen: Wp => ({ crit: (Wp.crit || 0) + .1 }), heavy: Wp => ({ kb: (Wp.kb || 0) + 2, atk: Wp.atk * 1.05 }), swift: Wp => ({ cd: +(Wp.cd * .85).toFixed(3) }),
+  long: Wp => Wp.kind === 'melee' ? { reach: Math.round(Wp.reach * 1.15) } : { range: (Wp.range || 1) * 1.2, pspd: (Wp.pspd || 200) * 1.1 }, el: (Wp, t) => ({ el: TIER_EL[t], elp: .35, ech: .15 }) };
+const FOUND_T = { keen: 'Keen: more critical hits.', heavy: 'Heavy: hits harder and knocks foes back further.', swift: 'Swift: swings faster.', long: 'Long: reaches further.' };
+const FOUND = {};
+for (const T of GEAR_T) for (const k of FOUND_KINDS) { const bid = (GEAR_HAVE[T.id] || {})[k] || `${T.id}_${k}`, base = WEAPONS[bid]; if (!base) continue;
+  for (let d = 2; d <= 10; d++) { const [pre, bon, r] = FOUND_D[d], id = `f${d}_${T.id}_${k}`, Wp = { ...base, atk: base.atk * FOUND_MUL[r] }; delete Wp.need; delete Wp.learn;
+    for (const b of bon) Object.assign(Wp, FOUND_B[b](Wp, T.id)); Wp.atk = Math.round(Wp.atk); Wp.name = `${pre} ${T.n} ${GEAR_W[k].n}`; Wp.found = d;
+    Wp.desc = `${GEAR_W[k].t} ${bon.map(b => b === 'el' ? `Runed: part of each blow strikes as ${TIER_EL[T.id]}.` : FOUND_T[b]).join(' ')} Found, not forged.`;
+    WEAPONS[id] = Wp; FOUND[id] = { kind: k, tier: T.id, d, r, base: bid };
+    ITEMS[id] = { name: Wp.name, icon: ASSETS['i_' + id] ? 'i_' + id : 'i_' + bid, weapon: 1, tool: 1, stack: 1, desc: `${Wp.desc} Attack ${Wp.atk}. Hold it and press USE.` }; } }
+// guardian gear: the Bramble Chief's (plan: IvoryRed's forest set, items.zip's crown and Brambleheart); later guardians add theirs here
+const GUARD_GEAR = { rootwood: ['bw_helm', 'bw_chest', 'bw_boots', 'bramble_crown', 'brambleheart'] };
+Object.assign(ARMOUR, {
+  bw_helm: { name: 'Bramblewarden Helm', slot: 'head', def: 6, str: 2, res: 'Leaf', desc: 'Grown, not forged, from the Chief\'s own thorns. +2 Strength.' },
+  bw_chest: { name: 'Bramblewarden Plate', slot: 'body', def: 9, str: 2, res: 'Leaf', desc: 'Bark plates bound with living briar. +2 Strength.' },
+  bw_boots: { name: 'Bramblewarden Boots', slot: 'feet', def: 4, agi: 1, res: 'Leaf', desc: 'Roots that grip the ground. +1 Dexterity.' },
+  bramble_crown: { name: 'Bramble Crown', slot: 'head', def: 4, vit: 3, desc: 'The Chief\'s crown of thorns, bent to fit you. +3 Vitality.' } });
+for (const id of ['bw_helm', 'bw_chest', 'bw_boots', 'bramble_crown']) { const Ar = ARMOUR[id]; ITEMS[id] = { name: Ar.name, icon: 'i_' + id, armour: Ar.slot, stack: 1, desc: `${Ar.desc}${Ar.res ? ` Takes ${EL_RES * 100}% less from ${Ar.res} foes.` : ''} Defence +${Ar.def}. Wear it from your backpack or your page.` }; }
+WEAPONS.brambleheart = { ...WEAPONS.iron_sword, name: 'Brambleheart', atk: Math.round(WEAPONS.iron_sword.atk * 1.3), crit: .1, el: 'Leaf', elp: .5, ech: .2, desc: 'The Bramble Chief\'s thorned blade. Half again of each blow strikes as Leaf, and can root foes.' };
+delete WEAPONS.brambleheart.need;
+ITEMS.brambleheart = { name: 'Brambleheart', icon: 'i_brambleheart', weapon: 1, tool: 1, stack: 1, desc: `${WEAPONS.brambleheart.desc} Attack ${WEAPONS.brambleheart.atk}. Hold it and press USE.` };
+for (const [id, W] of Object.entries(WEAPONS)) W.id = id;   // every weapon knows its own id (wpnId, mastery)
+// what kind a weapon is, for mastery (old ids by their look, found ones by their record)
+function wKind(id) { if (!WEAPONS[id]) return null; if (FOUND[id]) return FOUND[id].kind; if (id === 'brambleheart') return 'sword';
+  const o = { wood_sword: 'sword', stone_sword: 'sword', golden_sword: 'sword', slingshot: 'bow', iron_slingshot: 'bow', wooden_club: 'mace', copper_mace: 'mace', oak_staff: 'staff', crystal_staff: 'staff', ember_staff: 'staff', sun_staff: 'staff', copper_staff: 'staff' }[id];
+  if (o) return o; if (GEAR_W[id]) return id; const x = /^(?:elm_)?[a-z]+_([a-z]+)$/.exec(id); return x ? x[1] : null; }
+// weapon mastery (agreed 8 Dec): every hit you land with a kind counts; +1% damage a level up to 50; level 10 and 25 teach new kinds
+// (MAST_LEARN) and 25 also that kind's elemental versions. S.mast (new field): kind -> hits. The perk at 50 is still the developer's to name.
+const MAST_MAX = 50, MAST_NEED = L => 15 + 5 * L;   // hits from level L to L+1
+const MAST_NAME = { sword: 'Sword', dagger: 'Dagger', spear: 'Spear', hammer: 'Hammer', mace: 'Mace and club', battleaxe: 'Battle axe', bow: 'Bow and sling', crossbow: 'Crossbow', staff: 'Staff', wand: 'Wand',
+  greatsword: 'Greatsword', katana: 'Katana', rapier: 'Rapier', halberd: 'Halberd', trident: 'Trident', scythe: 'Scythe' };
+const MAST_LEARN = { sword: [[10, 'greatsword'], [25, 'katana']], dagger: [[10, 'rapier']], spear: [[10, 'trident'], [25, 'halberd']], battleaxe: [[10, 'scythe']] };
+function mastInfo(k) { let xp = ((S && S.mast) || {})[k] || 0, L = 0; while (L < MAST_MAX && xp >= MAST_NEED(L)) { xp -= MAST_NEED(L); L++; } return { lv: L, xp, need: L < MAST_MAX ? MAST_NEED(L) : 0 }; }
+const mastLv = k => k ? mastInfo(k).lv : 0;
+const learned = k => !!((S && S.learn) || {})[k];
+const KIND_NAME = k => k.startsWith('el_') ? `elemental ${GEAR_W[k.slice(3)].n.toLowerCase()}s` : GEAR_W[k] ? GEAR_W[k].n.toLowerCase() + 's' : k;
+function learnKind(k, how) { if (learned(k)) return false; (S.learn = S.learn || {})[k] = 1; save();
+  setTimeout(() => { sfx('quest'); toast(`${how || 'Blueprint'}: Bram can make ${KIND_NAME(k)} now!`, 3400); }, 400); return true; }
+function mastHit(id) { const k = wKind(id); if (!k) return; S.mast = S.mast || {}; const was = mastLv(k); S.mast[k] = (S.mast[k] || 0) + 1; const now = mastLv(k); if (now === was) return;
+  toast(`${MAST_NAME[k] || k} mastery ${now}: +${now}% damage`, 2200);
+  for (const [L, nk] of MAST_LEARN[k] || []) if (now >= L) learnKind(nk, `${MAST_NAME[k]} mastery ${L}`);
+  if (now >= 25 && GEAR_EL.Ember.w[k]) learnKind('el_' + k, `${MAST_NAME[k]} mastery 25`); }
+// drops: what a chest, an elite, a cursed shrine or a guardian gives (region -> its metal; deeper rooms reach the next one)
+const FOUND_ODDS = { chest: .3, elite: .25, curse: .5, guard: .4, d10: .25, bp: .5 };
+const REGION_FOUND = { rootwood: { tier: 'copper', next: 'iron', lean: ['sword', 'dagger', 'spear', 'bow'], kind: 'greatsword', bp: 'greatsword' } };
+function foundPick(src, depth = 1, o = {}) { const R = REGION_FOUND.rootwood, deep = depth >= 6;
+  const tier = src === 'curse' ? R.next : (src === 'elite' ? depth >= 5 && Math.random() < .5 : deep && Math.random() < .35) ? R.next : R.tier;
+  const pool = FOUND_KINDS.flatMap(k => R.lean.includes(k) ? [k, k, k] : [k]), k = src === 'guard' ? R.kind : pool[Math.floor(Math.random() * pool.length)];
+  const d = src === 'guard' ? 10 : src === 'elite' ? (o.el ? 8 : [6, 7, 9][Math.floor(Math.random() * 3)]) : deep ? 3 + Math.floor(Math.random() * 3) : 2 + Math.floor(Math.random() * 3);
+  const id = `f${d}_${tier}_${k}`; return WEAPONS[id] ? id : null; }
+// the guardian's set: the first win always gives a piece (agreed 8 Dec); later wins a chance of another, of its design 10 weapon, or of its blueprint.
+// S.gGot (new field): region -> set pieces already given (marked once they reach your satchel), so the set comes one new piece at a time
+function guardDrop(region, first) { const have = id => S.inv.some(q => q && q.id === id) || Object.values(S.equip || {}).includes(id) || ((S.gGot || {})[region] || []).includes(id);
+  const left = (GUARD_GEAR[region] || []).filter(id => !have(id)), out = [];
+  if (left.length && (first || Math.random() < FOUND_ODDS.guard)) { out.push(left[Math.floor(Math.random() * left.length)]); }
+  else if (!first && Math.random() < FOUND_ODDS.d10) { const f = foundPick('guard'); if (f) out.push(f); }
+  const bp = (REGION_FOUND[region] || {}).bp; if (!first && bp && !learned(bp) && Math.random() < FOUND_ODDS.bp) learnKind(bp, 'The Chief dropped a blueprint');
+  return out; }
 const smithOpen = () => !!window._smith;
 // ---------- mining, foraging, fishing and village decor (batch 2 art, 1 Dec 2026) ----------
 Object.assign(ITEMS, {
@@ -837,7 +913,7 @@ function skBoss(id) { const K = skS(); if (K.bosses[id]) return; K.bosses[id] = 
 // better ones (balance audit, 5 Dec 2026: the Dagger was matching the Golden Sword)
 // the 7 Dec 2026 audit (the developer's yes): your attribute counts STAT_PT a point and weapons hit harder, so a better weapon is a real step up
 const STAT_PT = .6, STAT_SPEED = Wp => Math.max(.6, Math.min(2, (Wp.cd || .5) / .5));
-function heroHit(Wp) { const k = Wp.kind; return { atk: (Wp.atk * gupMul(Wp) + heroStat(k === 'melee' ? 'str' : k === 'ranged' ? 'dex' : 'int') * STAT_PT * STAT_SPEED(Wp)) * (1 + sk(k + '_dmg') / 100), crit: Math.min(75, sk(k + '_crit')) / 100, mul: 1.5 + (k === 'ranged' ? sk('ranged_critmul') / 100 : 0), pen: Math.min(60, sk(k + '_pen')) / 100 }; }
+function heroHit(Wp) { const k = Wp.kind; return { atk: (Wp.atk * gupMul(Wp) + heroStat(k === 'melee' ? 'str' : k === 'ranged' ? 'dex' : 'int') * STAT_PT * STAT_SPEED(Wp)) * (1 + sk(k + '_dmg') / 100) * (1 + mastLv(wKind(Wp.id)) / 100), crit: Math.min(75, sk(k + '_crit')) / 100, mul: 1.5 + (k === 'ranged' ? sk('ranged_critmul') / 100 : 0), pen: Math.min(60, sk(k + '_pen')) / 100 }; }
 const heroTaken = dmg => Math.max(1, Math.round(dmg * (1 - Math.min(60, sk('dmg_taken') + (S.hero.hp < heroMax() * .25 ? sk('last_stand') : 0)) / 100)));
 const monMul = () => 1 + sk('mon_dmg') / 100 + heroStat('aff') * .02;
 // ultimates: up to two equipped, each with its own cooldown (kept in the save so reloading doesn't refresh them)
@@ -888,6 +964,8 @@ const WEAR_RAMP = {
 // the later light and robe lines wear the hidden metals' colours, as their icons do
 Object.assign(WEAR_RAMP, { stalker: WEAR_RAMP.steel, windrunner: WEAR_RAMP.mithril, nightstalker: WEAR_RAMP.adamantite, rootwarden: WEAR_RAMP.rootsteel,
   sage: WEAR_RAMP.steel, starweaver: WEAR_RAMP.mithril, archmage: WEAR_RAMP.adamantite, rootmage: WEAR_RAMP.rootsteel });
+// guardian armour: the shape and colours it's worn in; null = not shown yet (the crown waits for a drawn head piece)
+const WEAR_GUARD = { bw_helm: { shape: 'iron_helm', mat: 'leaf' }, bw_chest: { shape: 'iron_chestplate', mat: 'leaf' }, bw_boots: { shape: 'iron_boots', mat: 'leaf' }, bramble_crown: null };
 const WEAR_LEGS = { fiber_leggings: 'fiber', leather_leggings: 'leather', bark_greaves: 'bark', iron_greaves: 'iron' };
 const WEAR_PC = { helm: 'iron_helm', chestplate: 'iron_chestplate', greaves: 'legs', boots: 'iron_boots', shield: 'wooden_shield', hood: 'hood', jerkin: 'leather_vest',
   trousers: 'legs', hat: 'wizard_hat', robe: 'wool_cloak', breeches: 'legs', slippers: 'fiber_boots' };
@@ -895,6 +973,7 @@ const WEAR_PC = { helm: 'iron_helm', chestplate: 'iron_chestplate', greaves: 'le
 function wearOf(id) {
   const A = ARMOUR[id]; if (!A || !['head', 'body', 'legs', 'feet', 'hand'].includes(A.slot)) return null;
   if (WEAR_OWN.has(id)) return { shape: id, mat: null };
+  if (WEAR_GUARD[id] !== undefined) return WEAR_GUARD[id];
   if (WEAR_LEGS[id]) return { shape: 'legs', mat: WEAR_LEGS[id] };
   const m = /^(?:elm_)?([a-z]+)_([a-z]+)$/.exec(id); if (!m) return null; let [, mat, pc] = m, shape = WEAR_PC[pc];
   if (!shape || !WEAR_RAMP[mat]) return null;
@@ -951,12 +1030,13 @@ const HAND = JSON.parse(ASSETS.ui_hand || '{}'), HELD = JSON.parse(ASSETS.ui_hel
 Object.assign(WEAR_RAMP, { wood: [[70, 52, 48], [92, 74, 68], [123, 91, 58], [170, 143, 90], [206, 180, 120]], stone: [[70, 70, 94], [96, 92, 100], [124, 118, 120], [156, 150, 144], [190, 184, 172]] });
 const HELD_ODD = { dagger: ['dagger', 'copper'], spear: ['spear', 'copper'], hammer: ['hammer', 'iron'], bow: ['bow', 'wood'], slingshot: ['sling', 'wood'], iron_slingshot: ['sling', 'iron'],
   wooden_club: ['club', 'wood'], wood_sword: ['sword', 'wood'], stone_sword: ['sword', 'stone'], golden_sword: ['sword', 'gold'], oak_staff: ['staff', 'wood', 'leaf'],
-  crystal_staff: ['staff', 'iron', 'frost'], ember_staff: ['staff', 'copper', 'ember'], sun_staff: ['staff', 'gold', 'gold'], copper_mace: ['mace', 'copper'] };
+  crystal_staff: ['staff', 'iron', 'frost'], ember_staff: ['staff', 'copper', 'ember'], sun_staff: ['staff', 'gold', 'gold'], copper_mace: ['mace', 'copper'], brambleheart: ['sword', 'leaf'] };
 const HELD_GEM = { copper: 'ember', iron: 'frost', gold: 'gold', wood: 'leaf', ember: 'ember', frost: 'frost', leaf: 'leaf', shade: 'shade' };
 // [kind, metal, stone] for a weapon, or null
+const HELD_AS = { greatsword: 'sword', katana: 'sword', rapier: 'dagger', halberd: 'spear', trident: 'spear', scythe: 'battleaxe' };   // the new kinds borrow a drawing until theirs is drawn (plan: pilot first)
 function heldOf(id) {
   if (!WEAPONS[id]) return null; if (HELD_ODD[id]) { const [k, m, g] = HELD_ODD[id]; return [k, m, g || HELD_GEM[m] || m]; }
-  const x = /^(?:elm_)?([a-z]+)_([a-z]+)$/.exec(id); if (!x) return null; const k = x[2] === 'slingshot' ? 'sling' : x[2], m = x[1] === 'golden' ? 'gold' : x[1];
+  const x = /^(?:elm_)?([a-z]+)_([a-z]+)$/.exec(id.replace(/^f\d+_/, '')); if (!x) return null; const k = HELD_AS[x[2]] || (x[2] === 'slingshot' ? 'sling' : x[2]), m = x[1] === 'golden' ? 'gold' : x[1];
   return HELD[k] && WEAR_RAMP[m] ? [k, m, HELD_GEM[m] || m] : null; }
 function heldPaint(src, mat, gem) {
   const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(src, 0, 0);
@@ -2284,7 +2364,7 @@ function openShop() {
 const BAG_TABS = [['all', 'All', 'ui_ic_all'], ['equip', 'Gear and tools', 'ui_ic_equip'], ['items', 'Items', 'ui_ic_items'], ['mats', 'Materials', 'ui_ic_mats'], ['food', 'Food', 'ui_ic_food']];
 const MAT_IDS = new Set(['ironbark_log', 'wood', 'stone', 'fiber', 'hay', 'grain', 'coal', 'crystal', 'copper_ore', 'iron_ore', 'gold_ore', 'copper_bar', 'iron_bar', 'gold_bar', 'wool', 'yarn', 'cloth', 'feather', 'fertiliser', 'wild_feather', 'pine_cone', 'acorn', 'amber', 'sea_shell', 'holly', 'daffodil', 'dandelion', 'snowdrop', 'seaweed', 'old_boot']);
 const itemTab = id => { const t = ITEMS[id]; if (t.weapon || t.armour || t.tool) return 'equip'; if (MAT_IDS.has(id)) return 'mats'; if (t.eat || t.mfood || CROPS[id] || FISH[id] || /milk|egg|cheese|butter|mayonnaise|honey|preserved_/.test(id)) return 'food'; return 'items'; };
-const rarity = id => /golden|^gold_|glowfin|treasure/.test(id) ? 'legend' : /crystal|ember_staff|ember_amulet|amber|lucky_charm/.test(id) ? 'epic' : /iron|chanterelle|silver/.test(id) ? 'rare' : /copper|leather|bark|stone_helm|wool_cloak|leaf_ring|flower_crown/.test(id) ? 'uncommon' : '';
+const rarity = id => FOUND[id] ? FOUND[id].r : /^bw_|bramble_crown/.test(id) ? 'epic' : id === 'brambleheart' ? 'legend' : /golden|^gold_|glowfin|treasure/.test(id) ? 'legend' : /crystal|ember_staff|ember_amulet|amber|lucky_charm/.test(id) ? 'epic' : /iron|chanterelle|silver/.test(id) ? 'rare' : /copper|leather|bark|stone_helm|wool_cloak|leaf_ring|flower_crown/.test(id) ? 'uncommon' : '';
 const EQ_SLOTS = [['head', 'Head'], ['body', 'Body'], ['legs', 'Legs'], ['feet', 'Feet'], ['hand', 'Shield'], ['charm', 'Necklace'], ['ring1', 'Ring I'], ['ring2', 'Ring II']];
 // which slot a piece of gear goes in. Rings (slot 'ring') go on Ring I or Ring II: the one asked for, else the first that's free.
 const wearSlot = (id, want) => { const sl = ARMOUR[id].slot; if (sl !== 'ring') return sl; if (want === 'ring1' || want === 'ring2') return want; return !S.equip.ring1 ? 'ring1' : !S.equip.ring2 ? 'ring2' : 'ring1'; };
@@ -3597,9 +3677,11 @@ Object.assign(Farm.prototype, {
     { const A = this.anims.get(anim); p.shootT = now + Math.min(360, A ? A.duration : 320); this.pspr.play(anim); }   // the swing or draw shows even while you run
     if (Wp.kind === 'melee') {
       const reach = Wp.reach * (1 + sk('melee_reach') / 100), style = Wp.style || 'sweep', ang = Math.atan2(d[1], d[0]) * 180 / Math.PI;
-      const hit = (w, mul = 1) => { const c = Math.random() < H.crit + (Wp.crit || 0); this.hitWild(w, dmgCalc(atk * mul * (c ? H.mul : 1), wDef(w) * (1 - H.pen)), p, c, { gem: gem ? { ...gem, add: gem.add * mul * big } : null, kb: kbx, heavy: !!heavy || big > 1 });
+      const hit = (w, mul = 1) => { const c = (Wp.chainCrit && this.comboN === 3) || Math.random() < H.crit + (Wp.crit || 0); this.hitWild(w, dmgCalc(atk * mul * (c ? H.mul : 1), wDef(w) * (1 - H.pen)), p, c, { gem: gem ? { ...gem, add: gem.add * mul * big } : null, kb: kbx, heavy: !!heavy || big > 1 });
         if (w.hp > 0 && !(w.en && w.en.boss)) { if (Wp.kb) { const kx = w.x - p.x, ky = w.y - p.y, kd = Math.hypot(kx, ky) || 1; for (let i = 0; i < Wp.kb * 3; i++) this.moveBy(w, kx / kd * 3, ky / kd * 3); }
-          if (Wp.daze) { w.t = Math.max(w.t || 0, Wp.daze + .4); if (w.act === 'wind') w.act = null; this.dazeMark(w, Wp.daze); } } };
+          if (Wp.daze) { w.t = Math.max(w.t || 0, Wp.daze + .4); if (w.act === 'wind') w.act = null; this.dazeMark(w, Wp.daze); }
+          if (Wp.pull) { const kx = p.x - w.x, ky = p.y - w.y, kd = Math.hypot(kx, ky) || 1; if (kd > 14) for (let i = 0; i < 3; i++) this.moveBy(w, kx / kd * 3, ky / kd * 3); } }
+        if (Wp.bleed && w.hp > 0 && Math.random() < Wp.bleed) this.statusOn(w, 'bleeding', atk * mul); };
       if (heavy) {   // a charged blow: a spin that hits everything round you
         const R = reach * 1.45, cx = p.x, cy = p.y - 6; this.ringFx(cx, cy + 6, R);
         for (let k = 0; k < 4; k++) { const sl = this.fx(cx + Math.cos(k * Math.PI / 2) * 12, cy + Math.sin(k * Math.PI / 2) * 10, 'sword_slash', false); if (sl) sl.setAngle(k * 90).setScale(1.15); }
@@ -3696,6 +3778,7 @@ Object.assign(Farm.prototype, {
     (this.shots = this.shots || []).push(b); },
   // hit a wild Fablemon (it turns on whoever hit it)
   hitWild(w, dmg, from, crit, o) {   // o: { el: the attack's element (the whole blow is elemental), st: chance of that element's status }
+    if (from === this.p && from) { const h = held(); if (h && WEAPONS[h.id]) mastHit(h.id); }   /* weapon mastery: every blow you land */
     if (w.hp <= 0 || !w.spr || !w.spr.active) return; sfx(crit ? 'crit' : 'hit');
     // o.el: the whole blow is that element (a Fablemon's attack). o.gem: a weapon's Runestone adds o.gem.add of its element on top of the
     // physical blow, and only that part meets the type chart.

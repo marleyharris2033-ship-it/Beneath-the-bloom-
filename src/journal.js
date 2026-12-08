@@ -138,6 +138,8 @@ JP.you = {
     if (st.t === 'attr') { const p = st.pend, left = H.pts - pendSum(p);
       main = `<div class="jpts">${H.pts ? `<b>${left}</b> attribute point${left === 1 ? '' : 's'} to spend` : 'No attribute points to spend. You get 3 each level.'}</div>`
         + Object.keys(HERO_STATS).map(k => jStatRow(jIcon(HSK[k]), HERO_STATS[k][0], heroStat(k), p[k] || 0, H.pts ? left > 0 : null, k, 'a')).join('');
+      { const ks = Object.keys(MAST_NAME).filter(k => (S.mast || {})[k]);   /* weapon mastery (8 Dec 2026): every kind you've landed a blow with */
+        main += `<h3 class="jh3">Weapon mastery</h3>` + (ks.length ? ks.map(k => { const M = mastInfo(k); return jMeter(`${MAST_NAME[k]} ${M.lv}`, M.need ? M.xp : 1, M.need || 1, 'xp'); }).join('') + `<p style="font-size:12px;opacity:.75;margin:6px 0">Each level adds 1% damage with that kind. Some levels teach Bram new weapons.</p>` : `<p style="font-size:12px;opacity:.75;margin:6px 0">Land blows with a weapon to master its kind: each level adds 1% damage, and some teach Bram new weapons.</p>`); }
       if (pendSum(p)) foot = `<button class="jbtn" data-a="aundo">Undo</button><button class="jbtn go" data-a="aok">Confirm +${pendSum(p)}</button>`; }
     if (st.t === 'eq') { const hw = heldWeapon();
       main = `<div class="jdoll">${EQ9.map(e => { if (!e) return `<div class="jme">${heroPic(3)}</div>`; const [sl, nm, sil] = e, id = sl === 'weapon' ? hw : S.equip[sl], r = id ? rarity(id) : '';
@@ -327,7 +329,7 @@ const craftShort = () => { const seen = new Set(); return CRAFT_TABS.map(([nm]) 
 const SMITH_TABS = ['Tools', 'Weapons', 'Armour', 'Elemental'];
 const smithGroup = id => (WEAPONS[id] && WEAPONS[id].el) || (ARMOUR[id] && ARMOUR[id].res) ? 3 : ITEMS[id].weapon ? 1 : ARMOUR[id] ? 2 : 0;
 const smithRank = r => { if (GEAR_ORD[r.out] != null) return GEAR_ORD[r.out]; const n = r.need || {}; return (n.gold_bar ? 3 : n.iron_bar ? 2 : 1) * 100 + 99; };   /* by tier, then type or armour line */
-const smithSees = r => (r.st || 0) <= Math.max(1, bTier('bram'));   /* steel and later wait for the smithy's later tiers */
+const smithSees = r => (r.st || 0) <= Math.max(1, bTier('bram')) && (!r.learn || learned(r.learn));   /* steel and later wait for the smithy's later tiers; new kinds and elemental gear wait until learned (mastery or a blueprint) */
 JP.craft = {
   render(st) { const q = st.q.trim().toLowerCase(), short = craftShort();
     const smith = smithOpen(), gearTab = CRAFT_TABS[st.cat][0] === 'Weapons & armour';
@@ -529,7 +531,7 @@ JP.set = {
     if (a === 'help') return later(info);
     if (a === 'ctlhelp') return jSheet('Controls', `<p class="jp"><b>Joystick</b> (bottom left): walk. Push further to run.</p><p class="jp"><b>Round button</b> (bottom right): use what you hold: dig, water, chop, attack. Hold it to keep going.</p><p class="jp"><b>Aiming:</b> attacks go the way you're moving. Press and drag the attack button to aim without moving.</p><p class="jp"><b>Dodge</b> (appears in a fight): dive the way you're pushing.</p><p class="jp"><b>Hotbar</b> (bottom): tap a slot to hold it. The bag button opens your backpack; the book opens this journal.</p>`);
     if (a === 'about') return jSheet('About the game', `<p class="jp"><b>Beneath the Bloom</b></p><p class="jp">Version ${BUILD}. Saves stay on this device, in this browser.</p><p class="jp dim">Made with Phaser. Code written with Claude; some art made with ChatGPT image generation and edited for the game.</p>`);
-    if (a === 'credits') return jSheet('Credits', `<p class="jp"><b>Farm, characters, townsfolk and generator art</b><br>Modern Farm, Modern Interiors and Serene Village by LimeZu (limezu.itch.io)</p><p class="jp"><b>Forest, plants, rocks and trees</b><br>Pixel Crawler by Anokolisa (anokolisa.itch.io)</p><p class="jp"><b>Goblins, orcs and knights</b><br>Cute Fantasy Characters by Kenmi (kenmi-art.itch.io)</p><p class="jp"><b>Forest animals</b><br>Minifolks by LYASeeK</p><p class="jp"><b>Slimes</b><br>ASSET v1.0 monster pack</p><p class="jp"><b>Tool icons</b><br>Free 16×16 item icon pack</p><p class="jp"><b>Engine and font</b><br>Phaser (MIT) · Lora</p>`);
+    if (a === 'credits') return jSheet('Credits', `<p class="jp"><b>Farm, characters, townsfolk and generator art</b><br>Modern Farm, Modern Interiors and Serene Village by LimeZu (limezu.itch.io)</p><p class="jp"><b>Forest, plants, rocks and trees</b><br>Pixel Crawler by Anokolisa (anokolisa.itch.io)</p><p class="jp"><b>Goblins, orcs and knights</b><br>Cute Fantasy Characters by Kenmi (kenmi-art.itch.io)</p><p class="jp"><b>Forest animals</b><br>Minifolks by LYASeeK</p><p class="jp"><b>Slimes</b><br>ASSET v1.0 monster pack</p><p class="jp"><b>Tool icons</b><br>Free 16×16 item icon pack</p><p class="jp"><b>Found weapons</b><br>16x16 Weapon RPG Icons by Shade (merchant-shade.itch.io, CC0)</p><p class="jp"><b>Guardian armour</b><br>Armor and Accessory pack by IvoryRed (ivoryred.itch.io, CC BY 4.0)</p><p class="jp"><b>Engine and font</b><br>Phaser (MIT) · Lora</p>`);
     if (a === 'cfm') { const f = J.confirm; J.confirm = null; jSheetClose(true); if (f) f(); } },
 };
 // the controls' opacity setting

@@ -72,6 +72,8 @@ from item_pack import hidden_tier_icons
 A.update(hidden_tier_icons(A, uri))   # steel to rootsteel gear, hidden until the smithy reaches those tiers: stand-ins recoloured from the gold pieces
 from worn_gear import worn_gear_assets
 A.update(worn_gear_assets(A, uri))   # the drawn head pieces, how worn pieces are recoloured (ui_wear) and where the hand is (ui_hand)
+from gear_packs import gear_pack_assets
+A.update(gear_pack_assets(uri))   # found gear, the six new kinds, the hidden tiers' weapons and the Chief's set (packs kept in art_private)
 pdir = os.path.join(ROOT, 'art', 'fablemon', 'portraits')   # 96px menu portraits (tools/art/cut_portraits.py)
 for f in sorted(os.listdir(pdir)) if os.path.isdir(pdir) else []:
     if f.endswith('.png'): A['pt_' + f[:-4]] = uri(_I.open(os.path.join(pdir, f)).convert('RGBA'))
