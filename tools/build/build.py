@@ -70,6 +70,8 @@ from item_pack import item_pack_assets
 A.update(item_pack_assets(uri))   # hoe, axe, pickaxe and scythe from the free 16x16 item pack (kept in art_private), over our own drawings
 from item_pack import hidden_tier_icons
 A.update(hidden_tier_icons(A, uri))   # steel to rootsteel gear, hidden until the smithy reaches those tiers: stand-ins recoloured from the gold pieces
+from worn_gear import worn_gear_assets
+A.update(worn_gear_assets(A, uri))   # the drawn head pieces, how worn pieces are recoloured (ui_wear) and where the hand is (ui_hand)
 pdir = os.path.join(ROOT, 'art', 'fablemon', 'portraits')   # 96px menu portraits (tools/art/cut_portraits.py)
 for f in sorted(os.listdir(pdir)) if os.path.isdir(pdir) else []:
     if f.endswith('.png'): A['pt_' + f[:-4]] = uri(_I.open(os.path.join(pdir, f)).convert('RGBA'))

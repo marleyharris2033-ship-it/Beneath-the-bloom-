@@ -854,13 +854,122 @@ function skHud() { const K = skS(), box = $('ults'); if (!box) return; const key
 function heroAim(sc) { const a = aimPad || sc.aim || DV[sc.p.dir]; const n = Math.hypot(a[0], a[1]) || 1; return [a[0] / n, a[1] / n]; }
 // a small arrow at your feet shows where your attack will go while you hold any weapon (4 Dec 2026: melee too, not only bows, slings and staffs)
 // ---------- memory and effects in big fights (4 Dec 2026) ----------
+// ---------- worn gear (8 Dec 2026, the developer: "Put all of these in the game") ----------
+// Every armour piece shows on the farmer. The developer's own pieces (WEAR_OWN) are worn as drawn. Every other piece is one of a few shapes
+// (the developer's layers, the drawn head pieces from tools/art/draw_headgear.py, the shield) recoloured onto its material's ramp in the
+// game (wearPaint: each colour's brightness, between the darkest and lightest of that picture's colours that take a material (ui_wear,
+// tools/build/worn_gear.py), picks a step of the ramp; outlines, skin, a plume and horns stay). Leggings are the farmer's own trousers
+// recoloured, drawn under boots and tunic. Heavy plate: the iron helm (copper and iron) or the plumed helm (gold and on), chestplate, iron
+// boots, the shield's shape. Light leather: hood, leather vest, trousers, leather boots. Robes: wizard hat, wool cloak, breeches, fibre
+// boots. Elemental: horned helm and iron plate in the element's colours.
+const WEAR = JSON.parse(ASSETS.ui_wear || '{}');
+const WEAR_OWN = new Set(['straw_hat', 'stone_helm', 'leather_cap', 'iron_helm', 'flower_crown', 'fiber_tunic', 'bark_armour', 'leather_vest', 'wool_cloak', 'iron_chestplate', 'fiber_boots', 'leather_boots', 'iron_boots', 'wooden_shield']);
+const WEAR_RAMP = {
+  copper: [[96, 48, 40], [130, 66, 46], [166, 90, 54], [198, 118, 66], [226, 150, 88], [244, 190, 126]],
+  iron: [[70, 72, 94], [86, 89, 114], [125, 127, 153], [157, 163, 183], [198, 189, 213]],
+  gold: [[116, 78, 34], [156, 110, 36], [198, 148, 42], [228, 184, 62], [244, 212, 102], [254, 234, 156]],
+  steel: [[54, 66, 92], [78, 92, 124], [104, 122, 156], [136, 156, 190], [172, 190, 220], [210, 222, 242]],
+  mithril: [[56, 74, 104], [74, 110, 140], [92, 150, 170], [124, 190, 200], [166, 222, 226], [210, 242, 240]],
+  adamantite: [[70, 30, 56], [104, 36, 70], [140, 46, 86], [176, 64, 100], [208, 98, 124], [232, 146, 160]],
+  rootsteel: [[36, 64, 44], [48, 92, 52], [70, 124, 60], [104, 156, 68], [150, 186, 82], [214, 204, 104]],
+  hunter: [[70, 44, 40], [107, 56, 59], [168, 95, 70], [181, 117, 77], [193, 132, 82], [218, 164, 99]],
+  ranger: [[40, 58, 44], [58, 82, 52], [84, 108, 60], [112, 132, 72], [146, 158, 96], [182, 186, 130]],
+  pathfinder: [[70, 40, 48], [92, 74, 68], [125, 56, 70], [161, 79, 68], [181, 121, 114], [214, 160, 140]],
+  apprentice: [[80, 34, 46], [125, 56, 70], [148, 60, 63], [203, 42, 42], [226, 96, 80], [240, 150, 120]],
+  scholar: [[40, 60, 80], [52, 85, 93], [60, 130, 150], [60, 163, 178], [91, 201, 210], [170, 230, 232]],
+  magus: [[70, 40, 96], [96, 54, 132], [126, 76, 164], [160, 104, 190], [196, 140, 214], [228, 186, 236]],
+  ember: [[80, 30, 40], [125, 56, 70], [203, 42, 42], [230, 96, 50], [242, 178, 43], [250, 220, 120]],
+  frost: [[52, 86, 120], [68, 120, 158], [92, 160, 190], [128, 196, 214], [176, 224, 234], [226, 246, 250]],
+  leaf: [[36, 60, 50], [52, 85, 93], [55, 133, 78], [100, 182, 59], [160, 210, 100], [220, 236, 160]],
+  shade: [[40, 30, 58], [62, 42, 88], [86, 58, 120], [114, 80, 150], [146, 110, 180], [186, 150, 210]],
+  fiber: [[107, 80, 82], [123, 91, 58], [151, 128, 114], [182, 156, 133], [195, 172, 144]],
+  leather: [[80, 46, 40], [107, 56, 59], [168, 95, 70], [193, 132, 82], [218, 164, 99]],
+  bark: [[70, 52, 48], [92, 74, 68], [107, 56, 59], [123, 91, 58], [170, 143, 90]] };
+// the later light and robe lines wear the hidden metals' colours, as their icons do
+Object.assign(WEAR_RAMP, { stalker: WEAR_RAMP.steel, windrunner: WEAR_RAMP.mithril, nightstalker: WEAR_RAMP.adamantite, rootwarden: WEAR_RAMP.rootsteel,
+  sage: WEAR_RAMP.steel, starweaver: WEAR_RAMP.mithril, archmage: WEAR_RAMP.adamantite, rootmage: WEAR_RAMP.rootsteel });
+const WEAR_LEGS = { fiber_leggings: 'fiber', leather_leggings: 'leather', bark_greaves: 'bark', iron_greaves: 'iron' };
+const WEAR_PC = { helm: 'iron_helm', chestplate: 'iron_chestplate', greaves: 'legs', boots: 'iron_boots', shield: 'wooden_shield', hood: 'hood', jerkin: 'leather_vest',
+  trousers: 'legs', hat: 'wizard_hat', robe: 'wool_cloak', breeches: 'legs', slippers: 'fiber_boots' };
+// what a piece looks like on you: { shape, mat } (mat null: its own picture as drawn); null if it doesn't show (charms, rings)
+function wearOf(id) {
+  const A = ARMOUR[id]; if (!A || !['head', 'body', 'legs', 'feet', 'hand'].includes(A.slot)) return null;
+  if (WEAR_OWN.has(id)) return { shape: id, mat: null };
+  if (WEAR_LEGS[id]) return { shape: 'legs', mat: WEAR_LEGS[id] };
+  const m = /^(?:elm_)?([a-z]+)_([a-z]+)$/.exec(id); if (!m) return null; let [, mat, pc] = m, shape = WEAR_PC[pc];
+  if (!shape || !WEAR_RAMP[mat]) return null;
+  if (id.startsWith('elm_') && pc === 'helm') shape = 'horned_helm';
+  else if (pc === 'helm' && !['copper', 'iron'].includes(mat)) shape = 'plumed_helm';
+  else if (pc === 'boots' && WEAR_RAMP[mat] && ['hunter', 'ranger', 'pathfinder', 'stalker', 'windrunner', 'nightstalker', 'rootwarden'].includes(mat)) shape = 'leather_boots';
+  return { shape, mat };
+}
+const _wearSrc = {};
+// the picture key for a worn piece on a farmer sheet (body, legs, feet) or facing a way (head, shield); made on first ask
+function wearKey(id, sub) {
+  const w = id && wearOf(id); if (!w) return null; const sl = ARMOUR[id].slot;
+  const k = w.shape === 'legs' ? `lg_${id}_${sub}` : sl === 'head' || sl === 'hand' ? (w.mat ? `hgw_${id}_${sub}` : `hg_${w.shape}_${sub}`) : (w.mat ? `aw_${id}_${sub}` : `ar_${w.shape}_${sub}`);
+  if (!_wearSrc[k] && w.mat) _wearSrc[k] = { ...w, sub, head: sl === 'head' || sl === 'hand' };
+  return k;
+}
 // armour layer sheets are 7 MB each once decoded; only the ones you wear are kept
-const armourWorn = k => !!S && !!S.equip && Object.values(S.equip).some(id => id && k.startsWith('ar_' + id + '_'));
+const armourWorn = k => !!S && !!S.equip && Object.values(S.equip).some(id => { const w = id && wearOf(id); if (!w) return false;
+  return w.mat ? k.startsWith('aw_' + id + '_') || k.startsWith('lg_' + id + '_') : k.startsWith('ar_' + w.shape + '_'); });
 const _arLoading = new Set();
-function armourLoad(k) { if (!k.startsWith('ar_') || !ASSETS[k] || _arLoading.has(k) || typeof game === 'undefined' || !game || game.textures.exists(k)) return; _arLoading.add(k);
+// recolour a picture onto a material: each colour that isn't kept takes the ramp step its brightness falls on
+function wearPaint(src, shape, mat, legsOnly) {
+  const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(src, 0, 0);
+  const im = g.getImageData(0, 0, c.width, c.height), d = im.data, R = WEAR_RAMP[mat], W = WEAR[shape] || { r: [60, 220], k: [] }, keep = new Set(W.k.map(q => q[0] << 16 | q[1] << 8 | q[2])), memo = new Map();
+  const TR = { [41 << 16 | 116 << 8 | 162]: 1, [54 << 16 | 144 << 8 | 174]: 2, [63 << 16 | 171 << 8 | 183]: 3 };   // the farmer's trousers, darkest first
+  for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; const key = d[i] << 16 | d[i + 1] << 8 | d[i + 2]; let o = memo.get(key);
+    if (o === undefined) {
+      if (legsOnly) o = TR[key] ? R[Math.min(R.length - 1, TR[key])] : null;
+      else if (keep.has(key)) o = 0;
+      else { const L = d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11, t = W.r[1] > W.r[0] ? Math.max(0, Math.min(1, (L - W.r[0]) / (W.r[1] - W.r[0]))) : 0; o = R[Math.round(t * (R.length - 1))]; }
+      memo.set(key, o); }
+    if (o === null) d[i + 3] = 0; else if (o) { d[i] = o[0]; d[i + 1] = o[1]; d[i + 2] = o[2]; } }
+  g.putImageData(im, 0, 0); return c; }
+function wearMake(k) {
+  const W = _wearSrc[k]; if (!W || typeof game === 'undefined' || !game) return; _arLoading.add(k);
+  const done = c => { _arLoading.delete(k); if (game.textures.exists(k)) return; if (W.head) game.textures.addCanvas(k, c); else game.textures.addSpriteSheet(k, c, { frameWidth: 48, frameHeight: 64 }); };
+  if (W.shape === 'legs') { if (!game.textures.exists(W.sub)) return _arLoading.delete(k); return done(wearPaint(game.textures.get(W.sub).getSourceImage(), 'legs', W.mat, true)); }
+  const src = W.head ? `hg_${W.shape}_${W.sub}` : `ar_${W.shape}_${W.sub}`; if (!ASSETS[src]) return _arLoading.delete(k);
+  const img = new Image(); img.onload = () => done(wearPaint(img, W.shape, W.mat)); img.onerror = () => _arLoading.delete(k); img.src = ASSETS[src]; }
+function armourLoad(k) { if (!k || _arLoading.has(k) || typeof game === 'undefined' || !game || game.textures.exists(k)) return;
+  if (_wearSrc[k]) return wearMake(k);
+  if (!k.startsWith('ar_') || !ASSETS[k]) return; _arLoading.add(k);
   const img = new Image(); img.onload = () => { _arLoading.delete(k); if (!game.textures.exists(k)) game.textures.addSpriteSheet(k, img, { frameWidth: 48, frameHeight: 64 }); }; img.onerror = () => _arLoading.delete(k); img.src = ASSETS[k]; }
-function armourTidy() { if (typeof game === 'undefined' || !game) return; for (const k of Object.keys(game.textures.list)) if (k.startsWith('ar_') && !armourWorn(k)) game.textures.remove(k); }
-// damage numbers reuse a few text objects instead of making (and uploading) a new picture for every hit
+function armourTidy() { if (typeof game === 'undefined' || !game) return; for (const k of Object.keys(game.textures.list)) if (/^(ar|aw|lg)_/.test(k) && !armourWorn(k)) game.textures.remove(k); }
+
+// ---------- the weapon in your hand (8 Dec 2026, the developer: "work out how we can make all of the weapons show in your characters hand
+// while walking about") ----------
+// While you stand or walk holding a weapon, a small drawing of its kind (tools/art/draw_held.py: hd_<kind>_front, _side) sits in the hand
+// the build found in that frame (ui_hand). Facing you or away it points up and out; side on it's held out in front (a staff leans back
+// behind you). Its metal takes the weapon's material and a staff's or wand's stone its element or tier (heldPaint). Swings still use the
+// attack sheets, which draw their own weapon. HELD_ON stays off until the developer approves the drawings (Art Bible section 7).
+const HELD_ON = false;
+const HAND = JSON.parse(ASSETS.ui_hand || '{}'), HELD = JSON.parse(ASSETS.ui_held || '{}');
+Object.assign(WEAR_RAMP, { wood: [[70, 52, 48], [92, 74, 68], [123, 91, 58], [170, 143, 90], [206, 180, 120]], stone: [[70, 70, 94], [96, 92, 100], [124, 118, 120], [156, 150, 144], [190, 184, 172]] });
+const HELD_ODD = { dagger: ['dagger', 'copper'], spear: ['spear', 'copper'], hammer: ['hammer', 'iron'], bow: ['bow', 'wood'], slingshot: ['sling', 'wood'], iron_slingshot: ['sling', 'iron'],
+  wooden_club: ['club', 'wood'], wood_sword: ['sword', 'wood'], stone_sword: ['sword', 'stone'], golden_sword: ['sword', 'gold'], oak_staff: ['staff', 'wood', 'leaf'],
+  crystal_staff: ['staff', 'iron', 'frost'], ember_staff: ['staff', 'copper', 'ember'], sun_staff: ['staff', 'gold', 'gold'], copper_mace: ['mace', 'copper'] };
+const HELD_GEM = { copper: 'ember', iron: 'frost', gold: 'gold', wood: 'leaf', ember: 'ember', frost: 'frost', leaf: 'leaf', shade: 'shade' };
+// [kind, metal, stone] for a weapon, or null
+function heldOf(id) {
+  if (!WEAPONS[id]) return null; if (HELD_ODD[id]) { const [k, m, g] = HELD_ODD[id]; return [k, m, g || HELD_GEM[m] || m]; }
+  const x = /^(?:elm_)?([a-z]+)_([a-z]+)$/.exec(id); if (!x) return null; const k = x[2] === 'slingshot' ? 'sling' : x[2], m = x[1] === 'golden' ? 'gold' : x[1];
+  return HELD[k] && WEAR_RAMP[m] ? [k, m, HELD_GEM[m] || m] : null; }
+function heldPaint(src, mat, gem) {
+  const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(src, 0, 0);
+  const im = g.getImageData(0, 0, c.width, c.height), d = im.data, R = WEAR_RAMP[mat], Gm = WEAR_RAMP[gem] || R;
+  const SL = [[86, 89, 114], [108, 110, 133], [139, 139, 171], [178, 174, 203], [216, 208, 224]].map(q => q[0] << 16 | q[1] << 8 | q[2]), GEM = { [60 << 16 | 163 << 8 | 178]: Gm.length - 3, [176 << 16 | 224 << 8 | 234]: Gm.length - 1 };
+  for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; const key = d[i] << 16 | d[i + 1] << 8 | d[i + 2], k = SL.indexOf(key);
+    const o = k >= 0 ? R[Math.round(k * (R.length - 1) / 4)] : GEM[key] !== undefined ? Gm[GEM[key]] : null; if (o) { d[i] = o[0]; d[i + 1] = o[1]; d[i + 2] = o[2]; } }
+  g.putImageData(im, 0, 0); return c; }
+// the picture of a weapon in the hand, side on or not; made on first ask
+function heldTex(id, view) {
+  const h = heldOf(id); if (!h || typeof game === 'undefined' || !game) return null; const k = `hw_${id}_${view}`; if (game.textures.exists(k)) return k;
+  const src = `hd_${h[0]}_${view}`; if (!game.textures.exists(src)) return null;
+  game.textures.addCanvas(k, heldPaint(game.textures.get(src).getSourceImage(), h[1], h[2])); return k; }// damage numbers reuse a few text objects instead of making (and uploading) a new picture for every hit
 function popNum(sc, x, y, str, col, rise = 10, dur = 700) {
   const P = sc._nums = (sc._nums || []).filter(t => t.scene); let t = P.find(q => !q.busy);
   if (!t && P.length < 24) { t = sc.add.text(0, 0, '', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '11px', color: '#fff', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setDepth(9999).setResolution(4); P.push(t); }
@@ -1192,20 +1301,25 @@ class Farm extends Phaser.Scene {
   // gear on the farmer: armour and boots are layer sheets that follow his frames; hair or headgear and the shield sit on a head anchor per frame
   makeGear() {
     const mk = () => this.add.sprite(0, 0, '__DEFAULT').setOrigin(.5, 1).setVisible(false);
-    this.gear = { legs: mk(), torso: mk(), shield: this.add.image(0, 0, '__DEFAULT').setOrigin(0).setVisible(false), head: this.add.image(0, 0, '__DEFAULT').setOrigin(0).setVisible(false) };
+    this.gear = { held: this.add.image(0, 0, '__DEFAULT').setOrigin(0).setVisible(false), pants: mk(), legs: mk(), torso: mk(), shield: this.add.image(0, 0, '__DEFAULT').setOrigin(0).setVisible(false), head: this.add.image(0, 0, '__DEFAULT').setOrigin(0).setVisible(false) };
     const f = () => this.syncGear(); this.events.on('postupdate', f); this.events.once('shutdown', () => this.events.off('postupdate', f));
   }
   syncGear() {
     const s = this.pspr, G = this.gear; if (!G || !s || !s.frame) return;
     const key = s.texture.key, fr = +s.frame.name, vis = s.visible && s.alpha > 0, tint = s.tintTopLeft;
     const put = (o, k, x, y, dz) => { if (!k || !this.textures.exists(k)) { if (k) armourLoad(k); return o.setVisible(false); } o.setTexture(k, o.type === 'Sprite' ? fr : undefined).setPosition(x, y).setDepth(s.depth + dz).setVisible(vis).setAlpha(s.alpha); if (s.isTinted) o.setTint(tint); else o.clearTint(); };
-    put(G.legs, S.equip.feet && `ar_${S.equip.feet}_${key}`, s.x, s.y, .01); put(G.torso, S.equip.body && `ar_${S.equip.body}_${key}`, s.x, s.y, .02);
+    put(G.pants, wearKey(S.equip.legs, key), s.x, s.y, .005); put(G.legs, wearKey(S.equip.feet, key), s.x, s.y, .01); put(G.torso, wearKey(S.equip.body, key), s.x, s.y, .02);
+    { const hw = (HELD_ON || window.HELD_TEST) && key === 'farmer' && HAND[fr] && /^f_(idle|walk)_/.test((s.anims.currentAnim || {}).key || '') ? held() : null, g = hw && WEAPONS[hw.id] && GEAR.farmer[fr];
+      const view = g && (g[2] === 'left' || g[2] === 'right' ? 'side' : 'front'), k = g && heldTex(hw.id, view), H = k && HELD[heldOf(hw.id)[0]];
+      if (!k) G.held.setVisible(false); else { const flip = g[2] === 'down' || g[2] === 'left', [gx, gy] = H[view], back = g[2] === 'up' || (view === 'side' && heldOf(hw.id)[0] === 'staff');
+        G.held.setTexture(k).setFlipX(flip).setPosition(s.x - 24 + HAND[fr][0] - (flip ? 23 - gx : gx), s.y - 64 + HAND[fr][1] - gy).setDepth(s.depth + (back ? -.003 : .035)).setVisible(vis).setAlpha(s.alpha);
+        if (s.isTinted) G.held.setTint(tint); else G.held.clearTint(); } }
     const a = (GEAR[key] || [])[fr]; if (!a) { G.head.setVisible(false); G.shield.setVisible(false); return; }
     const left = s.x - 24, top = s.y - 64, [ax, ay, d] = a;
-    put(G.head, `hg_${S.equip.head || 'hair'}_${d}`, left + ax - 16, top + ay - 14, .04);
+    put(G.head, wearKey(S.equip.head, d) || `hg_hair_${d}`, left + ax - 16, top + ay - 14, .04);
     // shield: [where its middle goes from the head anchor, the middle of the shield in its 32px picture]
     const so = { down: [6, 18, 25, 26], up: [0, 16, 16, 24], left: [-4, 18, 10, 26], right: [4, 18, 21, 26] }[d];
-    put(G.shield, S.equip.hand && `hg_${S.equip.hand}_${d}`, left + ax + so[0] - so[2], top + ay + so[1] - so[3], .03);
+    put(G.shield, wearKey(S.equip.hand, d), left + ax + so[0] - so[2], top + ay + so[1] - so[3], .03);
   }
   // ---------- Hollis: meets you, gives you your Fablemon, explains things, shows you the Rootgate and the town ground ----------
   startGuide() {
@@ -2210,9 +2324,9 @@ function kPic(draw, w, h, scale) { const c = document.createElement('canvas'); c
 function heroPic(scl = 3) {   // the farmer facing you, wearing what you wear
   const sc = scene; if (!sc || !sc.textures.exists('farmer')) return '';
   const fr = +sc.anims.get('f_idle_down').frames[0].textureFrame, a = (GEAR.farmer || [])[fr];
-  const fd = (g, k, f, x, y) => { if (!sc.textures.exists(k)) { armourLoad(k); return; } const F = sc.textures.getFrame(k, f); if (!F) return; g.drawImage(F.source.image, F.cutX, F.cutY, F.cutWidth, F.cutHeight, x, y, F.cutWidth, F.cutHeight); };
-  return kPic(g => { fd(g, 'farmer', fr, 8, 8); if (S.equip.feet) fd(g, `ar_${S.equip.feet}_farmer`, fr, 8, 8); if (S.equip.body) fd(g, `ar_${S.equip.body}_farmer`, fr, 8, 8);
-    if (a) { const [ax, ay, d] = a, so = [6, 18, 25, 26]; if (S.equip.hand) fd(g, `hg_${S.equip.hand}_${d}`, '__BASE', 8 + ax + so[0] - so[2], 8 + ay + so[1] - so[3]); fd(g, `hg_${S.equip.head || 'hair'}_${d}`, '__BASE', 8 + ax - 16, 8 + ay - 14); } }, 64, 80, scl);
+  const fd = (g, k, f, x, y) => { if (!k) return; if (!sc.textures.exists(k)) { armourLoad(k); return; } const F = sc.textures.getFrame(k, f); if (!F) return; g.drawImage(F.source.image, F.cutX, F.cutY, F.cutWidth, F.cutHeight, x, y, F.cutWidth, F.cutHeight); };
+  return kPic(g => { fd(g, 'farmer', fr, 8, 8); for (const sl of ['legs', 'feet', 'body']) if (S.equip[sl]) fd(g, wearKey(S.equip[sl], 'farmer'), fr, 8, 8);
+    if (a) { const [ax, ay, d] = a, so = [6, 18, 25, 26]; if (S.equip.hand) fd(g, wearKey(S.equip.hand, d), '__BASE', 8 + ax + so[0] - so[2], 8 + ay + so[1] - so[3]); fd(g, wearKey(S.equip.head, d) || `hg_hair_${d}`, '__BASE', 8 + ax - 16, 8 + ay - 14); } }, 64, 80, scl);
 }
 // The bed with you asleep in it (the developer, 4 Dec 2026: "We need to actually be in the bed"): your own head as you look now (your hair, or
 // the hat you wear), facing up on the left pillow with the eyes shut, and the quilt drawn back over your chin. Made from the game's own
@@ -2220,8 +2334,8 @@ function heroPic(scl = 3) {   // the farmer facing you, wearing what you wear
 function sleeperBed(sc) {
   const key = 'fu_f_bed_asleep'; if (!sc.textures.exists('fu_f_bed') || !sc.textures.exists('farmer') || !sc.anims.exists('f_idle_down')) return 'fu_f_bed';
   const fr = +sc.anims.get('f_idle_down').frames[0].textureFrame, a = (GEAR.farmer || [])[fr], c = document.createElement('canvas'); c.width = 64; c.height = 80; const g = c.getContext('2d');
-  const fd = (k, f, x, y) => { if (!sc.textures.exists(k)) { if (/^hg_/.test(k)) armourLoad(k); return; } const F = sc.textures.getFrame(k, f); if (F) g.drawImage(F.source.image, F.cutX, F.cutY, F.cutWidth, F.cutHeight, x, y, F.cutWidth, F.cutHeight); };
-  fd('farmer', fr, 8, 8); if (a) fd(`hg_${S.equip.head || 'hair'}_${a[2]}`, '__BASE', 8 + a[0] - 16, 8 + a[1] - 14);
+  const fd = (k, f, x, y) => { if (!k) return; if (!sc.textures.exists(k)) { armourLoad(k); return; } const F = sc.textures.getFrame(k, f); if (F) g.drawImage(F.source.image, F.cutX, F.cutY, F.cutWidth, F.cutHeight, x, y, F.cutWidth, F.cutHeight); };
+  fd('farmer', fr, 8, 8); if (a) fd(wearKey(S.equip.head, a[2]) || `hg_hair_${a[2]}`, '__BASE', 8 + a[0] - 16, 8 + a[1] - 14);
   const im = g.getImageData(0, 0, 64, 80), d = im.data, A = (x, y) => d[(y * 64 + x) * 4 + 3], HEAD = 13; let top = -1;
   for (let y = 0; y < 80 && top < 0; y++) for (let x = 0; x < 64; x++) if (A(x, y)) { top = y; break; }
   if (top < 0) return 'fu_f_bed'; let x0 = 64, x1 = -1; for (let y = top; y < top + HEAD; y++) for (let x = 0; x < 64; x++) if (A(x, y)) { if (x < x0) x0 = x; if (x > x1) x1 = x; }
