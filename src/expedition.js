@@ -500,7 +500,7 @@ class Expedition extends Farm {
     for (const g of this.room.gaps) if (!g.open) this.openGap(g);
     for (const nd of this.nodes) if (nd.lock) { nd.lock = false; if (!quiet) this.chips(nd.x * T + 8, nd.y * T + 4, 0xF2B22B); }
     if (this.room.extract && !this.stone) this.makeStone();
-    if (S.mon.down && !S.mon.job) { S.mon.down = false; S.mon.hp = Math.max(S.mon.hp, Math.round(monMax() * .3)); this.mspr.setAlpha(1); if (this.mon) this.mon.act = null; ui();   /* a knocked-out Bloombeast gets back up once the room is clear (balance check, 5 Dec 2026) */
+    if (S.mon.down && !S.mon.job) { S.mon.down = false; S.mon.hp = Math.max(S.mon.hp, Math.round(monMax() * (.3 + sk('mon_revive') / 100))); this.mspr.setAlpha(1); if (this.mon) this.mon.act = null; ui();   /* a knocked-out Bloombeast gets back up once the room is clear (balance check, 5 Dec 2026) */
       if (!quiet) this.time.delayedCall(2300, () => toast(`${S.mon.name} is back on its feet.`, 2000)); }
     if (!quiet) { this.cam.flash(200, 220, 255, 220); sfx('clear'); toast(this.room.kind === 'guardian' ? 'The Bramble Chief falls!' : 'Clear! The thorns pull back.', 2200); save(); }
     if (!quiet && this.cursedRoom && R.curse && R.curse.left > 0) { R.curse.left--; this.cursedRoom = false; if (!R.curse.left) this.time.delayedCall(2600, () => this.curseGift()); }
@@ -557,7 +557,7 @@ class Expedition extends Farm {
       nd.hp -= anim === 'chop' || anim === 'mine' ? TOOL_POW[Math.max(0, bestTier(anim === 'chop' ? 'axe' : 'pickaxe'))] : 1; this.chips(nd.x * T + 8, nd.y * T + 6, D.chip);   /* better tools you carry hit harder */
       if (nd.hp > 0 && nd.spr) { const x0 = nd.spr.x; this.tweens.add({ targets: nd.spr, x: x0 + 1.5, duration: 45, yoyo: true, repeat: 1, onComplete: () => nd.spr && nd.spr.setX(x0) }); return; }
       const items = D.drop(this.room.flav), got = {}; if (D.need) axeDone();
-      { const prim = Object.keys(items)[0]; let ex = 0; if (Math.random() * 100 < sk('forage_extra') + Math.min(30, heroStat('luck'))) ex++; if ((nd.k === 'copper' || nd.k === 'iron') && Math.random() * 100 < sk('ore_extra')) ex++; if (prim) items[prim] += ex; } for (const [id, k] of Object.entries(items)) { const n = rwGain(id, k); if (n) got[id] = n; }
+      { const prim = Object.keys(items)[0]; let ex = 0; if (Math.random() * 100 < sk('forage_extra') + Math.min(30, heroStat('luck'))) ex++; if ((nd.k === 'copper' || nd.k === 'iron') && Math.random() * 100 < sk('ore_extra')) ex++; if (prim) items[prim] += ex + (skHas('surge') ? 1 : 0); } for (const [id, k] of Object.entries(items)) { const n = rwGain(id, k); if (n) got[id] = n; }
       if (Object.keys(got).length) { this.pop(nd.x, nd.y, got); toast(Object.entries(got).map(([id, k]) => `+${k} ${itemName(id)}`).join('   '), 1600); }
       nd.gone = true; if (nd.mark) nd.mark.destroy(); if (nd.pin) nd.pin.destroy(); if (nd.ring) nd.ring.destroy(); S.run.rooms[this.roomKey].taken.push(nd.i); glowOff(this, nd.glowIm); if (nd.k !== 'forage' && nd.k !== 'berry' && nd.k !== 'glowroot') this.room.grid[nd.y][nd.x] = 0;
       if (nd.spr) { const s = nd.spr; this.tweens.add({ targets: s, alpha: 0, y: s.y + (D.tree ? 0 : 3), angle: D.tree ? 70 : 0, duration: 450, onComplete: () => s.destroy() }); }
@@ -579,9 +579,9 @@ class Expedition extends Farm {
     for (const dx of [-1, 1]) { const f = this.addFoe(w.sp, tx + dx, ty); f.small = true; f.twist = null; if (f.aura) { f.aura.destroy(); f.aura = null; } f.max = f.hp = Math.max(10, Math.round(w.max * .35)); f.lv = w.lv; f.spr.setScale(.75); f.aggro = true; f.target = 'hero'; f.cool = 0; f.t = .6; this.fx(f.x, f.y - 8, 'leaf_whirl'); }
     toast('It split in two!', 1400); }
   openChest() { const c = this.chest; if (!c || c.open) return toast('Empty now.', 1200); if (!this.cleared) return toast('Deal with the foes first!', 1400);
-    const d = S.run.depth, gold = CHEST.gold(d), got = {}; c.open = true; stat('chest'); (S.run.rooms[this.roomKey] || {}).chest = 1; S.gold += gold; c.spr.setTint(0x9A8A7A); sfx('coin'); this.cam.flash(200, 255, 230, 160);
+    const d = S.run.depth, gold = Math.round(CHEST.gold(d) * (1 + sk('hidden_paths') / 100)), got = {}; c.open = true; stat('chest'); (S.run.rooms[this.roomKey] || {}).chest = 1; S.gold += gold; c.spr.setTint(0x9A8A7A); sfx('coin'); this.cam.flash(200, 255, 230, 160);
     const id = runeId(EL.order[Math.floor(Math.random() * EL.order.length)], Math.random() < CHEST.uncommon ? 1 : 0), k = rwGain(id, 1); if (k) got[id] = k; const a = rwGain('amber', 1); if (a) got.amber = a;
-    if (Math.random() < FOUND_ODDS.chest) { const f = foundPick('chest', d); if (f && rwGain(f, 1)) got[f] = 1; }   /* found gear (8 Dec 2026): a weapon from the region's metal */
+    if (Math.random() < FOUND_ODDS.chest + sk('relic') / 100) { const f = foundPick('chest', d); if (f && rwGain(f, 1)) got[f] = 1; }   /* found gear (8 Dec 2026): a weapon from the region's metal */
     this.pop(this.room.chest[0], this.room.chest[1], got); toast(`Treasure! ${gold}g${k ? ' and ' + aOrAn(itemName(id)) : ''}.`, 2600); ui(); save(); rwHud(true, this); }
   openTrader() { const R = S.run, key = this.roomKey, stock = (R.trade = R.trade || {})[key] = R.trade[key] || TRADER.map(([id, p, n]) => [id === 'rune' ? runeId(EL.order[Math.floor(Math.random() * EL.order.length)], 0) : id, p, n]);
     const row = (q, i) => { const [id, p, n] = q, ok = n > 0 && S.gold >= p; return `<div class="row shop"><img src="${ASSETS[itemIcon(id)] || ''}" style="width:28px;image-rendering:pixelated"><span>${itemName(id)}${n > 1 ? ' ×' + n : ''}<br><small>${n ? p + 'g' : 'Sold out'}</small></span><button class="mbtn${ok ? ' go' : ''}" data-b="${i}" ${ok ? '' : 'disabled'}>Buy</button></div>`; };
@@ -611,7 +611,7 @@ class Expedition extends Farm {
   // and it's yours whatever happens next (safe home, knocked out, or the game closed).
   freeCreature() { const C = this.room.creature, c = this.crit, N = rwNode(S.run), P = SPECIES[C.sp];
     if (!this.cleared) return toast('Deal with its captors first!', 1200); if (!N.creature || N.creature.done) return;
-    c.free = true; N.creature.done = true; C.done = true; SND.jingle('befriend'); const lv = Math.max(1, Math.round((S.run.depth - 1) * 8 / 6) - 1),   /* two levels under the foes at this depth */ mon = monNew(C.sp, lv, C.fabled); (S.run.freed = S.run.freed || []).push({ sp: C.sp, name: mon.name, fabled: !!C.fabled }); if (S.vq && typeof S.vq.rowan === 'number') { S.vq.rowan++; questUi(); }   /* Find the Missing Companions */
+    c.free = true; N.creature.done = true; C.done = true; SND.jingle('befriend'); const lv = Math.max(1, Math.round((S.run.depth - 1) * 8 / 6) - 1),   /* two levels under the foes at this depth */ mon = monNew(C.sp, lv + sk('free_lv'), C.fabled); (S.run.freed = S.run.freed || []).push({ sp: C.sp, name: mon.name, fabled: !!C.fabled }); if (S.vq && typeof S.vq.rowan === 'number') { S.vq.rowan++; questUi(); }   /* Find the Missing Companions */
     for (const im of c.cage) this.tweens.add({ targets: im, alpha: 0, y: im.y + 6, duration: 400, onComplete: () => im.destroy() }); this.room.grid[C.y][C.x] = 0; this.tweens.killTweensOf(c.spr);
     this.fx(c.spr.x, c.spr.y - 14, 'level_up'); this.tweens.add({ targets: c.spr, y: c.spr.y - 8, duration: 160, yoyo: true, repeat: 2, onComplete: () => this.tweens.add({ targets: c.spr, alpha: 0, duration: 500, delay: 300, onComplete: () => c.spr.destroy() }) });
     save(); rwHud(true, this); useBtn();
@@ -647,7 +647,7 @@ class Expedition extends Farm {
 
   // ---- fighting: the run's own settlement on a knock-out, drops, and the room clearing ----
   hurtHero(dmg, from) {
-    if ((this.heroInv || 0) > this.time.now && this.dodgeAt && this.time.now - this.dodgeAt < PERFECT_MS) this.perfectDodge();
+    if ((this.heroInv || 0) > this.time.now && this.dodgeAt && this.time.now - this.dodgeAt < perfMs()) this.perfectDodge();
     if ((this.heroInv || 0) > this.time.now || this.sleeping) return; this.heroInv = this.time.now + 500; sfx('hurt'); if (stHas(this.p, 'exposed')) dmg *= STATUS.exposed.inc; dmg = heroTaken(dmg * armRes(wEl(from)));
     S.hero.hp = Math.max(0, S.hero.hp - dmg); this.floatNum(this.p.x, this.p.y - 34, dmg, '#ff8a8a'); this.cam.shake(80, .004); this.pspr.setTint(0xff9a9a); this.time.delayedCall(150, () => this.pspr.clearTint()); ui();
     if (S.hero.hp > 0) this.foeStatus('hero', wEl(from), dmg);
@@ -667,7 +667,7 @@ class Expedition extends Farm {
     else if (w.en.elite && Math.random() < RUNE_ELITE) add(runeId(EL.order[Math.floor(Math.random() * EL.order.length)], 0), 1);
     // found gear and guardian gear (8 Dec 2026): elites can drop a rare design (a Burning elite's carries an element), the guardian its set
     if (w.en.elite && !w.small && Math.random() < FOUND_ODDS.elite) { const f = foundPick('elite', S.run.depth, { el: w.twist === 'burn' }); if (f) add(f, 1); }
-    if (w.en.boss) stat('chief');
+    if (w.en.boss) { stat('chief'); if (!S.restored && restoreReady()) S.restored = 'due'; }   /* Rootwood Restored waits at the Rootgate */
     if (w.en.boss) for (const id of guardDrop('rootwood', !((S.gGot || {}).rootwood || []).length)) { add(id, 1); this.time.delayedCall(2400, () => toast(`The Chief dropped ${aOrAn(itemName(id))}!`, 3000)); }
     const got = {}; for (const [id, n] of Object.entries(drops)) { const k = rwGain(id, n); if (k) got[id] = k; }
     for (const id of GUARD_GEAR.rootwood) if (got[id]) ((S.gGot = S.gGot || {}).rootwood = S.gGot.rootwood || []).push(id);
@@ -784,14 +784,14 @@ const RW_SEED = { ironbark: .06, glowroot: .08, wild: 9 };
 const RW_NODE = {
   // the developer, 6 Dec 2026: the farm has plenty of wood and stone, so Rootwood's trees are Ironbark (logs, and they need the copper axe),
   // its stumps are lilac herb grass (Medicinal Herb, for healers), and its rocks give more copper and less stone
-  tree: { tex: ['ironbark'], anim: 'chop', hp: 4, tree: 1, need: 'copper_axe', chip: 0xB5754D, drop: () => ({ ironbark_log: 2 + Math.floor(Math.random() * 2), ...(Math.random() < RW_SEED.ironbark ? { ironbark_seed: 1 } : {}) }) },   /* now and then an Ironbark seed falls */
+  tree: { tex: ['ironbark'], anim: 'chop', hp: 4, tree: 1, need: 'copper_axe', chip: 0xB5754D, drop: () => ({ ironbark_log: 2 + Math.floor(Math.random() * 2), ...(Math.random() < RW_SEED.ironbark * (1 + sk('rare_find') / 100) ? { ironbark_seed: 1 } : {}) }) },   /* now and then an Ironbark seed falls */
   stump: { tex: ['rw_herb_b', 'rw_herb_d', 'rw_herb_c'], anim: 'pick', hp: 1, chip: 0xB58AD6, drop: () => ({ herb: 1 + (Math.random() < .35 ? 1 : 0), ...(Math.random() < .3 ? { fiber: 1 } : {}) }) },
   rock: { tex: ['rw_rock_a', 'rw_rock_b', 'rw_rock_c', 'rw_rock_d'], anim: 'mine', hp: 2, chip: 0x978072, drop: () => ({ stone: 1 + Math.floor(Math.random() * 2), ...(Math.random() < .5 ? { copper_ore: 1 + (Math.random() < .3 ? 1 : 0) } : {}) }) },
   copper: { tex: ['o_copper_rock'], anim: 'mine', hp: 3, chip: 0xCA8854, drop: f => ({ copper_ore: 2 + Math.floor(Math.random() * 2) + (f === 'ore' ? 1 : 0), stone: 1 }) },
   iron: { tex: ['o_iron_rock'], anim: 'mine', hp: 4, chip: 0x9DA3B7, drop: () => ({ iron_ore: 2 + Math.floor(Math.random() * 2), stone: 1 }) },
   crystal: { tex: ['rw_crystal_a', 'rw_crystal_c'], anim: 'mine', hp: 3, chip: 0x5BC9D2, drop: () => ({ crystal: 1 + (Math.random() < .3 ? 1 : 0) }) },
   forage: { tex: ['dc_mush_big', 'rw_mush_patch', 'dc_mush_red'], anim: 'pick', hp: 1, chip: 0xF2B22B, drop: () => (Math.random() < .55 ? { wild_mushroom: 1 + (Math.random() < .3 ? 1 : 0) } : Math.random() < .5 ? { hazelnut: 2 } : { chanterelle: 1 }) },
-  glowroot: { tex: ['rw_glowroot'], anim: 'pick', hp: 1, chip: 0xFFD060, glow: 0xFFD060, drop: () => ({ glowroot: 1 + (Math.random() < .5 ? 1 : 0), ...(Math.random() < RW_SEED.glowroot ? { seed_glowroot: 1 } : {}) }) },   /* wild Glowroot: Rootwood's own crop */
+  glowroot: { tex: ['rw_glowroot'], anim: 'pick', hp: 1, chip: 0xFFD060, glow: 0xFFD060, drop: () => ({ glowroot: 1 + (Math.random() < .5 ? 1 : 0), ...(Math.random() < RW_SEED.glowroot * (1 + sk('rare_find') / 100) ? { seed_glowroot: 1 } : {}) }) },   /* wild Glowroot: Rootwood's own crop */
   berry: { tex: ['o_hearthberry_bush'], anim: 'pick', hp: 1, chip: 0xCB2A2A, drop: () => ({ hearthberry: 2 + Math.floor(Math.random() * 2), ...(Math.random() < .3 ? { blackberry: 2 } : {}) }) },
 };
 
@@ -1029,6 +1029,7 @@ function rwGateMenu() {
     <div class="row" style="justify-content:flex-end;gap:6px"><button class="mbtn" id="mClose">Not yet</button>${weapon ? '<button class="mbtn go" id="mGo">Step through</button>' : ''}</div>`, () => { $('mClose').onclick = closeModal; if ($('mGo')) $('mGo').onclick = () => { closeModal(); rwStart(); }; });
   modal(`<h2>The Rootgate</h2><p>Light moves in the hollow at the tree's foot. Beyond it you can see trees: a deep green forest that isn't in the valley. <b>Rootwood</b>.</p>
     <p style="font-size:13px">Eight depths down to whatever guards it. Every visit is a new forest. Shrines and extraction stones can bring you home with everything you've found; if you're knocked out you keep half. Time in the valley stands still while you're away, but a trip takes the rest of your day: you come home in the evening.</p>
+    ${S.restored === 'done' ? '<p style="font-size:13px"><b>The Sunken Hollows:</b> a second path now winds south under the blossom, smelling of marsh water. It opens in the full game.</p>' : ''}
     ${weapon ? '' : '<p style="font-size:13px;color:#943C3F"><b>You have no weapon.</b> Craft a wooden sword in your journal first.</p>'}
     <div class="row" style="justify-content:flex-end;gap:6px"><button class="mbtn" id="mClose">Not yet</button><button class="mbtn go" id="mGo">Step through</button></div>`, () => { $('mClose').onclick = closeModal; $('mGo').onclick = () => { closeModal(); rwStart(); }; });
 }

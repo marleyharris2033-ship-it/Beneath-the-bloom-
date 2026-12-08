@@ -24,7 +24,7 @@ The developer settled every open question on 8 Dec 2026. The full plan with tabl
 | Free demo | Ends after the Rootwood, at Rootwood Restored |
 | Keepsakes and achievement prizes | The rewards map's list (below) |
 
-Still open: stats for every reward, guardian piece and trident (region by region, the developer's yes); names for the King's Champion and the mastery perks; where the Hollow Stag's secret region is found.
+Still open: stats for every reward, guardian piece and trident (region by region, the developer's yes); the name for the King's Champion; the mastery perks' names (Practised, Expert, Masterstroke are placeholders); where the Hollow Stag's secret region is found.
 
 ## Story in four acts
 
@@ -58,7 +58,7 @@ Still open: stats for every reward, guardian piece and trident (region by region
 
 ## Build order
 
-1. Finish the Rootwood (the free demo): weapons in hand (done 8 Dec), weapon mastery, the first ~20 achievements, the Chief's gear, Hollis's coat and the four keepsakes, Rootwood Restored and the demo's end. Gate: a new save plays from the dream to Rootwood Restored without a gap.
+1. Finish the Rootwood (the free demo): **done 8 Dec 2026**: weapons in hand, weapon mastery and its perks, 25 achievements, the Chief's gear, Hollis's coat and the four keepsakes, the finished skill trees, the full soundtrack, the farm's gear and town orders, Rootwood Restored and the demo's end. Gate passed: every stage from the dream to Rootwood Restored has a quest to follow (checked stage by stage in the game).
 2. Sunken Hollows (design/sunken-hollows-plan.md): art pilot first; Fern, Arthur, Pip, Hazel; tridents; Mirewillow and Marshlily; the Bog Mother's gear. Gate: the Bog Mother beaten, iron gear worth having.
 3. Night raids (settlement crystal, warning, waves, defenders, repairs, towers) and Hard and Nightmare for regions 1 and 2. Gate: a raid can be won, lost and quit halfway without breaking a save.
 4. Dustfall Canyon and Emberdeep: quarry, Expedition Hall, enchanting, barracks; gold, then steel and smithy tier 4.

@@ -480,6 +480,11 @@ const ARMOUR = {
   bark_greaves: { name: 'Bark Greaves', slot: 'legs', def: 3, need: { wood: 25, fiber: 8 }, desc: 'Bark plates strapped over the shins.' },
   iron_greaves: { name: 'Iron Greaves', slot: 'legs', def: 5, need: { iron_bar: 5 }, desc: 'Iron from hip to ankle.' },
   wooden_shield: { name: 'Wooden Shield', slot: 'hand', def: 3, need: { wood: 25 }, desc: 'Carried in your other hand.' },
+  // the farm's gear (farm-tie-in, 8 Dec 2026: wool and cloth make armour, Ironbark makes gear; starting values, the developer's to tune)
+  padded_cap: { name: 'Padded Cap', slot: 'head', def: 3, vit: 1, need: { yarn: 1, wool: 1 }, desc: 'Quilted wool from your own flock. +1 Vitality.' },
+  padded_jacket: { name: 'Padded Jacket', slot: 'body', def: 4, vit: 2, need: { cloth: 1, wool: 2 }, desc: 'Layers of farm cloth, warm and tough. +2 Vitality.' },
+  padded_trousers: { name: 'Padded Trousers', slot: 'legs', def: 3, vit: 1, need: { yarn: 1, wool: 2 }, desc: 'Quilted and comfortable. +1 Vitality.' },
+  ironbark_shield: { name: 'Ironbark Shield', slot: 'hand', def: 6, need: { ironbark_log: 12, fiber: 10 }, desc: 'A round of Ironbark, light and very hard. Carried in your other hand.' },
   // a full copper and gold set, and metal shields (7 Dec 2026, the developer's ask; starting numbers between the tiers either side)
   copper_helm: { name: 'Copper Helm', slot: 'head', def: 4, need: { copper_bar: 3 }, desc: 'A bright copper helm.' },
   copper_chestplate: { name: 'Copper Chestplate', slot: 'body', def: 5, need: { copper_bar: 5 }, desc: 'Copper plate, lighter than iron.' },
@@ -605,8 +610,13 @@ for (const [ei, [El, E]] of Object.entries(GEAR_EL).entries()) {
 }
 // how much of a blow from a foe of element el you take: each worn piece that resists it takes off EL_RES
 const armRes = el => !el ? 1 : Math.max(.4, 1 - EL_RES * Object.values(S.equip || {}).filter(id => id && ARMOUR[id] && ARMOUR[id].res === el).length);
+WEAPONS.ironbark_bow = { ...WEAPONS.copper_bow, name: 'Ironbark Bow', atk: 22, need: { ironbark_log: 8, fiber: 12 }, desc: 'Ironbark bends and never breaks. Fast arrows fly far and go through up to four foes.' };
+WEAPONS.ironbark_staff = { ...WEAPONS.copper_staff, name: 'Ironbark Staff', atk: 19, need: { ironbark_log: 6, glowroot: 2 }, desc: 'Glowroot sap set in Ironbark: a quick shard that jumps from the foe it hits to two more.' };
+for (const id of ['ironbark_bow', 'ironbark_staff']) { delete WEAPONS[id].learn; delete WEAPONS[id].st; }
 for (const [id, Wp] of Object.entries(WEAPONS)) { ITEMS[id] = { name: Wp.name, icon: 'i_' + id, weapon: 1, tool: 1, stack: 1, desc: `${Wp.desc} Attack ${Wp.atk}. Hold it and press USE.` }; RECIPES.push({ out: id, n: 1, need: Wp.need, ...(GEAR_ST[id] ? { st: GEAR_ST[id] } : {}), ...(Wp.learn ? { learn: Wp.learn } : {}) }); }
 for (const [id, Ar] of Object.entries(ARMOUR)) { ITEMS[id] = { name: Ar.name, icon: 'i_' + id, armour: Ar.slot, stack: 1, desc: `${Ar.desc} Defence +${Ar.def}. Wear it from your backpack or your page.` }; RECIPES.push({ out: id, n: 1, need: Ar.need, ...(GEAR_ST[id] ? { st: GEAR_ST[id] } : {}) }); }
+// stand-in icons for the farm's gear until drawn ones come (the nearest piece's own picture)
+for (const [id, ic] of [['ironbark_bow', 'i_bow'], ['ironbark_staff', 'i_oak_staff'], ['ironbark_shield', 'i_wooden_shield'], ['padded_cap', 'i_hunter_hood'], ['padded_jacket', 'i_hunter_jerkin'], ['padded_trousers', 'i_hunter_trousers']]) if (ITEMS[id] && !ASSETS['i_' + id]) ITEMS[id].icon = ic;
 CRAFT_TABS.push(['Weapons & armour', [...Object.keys(WEAPONS), ...Object.keys(ARMOUR)]]);
 // Decent gear is made at Bram's smithy, not in your journal (the developer, 5 Dec 2026: "Only make simple items be craftable in our crafting
 // menu we should have to go here to craft anything decent"). A recipe that needs a bar or a crystal is smith-only, apart from the two
@@ -728,7 +738,8 @@ const ACH = [
   ['mast10', 'Practised', 'Reach mastery 10 with any weapon.', () => Object.keys(MAST_NAME).some(k => mastLv(k) >= 10)],
   ['mast25', 'Weapon Master', 'Reach mastery 25 with any weapon.', () => Object.keys(MAST_NAME).some(k => mastLv(k) >= 25)],
   ['rune', 'Power Within the Stone', 'Set a Runestone in a weapon.', () => S.runeQ === 'done' || Object.keys(S.sock || {}).length > 0],
-  ['gold10k', 'Well Off', 'Have 10,000 gold at once.', () => S.gold >= 10000] ];
+  ['gold10k', 'Well Off', 'Have 10,000 gold at once.', () => S.gold >= 10000],
+  ['restored', 'Rootwood Restored', 'Bring the Rootwood back to life.', () => S.restored === 'done'] ];
 let _achBusy = false;
 function achCheck() { if (!S || _achBusy || !S.named) return; _achBusy = true; try { S.ach = S.ach || {};
   for (const [id, name, , test, prize] of ACH) { if (S.ach[id]) continue; let ok = false; try { ok = test(); } catch (e) {} if (!ok) continue;
@@ -749,6 +760,8 @@ function wKind(id) { if (!WEAPONS[id]) return null; if (FOUND[id]) return FOUND[
 const MAST_MAX = 50, MAST_NEED = L => 15 + 5 * L;   // hits from level L to L+1
 const MAST_NAME = { sword: 'Sword', dagger: 'Dagger', spear: 'Spear', hammer: 'Hammer', mace: 'Mace and club', battleaxe: 'Battle axe', bow: 'Bow and sling', crossbow: 'Crossbow', staff: 'Staff', wand: 'Wand',
   greatsword: 'Greatsword', katana: 'Katana', rapier: 'Rapier', halberd: 'Halberd', trident: 'Trident', scythe: 'Scythe' };
+// mastery perks (8 Dec 2026, the plan: a perk at 10, 25 and 50; names and numbers are starting values, the developer's to rename and tune)
+const MAST_PERK = { 10: { name: 'Practised', crit: 5, t: '+5% critical hits' }, 25: { name: 'Expert', charge: .8, t: 'charged blows charge 20% faster' }, 50: { name: 'Masterstroke', t: 'every fifth attack is a critical hit' } };
 const MAST_LEARN = { sword: [[10, 'greatsword'], [25, 'katana']], dagger: [[10, 'rapier']], spear: [[10, 'trident'], [25, 'halberd']], battleaxe: [[10, 'scythe']] };
 // family mastery (balance check 8 Dec 2026, the developer's yes): a kind that mastery teaches shares the mastery of the kind that taught it, so
 // switching to it costs nothing. S.mast keeps counting by family; hits saved under a taught kind's own name still count towards its family.
@@ -761,7 +774,7 @@ const KIND_NAME = k => k.startsWith('el_') ? `elemental ${GEAR_W[k.slice(3)].n.t
 function learnKind(k, how) { if (learned(k)) return false; (S.learn = S.learn || {})[k] = 1; save();
   setTimeout(() => { sfx('quest'); toast(`${how || 'Blueprint'}: Bram can make ${KIND_NAME(k)} now!`, 3400); }, 400); return true; }
 function mastHit(id) { const k = mastFam(wKind(id)); if (!k) return; S.mast = S.mast || {}; const was = mastLv(k); S.mast[k] = (S.mast[k] || 0) + 1; const now = mastLv(k); if (now === was) return;
-  toast(`${MAST_NAME[k] || k} mastery ${now}: +${now}% damage`, 2200);
+  toast(`${MAST_NAME[k] || k} mastery ${now}: +${now}% damage${MAST_PERK[now] ? ` · ${MAST_PERK[now].name}: ${MAST_PERK[now].t}` : ''}`, MAST_PERK[now] ? 3400 : 2200);
   for (const [L, nk] of MAST_LEARN[k] || []) if (now >= L) learnKind(nk, `${MAST_NAME[k]} mastery ${L}`);
   if (now >= 25 && GEAR_EL.Ember.w[k]) learnKind('el_' + k, `${MAST_NAME[k]} mastery 25`); }
 // drops: what a chest, an elite, a cursed shrine or a guardian gives (region -> its metal; deeper rooms reach the next one)
@@ -911,47 +924,47 @@ const SK_GATE = [0, 0, 2, 5, 9, 14, 18], SK_TIER = [0, 1, 2, 2, 3, 3, 3, 4, 4, 4
 const SK_PAR = { 2: [1], 3: [1], 4: [2], 5: [3], 6: [3], 7: [4], 8: [4], 9: [5], 10: [6] }, P3 = [3, 6, 9], P4 = [4, 8, 12], P5 = [5, 10, 15], P2 = [2, 4, 6], P8 = [8, 16, 24];
 const SK_TREES = {
   warrior: { name: 'Warrior', icon: 'act_attack', col: '#B5473C', blurb: 'Melee combat, blocking, parries and counterattacks.', n: [
-    ['Iron Grip', 'Melee weapon damage +{v}%.', P3, 'melee_dmg'], ['Guard Stance', 'Blocked damage taken −{v}%.', P4, null], ['Edge Training', 'Melee critical hit chance +{v}%.', P2, 'melee_crit'],
-    ['Perfect Timing', 'Parry timing window +{v} ms.', [20, 40, 60], null], ['Heavy Impact', 'Melee stagger build-up +{v}%.', P8, null], ['Sweeping Steel', 'Melee attack reach +{v}%.', P4, 'melee_reach'],
-    ['Riposte', 'After a parry, your next melee hit within 3 seconds deals +{v}% damage.', [15, 30, 45], null], ['Shield Discipline', 'After blocking, take {v}% less damage for 2 seconds.', P5, null],
-    ['Armour Breaker', 'Heavy melee hits ignore {v}% of enemy defence.', P4, null], ['Battle Rhythm', 'Melee weapon special cooldown −{v}%.', P5, null],
-    ['Unbroken Resolve', 'After a perfect parry or a melee special hit, gain +10% melee damage for 5 seconds (once every 12 seconds).', [1], null],
-    ['Rootbreaker', 'A ground strike in front of you: 300% melee damage and heavy stagger. 60 second cooldown.', [1], null]] },
+    ['Iron Grip', 'Melee weapon damage +{v}%.', P3, 'melee_dmg'], ['Guard Stance', 'With a shield worn, take {v}% less damage.', P4, 'guard'], ['Edge Training', 'Melee critical hit chance +{v}%.', P2, 'melee_crit'],
+    ['Perfect Timing', 'The perfect dodge window is {v} ms longer.', [20, 40, 60], 'perfect_ms'], ['Heavy Impact', 'Your charged melee blows fill a guardian\'s stagger bar {v}% faster.', [15, 30, 45], 'heavy_poise'], ['Sweeping Steel', 'Melee attack reach +{v}%.', P4, 'melee_reach'],
+    ['Riposte', 'After a perfect dodge, your next melee blow within 3 seconds deals +{v}% damage.', [15, 30, 45], 'riposte'], ['Shield Discipline', 'After you are hit, take {v}% less damage for 2 seconds.', P5, 'braced'],
+    ['Armour Breaker', 'Charged melee blows ignore {v}% of a foe\'s defence.', [10, 20, 30], 'heavy_pen'], ['Battle Rhythm', 'Charged melee blows charge {v}% faster.', [10, 20, 30], 'melee_charge'],
+    ['Unbroken Resolve', 'After a perfect dodge or a charged melee blow, gain +10% melee damage for 5 seconds (once every 12 seconds).', [1], 'resolve'],
+    ['Rootbreaker', 'A ground strike in front of you: 300% melee damage and heavy stagger. 60 second cooldown.', [1], 'ult']] },
   ranger: { name: 'Ranger', icon: 'act_target', col: '#3F8F8A', blurb: 'Ranged precision, projectiles and special ammunition.', n: [
     ['Steady Aim', 'Bow and sling damage +{v}%.', P3, 'ranged_dmg'], ['Quick Draw', 'Time between ranged attacks −{v}%.', P3, 'ranged_interval'], ['True Flight', 'Projectile speed +{v}%.', P8, 'proj_speed'],
-    ['Keen Eye', 'Ranged critical hit chance +{v}%.', P2, 'ranged_crit'], ['Longshot', 'Ranged projectiles travel {v}% further.', P8, 'proj_range'], ['Specialist Quiver', 'Special ammunition has a {v}% chance not to be used up.', P5, null],
+    ['Keen Eye', 'Ranged critical hit chance +{v}%.', P2, 'ranged_crit'], ['Longshot', 'Ranged projectiles travel {v}% further.', P8, 'proj_range'], ['Specialist Quiver', 'Charged shots fly through {v} more foes.', [1, 2, 3], 'heavy_pierce'],
     ['Deadeye', 'Ranged critical hits deal +{v}% more damage.', [10, 20, 30], 'ranged_critmul'], ['Piercing Flight', 'Ranged projectiles ignore {v}% of enemy defence.', P4, 'ranged_pen'],
-    ['Keep Distance', 'Ranged hits deal +{v}% damage to targets at least 5 tiles away.', P4, 'ranged_far'], ['Quick Reload', 'Ranged weapon special cooldown −{v}%.', P5, null],
+    ['Keep Distance', 'Ranged hits deal +{v}% damage to targets at least 5 tiles away.', P4, 'ranged_far'], ['Quick Reload', 'Charged shots charge {v}% faster.', [10, 20, 30], 'ranged_charge'],
     ['Unerring Shot', 'Every fourth basic ranged hit flies on through one more target. The count resets when the fight ends.', [1], 'unerring'],
     ['Briar Volley', 'Fire a fan of five shots the way you face, 90% ranged damage each (a target can be hit twice at most). 60 second cooldown.', [1], 'ult']] },
   arcanist: { name: 'Arcanist', icon: 'st_magic', col: '#7B5BB0', blurb: 'Magic damage, elemental effects and spell cooldowns.', n: [
-    ['Arcane Focus', 'Staff damage +{v}%.', P3, 'magic_dmg'], ['Spellweaving', 'Time between magic attacks −{v}%.', P3, 'magic_interval'], ['Elemental Study', 'Damage from your elemental status effects +{v}%.', P5, null],
-    ['Lingering Magic', 'Your damaging status effects last {v}% longer.', P8, null], ['Expanded Sigil', 'Spell burst radius +{v}%.', P4, 'magic_area'], ['Conduit', 'Magic critical hit chance +{v}%.', P2, 'magic_crit'],
-    ['Arcane Penetration', 'Magic attacks ignore {v}% of enemy defence.', P4, 'magic_pen'], ['Spell Echo', 'Every fifth basic magic hit deals an extra {v}% of its damage.', [10, 20, 30], null],
-    ['Flow State', 'Magic weapon special cooldown −{v}%.', P5, null], ['Elemental Precision', 'Magic hits on elementally weak targets deal +{v}% damage.', P5, null],
-    ['Living Rune', 'Your magic special leaves a rune for 4 seconds, dealing 25% magic damage a second (once every 12 seconds).', [1], null],
-    ['Arcane Bloom', 'A targeted blast for 260% magic damage, carrying your spell\'s element. 60 second cooldown.', [1], null]] },
+    ['Arcane Focus', 'Staff damage +{v}%.', P3, 'magic_dmg'], ['Spellweaving', 'Time between magic attacks −{v}%.', P3, 'magic_interval'], ['Elemental Study', 'Burns, bleeds and other statuses you and your Bloombeast leave hurt {v}% more.', [10, 20, 30], 'st_dmg'],
+    ['Lingering Magic', 'Statuses you and your Bloombeast leave last {v}% longer.', P8, 'st_long'], ['Expanded Sigil', 'Spell burst radius +{v}%.', P4, 'magic_area'], ['Conduit', 'Magic critical hit chance +{v}%.', P2, 'magic_crit'],
+    ['Arcane Penetration', 'Magic attacks ignore {v}% of enemy defence.', P4, 'magic_pen'], ['Spell Echo', 'Every fifth magic attack deals an extra {v}% damage.', [20, 40, 60], 'echo'],
+    ['Flow State', 'Charged magic blasts charge {v}% faster.', [10, 20, 30], 'magic_charge'], ['Elemental Precision', 'Magic blows that carry an element deal +{v}% to foes weak to it.', [10, 20, 30], 'el_prec'],
+    ['Living Rune', 'A charged magic blast leaves a rune for 4 seconds, dealing 25% magic damage a second to foes on it (once every 12 seconds).', [1], 'rune'],
+    ['Arcane Bloom', 'A blast on the nearest foe you aim at for 260% magic damage, carrying your weapon\'s element. 60 second cooldown.', [1], 'ult']] },
   beastmaster: { name: 'Beastmaster', icon: 'st_bond', col: '#4F7A5C', blurb: 'Your active companion: damage, support and switching.', n: [
-    ['Wild Bond', 'Companion damage +{v}%.', P3, 'mon_dmg'], ['Guiding Hand', 'Companion takes {v}% less damage.', P3, 'mon_taken'], ['Shared Instinct', 'Companion special cooldown −{v}%.', P5, null],
-    ['Pack Vitality', 'Companion maximum health +{v}%.', P4, 'mon_hp'], ['Natural Force', 'Companion special damage +{v}%.', P5, null], ['Agile Partner', 'Companion movement speed +{v}%.', P4, 'mon_speed'],
-    ['Protective Bond', 'After a switch, the new companion takes {v}% less damage for 4 seconds.', P5, null], ['Training Insight', 'Your companion earns {v}% more XP on expeditions.', P5, 'mon_xp'],
-    ['Coordinated Strike', 'Your hit primes a target for 2 seconds: your companion\'s next hit on it deals +{v}% damage.', P5, null], ['Swift Exchange', 'Companion switch cooldown −{v}%.', [10, 20, 30], null],
-    ['Heart of the Pack', 'Your companion\'s special gives you both 10% damage reduction for 5 seconds (once every 12 seconds).', [1], null],
-    ['Wild Accord', 'For 10 seconds your companion deals +40% damage and its special recharges 25% faster. 75 second cooldown.', [1], null]] },
+    ['Wild Bond', 'Companion damage +{v}%.', P3, 'mon_dmg'], ['Guiding Hand', 'Companion takes {v}% less damage.', P3, 'mon_taken'], ['Shared Instinct', 'Your Bloombeast attacks {v}% more often.', P5, 'mon_aspd'],
+    ['Pack Vitality', 'Companion maximum health +{v}%.', P4, 'mon_hp'], ['Natural Force', 'Your Bloombeast\'s attacks leave their status {v}% more often.', [20, 40, 60], 'mon_st'], ['Agile Partner', 'Companion movement speed +{v}%.', P4, 'mon_speed'],
+    ['Protective Bond', 'Below half health, your Bloombeast takes {v}% less damage.', [10, 20, 30], 'mon_guard'], ['Training Insight', 'Your companion earns {v}% more XP on expeditions.', P5, 'mon_xp'],
+    ['Coordinated Strike', 'Your hit primes a foe for 2 seconds: your Bloombeast\'s next hit on it deals +{v}% damage.', [10, 20, 30], 'prime'], ['Swift Exchange', 'A knocked-out Bloombeast gets back up after a room with {v}% more health.', [10, 20, 30], 'mon_revive'],
+    ['Heart of the Pack', 'Every fifth hit your Bloombeast lands gives you both 10% damage reduction for 5 seconds (once every 12 seconds).', [1], 'pack'],
+    ['Wild Accord', 'For 10 seconds your Bloombeast deals +40% damage and attacks 25% faster. 75 second cooldown.', [1], 'ult']] },
   survivor: { name: 'Survivor', icon: 'ic_heart', col: '#A9743A', blurb: 'Health, stamina, movement, healing and resilience.', par: { 2: [1], 3: [1], 4: [2], 5: [2], 6: [3], 7: [4], 8: [5], 9: [6], 10: [6] }, n: [
-    ['Deep Roots', 'Maximum health +{v}%.', P4, 'hp'], ['Enduring Steps', 'Maximum stamina +{v}%.', P4, null], ['Resilient Skin', 'Take {v}% less damage from hits.', P2, 'dmg_taken'],
-    ['Second Wind', 'Stamina comes back {v}% faster.', [6, 12, 18], null], ['Lightfoot', 'Dodging costs {v}% less stamina.', P4, null], ['Herbal Recovery', 'Food and potions heal you {v}% more.', P5, 'heal_food'],
-    ['Long Stride', 'Sprinting uses {v}% less stamina.', P5, null], ['Reflexes', 'Dodge keeps you safe for {v} ms longer.', [15, 30, 45], null],
-    ['Hardy Spirit', 'Harmful status effects on you end {v}% sooner.', P5, null], ['Last Stand', 'Below a quarter health, take {v}% less damage.', P4, 'last_stand'],
-    ['Barkskin', 'The first hit after a well-timed dodge gives you 15% damage reduction for 4 seconds (once every 12 seconds).', [1], null],
-    ['Renewal', 'Restore 20% of your health over 5 seconds and 30% of your stamina. 90 second cooldown.', [1], null]] },
+    ['Deep Roots', 'Maximum health +{v}%.', P4, 'hp'], ['Enduring Steps', 'You can dodge again {v}% sooner.', [5, 10, 15], 'dodge_cd'], ['Resilient Skin', 'Take {v}% less damage from hits.', P2, 'dmg_taken'],
+    ['Second Wind', 'A perfect dodge heals {v}% of your health.', [2, 4, 6], 'perfect_heal'], ['Lightfoot', 'Your dodge carries you {v}% further.', [10, 20, 30], 'dodge_far'], ['Herbal Recovery', 'Food and potions heal you {v}% more.', P5, 'heal_food'],
+    ['Long Stride', 'You move {v}% faster during fights.', P5, 'fight_speed'], ['Reflexes', 'Dodge keeps you safe for {v} ms longer.', [15, 30, 45], 'dodge_safe'],
+    ['Hardy Spirit', 'Statuses on you and your Bloombeast end {v}% sooner.', [10, 20, 30], 'st_short'], ['Last Stand', 'Below a quarter health, take {v}% less damage.', P4, 'last_stand'],
+    ['Barkskin', 'A perfect dodge gives you 15% damage reduction for 4 seconds (once every 12 seconds).', [1], 'barkskin'],
+    ['Renewal', 'Restore 20% of your health and your Bloombeast\'s over 5 seconds. 90 second cooldown.', [1], 'ult']] },
   explorer: { name: 'Explorer', icon: 'nav_map', col: '#C28A2E', blurb: 'Expedition discovery, gathering and rewards.', par: { 2: [1], 3: [1], 4: [2], 5: [3], 6: [3], 7: [4], 8: [5], 9: [4], 10: [6] }, n: [
     ['Forager', '{v}% chance of one extra from anything you gather on an expedition.', P5, 'forage_extra'], ['Stone Sense', 'Mining on expeditions is {v}% quicker.', P4, 'mine_time'], ['Trailcraft', 'Chopping on expeditions is {v}% quicker.', P4, 'chop_time'],
-    ['Prospector', 'Ore rocks have a {v}% chance of one extra ore.', P3, 'ore_extra'], ['Hidden Paths', 'A subtle clue appears near undiscovered secret entrances.', [4, 6, 8], null], ['Treasure Sense', 'Expedition foes drop {v}% more gold.', P5, 'gold_pct'],
-    ['Rare Find', 'Rare expedition materials turn up {v}% more often.', P5, null], ['Careful Cleansing', 'Monster cleansing is {v}% more likely to work.', P2, null],
-    ['Efficient Harvest', 'All gathering on expeditions is {v}% quicker.', P3, 'eff_harvest'], ['Relic Hunter', 'Treasure chests hold rare gear {v}% more often.', P5, null],
-    ['Root Cartographer', 'Shows the exits to rooms you have found and marks the ones you have cleared.', [1], null],
-    ['Harvest Surge', 'For 15 seconds, cleared expedition nodes give one extra of their main resource. 90 second cooldown.', [1], null]] },
+    ['Prospector', 'Ore rocks have a {v}% chance of one extra ore.', P3, 'ore_extra'], ['Hidden Paths', 'The run map shows which dead ends hide a treasure chest, and chests hold {v}% more gold.', [10, 20, 30], 'hidden_paths'], ['Treasure Sense', 'Expedition foes drop {v}% more gold.', P5, 'gold_pct'],
+    ['Rare Find', 'Ironbark and Glowroot seeds turn up {v}% more often.', [20, 40, 60], 'rare_find'], ['Careful Cleansing', 'Bloombeasts you free start {v} levels higher.', P2, 'free_lv'],
+    ['Efficient Harvest', 'All gathering on expeditions is {v}% quicker.', P3, 'eff_harvest'], ['Relic Hunter', 'Treasure chests hold a found weapon {v}% more often.', [10, 20, 30], 'relic'],
+    ['Root Cartographer', 'The run map shows what every room holds before you enter it.', [1], 'cartographer'],
+    ['Harvest Surge', 'For 15 seconds, everything you gather on a run gives one extra. 90 second cooldown.', [1], 'ult']] },
 };
 const SKILLS = {};
 for (const [t, D] of Object.entries(SK_TREES)) D.n.forEach(([name, desc, vals, fx], k) => { const i = k + 1, id = t + '_' + String(i).padStart(2, '0'), type = i === 11 ? 'keystone' : i === 12 ? 'ultimate' : 'passive', par = (D.par || SK_PAR)[i] || [];
@@ -990,11 +1003,44 @@ function skBoss(id) { const K = skS(); if (K.bosses[id]) return; K.bosses[id] = 
 // better ones (balance audit, 5 Dec 2026: the Dagger was matching the Golden Sword)
 // the 7 Dec 2026 audit (the developer's yes): your attribute counts STAT_PT a point and weapons hit harder, so a better weapon is a real step up
 const STAT_PT = .6, STAT_SPEED = Wp => Math.max(.6, Math.min(2, (Wp.cd || .5) / .5));
-function heroHit(Wp) { const k = Wp.kind; return { atk: (Wp.atk * gupMul(Wp) + heroStat(k === 'melee' ? 'str' : k === 'ranged' ? 'dex' : 'int') * STAT_PT * STAT_SPEED(Wp)) * (1 + sk(k + '_dmg') / 100) * (1 + mastLv(wKind(Wp.id)) / 100), crit: Math.min(75, sk(k + '_crit')) / 100, mul: 1.5 + (k === 'ranged' ? sk('ranged_critmul') / 100 : 0), pen: Math.min(60, sk(k + '_pen')) / 100 }; }
-const heroTaken = dmg => Math.max(1, Math.round(dmg * (1 - Math.min(60, sk('dmg_taken') + (S.hero.hp < heroMax() * .25 ? sk('last_stand') : 0)) / 100)));
+function heroHit(Wp) { const k = Wp.kind; return { atk: (Wp.atk * gupMul(Wp) + heroStat(k === 'melee' ? 'str' : k === 'ranged' ? 'dex' : 'int') * STAT_PT * STAT_SPEED(Wp)) * (1 + sk(k + '_dmg') / 100) * (1 + mastLv(wKind(Wp.id)) / 100), crit: Math.min(75, sk(k + '_crit') + (mastLv(wKind(Wp.id)) >= 10 ? MAST_PERK[10].crit : 0)) / 100, mul: 1.5 + (k === 'ranged' ? sk('ranged_critmul') / 100 : 0), pen: Math.min(60, sk(k + '_pen')) / 100 }; }
+// the skill trees' timed effects (8 Dec 2026, every node finished): skBuf starts one, skHas asks whether it's running, skOnce keeps a once-every-N-seconds rule
+const skBuf = (k, ms) => { const s = window.scene; if (s && s.time) (s.skb = s.skb || {})[k] = s.time.now + ms; };
+const skHas = k => { const s = window.scene; return !!(s && s.time && s.skb && s.skb[k] > s.time.now); };
+const skOnce = (k, ms) => { const s = window.scene; if (!s || !s.time) return false; const c = s.skc = s.skc || {}; if ((c[k] || 0) > s.time.now) return false; c[k] = s.time.now + ms; return true; };
+const perfMs = () => PERFECT_MS + sk('perfect_ms');
+const chargeSecs = () => { const h = held(), W = h && WEAPONS[h.id]; return HEAVY.charge * (1 - Math.min(50, W ? sk(W.kind + '_charge') : 0) / 100) * (W && mastLv(wKind(h.id)) >= 25 ? MAST_PERK[25].charge : 1); };
+function heroTaken(dmg) { const cut = sk('dmg_taken') + (S.hero.hp < heroMax() * .25 ? sk('last_stand') : 0) + (S.equip && S.equip.hand && ARMOUR[S.equip.hand] ? sk('guard') : 0)
+    + (skHas('braced') ? sk('braced') : 0) + (skHas('bark') ? 15 : 0) + (skHas('pack') ? 10 : 0);
+  if (sk('braced')) skBuf('braced', 2000);   /* Shield Discipline: the next 2 seconds after a hit */
+  return Math.max(1, Math.round(dmg * (1 - Math.min(60, cut) / 100))); }
+// a perfect dodge: Riposte, Unbroken Resolve, Barkskin and Second Wind
+function skPerfect(sc) { if (sk('riposte')) skBuf('riposte', 3000); if (sk('resolve') && skOnce('resolve', 12000)) skBuf('resolve', 5000); if (sk('barkskin') && skOnce('bark', 12000)) skBuf('bark', 4000);
+  if (sk('perfect_heal') && S.hero.hp > 0) { S.hero.hp = Math.min(heroMax(), S.hero.hp + heroMax() * sk('perfect_heal') / 100); ui(); } }
+// what your blow is worth after Riposte, Unbroken Resolve and Spell Echo; a charged magic blast may leave a Living Rune
+function skAtkMul(sc, Wp, heavy) { let m = 1;
+  if (Wp.kind === 'melee') { if (skHas('riposte')) { m *= 1 + sk('riposte') / 100; sc.skb.riposte = 0; } if (skHas('resolve')) m *= 1.1; if (heavy && sk('resolve') && skOnce('resolve', 12000)) skBuf('resolve', 5000); }
+  if (Wp.kind === 'magic' && sk('echo')) { sc.echoN = (sc.echoN || 0) + 1; if (sc.echoN % 5 === 0) m *= 1 + sk('echo') / 100; }
+  if (heavy && Wp.kind === 'magic' && sk('rune') && skOnce('rune', 12000)) skRune(sc, Wp);
+  return m; }
+const skAimFoe = (s, range) => { const p = s.p, d = heroAim(s); let t = null, best = 1e9; for (const w of s.wilds || []) if (w.hp > 0) { const dx = w.x - p.x, dy = w.y - p.y, L = Math.hypot(dx, dy) || 1; if (L < range && (dx * d[0] + dy * d[1]) / L > .5 && L < best) { best = L; t = w; } } return t; };
+function skRune(s, Wp) { const p = s.p, d = heroAim(s), t = skAimFoe(s, 120), x = t ? t.x : p.x + d[0] * 40, y = t ? t.y : p.y + d[1] * 40, per = Math.max(1, Math.round(heroHit(Wp).atk * .25));
+  const g = s.add.ellipse(x, y - 1, 40, 18, 0x9C7BE0, .3).setStrokeStyle(1, 0xC9B4F2).setDepth(y - 2);
+  s.time.addEvent({ delay: 1000, repeat: 3, callback: () => { for (const w of [...(s.wilds || [])]) if (w.hp > 0 && Math.hypot(w.x - x, (w.y - y) * 2) < 22) s.hitWild(w, per, s.p, false); } });
+  s.time.delayedCall(4100, () => g.destroy()); }
 const monMul = () => 1 + sk('mon_dmg') / 100 + heroStat('aff') * .02;
 // ultimates: up to two equipped, each with its own cooldown (kept in the save so reloading doesn't refresh them)
-const SK_ULT = { ranger_12: { cd: 60, need: 'ranged', go(s, Wp) { const p = s.p, d = heroAim(s), H = heroHit(Wp), a0 = Math.atan2(d[1], d[0]), g = 'v' + s.time.now;
+const SK_ULT = {
+  warrior_12: { cd: 60, need: 'melee', go(s, Wp) { const p = s.p, d = heroAim(s), H = heroHit(Wp), cx = p.x + d[0] * 20, cy = p.y - 4 + d[1] * 20; s.cam.shake(220, .009); sfx('crit'); s.fx(cx, cy - 6, 'rock_smash');
+    for (const w of [...(s.wilds || [])]) if (w.hp > 0 && Math.hypot(w.x - cx, w.y - cy) < 40) { if (w.en && w.en.boss) w.poise = (w.poise || 0) + w.max * .15; s.hitWild(w, dmgCalc(H.atk * 3, wDef(w)), p, false, { kb: 3, heavy: true }); } } },
+  arcanist_12: { cd: 60, need: 'magic', go(s, Wp) { const p = s.p, d = heroAim(s), H = heroHit(Wp), t = skAimFoe(s, 170), x = t ? t.x : p.x + d[0] * 48, y = t ? t.y : p.y + d[1] * 48;
+    const G = runeOf(sockOf(wpnId(Wp))), el = G ? G.el : Wp.el || null; s.cam.shake(160, .006); sfx('magic'); s.fx(x, y - 12, 'magic_burst');
+    for (const w of [...(s.wilds || [])]) if (w.hp > 0 && Math.hypot(w.x - x, w.y - y) < 40) s.hitWild(w, dmgCalc(H.atk * 2.6, wDef(w) * (1 - H.pen)), p, false, el ? { el, st: .5 } : { heavy: true }); } },
+  beastmaster_12: { cd: 75, go(s) { skBuf('accord', 10000); sfx('sparkle'); if (s.mon) { s.fx(s.mon.x, s.mon.y - 14, 'level_up'); popNum(s, s.mon.x, s.mon.y - 40, 'Wild Accord!', '#F8D239', 8, 900); } } },
+  survivor_12: { cd: 90, go(s) { sfx('sparkle'); s.fx(s.p.x, s.p.y - 14, 'level_up'); s.time.addEvent({ delay: 1000, repeat: 4, callback: () => { if (S.hero.hp > 0) S.hero.hp = Math.min(heroMax(), S.hero.hp + heroMax() * .04);
+    if (!S.mon.down) S.mon.hp = Math.min(monMax(), S.mon.hp + monMax() * .04); popNum(s, s.p.x, s.p.y - 40, '+', '#7BD389', 10, 600); ui(); } }); } },
+  explorer_12: { cd: 90, go(s) { skBuf('surge', 15000); sfx('sparkle'); popNum(s, s.p.x, s.p.y - 44, 'Harvest Surge!', '#F8D239', 8, 900); } },
+  ranger_12: { cd: 60, need: 'ranged', go(s, Wp) { const p = s.p, d = heroAim(s), H = heroHit(Wp), a0 = Math.atan2(d[1], d[0]), g = 'v' + s.time.now;
   for (let i = -2; i <= 2; i++) { const a = a0 + i * .2; s.shoot(p.x + d[0] * 6, p.y - 10, Math.cos(a), Math.sin(a), { spd: 220 * (1 + sk('proj_speed') / 100), col: 0x4F7A5C, r: 2, dmg: H.atk * .9, from: 'hero', img: 'fx_pebble', fx: 'leaf_whirl', H, kind: 'ranged', grp: g }); } } } };
 let skLast = 0;
 function skUse(k) { const id = skS().ults[k], U = SK_ULT[id], s = window.scene; if (!U || !s || !s.shoot || modalOpen() || s.sleeping) return; if ((skS().cd[id] || 0) > 0 || Date.now() - skLast < 1000) return;
@@ -1043,8 +1089,8 @@ const WEAR_RAMP = {
 Object.assign(WEAR_RAMP, { stalker: WEAR_RAMP.steel, windrunner: WEAR_RAMP.mithril, nightstalker: WEAR_RAMP.adamantite, rootwarden: WEAR_RAMP.rootsteel,
   sage: WEAR_RAMP.steel, starweaver: WEAR_RAMP.mithril, archmage: WEAR_RAMP.adamantite, rootmage: WEAR_RAMP.rootsteel });
 // guardian armour: the shape and colours it's worn in; null = not shown yet (the crown waits for a drawn head piece)
-const WEAR_GUARD = { hollis_coat: { shape: 'wool_cloak', mat: 'navy' }, rootwood_crest: { shape: 'wooden_shield', mat: 'leaf' }, swiftstep_boots: { shape: 'leather_boots', mat: 'iron' }, champion_horns: null, laurel_wreath: null, bw_helm: { shape: 'iron_helm', mat: 'leaf' }, bw_chest: { shape: 'iron_chestplate', mat: 'leaf' }, bw_boots: { shape: 'iron_boots', mat: 'leaf' }, bramble_crown: null };
-const WEAR_LEGS = { fiber_leggings: 'fiber', leather_leggings: 'leather', bark_greaves: 'bark', iron_greaves: 'iron' };
+const WEAR_GUARD = { padded_cap: { shape: 'hood', mat: 'fiber' }, padded_jacket: { shape: 'leather_vest', mat: 'fiber' }, ironbark_shield: { shape: 'wooden_shield', mat: 'bark' }, hollis_coat: { shape: 'wool_cloak', mat: 'navy' }, rootwood_crest: { shape: 'wooden_shield', mat: 'leaf' }, swiftstep_boots: { shape: 'leather_boots', mat: 'iron' }, champion_horns: { shape: 'horns', mat: 'leather' }, laurel_wreath: { shape: 'wreath', mat: 'leaf' }, bw_helm: { shape: 'iron_helm', mat: 'leaf' }, bw_chest: { shape: 'iron_chestplate', mat: 'leaf' }, bw_boots: { shape: 'iron_boots', mat: 'leaf' }, bramble_crown: { shape: 'crown', mat: 'gold' } };
+const WEAR_LEGS = { fiber_leggings: 'fiber', leather_leggings: 'leather', bark_greaves: 'bark', iron_greaves: 'iron', padded_trousers: 'fiber' };
 const WEAR_PC = { helm: 'iron_helm', chestplate: 'iron_chestplate', greaves: 'legs', boots: 'iron_boots', shield: 'wooden_shield', hood: 'hood', jerkin: 'leather_vest',
   trousers: 'legs', hat: 'wizard_hat', robe: 'wool_cloak', breeches: 'legs', slippers: 'fiber_boots' };
 // what a piece looks like on you: { shape, mat } (mat null: its own picture as drawn); null if it doesn't show (charms, rings)
@@ -1090,7 +1136,11 @@ function wearMake(k) {
   const done = c => { _arLoading.delete(k); if (game.textures.exists(k)) return; if (W.head) game.textures.addCanvas(k, c); else game.textures.addSpriteSheet(k, c, { frameWidth: 48, frameHeight: 64 }); };
   if (W.shape === 'legs') { if (!game.textures.exists(W.sub)) return _arLoading.delete(k); return done(wearPaint(game.textures.get(W.sub).getSourceImage(), 'legs', W.mat, true)); }
   const src = W.head ? `hg_${W.shape}_${W.sub}` : `ar_${W.shape}_${W.sub}`; if (!ASSETS[src]) return _arLoading.delete(k);
-  const img = new Image(); img.onload = () => done(wearPaint(img, W.shape, W.mat)); img.onerror = () => _arLoading.delete(k); img.src = ASSETS[src]; }
+  const img = new Image(); img.onload = () => { let c = wearPaint(img, W.shape, W.mat);
+    if (W.head && HAIR_UNDER.has(W.shape) && game.textures.exists('hg_hair_' + W.sub)) { const h = game.textures.get('hg_hair_' + W.sub).getSourceImage(), o = document.createElement('canvas'); o.width = c.width; o.height = c.height;
+      const x = o.getContext('2d'); x.drawImage(h, 0, 0); x.drawImage(c, 0, 0); c = o; }   /* a crown, horns or wreath sits on your hair */
+    done(c); }; img.onerror = () => _arLoading.delete(k); img.src = ASSETS[src]; }
+const HAIR_UNDER = new Set(['crown', 'horns', 'wreath']);
 function armourLoad(k) { if (!k || _arLoading.has(k) || typeof game === 'undefined' || !game || game.textures.exists(k)) return;
   if (_wearSrc[k]) return wearMake(k);
   if (!k.startsWith('ar_') || !ASSETS[k]) return; _arLoading.add(k);
@@ -1106,7 +1156,7 @@ function armourTidy() { if (typeof game === 'undefined' || !game) return; for (c
 const HELD_ON = true;
 const HAND = JSON.parse(ASSETS.ui_hand || '{}'), HELD = JSON.parse(ASSETS.ui_held || '{}');
 Object.assign(WEAR_RAMP, { wood: [[70, 52, 48], [92, 74, 68], [123, 91, 58], [170, 143, 90], [206, 180, 120]], stone: [[70, 70, 94], [96, 92, 100], [124, 118, 120], [156, 150, 144], [190, 184, 172]] });
-const HELD_ODD = { dagger: ['dagger', 'copper'], spear: ['spear', 'copper'], hammer: ['hammer', 'iron'], bow: ['bow', 'wood'], slingshot: ['sling', 'wood'], iron_slingshot: ['sling', 'iron'],
+const HELD_ODD = { ironbark_bow: ['bow', 'wood'], ironbark_staff: ['staff', 'wood', 'leaf'], dagger: ['dagger', 'copper'], spear: ['spear', 'copper'], hammer: ['hammer', 'iron'], bow: ['bow', 'wood'], slingshot: ['sling', 'wood'], iron_slingshot: ['sling', 'iron'],
   wooden_club: ['club', 'wood'], wood_sword: ['sword', 'wood'], stone_sword: ['sword', 'stone'], golden_sword: ['sword', 'gold'], oak_staff: ['staff', 'wood', 'leaf'],
   crystal_staff: ['staff', 'iron', 'frost'], ember_staff: ['staff', 'copper', 'ember'], sun_staff: ['staff', 'gold', 'gold'], copper_mace: ['mace', 'copper'], brambleheart: ['sword', 'leaf'],
   bram_axe: ['battleaxe', 'gold'], iris_staff: ['staff', 'copper', 'leaf'], rowan_crossbow: ['crossbow', 'iron'], abel_mallet: ['hammer', 'leaf'] };
@@ -1395,6 +1445,7 @@ class Farm extends Phaser.Scene {
     this.tallProps = [this.add.image(HOUSE.x * T, (HOUSE.y + 10) * T, 'house').setOrigin(0, 1).setDepth((HOUSE.y + 10) * T - 1),
       this.textures.exists('site_tree') ? this.add.image((ROOTGATE.door[0] + .5) * T, (ROOTGATE.door[1] + 1) * T, 'site_tree').setOrigin(.5, 1).setDepth((ROOTGATE.door[1] + 1) * T - 1)
         : this.add.image(ROOTGATE.x * T, (ROOTGATE.y + ROOTGATE.h) * T, 'rootgate').setOrigin(0, 1).setDepth((ROOTGATE.y + ROOTGATE.h) * T - 1)];
+    if (S.restored === 'done') rootBloom(this, true);   /* the Rootgate stays in flower after Rootwood Restored */
     { const glow = this.add.ellipse((ROOTGATE.door[0] + .5) * T, (ROOTGATE.door[1] + .55) * T, 12, 5, 0x7FE0C8, .35).setDepth(-3); this.tweens.add({ targets: glow, alpha: .1, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); }
     if (!this.textures.exists('site_lantern_l')) for (const [x, y, k] of RUINS) this.add.image(x * T, (y + 1) * T, k).setOrigin(0, 1).setDepth((y + 1) * T - 1).setTint(0xC8C0B8);   // valley.js dresses the ancient site instead
     for (const [x, y, k] of BORDER) this.tallProps.push(prop(k, x, y));
@@ -1702,7 +1753,7 @@ class Farm extends Phaser.Scene {
     const mag = Math.hypot(vx, vy); if (mag < .15) { p.idleT += dt; return false; }
     const mv = stMul(p, 'move'); if (mv === 0 || stStun(p)) { p.idleT += dt; return false; }
     p.idleT = 0; p.turnT = 0; p.dir = this.dirOf(vx, vy, p.dir);
-    const n = Math.max(1, mag), s = 96 * mv * (S.paths[p.tx + ',' + p.ty] ? 1.25 : 1) * (this.charging ? .6 : 1) * Math.min(1, mag / .6) * dt, mx = vx / n * s, my = vy / n * s;
+    const n = Math.max(1, mag), s = 96 * mv * (S.paths[p.tx + ',' + p.ty] ? 1.25 : 1) * (this.charging ? .6 : 1) * (p.free ? 1 + sk('fight_speed') / 100 : 1) * Math.min(1, mag / .6) * dt, mx = vx / n * s, my = vy / n * s;
     let moved = false;
     // a corner you just clip: slide round it instead of stopping dead
     const slip = (ax, ay, side) => { for (let o = 1; o <= 7; o++) for (const sg of [1, -1]) { const ox = side === 'y' ? 0 : sg * o, oy = side === 'y' ? sg * o : 0;
@@ -1981,7 +2032,7 @@ class Farm extends Phaser.Scene {
     for (const a of this.animals) this.animalWander(a, dt);
     this.rainG.clear(); if (S.rain || S.weather === 'snow') this.drawRain(dt);
     if (S.weather === 'storm' && Math.random() < dt * .25) { const f = $('flash'); f.style.opacity = .55; setTimeout(() => f.style.opacity = 0, 90); }
-    this.guideUpdate(dt); this.campTick(dt); resFollowTick(this, dt); this.prologueCheck(); this.placeAll(); valleyTick(this, dt);
+    this.guideUpdate(dt); this.campTick(dt); resFollowTick(this, dt); this.prologueCheck(); this.restoredCheck(); this.placeAll(); valleyTick(this, dt);
   }
   followMon(dt) {
     // walk the farmer's own path and stay about 32px behind it (the developer asked for 10px more room, 4 Dec 2026), so it never lands on top of the farmer
@@ -2651,7 +2702,7 @@ function questList() { const out = [], Q = QUESTS[S.intro], L = Q && S.quest && 
   else if (S.intro === 'fight') add('story', `<b>An Unexpected Visitor</b><div>Defeat the corrupted wolf</div><small>• Stay near ${S.mon.name} while it fights</small><small>• Dodge when a foe shows a !</small>`, 1);
   else if (S.intro === 'gate') add('story', S.gateTold ? `<b>A Voice Beneath the Roots</b><div>The Rootgate is awake</div><small>• Enter the Rootgate: step into the hollow at its foot</small><small>• Find the source of the mysterious voice</small>` : `<b>Into the Unknown</b><div>The Rootgate</div><small>• Follow Hollis to the Rootgate</small>`, 1);
   else if (L) add('story', `<b>${L.title || QUEST_TITLE[S.intro] + (Q.length > 1 ? ` ${S.quest.i + 1}/${Q.length}` : '')}</b><div>${L.name}</div>${L.goals.map(g => `<small class="${questDone(g) ? 'ok' : ''}">${questDone(g) ? '✓' : '•'} ${g[2]}${g[1] > 1 ? ` (${Math.min(S.quest.n[g[0]] || 0, g[1])}/${g[1]})` : ''}</small>`).join('')}`, 1);
-  else add('story', vQuest(), 1);
+  else add('story', vQuest() || restoreQuest(), 1);
   for (const [id, h] of homeQuests()) add('home_' + id, h);
   if (S.runeQ === 'stone' || S.runeQ === 'socket') { const has = hasRune();
     add('rune', `<b>Power Within the Stone</b><div>Bram's Runestones</div><small class="${has ? 'ok' : ''}">${has ? '✓' : '•'} Find a Runestone (the Rootwood's Chief carries one)</small><small>• ${S.runeQ === 'socket' ? 'Set it in a weapon at Bram\'s smithy' : 'Bring it to Bram at his smithy'}</small>`); }
@@ -2734,9 +2785,73 @@ Object.assign(Farm.prototype, {
     ], () => { S.prologue = 'done'; save(); document.body.classList.remove('cine'); this.prologueBusy = 0; toast('Prologue complete.', 3000);
       this.guideWalk([[fx - 1, fy + 4], [87.5, 95], GUIDE.camp], () => { g.dir = 'down'; }); townNpcs(this); }); },
   // the title, over the Rootgate
-  titleCard(done) { const o = document.createElement('div'); o.id = 'titleCard';
-    o.innerHTML = '<div><b>BENEATH THE BLOOM</b><i>Every root leads somewhere.</i></div>'; document.body.appendChild(o);
+  titleCard(done, big = 'BENEATH THE BLOOM', small = 'Every root leads somewhere.') { const o = document.createElement('div'); o.id = 'titleCard';
+    o.innerHTML = `<div><b>${big}</b><i>${small}</i></div>`; document.body.appendChild(o);
     requestAnimationFrame(() => o.classList.add('show')); setTimeout(() => o.classList.remove('show'), 4200); setTimeout(() => { o.remove(); done(); }, 5200); },
+});
+// ---------- Rootwood Restored (8 Dec 2026, the plan's homecoming; the free demo ends here) ----------
+// Once all four Rootwood homes stand and Abel's plans are home, the quest box asks for one more win over the Bramble Chief. Beating him
+// then sets S.restored (new field) to 'due'; the next time you're near the Rootgate the villagers gather, Hollis speaks, the Rootgate
+// blooms, a path south towards the Sunken Hollows shows under the blossom (closed in the demo), Abel brings a first hint of the King, and
+// the demo's end card says thank you. S.restored is then 'done': the Rootgate keeps its flowers (rootBloom) and play goes on.
+const RESTORE_WHO = ['bram', 'iris', 'rowan', 'abel'];
+const restoreReady = () => RESTORE_WHO.every(id => bTier(id) > 0) && (S.vq || {}).abel === 'done';
+function restoreQuest() { if (S.restored === 'done' || (S.vq || {}).abel !== 'done') return '';
+  const built = RESTORE_WHO.filter(id => bTier(id) > 0).length, all = built === 4, due = S.restored === 'due';
+  return `<b>Rootwood Restored</b><div>${all ? 'The last thorn' : 'A valley again'}</div>`
+    + `<small class="${all ? 'ok' : ''}">${all ? '✓' : '•'} Build all four Rootwood homes (${built}/4)</small>`
+    + `<small class="${due ? 'ok' : ''}">${due ? '✓' : '•'} Then defeat ${EN.en_orc_chief.name} once more</small>`
+    + `<small>• Come home through the Rootgate</small>`; }
+// flowers on the Rootgate: blossom over its crown and flowers round its roots (the site's own flower pictures); `now` skips the opening
+function rootBloom(sc, now) { const k = sc.textures.exists('site_tree') ? 'site_tree' : 'rootgate', src = sc.textures.get(k).getSourceImage(), W = src.width, H = src.height;
+  const cx = (ROOTGATE.door[0] + .5) * T, by = (ROOTGATE.door[1] + 1) * T, x0 = k === 'site_tree' ? cx - W / 2 : ROOTGATE.x * T, top = by - H, out = [];
+  const put = (key, x, y, d) => { if (!sc.textures.exists(key)) return; const im = sc.add.image(Math.round(x), Math.round(y), key).setOrigin(.5, 1).setDepth(d); out.push(im); };
+  const crown = [[.22, .22], [.4, .12], [.6, .14], [.78, .24], [.3, .36], [.52, .3], [.7, .38], [.15, .44], [.86, .42]];
+  crown.forEach(([u, v], i) => put(i % 3 ? 'site_flowers_pink' : 'site_flowers_white', x0 + W * u, top + H * v, by + 1));
+  for (const [dx, key] of [[-40, 'site_flowers_pink_big'], [-22, 'site_flowers_white'], [22, 'site_flowers_pink'], [40, 'site_flowers_white_s'], [-56, 'site_petals'], [56, 'site_petals_b']]) put(key, cx + dx, by + 10, by + 10);
+  if (!now) for (const im of out) { const y = im.y; im.setAlpha(0).setScale(.4); sc.tweens.add({ targets: im, alpha: 1, scale: 1, y, duration: 700, delay: Math.random() * 1400, ease: 'Back.out' }); }
+  return out; }
+function demoEnd() { modal(`<h2>Thank you for playing</h2><p>You've reached the end of the <b>Beneath the Bloom</b> demo: the Rootwood is restored.</p>
+  <p>Your save carries on. Keep farming, finish your Bloombeast collection, earn the rest of your awards and take on the Bramble Chief as often as you like. The Sunken Hollows open in the full game, and this save will carry over to it.</p>
+  <div class="row" style="justify-content:flex-end"><button class="mbtn go" id="mClose">Keep playing</button></div>`, () => { $('mClose').onclick = closeModal; }); }
+Object.assign(Farm.prototype, {
+  restoredCheck() { if (S.restored !== 'due' || this.scene.key !== 'farm' || this.restBusy || this.prologueBusy || !this.guide || modalOpen() || this.resFollow) return;
+    const [dx, dy] = ROOTGATE.door; if (Math.abs(this.p.tx - dx) + Math.abs(this.p.ty - dy) > 8) return;
+    this.restBusy = 1; this.restored(); },
+  restored() { const p = this.p, g = this.guide, nm = S.hero.name || 'Farmer', [dx, dy] = ROOTGATE.door;
+    document.body.classList.add('cine'); SND.music('title'); if (typeof rwAnims === 'function') rwAnims(this);
+    const ppl = RESTORE_WHO.map((id, i) => { const key = 'npc_' + id; if (!this.textures.exists(key)) return null;
+      const x = p.x + (i - 1.5) * 22, y = p.y + 7 * T, s = this.add.sprite(x, y, key, 0).setOrigin(.5, 1).setAlpha(0).setDepth(y); return { id, s, a: npcAnim(id) }; }).filter(Boolean);
+    const play = (o, k) => this.anims.exists(o.a + k) && o.s.play(o.a + k, true);
+    const gather = next => { let left = ppl.length; if (!left) return next();
+      ppl.forEach((o, i) => { play(o, 'walk_up'); this.tweens.add({ targets: o.s, alpha: 1, duration: 400 });
+        this.tweens.add({ targets: o.s, y: p.y + 2.2 * T, duration: 1900 + i * 150, onUpdate: () => o.s.setDepth(o.s.y), onComplete: () => { play(o, 'idle_up'); if (!--left) next(); } }); }); };
+    const hollisIn = next => { g.x = (p.tx + 2) * T; g.y = (p.ty + 6) * T; g.spr.setPosition(g.x, g.y); this.guideWalk([[p.tx + 2, p.ty]], () => { g.dir = 'left'; next(); }); };
+    const bloom = next => camLook(this, dx * T + 8, (dy - 4) * T, 2200, () => { sfx('sparkle'); SND.jingle('opened'); this.cam.flash(500, 255, 240, 250);
+      rootBloom(this, false); for (let i = 0; i < 10; i++) this.time.delayedCall(i * 260, () => this.fx(dx * T + 8 + rnd(-48, 48), (dy - 5) * T + rnd(-24, 24), 'leaf_whirl'));
+      this.time.delayedCall(3200, next); });
+    talkSeq(this, [
+      next => { gather(() => {}); hollisIn(next); },
+      ['Hollis', ["{shock}There you are! The whole valley's been waiting for you.", "{laugh}Word travels fast round here. The Bramble Chief, beaten again!"]],
+      ['Bram', ["{laugh}Told them you'd be fine. Didn't stop them fretting."]],
+      ['Iris', ["{happy}Not a scratch on you. Well. Not many."]],
+      ['Rowan', ["{happy}The herd's calmer than I've ever seen it. The whole forest feels different."]],
+      ['Abel', ["{think}Four roofs where there were none. Not bad for a season's work."]],
+      ['Hollis', ["{think}When the Rootgate closed, I thought this valley would sleep forever.", "{happy}And now look. A smithy, a clinic, a ranch, a workshop. Voices on the road again.", `{happy}You did this, ${nm}.`]],
+      bloom,
+      ['Hollis', ["{shock}Oh... oh, would you look at that.", "{happy}New blossom on the Rootgate, and petals all over the stones. It hasn't flowered like that since before the fall."]],
+      ['Iris', ["{think}The roots are stirring. Can you feel it? Like the ground is taking a breath."]],
+      ['Rowan', ["{worried}There, under the blossom. A new way's opening, and it smells of marsh water."]],
+      ['Hollis', ["{think}The Sunken Hollows. The old swamp beyond the southern roots.", "{happy}If the Rootwood held our neighbours, perhaps the Hollows hold more of them."]],
+      next => camBack(this, next),
+      ['Abel', ["{worried}Before anyone starts celebrating, there's something you should see.", "{think}I found this on the Chief's throne, pressed in old wax under the thorns."]],
+      ['Hollis', ["{shock}A crown.", "{worried}There hasn't been a king in this valley for three hundred years."]],
+      ['Bram', ["{think}Then somebody's been sitting on a throne they've no right to."]],
+      ['Hollis', ["{think}A worry for another day.", "{laugh}Tonight, we celebrate. The Rootwood is ours again!"]],
+      next => this.titleCard(next, 'ROOTWOOD RESTORED', 'The roots remember.'),
+    ], () => { S.restored = 'done'; save(); document.body.classList.remove('cine'); this.restBusy = 0; ui();
+      ppl.forEach(o => this.tweens.add({ targets: o.s, alpha: 0, duration: 600, delay: 400, onComplete: () => o.s.destroy() }));
+      this.tweens.add({ targets: g.spr, alpha: 0, duration: 600, delay: 400, onComplete: () => { g.x = GUIDE.camp[0] * T; g.y = GUIDE.camp[1] * T; g.spr.setPosition(g.x, g.y).setAlpha(1); g.dir = 'down'; } }); demoEnd(); }); },   /* Hollis heads home to his camp */
 });
 Object.assign(Farm.prototype, {
   // Hollis stays close while he teaches you
@@ -2856,6 +2971,7 @@ function clinicTreat() { const en = bTier('iris') >= 2, hurt = S.hero.hp < heroM
 // ---------- Abel's building work (7 Dec 2026; the master design: three upgrade tiers per building, what it does changes, not how it looks) ----------
 // S.res[id].tier (new field, 1 when missing); an upgrade is paid at Abel's workshop and done overnight (S.res[id].up, .upDay). Costs and
 // effects are starting values, the developer's to tune.
+const bupCost = nx => B_UP[nx] && regular('abel') ? { ...B_UP[nx], gold: Math.round(B_UP[nx].gold * .8) } : B_UP[nx];
 const B_UP = { 2: { gold: 300, wood: 40, ironbark_log: 10, copper_bar: 2 }, 3: { gold: 600, wood: 60, ironbark_log: 20, iron_bar: 3 } };
 const RANCH_XP = [0, 0, 50, 120];   // a morning's XP at the ranch for each Bloombeast not with you, by tier (never past the one with you)
 const B_UP_FX = {
@@ -2867,19 +2983,19 @@ const B_UP_FX = {
 function bTier(id) { const r = resRec(id); return r && r.state === 'resident' ? r.tier || 1 : 0; }
 function openBuildWork() {
   const ids = Object.keys(RESIDENTS).filter(id => bTier(id));
-  const rows = ids.map(id => { const R = RESIDENTS[id], B = TOWN_B[R.b], r = resRec(id), t = bTier(id), fx = B_UP_FX[id] || [], nx = t + 1, c = B_UP[nx];
+  const rows = ids.map(id => { const R = RESIDENTS[id], B = TOWN_B[R.b], r = resRec(id), t = bTier(id), fx = B_UP_FX[id] || [], nx = t + 1, c = bupCost(nx);
     const now = `<small>${fx.slice(0, t).join('. ')}.</small>`;
     const act = r.up ? `<small class="ok">Being upgraded: ready tomorrow</small>` : !c ? `<small>Finished: the best it can be</small>` :
       `<small><b>Tier ${nx}:</b> ${fx[nx - 1]}.<br>${costText(c)}${costLack(c).length ? ` · <span style="color:#b04040">needs ${costLack(c).join(', ')}</span>` : ''}</small><button class="mbtn go" data-up="${id}"${costLack(c).length ? ' disabled' : ''}>Upgrade</button>`;
     return `<div class="row shop" style="flex-wrap:wrap"><span style="flex:1 1 100%"><b>${B.name}</b> · tier ${t} of 3<br>${now}</span>${act}</div>`; }).join('');
   modal(`<h2>Building work</h2><p style="font-size:13px">Abel can extend each building twice. It looks the same from outside; what changes is what its owner can do for you. The work is done overnight.${storeOn() ? ' Costs come from your satchel and your chests.' : ''}</p>${rows}${closeBtn}`, () => { $('mClose').onclick = closeModal;
-    for (const b of document.querySelectorAll('[data-up]')) b.onclick = () => { const id = b.dataset.up, r = resRec(id), nx = bTier(id) + 1, c = B_UP[nx]; if (!c || r.up || costLack(c).length) return;
+    for (const b of document.querySelectorAll('[data-up]')) b.onclick = () => { const id = b.dataset.up, r = resRec(id), nx = bTier(id) + 1, c = bupCost(nx); if (!c || r.up || costLack(c).length) return;
       costPay(c); r.up = nx; r.upDay = S.day; save(); ui(); sfx('coin'); toast(`${TOWN_B[RESIDENTS[id].b].name} will be tier ${nx} by morning.`, 2600); openBuildWork(); }; });
 }
 // mornings: finished upgrades, then the ranch's training
 function townMorning() {
   for (const r of Object.values(S.res || {})) if (r.up && S.day > r.upDay) { r.tier = r.up; delete r.up; delete r.upDay; }
-  const xp = RANCH_XP[bTier('rowan')] || 0; if (!xp) return;
+  const xp = Math.round((RANCH_XP[bTier('rowan')] || 0) * (regular('rowan') ? 1.5 : 1)); if (!xp) return;
   for (const c of [...(S.team || []), ...(S.ranch || [])]) { if (!c || c.lv >= S.mon.lv) continue; c.xp = (c.xp || 0) + xp;
     while (c.lv < S.mon.lv && c.xp >= Math.round(xpNext(c.lv) * .9)) { c.xp -= Math.round(xpNext(c.lv) * .9); c.lv++; c.pts = (c.pts || 0) + PTS_PER_LV; } if (c.lv >= S.mon.lv) c.xp = 0; }
 }
@@ -2891,10 +3007,10 @@ function resGift(id) { const R = RESIDENTS[id], r = resRec(id); if (!R.gift || b
 // the shop: [item, price, how many a day, smithy tier it needs]. S.bshop (new field) = { day, n: { id: bought today } }
 const BSHOP = [['copper_bar', 150, 5, 1], ['coal', 40, 10, 1], ['iron_bar', 300, 3, 2], ['crystal', 360, 1, 3], ['gold_bar', 600, 1, 3]];
 function openBramShop() { const t = bTier('bram'); if (!S.bshop || S.bshop.day !== S.day) S.bshop = { day: S.day, n: {} };
-  const rows = BSHOP.map(([id, pr, a, need]) => { const left = a - (S.bshop.n[id] || 0), why = t < need ? `Once Abel has made the smithy tier ${need}` : !left ? 'Sold out till tomorrow' : S.gold < pr ? `Needs ${pr}g` : '';
+  const rows = BSHOP.map(([id, pr, a, need]) => { const left = a * (regular('bram') ? 2 : 1) - (S.bshop.n[id] || 0), why = t < need ? `Once Abel has made the smithy tier ${need}` : !left ? 'Sold out till tomorrow' : S.gold < pr ? `Needs ${pr}g` : '';
     return `<div class="row shop"><img src="${ASSETS[itemIcon(id)]}" alt=""><span>${itemName(id)} · ${pr}g<br><small>${t < need ? why : `${left} left today${why ? ' · ' + why : ''}`}</small></span>${t >= need ? `<button class="mbtn go" data-buy="${id}"${why ? ' disabled' : ''}>Buy</button>` : ''}</div>`; }).join('');
   modal(`<h2>Bram's Shop</h2><p style="font-size:13px">Bars, coal and crystal, fresh each morning. You have ${S.gold}g.</p>${rows}${closeBtn}`, () => { $('mClose').onclick = closeModal;
-    for (const b of document.querySelectorAll('[data-buy]')) b.onclick = () => { const id = b.dataset.buy, e = BSHOP.find(x => x[0] === id); if (!e || S.gold < e[1] || (S.bshop.n[id] || 0) >= e[2]) return;
+    for (const b of document.querySelectorAll('[data-buy]')) b.onclick = () => { const id = b.dataset.buy, e = BSHOP.find(x => x[0] === id); if (!e || S.gold < e[1] || (S.bshop.n[id] || 0) >= e[2] * (regular('bram') ? 2 : 1)) return;
       if (!invRoom(id, 1)) return toast('Your backpack is full!'); S.gold -= e[1]; S.bshop.n[id] = (S.bshop.n[id] || 0) + 1; addItem(id, 1); sfx('coin'); save(); ui(); openBramShop(); }; });
 }
 function openUpgrade() { const cap = GUP.cap[bTier('bram')] || 0, gear = [...new Set([...S.inv.filter(q => q && (WEAPONS[q.id] || ARMOUR[q.id])).map(q => q.id), ...Object.values(S.equip || {}).filter(id => id && ARMOUR[id])])];
@@ -2992,6 +3108,13 @@ function townDraw(sc) { for (const r of Object.values(S.res || {})) { const B = 
 // villagers who've moved in, picked from BOARD_REQ; delivering pays BOARD_PAY of the items' sell price in gold. S.board (new field):
 // { day, list: [{ who, id, n, gold, done }] }. Numbers are the developer's to tune.
 const BOARD_N = 3, BOARD_PAY = 1.6;
+// town orders (farm-tie-in, 8 Dec 2026): fill ORDER_N of someone's board requests and you're a regular, which improves what they offer.
+// S.orders (new field): who -> requests filled. Starting values, the developer's to tune.
+const ORDER_N = 5, ORDER_PERK = { hollis: 'Every board request pays 25% more', bram: "Bram's shop stocks twice as much each day", iris: 'Your meals heal 15% more',
+  rowan: 'The ranch trains your other Bloombeasts 50% harder', abel: "Abel's building work costs 20% less gold" };
+const regular = id => ((S.orders || {})[id] || 0) >= ORDER_N;
+const orderLine = () => { const who = Object.keys(ORDER_PERK).filter(id => id === 'hollis' || ((S.res || {})[id] && S.res[id].state === 'resident')); if (!who.length) return '';
+  return `<p style="font-size:12px;opacity:.85">Fill ${ORDER_N} of someone's requests to become a regular: ${who.map(id => `${BOARD_WHO(id)} ${regular(id) ? '✓' : `${Math.min(ORDER_N, (S.orders || {})[id] || 0)}/${ORDER_N}`}`).join(' · ')}</p>`; };
 const BOARD_REQ = {
   hollis: [['turnip', 5], ['carrot', 4], ['potato', 4], ['tomato', 3], ['cabbage', 3], ['corn', 2], ['strawberry', 2], ['pumpkin', 1], ['egg', 4]],
   bram: [['copper_ore', 8], ['iron_ore', 5], ['stone', 40], ['coal', 6], ['copper_bar', 2], ['wood', 40]],
@@ -3012,9 +3135,10 @@ function boardToday() { const B = S.board; if (B && B.day === S.day) return B.li
   S.board = { day: S.day, list }; save(); return list; }
 function openBoard() { const list = boardToday();
   const card = (q, i) => { const have = invCount(q.id), ok = !q.done && have >= q.n; return `<div class="row shop"><img src="${ASSETS[itemIcon(q.id)] || ''}" style="width:28px;image-rendering:pixelated"><span><b>${BOARD_WHO(q.who)}</b> needs ${q.n} ${itemName(q.id)}<br><small>${q.done ? '✓ Delivered' : `You have ${have} · pays ${q.gold}g`}</small></span>${q.done ? '' : `<button class="mbtn${ok ? ' go' : ''}" data-q="${i}" ${ok ? '' : 'disabled'}>Deliver</button>`}</div>`; };
-  const draw = () => modal(`<h2>Notice board</h2><p>Requests from the valley. New ones go up every morning.</p>${list.length ? list.map(card).join('') : '<p><i>Nothing pinned up today.</i></p>'}<div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Done</button></div>`, () => {
+  const draw = () => modal(`<h2>Notice board</h2><p>Requests from the valley. New ones go up every morning.</p>${orderLine()}${list.length ? list.map(card).join('') : '<p><i>Nothing pinned up today.</i></p>'}<div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Done</button></div>`, () => {
     $('mClose').onclick = closeModal; document.querySelectorAll('#modal [data-q]').forEach(b => b.onclick = () => { const q = list[+b.dataset.q]; if (!q || q.done || invCount(q.id) < q.n) return;
-      invRemove(q.id, q.n); q.done = true; stat('board'); S.gold += q.gold; sfx('coin'); toast(`${BOARD_WHO(q.who)} paid you ${q.gold}g.`, 2000); ui(); save(); if (list.every(x => x.done)) SND.jingle && SND.jingle('quest'); draw(); }); });
+      invRemove(q.id, q.n); q.done = true; stat('board'); const pay = Math.round(q.gold * (regular('hollis') ? 1.25 : 1)); S.gold += pay; sfx('coin'); toast(`${BOARD_WHO(q.who)} paid you ${pay}g.`, 2000);
+      { const O = S.orders = S.orders || {}; O[q.who] = (O[q.who] || 0) + 1; if (O[q.who] === ORDER_N && ORDER_PERK[q.who]) setTimeout(() => toast(`${BOARD_WHO(q.who)} counts you a regular now. ${ORDER_PERK[q.who]}.`, 3800), 2100); } ui(); save(); if (list.every(x => x.done)) SND.jingle && SND.jingle('quest'); draw(); }); });
   draw(); }
 function boardDraw(sc) { if (sc.boardSpr) { sc.boardSpr.destroy(); sc.boardSpr = null; } if (!boardOn() || !sc.textures.exists('o_noticeboard')) return; const at = boardSpot(); if (!at) return;
   sc.boardSpr = sc.add.image((at[0] + 1) * T, (at[1] + 2) * T, 'o_noticeboard').setOrigin(.5, 1).setDepth((at[1] + 2) * T - 1); }
@@ -3704,7 +3828,7 @@ function eatHeld(slot = S.sel) {
   const sc = window.scene, now = performance.now(), fight = !!(sc && sc.wasFighting);
   if (fight && (eatHeld.t || 0) > now) { toast(`Still eating: ready again in ${Math.ceil((eatHeld.t - now) / 1000)}s`, 1200); return true; }   /* in a fight, one meal every few seconds (balance audit, 5 Dec 2026) */
   if (fight) eatHeld.t = now + EAT_FIGHT_CD * 1000;
-  const gain = Math.min(it.eat, MAX_EN - S.energy), hp0 = S.hero.hp; S.energy += gain; S.hero.hp = Math.min(heroMax(), S.hero.hp + Math.round(it.eat / 2 * (1 + sk('heal_food') / 100))); s.n--; if (!s.n) S.inv[slot] = null; save(); ui();
+  const gain = Math.min(it.eat, MAX_EN - S.energy), hp0 = S.hero.hp; S.energy += gain; S.hero.hp = Math.min(heroMax(), S.hero.hp + Math.round(it.eat / 2 * (1 + sk('heal_food') / 100 + (regular('iris') ? .15 : 0)))); s.n--; if (!s.n) S.inv[slot] = null; save(); ui();
   sfx('eat'); setTimeout(() => sfx('heal'), 180);
   const healed = Math.round(S.hero.hp - hp0);   /* just a + over your head: health in green, and energy in yellow when that's all it gave (the developer, 5 Dec 2026) */
   if (sc && sc.p && sc.floatNum) { if (healed > 0) sc.floatNum(sc.p.x, sc.p.y - 38, '+' + healed, '#9BE07A'); else if (gain > 0) sc.floatNum(sc.p.x, sc.p.y - 38, '+' + gain, '#F8D239'); }
@@ -3751,12 +3875,13 @@ Object.assign(Farm.prototype, {
     this.heroCd = now + Wp.cd * 1000 * Math.max(.5, 1 - heroStat('dex') * .02) * (1 - quick) / stMul(p, 'aspd');
     const G = runeOf(sockOf(wpnId(Wp))), cdk = Math.max(.4, Math.min(1.5, (Wp.cd || .5) / .6)), gem = G ? { el: G.el, add: H.atk * stMul(p, 'out') * G.pct, ch: G.ch * cdk } : Wp.el ? { el: Wp.el, add: H.atk * stMul(p, 'out') * Wp.elp, ch: Wp.ech * cdk } : null;   /* elemental weapons strike partly as their element */   /* a stone's status chance is per hit, so quick weapons get less of it a hit */   /* the Runestone in this weapon, if any */
     // every weapon works on the move and any way you aim: nothing here stops you walking. Standing still you see the swing or draw; running, you keep running.
-    const atk = H.atk * stMul(p, 'out') * big, d = heroAim(this), kbx = heavy ? 3 : big > 1 ? 2 : 1; p.dir = this.dirOf(d[0], d[1], p.dir);
+    if (mastLv(wKind(Wp.id)) >= 50) { this.mstroke = (this.mstroke || 0) + 1; if (this.mstroke % 5 === 0) H.crit = 1; }   /* Masterstroke */
+    const atk = H.atk * stMul(p, 'out') * big * skAtkMul(this, Wp, heavy), d = heroAim(this), kbx = heavy ? 3 : big > 1 ? 2 : 1; p.dir = this.dirOf(d[0], d[1], p.dir);
     const anim = 'f_' + (Wp.anim || { melee: 'sword', ranged: 'sling', magic: 'staff' }[Wp.kind]) + '_' + p.dir;
     { const A = this.anims.get(anim); p.shootT = now + Math.min(360, A ? A.duration : 320); this.pspr.play(anim); }   // the swing or draw shows even while you run
     if (Wp.kind === 'melee') {
       const reach = Wp.reach * (1 + sk('melee_reach') / 100), style = Wp.style || 'sweep', ang = Math.atan2(d[1], d[0]) * 180 / Math.PI;
-      const hit = (w, mul = 1) => { const c = (Wp.chainCrit && this.comboN === 3) || Math.random() < H.crit + (Wp.crit || 0); this.hitWild(w, dmgCalc(atk * mul * (c ? H.mul : 1), wDef(w) * (1 - H.pen)), p, c, { gem: gem ? { ...gem, add: gem.add * mul * big } : null, kb: kbx, heavy: !!heavy || big > 1 });
+      const hit = (w, mul = 1) => { const c = (Wp.chainCrit && this.comboN === 3) || Math.random() < H.crit + (Wp.crit || 0); this.hitWild(w, dmgCalc(atk * mul * (c ? H.mul : 1), wDef(w) * (1 - H.pen - (heavy ? sk('heavy_pen') / 100 : 0))), p, c, { gem: gem ? { ...gem, add: gem.add * mul * big } : null, kb: kbx, heavy: !!heavy || big > 1 });
         if (w.hp > 0 && !(w.en && w.en.boss)) { if (Wp.kb) { const kx = w.x - p.x, ky = w.y - p.y, kd = Math.hypot(kx, ky) || 1; for (let i = 0; i < Wp.kb * 3; i++) this.moveBy(w, kx / kd * 3, ky / kd * 3); }
           if (Wp.daze) { w.t = Math.max(w.t || 0, Wp.daze + .4); if (w.act === 'wind') w.act = null; this.dazeMark(w, Wp.daze); }
           if (Wp.pull) { const kx = p.x - w.x, ky = p.y - w.y, kd = Math.hypot(kx, ky) || 1; if (kd > 14) for (let i = 0; i < 3; i++) this.moveBy(w, kx / kd * 3, ky / kd * 3); } }
@@ -3780,7 +3905,7 @@ Object.assign(Farm.prototype, {
         if (style === 'smash' && any) { this.fx(cx, cy, 'rock_smash'); this.cam.shake(70, .004); } }
     } else this.time.delayedCall(140, () => { const x = p.x + d[0] * 8, y = p.y - 10 + d[1] * 6, img = 'pj_' + (Wp.proj || (Wp.kind === 'magic' ? 'leaf' : 'pebble')), tex = this.textures.exists(img) ? img : Wp.kind === 'magic' ? 'bolt' : 'fx_pebble';
       if (Wp.kind === 'magic') this.shoot(x, y, d[0], d[1], { spd: (Wp.pspd || 110) * (heavy ? 1.2 : 1), col: 0x9C7BE0, r: heavy ? 5 : 3, dmg: atk * 1.2, splash: (Wp.splash == null ? 22 : Wp.splash) * (1 + sk('magic_area') / 100) * (heavy ? 1.6 : 1), big: heavy ? 1.6 : 0, from: 'hero', img: tex, rot: 1, fx: Wp.fx || (Wp.proj === 'fire' ? 'fire_claw' : Wp.proj === 'shard' ? 'spark_zap' : 'magic_burst'), H, gem, kind: 'magic', chain: Wp.chain || 0, burn: Wp.burn || 0, trail: Wp.proj === 'fire' ? 0xF2B22B : Wp.proj === 'shard' ? 0x5BC9D2 : 0x7FBF40 });
-      else this.shoot(x, y, d[0], d[1], { spd: (Wp.pspd || 200) * (1 + sk('proj_speed') / 100), col: 0x978072, r: 2, dmg: atk, from: 'hero', img: tex, rot: 1, fx: Wp.proj === 'arrow' ? null : 'pebble_hit', H, gem, kind: 'ranged', basic: 1, life: (Wp.range || 1.4) * (1 + sk('proj_range') / 100) * (heavy ? 1.3 : 1), splash: Wp.splash || 0, splashMul: .5, pierce: (Wp.pierce || 0) + (heavy ? 3 : 0), kb: (Wp.kb || 0) + (heavy ? 2 : 0), big: heavy ? 1.6 : 0, trail: heavy ? 0xF8D239 : undefined }); });
+      else this.shoot(x, y, d[0], d[1], { spd: (Wp.pspd || 200) * (1 + sk('proj_speed') / 100), col: 0x978072, r: 2, dmg: atk, from: 'hero', img: tex, rot: 1, fx: Wp.proj === 'arrow' ? null : 'pebble_hit', H, gem, kind: 'ranged', basic: 1, life: (Wp.range || 1.4) * (1 + sk('proj_range') / 100) * (heavy ? 1.3 : 1), splash: Wp.splash || 0, splashMul: .5, pierce: (Wp.pierce || 0) + (heavy ? 3 + sk('heavy_pierce') : 0), kb: (Wp.kb || 0) + (heavy ? 2 : 0), big: heavy ? 1.6 : 0, trail: heavy ? 0xF8D239 : undefined }); });
   },
   // ---- bespoke weapon effects: drawn shots (arrow, iron shot, leaf bolt, crystal shard, fireball), the spear's streak, the hammer's ring, a daze mark ----
   weaponFx() { if (this.textures.exists('pj_arrow')) return;
@@ -3824,11 +3949,11 @@ Object.assign(Farm.prototype, {
       try { this.anims.resumeAll(); const k = this._slow || 1; this.tweens.timeScale = k; this.time.timeScale = k; } catch (e) {} };
     setTimeout(go, ms); },
   // a dodge just before a blow lands: the world slows for a moment
-  perfectDodge() { if (this.perfDone) return; this.perfDone = true; stat('perfect'); popNum(this, this.p.x, this.p.y - 48, 'Perfect!', '#8FD3F4', 10, 900); sfx('sparkle'); this.cam.flash(120, 190, 230, 255);
+  perfectDodge() { if (this.perfDone) return; this.perfDone = true; stat('perfect'); skPerfect(this); popNum(this, this.p.x, this.p.y - 48, 'Perfect!', '#8FD3F4', 10, 900); sfx('sparkle'); this.cam.flash(120, 190, 230, 255);
     this._slow = SLOWMO; try { this.time.timeScale = SLOWMO; this.tweens.timeScale = SLOWMO; this.anims.globalTimeScale = SLOWMO; } catch (e) {}
     clearTimeout(this._slowT); this._slowT = setTimeout(() => { this._slow = 0; try { if (!this._hs) { this.time.timeScale = 1; this.tweens.timeScale = 1; } this.anims.globalTimeScale = 1; } catch (e) {} }, SLOWMO_MS); },
   // holding attack with a weapon: a ring fills round your feet; let go when it's full for a heavy blow
-  heavyTick(now) { const p = this.p, k = Math.min(1, (now - this.holdAt - HEAVY.after * 1000) / (HEAVY.charge * 1000)); if (k <= 0) return; this.charging = true;
+  heavyTick(now) { const p = this.p, k = Math.min(1, (now - this.holdAt - HEAVY.after * 1000) / (chargeSecs() * 1000)); if (k <= 0) return; this.charging = true;
     const g = this.chargeG || (this.chargeG = this.add.graphics()); g.setDepth(p.y - 1).clear(); g.lineStyle(2, 0x3A3A50, .5).strokeEllipse(p.x, p.y - 1, 26, 11);
     g.lineStyle(2, k >= 1 ? 0xF8D239 : 0xF2E6CA, .95).beginPath(); g.arc(p.x, p.y - 1, 13, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); g.strokePath();
     if (k >= 1) { g.fillStyle(0xF8D239, .18 + .12 * Math.sin(now / 60)).fillEllipse(p.x, p.y - 1, 26, 11); if (!this.chargeFull) { this.chargeFull = true; sfx('sparkle'); this.fx(p.x, p.y - 18, 'level_up'); } }
@@ -3840,10 +3965,10 @@ Object.assign(Farm.prototype, {
     sfx('dodge'); if (stHas(p, 'rooted')) { p.st.rooted.t = 0; popNum(this, p.x, p.y - 48, 'Broke free!', '#9BC246', 8, 800); }   /* a dodge tears free of roots */
     if (p.atk) { p.act = null; p.atk = false; this.pspr.off('animationcomplete'); }   // a dodge cancels a swing
     { const v = stickVec(this); if (v[0] || v[1]) p.dir = this.dirOf(v[0], v[1], p.dir); }   // dive the way you're pushing
-    this.dodgeLen = Math.max(500, 1200 - heroStat('dex') * 20); this.dodgeCd = now + this.dodgeLen; this.heroInv = now + 400; this.dodgeAt = now; this.perfDone = false; if (this.charging) this.heavyEnd(false);
+    this.dodgeLen = Math.max(500, 1200 - heroStat('dex') * 20) * (1 - Math.min(40, sk('dodge_cd')) / 100); this.dodgeCd = now + this.dodgeLen; this.heroInv = now + 400 + sk('dodge_safe'); this.dodgeAt = now; this.perfDone = false; if (this.charging) this.heavyEnd(false);
     if (p.free) {   // free movement: a dash the way you push (or face), as far as it's clear
       let [ux, uy] = stickVec(this); const n = Math.hypot(ux, uy); if (n > .15) { ux /= n; uy /= n; } else [ux, uy] = DV[p.dir];
-      const L = stHas(p, 'soaked') ? 16 : 32; let k = 0; while (k + 2 <= L && this.freeP(p.x + ux * (k + 2), p.y + uy * (k + 2))) k += 2;
+      const L = stHas(p, 'soaked') ? 16 : Math.round(32 * (1 + sk('dodge_far') / 100)); let k = 0; while (k + 2 <= L && this.freeP(p.x + ux * (k + 2), p.y + uy * (k + 2))) k += 2;
       if (k) p.step = { x0: p.x, y0: p.y, x1: p.x + ux * k, y1: p.y + uy * k, t: 0, d: .16 * k / 32 + .04 };
     } else { const d = DV[p.dir], far = stHas(p, 'soaked') ? 1 : 2; let n = 0; while (n < far && this.passable(p.tx + d[0] * (n + 1), p.ty + d[1] * (n + 1))) n++;
     if (n) { p.step = { x0: p.x, y0: p.y, x1: (p.tx + d[0] * n) * T + 8, y1: (p.ty + d[1] * n) * T + 14, t: 0, d: .16 }; p.tx += d[0] * n; p.ty += d[1] * n; } }
@@ -3858,6 +3983,10 @@ Object.assign(Farm.prototype, {
   // hit a wild Fablemon (it turns on whoever hit it)
   hitWild(w, dmg, from, crit, o) {   // o: { el: the attack's element (the whole blow is elemental), st: chance of that element's status }
     if (from === this.p && from) { const h = held(), Wh = h && WEAPONS[h.id]; if (Wh) { mastHit(h.id); if (Wh.mend && S.mon && !S.mon.down && !S.mon.job && S.mon.hp < monMax()) { S.mon.hp = Math.min(monMax(), S.mon.hp + Math.max(1, Math.round(dmg * Wh.mend))); ui(); } } }   /* weapon mastery: every blow you land; Iris's staff mends your Bloombeast */
+    if (from && from === this.p) { if (sk('prime')) w.prime = this.time.now + 2000;   /* Coordinated Strike */
+      if (o && sk('el_prec')) { const h = held(), Wh = h && WEAPONS[h.id], e = o.el || (o.gem && o.gem.el); if (Wh && Wh.kind === 'magic' && e && elMult(e, wEl(w)) > 1) dmg = Math.round(dmg * (1 + sk('el_prec') / 100)); } }
+    if (from && from === this.mon) { if ((w.prime || 0) > this.time.now) { dmg = Math.round(dmg * (1 + sk('prime') / 100)); w.prime = 0; } if (skHas('accord')) dmg = Math.round(dmg * 1.4);
+      if (sk('pack')) { this.packN = (this.packN || 0) + 1; if (this.packN % 5 === 0 && skOnce('pack', 12000)) skBuf('pack', 5000); } }
     if (w.hp <= 0 || !w.spr || !w.spr.active) return; sfx(crit ? 'crit' : 'hit');
     // o.el: the whole blow is that element (a Fablemon's attack). o.gem: a weapon's Runestone adds o.gem.add of its element on top of the
     // physical blow, and only that part meets the type chart.
@@ -3870,7 +3999,7 @@ Object.assign(Farm.prototype, {
     if (w.en && !w.twist && typeof SHIELD_R !== 'undefined' && this.wilds.some(o => o !== w && o.twist === 'shield' && o.hp > 0 && Math.hypot(o.x - w.x, o.y - w.y) < SHIELD_R)) { dmg = Math.max(1, Math.round(dmg * .5)); if ((w.shSaid || 0) < this.time.now) { w.shSaid = this.time.now + 1500; popNum(this, w.x, w.y - 42, 'Shielded', '#8FD3F4', 8, 700); } }   /* a Shielding elite halves the damage to foes near it */
     if (el && ch && Math.random() < ch) this.statusOn(w, EL.status[el], dmg);
     w.hp = Math.max(0, w.hp - dmg); w.aggro = true; w.target = from === this.p ? 'hero' : 'mon';
-    if (w.en && w.en.boss && this.bossHit) { this.floatNum(w.x, w.y - 30, dmg, crit ? '#F8D239' : '#fff'); this.bossHit(w, dmg, from); }   /* a guardian doesn't flinch: it flashes, and its stagger bar fills */
+    if (w.en && w.en.boss && this.bossHit) { this.floatNum(w.x, w.y - 30, dmg, crit ? '#F8D239' : '#fff'); this.bossHit(w, dmg * (o && o.heavy && from === this.p ? 1 + sk('heavy_poise') / 100 : 1), from); }   /* a guardian doesn't flinch: it flashes, and its stagger bar fills */
     else { const kx = w.x - from.x, ky = w.y - from.y, kd = Math.hypot(kx, ky) || 1, kb = (o && o.kb) || (crit ? 1.6 : 1); for (let i = 0; i < Math.round(3 * kb); i++) this.moveBy(w, kx / kd * 3, ky / kd * 3);
     this.flashW(w.spr);
     this.floatNum(w.x, w.y - 30, dmg, crit ? '#F8D239' : '#fff'); w.act = 'hit'; w.spr.play(w.spr.sp + '_hit'); w.spr.once('animationcomplete', () => { if (w.act === 'hit') w.act = null; }); }
@@ -3894,7 +4023,7 @@ Object.assign(Farm.prototype, {
   statusOn(w, id, pow) { const D = STATUS[id]; if (!D || w.hp <= 0) return; const tough = w.en && (w.en.boss || w.en.elite), now = this.time.now;
     if (D.ctl && tough) { if ((w.ctlFree || 0) > now) return; w.ctlFree = now + (D.dur / 2 + ST_CTL_REST) * 1000; }
     else if (D.ctl) { if ((w.ctlFree || 0) > now) return; w.ctlFree = now + (D.dur + ST_FOE_REST) * 1000; }   /* ordinary foes too get a short rest after being controlled, so nothing is stun-locked */
-    const was = stHas(w, id); (w.st = w.st || {})[id] = { t: D.ctl && tough ? D.dur / 2 : D.dur, tick: 1, pow: Math.max(pow || 0, was ? w.st[id].pow || 0 : 0) };
+    const was = stHas(w, id); (w.st = w.st || {})[id] = { t: (D.ctl && tough ? D.dur / 2 : D.dur) * (1 + sk('st_long') / 100), tick: 1, pow: Math.max((pow || 0) * (1 + sk('st_dmg') / 100), was ? w.st[id].pow || 0 : 0) };
     if (!was) popNum(this, w.x, w.y - 50, D.name, '#' + EL.col[D.el].toString(16).padStart(6, '0'), 8, 900);
     if (D.stun && w.act === 'wind') { w.act = null; w.t = .4; } },
   // every frame: statuses run down, burns and bleeds bite once a second, and each status's icon sits over the foe (st_<id>, 16 px; a
@@ -3911,7 +4040,7 @@ Object.assign(Farm.prototype, {
   // a status on you ('hero') or your Fablemon ('mon'): refreshed, never stacked; after a control effect you can't be controlled again for a bit
   selfStOn(who, id, pow) { const o = who === 'hero' ? this.p : this.mon, D = STATUS[id], now = this.time.now; if (!D || !o) return;
     if (D.ctl) { if ((o.ctlFree || 0) > now) return; o.ctlFree = now + (D.dur + ST_SELF_REST) * 1000; }
-    const was = stHas(o, id); (o.st = o.st || {})[id] = { t: D.dur, tick: 1, pow: Math.max(pow || 0, was ? o.st[id].pow || 0 : 0) };
+    const was = stHas(o, id); (o.st = o.st || {})[id] = { t: D.dur * (1 - Math.min(50, sk('st_short')) / 100), tick: 1, pow: Math.max(pow || 0, was ? o.st[id].pow || 0 : 0) };
     if (!was) popNum(this, o.x, o.y - 48, D.name, '#' + EL.col[D.el].toString(16).padStart(6, '0'), 8, 900); hudSt(); },
   foeStatus(who, el, dmg) { if (el && EL.status[el] && Math.random() < ST_FOE_CHANCE) this.selfStOn(who, EL.status[el], dmg); },
   // statuses on you and your Fablemon run down; burns and bleeds bite once a second (they can bring you low but never knock you out); an
@@ -3941,7 +4070,7 @@ Object.assign(Farm.prototype, {
   },
   // you or your Fablemon take a hit
   hurtHero(dmg, from) {
-    if ((this.heroInv || 0) > this.time.now && this.dodgeAt && this.time.now - this.dodgeAt < PERFECT_MS) this.perfectDodge();
+    if ((this.heroInv || 0) > this.time.now && this.dodgeAt && this.time.now - this.dodgeAt < perfMs()) this.perfectDodge();
     if ((this.heroInv || 0) > this.time.now || this.sleeping) return; this.heroInv = this.time.now + 500; sfx('hurt'); if (stHas(this.p, 'exposed')) dmg *= STATUS.exposed.inc; dmg = heroTaken(dmg * armRes(wEl(from)));
     S.hero.hp = Math.max(0, S.hero.hp - dmg); this.floatNum(this.p.x, this.p.y - 34, dmg, '#ff8a8a'); this.cam.shake(80, .004); this.pspr.setTint(0xff9a9a); this.time.delayedCall(150, () => this.pspr.clearTint()); ui();
     if (S.hero.hp > 0 && !this.tutW) this.foeStatus('hero', wEl(from), dmg);
@@ -3954,7 +4083,7 @@ Object.assign(Farm.prototype, {
     { const k = elMult(el, (SPECIES[monSp()] || {}).type); if (k !== 1) { dmg = Math.max(1, Math.round(dmg * k)); popNum(this, m.x, m.y - 42, k > 1 ? 'Weak!' : 'Resisted', k > 1 ? '#ff8a8a' : '#B9BCC8', 8, 800); } }
     if (stHas(m, 'exposed')) dmg *= STATUS.exposed.inc;
     if (monRole() === 'melee') dmg *= MELEE_GUARD;
-    dmg = Math.max(1, Math.round(dmg * (1 - sk('mon_taken') / 100))); dmg += Math.round(monStat('def') * .5 * (1 - stMul(m, 'def'))); S.mon.hp = Math.max(0, S.mon.hp - Math.max(1, dmg));   /* its defence was already taken off by the blow (counted once since the balance audit, 5 Dec 2026); Fractured gives a fifth of it back */ this.floatNum(m.x, m.y - 30, dmg, '#ffb08a');
+    dmg = Math.max(1, Math.round(dmg * (1 - Math.min(60, sk('mon_taken') + (S.mon.hp < monMax() / 2 ? sk('mon_guard') : 0) + (skHas('pack') ? 10 : 0)) / 100))); dmg += Math.round(monStat('def') * .5 * (1 - stMul(m, 'def'))); S.mon.hp = Math.max(0, S.mon.hp - Math.max(1, dmg));   /* its defence was already taken off by the blow (counted once since the balance audit, 5 Dec 2026); Fractured gives a fifth of it back */ this.floatNum(m.x, m.y - 30, dmg, '#ffb08a');
     if (S.mon.hp > 0 && !this.tutW) this.foeStatus('mon', el, dmg);
     m.act = 'hit'; this.mspr.play(this.mspr.sp + '_hit'); this.mspr.once('animationcomplete', () => { if (m.act === 'hit') m.act = null; }); ui();
     if (S.mon.hp <= 0 && this.tutW) S.mon.hp = 1;
@@ -3975,14 +4104,14 @@ Object.assign(Farm.prototype, {
       else if (d < want - 14 && role !== 'melee' && role !== 'tank') { this.moveBy(m, -dx / d * sp, -dy / d * sp); this.mspr.play(this.mspr.sp + '_walk_' + m.dir, true); }
       else this.idleMon(m, this.mspr); }
     if (role === 'tank') for (const w of foes) if (Math.hypot(w.x - m.x, w.y - m.y) < 60) w.target = 'mon';
-    const now = this.time.now, cd = Math.max(600, (role === 'tank' ? 1300 : 1100) - monStat('spd') * 30) / stMul(m, 'aspd');
+    const now = this.time.now, cd = Math.max(600, (role === 'tank' ? 1300 : 1100) - monStat('spd') * 30) / stMul(m, 'aspd') * (1 - Math.min(40, sk('mon_aspd')) / 100) * (skHas('accord') ? .75 : 1);
     if (!m.act && (this.monCd || 0) < now && d <= want + 8) {
       this.monCd = now + cd; m.act = 'atk'; this.mspr.play(this.mspr.sp + '_atk_' + m.dir); this.time.delayedCall(420, () => { if (m.act === 'atk') m.act = null; });
       const pow = monStat('pow') * monMul() * stMul(m, 'out');
       if (role === 'melee' || role === 'tank') this.time.delayedCall(170, () => { if (f.hp > 0 && Math.hypot(f.x - m.x, f.y - m.y) < 30) {
-        this.hitWild(f, dmgCalc(pow * (role === 'tank' ? .8 : MON_ROLE_MUL.melee), wDef(f)), m, false, { el: SPECIES[monSp()].type, st: ST_CHANCE });
+        this.hitWild(f, dmgCalc(pow * (role === 'tank' ? .8 : MON_ROLE_MUL.melee), wDef(f)), m, false, { el: SPECIES[monSp()].type, st: ST_CHANCE * (1 + sk('mon_st') / 100) });
         { const ek = elFxKey(SPECIES[monSp()].type), D = DV[m.dir]; if (ek) this.elFx(ek, 'melee', (m.x + f.x) / 2 + D[0] * 6, (m.y + f.y) / 2 - 12 + D[1] * 6, m.dir); else this.fx(f.x, f.y - 12, SPECIES[monSp()].fx, m.dir === 'left'); } if (role === 'tank') this.fx(m.x, m.y - 14, 'shield_taunt'); } });
-      else this.time.delayedCall(200, () => this.shoot(m.x, m.y - 12, f.x - m.x, f.y - 8 - (m.y - 12), role === 'magic' ? { spd: 120, col: EL.col[SPECIES[monSp()].type] || 0xF29A2B, r: 3, dmg: pow * MON_ROLE_MUL.magic, splash: 22, from: 'mon', fx: SPECIES[monSp()].fx, el: SPECIES[monSp()].type, st: ST_CHANCE, efx: elFxKey(SPECIES[monSp()].type), ekind: 'burst' } : { spd: 190, col: 0xF4E8CC, r: 2, dmg: pow * MON_ROLE_MUL.ranged, from: 'mon', fx: SPECIES[monSp()].fx, el: SPECIES[monSp()].type, st: ST_CHANCE, efx: elFxKey(SPECIES[monSp()].type), ekind: 'fizz' }));
+      else this.time.delayedCall(200, () => this.shoot(m.x, m.y - 12, f.x - m.x, f.y - 8 - (m.y - 12), role === 'magic' ? { spd: 120, col: EL.col[SPECIES[monSp()].type] || 0xF29A2B, r: 3, dmg: pow * MON_ROLE_MUL.magic, splash: 22, from: 'mon', fx: SPECIES[monSp()].fx, el: SPECIES[monSp()].type, st: ST_CHANCE * (1 + sk('mon_st') / 100), efx: elFxKey(SPECIES[monSp()].type), ekind: 'burst' } : { spd: 190, col: 0xF4E8CC, r: 2, dmg: pow * MON_ROLE_MUL.ranged, from: 'mon', fx: SPECIES[monSp()].fx, el: SPECIES[monSp()].type, st: ST_CHANCE * (1 + sk('mon_st') / 100), efx: elFxKey(SPECIES[monSp()].type), ekind: 'fizz' }));
     }
     return true;
   },

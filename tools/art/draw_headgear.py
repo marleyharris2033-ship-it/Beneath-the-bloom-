@@ -151,6 +151,27 @@ P['horned_helm'] = {
  'up': over(iron('up'), 10, _HORNS),
 }
 
+# prize and guardian head pieces (8 Dec 2026, "do every other recommendation"): the Bramble Crown, the Champion's Horns and the Laurel Wreath
+P['crown'] = {
+ 'down': sym(10, ['......o.....', '.....o5o...o', '.....o5o..o5', '.....o54oo54', '.....o544454', '.....o5Q4444', '.....o444444', '.....o222222', '......oooooo']),
+ 'left': (10, ['.......o....o....o......', '......o5o..o4o..o3o.....', '......o54oo443oo332o....', '......o5444Q4433322o....',
+               '......o544444433322o....', '......o222222222222o....', '.......oooooooooooo.....']),
+ 'up': sym(10, ['......o.....', '.....o5o...o', '.....o5o..o5', '.....o54oo54', '.....o544454', '.....o544444', '.....o444444', '.....o222222', '......oooooo']),
+}
+_BAND = sym(15, ['....oooooooo', '...o44444444', '...o22222222', '....oooooooo'])
+P['horns'] = {
+ 'down': over(_BAND, 9, _HORNS),
+ 'left': over((15, ['.....oooooooooooooo.....', '....o44444444433332o....', '....o22222222222222o....', '.....oooooooooooooo.....']), 8,
+              ['....oo..................', '...oVo..................', '...oWo..................', '...oWWo.................',
+               '....oWWo................', '....oWwwo...............', '.....owwo...............']),
+ 'up': over(_BAND, 9, _HORNS),
+}
+P['wreath'] = {
+ 'down': sym(14, ['.....o.o.o.o', '....o5o5o5o5', '....o4343434', '.....o3o3o3o']),
+ 'left': (14, ['......o.o.o.o.o.o.o.....', '.....o5o5o5o4o4o3o3o....', '.....o43434343432322o...', '......o3o3o3o2o2o2o.....']),
+ 'up': sym(14, ['.....o.o.o.o', '....o5o5o5o5', '....o4343434', '.....o3o3o3o']),
+}
+
 def mirror(rows):   # facing right is facing left turned round, the shading kept falling the same way
     return [r[::-1].translate(str.maketrans('1234554321', '1234554321')) for r in rows]
 
