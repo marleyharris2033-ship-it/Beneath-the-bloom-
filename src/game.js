@@ -520,8 +520,84 @@ const WTRAIT = { wood_sword: 'Sweeps everything in front of you.', stone_sword: 
 for (const [id, t] of Object.entries(WSTYLE)) if (WEAPONS[id]) { Object.assign(WEAPONS[id], t); WEAPONS[id].desc = WTRAIT[id]; }
 for (const id of ['wooden_club', 'hammer', 'copper_mace', 'gold_hammer']) WEAPONS[id].anim = 'hammer';
 for (const id of ['spear', 'iron_spear', 'gold_spear']) WEAPONS[id].anim = 'spear'; for (const id of ['bow', 'copper_bow', 'gold_bow']) WEAPONS[id].anim = 'bow';
-for (const [id, Wp] of Object.entries(WEAPONS)) { ITEMS[id] = { name: Wp.name, icon: 'i_' + id, weapon: 1, tool: 1, stack: 1, desc: `${Wp.desc} Attack ${Wp.atk}. Hold it and press USE.` }; RECIPES.push({ out: id, n: 1, need: Wp.need }); }
-for (const [id, Ar] of Object.entries(ARMOUR)) { ITEMS[id] = { name: Ar.name, icon: 'i_' + id, armour: Ar.slot, stack: 1, desc: `${Ar.desc} Defence +${Ar.def}. Wear it from your backpack or your page.` }; RECIPES.push({ out: id, n: 1, need: Ar.need }); }
+// ---------- the gear catalogue (8 Dec 2026, the developer: "I want more weapons though and armour a lot more"; asked: elemental gear,
+// armour for each way of fighting, new weapon types, and the later metals in the game but hidden) ----------
+// Every metal tier has every weapon type (GEAR_W) and three armour lines: heavy plate (+Strength), light leather (+Dexterity) and robes
+// (+Intelligence). Steel, mithril, adamantite and rootsteel are in the game but stay off Bram's anvil until his smithy reaches tier 4-7
+// (recipe `st`; Abel's building work stops at 3 for now), and their bars come from nowhere yet (the developer: "don't reveal them until we
+// upgrade the blacksmith and don't add any material until later runs"). Elemental gear (GEAR_EL) is gold tier and needs a Common Runestone:
+// its weapons strike half again as their element (`el`, `elp`, `ech`; they take no Runestone), its armour takes less from that element (`res`).
+// Pieces already in the game keep their numbers (heavy plate gains its Strength); every number here is a starting value, the developer's to tune.
+const GEAR_T = [
+  { id: 'copper', n: 'Copper', bar: 'copper_bar', sw: 16, b: 1, rank: 1 }, { id: 'iron', n: 'Iron', bar: 'iron_bar', sw: 22, b: 1, rank: 2 },
+  { id: 'gold', n: 'Golden', bar: 'gold_bar', sw: 32, b: 2, rank: 3, add: { crystal: 1 } },
+  { id: 'steel', n: 'Steel', bar: 'steel_bar', sw: 43, b: 2, rank: 4, st: 4 }, { id: 'mithril', n: 'Mithril', bar: 'mithril_bar', sw: 56, b: 3, rank: 5, st: 5 },
+  { id: 'adamantite', n: 'Adamantite', bar: 'adamantite_bar', sw: 73, b: 3, rank: 6, st: 6 }, { id: 'rootsteel', n: 'Rootsteel', bar: 'rootsteel_bar', sw: 95, b: 4, rank: 7, st: 7 }];
+const GEAR_BARS = { steel_bar: ['Steel Bar', 250], mithril_bar: ['Mithril Bar', 420], adamantite_bar: ['Adamantite Bar', 700], rootsteel_bar: ['Rootsteel Bar', 1100] };
+for (const [id, [name, sell]] of Object.entries(GEAR_BARS)) ITEMS[id] = { name, sell, icon: 'i_' + id, desc: 'Worked at a master smithy.' };
+// weapon types: m = attack against the tier's sword, then how it plays (as in WSTYLE), what it costs (bars, then extras) and what it says
+const GEAR_W = {
+  sword: { n: 'Sword', m: 1, kind: 'melee', cd: .5, reach: 22, style: 'sweep', bars: 3, x: { wood: 5 }, t: 'Sweeps everything in front of you.' },
+  dagger: { n: 'Dagger', m: .53, kind: 'melee', cd: .3, reach: 18, style: 'stab', crit: .25, bars: 2, x: { wood: 3 }, t: 'Very fast, short reach, many critical hits.' },
+  spear: { n: 'Spear', m: .81, kind: 'melee', cd: .6, reach: 30, style: 'thrust', anim: 'spear', bars: 2, x: { wood: 15 }, t: 'A long thrust that goes through every foe in its line.' },
+  hammer: { n: 'Hammer', m: 1.22, kind: 'melee', cd: 1, reach: 24, style: 'slam', kb: 2, daze: .9, anim: 'hammer', bars: 3, x: { wood: 10 }, t: 'Very slow. Slams the ground: a shockwave hits and dazes everything round it.' },
+  battleaxe: { n: 'Battle Axe', m: 1.1, kind: 'melee', cd: .8, reach: 26, style: 'sweep', kb: 2, bars: 4, x: { wood: 10 }, t: 'A heavy two-handed sweep that shoves everything in front of you back.' },
+  bow: { n: 'Bow', m: .88, kind: 'ranged', cd: .78, proj: 'arrow', pierce: 3, pspd: 290, range: 2, anim: 'bow', bars: 2, x: { wood: 15, fiber: 10 }, t: 'Fast arrows fly very far and go through up to four foes.' },
+  crossbow: { n: 'Crossbow', m: 1.25, kind: 'ranged', cd: 1.15, proj: 'arrow', pierce: 4, pspd: 380, range: 2.3, kb: 2, anim: 'bow', bars: 3, x: { wood: 10, fiber: 10 }, t: 'Slow to reload. Heavy bolts fly straight through up to five foes and knock them back.' },
+  staff: { n: 'Staff', m: .97, kind: 'magic', cd: .95, proj: 'shard', splash: 0, chain: 2, pspd: 180, bars: 2, x: { crystal: 1, wood: 10 }, t: 'A quick shard: lightning jumps from the foe it hits to two more.' },
+  wand: { n: 'Wand', m: .55, kind: 'magic', cd: .45, proj: 'shard', splash: 0, pspd: 260, anim: 'wand', bars: 2, x: { wood: 5 }, t: 'Small, quick bolts, one after another.' } };
+const GEAR_HAVE = { copper: { dagger: 'dagger', spear: 'spear', hammer: 'copper_mace' }, iron: { hammer: 'hammer', bow: 'iron_slingshot', staff: 'crystal_staff' }, gold: { sword: 'golden_sword', staff: 'sun_staff' } };
+// armour: [piece, slot, name, bars] for each line; HEAVY_DEF by tier is head, body, legs, feet, hand. Light pieces have 0.6 of the plate's
+// defence and +1 more of their attribute, robes 0.35 and +2 more, so each line pays for its attribute with defence.
+const HEAVY_DEF = { copper: [4, 5, 4, 2, 5], iron: [5, 7, 5, 3, 7], gold: [7, 10, 7, 5, 10], steel: [9, 13, 9, 6, 13], mithril: [12, 17, 12, 8, 17], adamantite: [15, 22, 15, 10, 22], rootsteel: [20, 29, 20, 13, 29] };
+const GEAR_A = {
+  heavy: { st: 'str', more: 0, df: 1, pc: [['helm', 'head', 'Helm', 3], ['chestplate', 'body', 'Chestplate', 5], ['greaves', 'legs', 'Greaves', 4], ['boots', 'feet', 'Boots', 2], ['shield', 'hand', 'Shield', 3]] },
+  light: { st: 'dex', more: 1, df: .6, names: ['Hunter', 'Ranger', 'Pathfinder', 'Stalker', 'Windrunner', 'Nightstalker', 'Rootwarden'], x: { wool: 1 },
+    pc: [['hood', 'head', 'Hood', 1], ['jerkin', 'body', 'Jerkin', 2], ['trousers', 'legs', 'Trousers', 1], ['boots', 'feet', 'Boots', 1]] },
+  robe: { st: 'int', more: 2, df: .35, names: ['Apprentice', 'Scholar', 'Magus', 'Sage', 'Starweaver', 'Archmage', 'Rootmage'], x: { yarn: 1 },
+    pc: [['hat', 'head', 'Hat', 1], ['robe', 'body', 'Robe', 1], ['breeches', 'legs', 'Breeches', 1], ['slippers', 'feet', 'Slippers', 1]] } };
+const ST_NAME = { str: 'Strength', dex: 'Dexterity', int: 'Intelligence' };
+const GEAR_ST = {}, GEAR_ORD = {};   // a recipe's smithy tier (hidden below it) and its place on the anvil
+for (const [ti, T] of GEAR_T.entries()) {
+  const extra = T.add || {}, need = (bars, x) => ({ [T.bar]: bars, ...x, ...extra });
+  for (const [wi, [k, G]] of Object.entries(GEAR_W).entries()) {
+    const id = (GEAR_HAVE[T.id] || {})[k] || `${T.id}_${k}`; GEAR_ORD[id] = T.rank * 100 + wi; if (T.st) GEAR_ST[id] = T.st;
+    if (WEAPONS[id]) continue;
+    const { n, m, bars, x, t, ...play } = G;
+    WEAPONS[id] = { name: `${T.n} ${n}`, atk: Math.round(T.sw * m), need: need(bars, x), ...play, desc: t };
+  }
+  for (const [li, [line, L]] of Object.entries(GEAR_A).entries()) L.pc.forEach(([pc, slot, pn, bars], pi) => {
+    if (line !== 'heavy' && slot === 'hand') return;
+    const id = line === 'heavy' ? `${T.id}_${pc}` : `${L.names[ti].toLowerCase()}_${pc}`, si = ['head', 'body', 'legs', 'feet', 'hand'].indexOf(slot);
+    GEAR_ORD[id] = T.rank * 100 + li * 10 + pi; if (T.st) GEAR_ST[id] = T.st;
+    const bonus = slot === 'hand' ? 0 : T.b + L.more;
+    if (ARMOUR[id]) { if (bonus && line === 'heavy' && !ARMOUR[id].str) { ARMOUR[id].str = bonus; ARMOUR[id].desc += ` +${bonus} Strength.`; } return; }
+    ARMOUR[id] = { name: line === 'heavy' ? `${T.n} ${pn}` : `${L.names[ti]}'s ${pn}`, slot, def: Math.max(1, Math.round(HEAVY_DEF[T.id][si] * L.df)), ...(bonus ? { [L.st]: bonus } : {}),
+      need: need(bars, line === 'heavy' ? (slot === 'hand' ? { wood: 10 } : {}) : Object.fromEntries(Object.entries(L.x).map(([k, v]) => [k, v * Math.max(1, bars)]))),
+      desc: `${{ heavy: 'Heavy plate.', light: 'Light leather, easy to move in.', robe: 'Soft robes that sharpen the mind.' }[line]}${bonus ? ` +${bonus} ${ST_NAME[L.st]}.` : ''}` };
+  });
+}
+// elemental gear: the pack's fire, ice, nature and shadow sets
+const GEAR_EL = {
+  Ember: { w: { sword: 'Flameblade', spear: 'Cinder Spear', bow: 'Blaze Bow', staff: 'Inferno Staff', battleaxe: 'Magma Axe' }, a: 'Emberguard', st: 'A fireball with a wide burst that leaves foes burning.', proj: { proj: 'fire', splash: 26, burn: 3 } },
+  Frost: { w: { sword: 'Frostbrand', spear: 'Icicle Spear', bow: 'Rime Bow', staff: 'Glacier Staff', battleaxe: 'Frostcleaver' }, a: 'Frostguard', st: 'A quick ice shard that jumps from the foe it hits to two more.', proj: { proj: 'shard', splash: 0, chain: 2, pspd: 180 } },
+  Leaf: { w: { sword: 'Thornblade', spear: 'Bramble Spear', bow: 'Verdant Bow', staff: 'Bloom Staff', battleaxe: 'Rootcleaver' }, a: 'Leafguard', st: 'A slow bolt of leaves that bursts over everything near it.', proj: { proj: 'leaf', splash: 26, fx: 'leaf_whirl' } },
+  Shade: { w: { sword: 'Duskblade', spear: 'Shadow Spear', bow: 'Gloom Bow', staff: 'Void Staff', battleaxe: 'Nightcleaver' }, a: 'Shadeguard', st: 'A quick shadow shard that jumps from the foe it hits to two more.', proj: { proj: 'shard', splash: 0, chain: 2, pspd: 180 } } };
+const EL_ARM = [['helm', 'head', 'Helm', 2], ['chestplate', 'body', 'Chestplate', 3], ['greaves', 'legs', 'Greaves', 2], ['boots', 'feet', 'Boots', 1]], EL_RES = .1;
+for (const [ei, [El, E]] of Object.entries(GEAR_EL).entries()) {
+  const rune = runeId(El, 0), stn = STATUS[EL.status[El]].name;
+  for (const [wi, [k, nm]] of Object.entries(E.w).entries()) {
+    const id = `elm_${El.toLowerCase()}_${k}`, { n, m, bars, x, t, ...play } = GEAR_W[k]; GEAR_ORD[id] = 380 + ei * 20 + wi;
+    WEAPONS[id] = { name: nm, atk: Math.round(32 * m * .9), need: { gold_bar: 2, crystal: 2, [rune]: 1 }, ...play, ...(k === 'staff' ? E.proj : {}), el: El, elp: .5, ech: .2,
+      desc: `${k === 'staff' ? E.st : t} Half again of each blow strikes as ${El}, and can leave ${stn}. Takes no Runestone.` };
+  }
+  EL_ARM.forEach(([pc, slot, pn, bars], pi) => { const id = `elm_${El.toLowerCase()}_${pc}`; GEAR_ORD[id] = 380 + ei * 20 + 10 + pi;
+    ARMOUR[id] = { name: `${E.a} ${pn}`, slot, def: HEAVY_DEF.iron[pi], res: El, need: { gold_bar: bars, crystal: 1, [rune]: 1 }, desc: `Takes ${EL_RES * 100}% less from ${El} foes.` }; });
+}
+// how much of a blow from a foe of element el you take: each worn piece that resists it takes off EL_RES
+const armRes = el => !el ? 1 : Math.max(.4, 1 - EL_RES * Object.values(S.equip || {}).filter(id => id && ARMOUR[id] && ARMOUR[id].res === el).length);
+for (const [id, Wp] of Object.entries(WEAPONS)) { ITEMS[id] = { name: Wp.name, icon: 'i_' + id, weapon: 1, tool: 1, stack: 1, desc: `${Wp.desc} Attack ${Wp.atk}. Hold it and press USE.` }; RECIPES.push({ out: id, n: 1, need: Wp.need, ...(GEAR_ST[id] ? { st: GEAR_ST[id] } : {}) }); }
+for (const [id, Ar] of Object.entries(ARMOUR)) { ITEMS[id] = { name: Ar.name, icon: 'i_' + id, armour: Ar.slot, stack: 1, desc: `${Ar.desc} Defence +${Ar.def}. Wear it from your backpack or your page.` }; RECIPES.push({ out: id, n: 1, need: Ar.need, ...(GEAR_ST[id] ? { st: GEAR_ST[id] } : {}) }); }
 CRAFT_TABS.push(['Weapons & armour', [...Object.keys(WEAPONS), ...Object.keys(ARMOUR)]]);
 // Decent gear is made at Bram's smithy, not in your journal (the developer, 5 Dec 2026: "Only make simple items be craftable in our crafting
 // menu we should have to go here to craft anything decent"). A recipe that needs a bar or a crystal is smith-only, apart from the two
@@ -530,24 +606,26 @@ CRAFT_TABS.push(['Weapons & armour', [...Object.keys(WEAPONS), ...Object.keys(AR
 // from the one a tier below (which goes into it and whose hotbar place it takes). By tier (0 = the one you start with): axes and pickaxes hit
 // harder (TOOL_POW) and tire you less (TOOL_EN); hoes, cans and scythes work an area in front of you (AREA: [across, ahead] from the tile you
 // face); cans hold more (CAN_CAP). On a run the best axe and pickaxe you carry count. Starting numbers, the developer's to tune.
-const TOOL_KIND = { axe: 'Axe', pickaxe: 'Pickaxe', hoe: 'Hoe', can: 'Watering Can', scythe: 'Scythe' }, TOOL_TIER = ['', 'Copper', 'Iron', 'Golden'], TIER_ID = ['', 'copper', 'iron', 'gold'];
-const TOOL_POW = [1, 2, 3, 4], TOOL_EN = [2, 2, 1, 1], CAN_CAP = [40, 60, 90, 140];
-const AREA = [[[0, 0]], [[0, 0], [0, 1], [0, 2]], [[-1, 0], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]], [[-1, 0], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1], [-1, 2], [0, 2], [1, 2]]];
-const TOOL_UP = [null, { copper_bar: 2, wood: 5 }, { iron_bar: 3, wood: 5 }, { gold_bar: 3, crystal: 1 }];
-const TOOL_AREA_TXT = ['', 'three tiles in a line', 'a patch two deep and three wide', 'a patch three by three'];
-const TOOL_DESC = { axe: t => `Chops trees, stumps and bushes ${['', 'twice', 'three times', 'four times'][t]} as hard${t >= 2 ? ', for less energy' : ''}. Cuts Ironbark.`,
-  pickaxe: t => `Breaks rocks ${['', 'twice', 'three times', 'four times'][t]} as hard${t >= 2 ? ', for less energy' : ''}, and breaks up soil and paths.`,
+const TOOL_KIND = { axe: 'Axe', pickaxe: 'Pickaxe', hoe: 'Hoe', can: 'Watering Can', scythe: 'Scythe' }, TOOL_TIER = ['', 'Copper', 'Iron', 'Golden', 'Steel', 'Mithril', 'Adamantite', 'Rootsteel'], TIER_ID = ['', 'copper', 'iron', 'gold', 'steel', 'mithril', 'adamantite', 'rootsteel'];
+const TOOL_POW = [1, 2, 3, 4, 5, 6, 7, 8], TOOL_EN = [2, 2, 1, 1, 1, 1, 1, 1], CAN_CAP = [40, 60, 90, 140, 200, 270, 350, 450];   /* tiers 4-7 (steel to rootsteel) are hidden until the smithy reaches them */
+const box = (w, d) => { const o = []; for (let b = 0; b < d; b++) for (let a = -(w >> 1); a <= w >> 1; a++) o.push([a, b]); return o; };
+const AREA = [[[0, 0]], [[0, 0], [0, 1], [0, 2]], box(3, 2), box(3, 3), box(3, 4), box(5, 3), box(5, 4), box(5, 5)];
+const TOOL_UP = [null, { copper_bar: 2, wood: 5 }, { iron_bar: 3, wood: 5 }, { gold_bar: 3, crystal: 1 }, { steel_bar: 3, wood: 5 }, { mithril_bar: 3, wood: 5 }, { adamantite_bar: 3, crystal: 1 }, { rootsteel_bar: 3, crystal: 1 }];
+const TOOL_AREA_TXT = ['', 'three tiles in a line', 'a patch two deep and three wide', 'a patch three by three', 'a patch three wide and four deep', 'a patch five wide and three deep', 'a patch five wide and four deep', 'a patch five by five'];
+const TIMES = t => t === 1 ? 'twice' : `${['', '', 'three', 'four', 'five', 'six', 'seven', 'eight'][t]} times`;
+const TOOL_DESC = { axe: t => `Chops trees, stumps and bushes ${TIMES(t)} as hard${t >= 2 ? ', for less energy' : ''}. Cuts Ironbark.`,
+  pickaxe: t => `Breaks rocks ${TIMES(t)} as hard${t >= 2 ? ', for less energy' : ''}, and breaks up soil and paths.`,
   hoe: t => `Digs ${TOOL_AREA_TXT[t]} at once.`, can: t => `Waters ${TOOL_AREA_TXT[t]} at once. Holds ${CAN_CAP[t]}; fill it at the pond or the well.`, scythe: t => `Cuts the weeds in ${TOOL_AREA_TXT[t]} at once. Uses no energy.` };
 const toolId = (k, t) => t ? TIER_ID[t] + '_' + k : k;
-for (const k of Object.keys(TOOL_KIND)) for (let t = 1; t <= 3; t++) { const id = toolId(k, t);
+for (const k of Object.keys(TOOL_KIND)) for (let t = 1; t < TOOL_TIER.length; t++) { const id = toolId(k, t); GEAR_ORD[id] = t * 100 + Object.keys(TOOL_KIND).indexOf(k); if (t >= 4) GEAR_ST[id] = t;
   ITEMS[id] = Object.assign(ITEMS[id] || {}, { name: `${TOOL_TIER[t]} ${TOOL_KIND[k]}`, icon: 'i_' + id, tool: 1, as: k, tier: t, desc: TOOL_DESC[k](t) });
-  if (!RECIPES.some(r => r.out === id)) RECIPES.push({ out: id, n: 1, need: { [toolId(k, t - 1)]: 1, ...TOOL_UP[t] }, smith: 1 }); }
+  if (!RECIPES.some(r => r.out === id)) RECIPES.push({ out: id, n: 1, need: { [toolId(k, t - 1)]: 1, ...TOOL_UP[t] }, smith: 1, ...(t >= 4 ? { st: t } : {}) }); }
 const toolKind = id => ITEMS[id] ? ITEMS[id].as || (TOOL_KIND[id] ? id : null) : null, toolTier = id => (ITEMS[id] && ITEMS[id].tier) || 0;
 const toolOk = (id, need) => !!id && toolKind(id) === toolKind(need) && toolTier(id) >= toolTier(need);   /* Ironbark asks for the copper axe or better */
 const hasTool = need => S.inv.some(q => q && toolOk(q.id, need));
 const bestTier = k => S.inv.reduce((a, q) => q && toolKind(q.id) === k ? Math.max(a, toolTier(q.id)) : a, -1);
 const canMax = () => CAN_CAP[Math.max(0, bestTier('can'))];
-const SMITH_MATS = ['copper_bar', 'iron_bar', 'gold_bar', 'crystal'], SMITH_FREE = ['dagger', 'spear'];
+const SMITH_MATS = ['copper_bar', 'iron_bar', 'gold_bar', 'crystal', ...Object.keys(GEAR_BARS)], SMITH_FREE = ['dagger', 'spear'];
 for (const r of RECIPES) if ((WEAPONS[r.out] || ARMOUR[r.out]) && !SMITH_FREE.includes(r.out) && Object.keys(r.need).some(id => SMITH_MATS.includes(id))) r.smith = 1;
 const smithOpen = () => !!window._smith;
 // ---------- mining, foraging, fishing and village decor (batch 2 art, 1 Dec 2026) ----------
@@ -2740,7 +2818,7 @@ function openRunes(tab, pickW) {
   if (tab === 'socket' && pickW) { const W = WEAPONS[pickW], cur = sockOf(pickW);
     body = `<p>Choose a stone for your <b>${W.name}</b>${cur ? ` (it holds a ${itemName(cur)}, which comes back to your bag)` : ''}.</p>` + (gems.length ? gems.map(g => { const G = runeOf(g);
       return `<div class="row shop">${runeImg(g)}<span>${itemName(g)} ×${invCount(g)}<br><small>${runeLine(g)}. With its ${W.atk} attack: +${Math.max(1, Math.round(W.atk * G.pct))} ${G.el} on each hit.</small></span><button class="mbtn go" data-set="${g}">Set</button></div>`; }).join('') : '<p style="opacity:.75">You have no Runestones in your bag.</p>') + '<div class="row"><button class="mbtn" data-back="1">Back</button></div>';
-  } else if (tab === 'socket') { const ws = [...new Set(S.inv.filter(q => q && ITEMS[q.id] && ITEMS[q.id].weapon).map(q => q.id))];
+  } else if (tab === 'socket') { const ws = [...new Set(S.inv.filter(q => q && ITEMS[q.id] && ITEMS[q.id].weapon && WEAPONS[q.id] && !WEAPONS[q.id].el).map(q => q.id))];   /* elemental weapons carry their own element */
     body = `<p style="font-size:13px">Each weapon has one socket. A stone adds its element to every hit and can leave its status. Stones can be swapped or taken out here at any time, and always come back whole.</p>` + (ws.length ? ws.map(w => { const cur = sockOf(w);
       return `<div class="row shop"><img src="${ASSETS[itemIcon(w)]}" alt="" style="width:32px;height:32px;image-rendering:pixelated"><span><b>${WEAPONS[w].name}</b><br><small>${cur ? `${itemName(cur)}: ${runeLine(cur)}` : 'Empty socket'}</small></span>${cur ? runeImg(cur) : ''}<button class="mbtn go" data-pick="${w}">${cur ? 'Swap' : 'Set a stone'}</button>${cur ? `<button class="mbtn" data-out="${w}">Take out</button>` : ''}</div>`; }).join('') : '<p style="opacity:.75">Carry a weapon to set a stone in it.</p>');
   } else { body = `<p style="font-size:13px">Three stones of the same element and rarity, and a fee, make one stone of the next rarity. Legendary is the highest.</p>` + (gems.length ? gems.map(g => { const G = runeOf(g), n = invCount(g), nx = G.r < 4 ? runeId(G.el, G.r + 1) : null;
@@ -3398,7 +3476,7 @@ Object.assign(Farm.prototype, {
     if (heavy) { sfx('crit'); this.cam.shake(110, .005); }
     this.weaponFx(); questEv('swing'); sfx(Wp.kind === 'magic' ? 'magic' : Wp.kind === 'ranged' ? 'shot' : 'swing'); const H = heroHit(Wp), quick = Wp.kind === 'melee' ? 0 : Math.min(40, sk(Wp.kind + '_interval')) / 100;
     this.heroCd = now + Wp.cd * 1000 * Math.max(.5, 1 - heroStat('dex') * .02) * (1 - quick) / stMul(p, 'aspd');
-    const G = runeOf(sockOf(wpnId(Wp))), gem = G ? { el: G.el, add: H.atk * stMul(p, 'out') * G.pct, ch: G.ch * Math.max(.4, Math.min(1.5, (Wp.cd || .5) / .6)) } : null;   /* a stone's status chance is per hit, so quick weapons get less of it a hit */   /* the Runestone in this weapon, if any */
+    const G = runeOf(sockOf(wpnId(Wp))), cdk = Math.max(.4, Math.min(1.5, (Wp.cd || .5) / .6)), gem = G ? { el: G.el, add: H.atk * stMul(p, 'out') * G.pct, ch: G.ch * cdk } : Wp.el ? { el: Wp.el, add: H.atk * stMul(p, 'out') * Wp.elp, ch: Wp.ech * cdk } : null;   /* elemental weapons strike partly as their element */   /* a stone's status chance is per hit, so quick weapons get less of it a hit */   /* the Runestone in this weapon, if any */
     // every weapon works on the move and any way you aim: nothing here stops you walking. Standing still you see the swing or draw; running, you keep running.
     const atk = H.atk * stMul(p, 'out') * big, d = heroAim(this), kbx = heavy ? 3 : big > 1 ? 2 : 1; p.dir = this.dirOf(d[0], d[1], p.dir);
     const anim = 'f_' + (Wp.anim || { melee: 'sword', ranged: 'sling', magic: 'staff' }[Wp.kind]) + '_' + p.dir;
@@ -3588,7 +3666,7 @@ Object.assign(Farm.prototype, {
   // you or your Fablemon take a hit
   hurtHero(dmg, from) {
     if ((this.heroInv || 0) > this.time.now && this.dodgeAt && this.time.now - this.dodgeAt < PERFECT_MS) this.perfectDodge();
-    if ((this.heroInv || 0) > this.time.now || this.sleeping) return; this.heroInv = this.time.now + 500; sfx('hurt'); if (stHas(this.p, 'exposed')) dmg *= STATUS.exposed.inc; dmg = heroTaken(dmg);
+    if ((this.heroInv || 0) > this.time.now || this.sleeping) return; this.heroInv = this.time.now + 500; sfx('hurt'); if (stHas(this.p, 'exposed')) dmg *= STATUS.exposed.inc; dmg = heroTaken(dmg * armRes(wEl(from)));
     S.hero.hp = Math.max(0, S.hero.hp - dmg); this.floatNum(this.p.x, this.p.y - 34, dmg, '#ff8a8a'); this.cam.shake(80, .004); this.pspr.setTint(0xff9a9a); this.time.delayedCall(150, () => this.pspr.clearTint()); ui();
     if (S.hero.hp > 0 && !this.tutW) this.foeStatus('hero', wEl(from), dmg);
     if (S.hero.hp <= 0 && this.tutW) S.hero.hp = 1;   // nobody is knocked out in the opening fight

@@ -647,7 +647,7 @@ class Expedition extends Farm {
   // ---- fighting: the run's own settlement on a knock-out, drops, and the room clearing ----
   hurtHero(dmg, from) {
     if ((this.heroInv || 0) > this.time.now && this.dodgeAt && this.time.now - this.dodgeAt < PERFECT_MS) this.perfectDodge();
-    if ((this.heroInv || 0) > this.time.now || this.sleeping) return; this.heroInv = this.time.now + 500; sfx('hurt'); if (stHas(this.p, 'exposed')) dmg *= STATUS.exposed.inc; dmg = heroTaken(dmg);
+    if ((this.heroInv || 0) > this.time.now || this.sleeping) return; this.heroInv = this.time.now + 500; sfx('hurt'); if (stHas(this.p, 'exposed')) dmg *= STATUS.exposed.inc; dmg = heroTaken(dmg * armRes(wEl(from)));
     S.hero.hp = Math.max(0, S.hero.hp - dmg); this.floatNum(this.p.x, this.p.y - 34, dmg, '#ff8a8a'); this.cam.shake(80, .004); this.pspr.setTint(0xff9a9a); this.time.delayedCall(150, () => this.pspr.clearTint()); ui();
     if (S.hero.hp > 0) this.foeStatus('hero', wEl(from), dmg);
     if (S.hero.hp <= 0) { this.sleeping = true; for (const w of this.wilds) { w.aggro = false; w.cool = 1e9; }
