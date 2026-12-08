@@ -146,7 +146,8 @@ _HORN = ['..oo..', '.oVo..', '.oWo..', '.oWWo.', '..oWWo', '..owWo', '...owwo']
 _HORNS = [h + '.' * 12 + h[::-1] for h in _HORN]
 P['horned_helm'] = {
  'down': over(iron('down'), 9, _HORNS),
- 'left': over(iron('left'), 8, ['.............oo.........', '............oVo.........', '............oWo.........', '...........oWWo.........', '..........oWWo..........', '..........owwo..........']),
+ 'left': over(iron('left'), 8, ['....oo..................', '...oVo..................', '...oWo..................', '...oWWo.................',
+                                '....oWWo................', '....oWwwo...............', '.....owwo...............']),   # the side horn as first drawn (the developer preferred it)
  'up': over(iron('up'), 10, _HORNS),
 }
 
