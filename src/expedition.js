@@ -181,7 +181,7 @@ function rwEnd(kind) {
 }
 function rwShowSummary(html) { if (html) modal(html + closeBtn, () => { $('mClose').onclick = closeModal; }); }
 function rwGoHome(kind) {
-  const sc = scene; if (sc.going) return; sc.going = true; if (kind === 'defeat') SND.jingle('defeat'); closeModal();
+  const sc = scene; if (sc.going || !S.run) return; sc.going = true;   /* once: a second tap or a stale button can't end the run twice */ if (kind === 'defeat') SND.jingle('defeat'); closeModal();
   fadeThen(() => { const html = rwEnd(kind); window._rwHtml = html; sc.going = false; rwHud(false);
     if (kind === 'defeat') { window._spawn = 'bed'; sc.scene.start('house'); } else { window._spawn = 'rootgate'; sc.scene.start('farm'); } },
     () => { rwShowSummary(window._rwHtml); window._rwHtml = null; });
@@ -416,7 +416,7 @@ class Expedition extends Farm {
     this.keys = this.input.keyboard.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D,SPACE,E');
     this.input.keyboard.on('keydown', ev => { if (modalOpen()) return; const k = '1234567890-='.indexOf(ev.key); if (k >= 0) select(k);
       if (ev.key === 'k' || ev.key === 'K' || ev.key === 'Shift') this.heroDodge(); if (ev.key === 'j' || ev.key === 'J') this.attack();
-      if (ev.key === 'i' || ev.key === 'I') openBag(); if (ev.key === 'Tab') { ev.preventDefault && ev.preventDefault(); openJournal('you'); } });
+      if (ev.key === 'i' || ev.key === 'I') openBag(); if (ev.key === 'Tab') { ev.preventDefault && ev.preventDefault(); openJournal('idx'); } });
     this.makeTall(); this.sealed = false;
     // gaps: the way in closes behind you once you're inside; ways on open when the room is clear
     for (const gp of room.gaps) { gp.open = gp.role === 'back' || gp.role === 'in' || this.cleared;   /* the way back is open until the thorns close it for a fight, and again afterwards */ if (!gp.open) this.closeGap(gp, true); }
@@ -1024,13 +1024,5 @@ function residentTalk(sc, id) {
 function rwGateMenu() {
   const weapon = S.inv.some(q => q && ITEMS[q.id] && ITEMS[q.id].weapon);
   if (S.intro === 'start' || S.intro === 'fight' || S.intro === 'weapon') return modal(`<h2>The Rootgate</h2><p>The oldest tree in the valley. Light moves in the hollow at its foot, and from somewhere deep inside it a voice is calling for help.</p><p>${S.intro === 'weapon' ? `Hollis is right: you're not going in there empty-handed. ${weapon ? 'Hold your weapon and talk to him.' : 'Make a weapon first (journal, Crafting).'}` : 'Hollis wants a word first.'}</p>${closeBtn}`, () => { $('mClose').onclick = closeModal; });
-  if (S.intro === 'gate') return modal(`<h2>The Rootgate</h2><p>Light moves in the hollow at the tree's foot, and the voice is louder now. Beyond the light is a deep green forest that isn't in the valley: <b>the Rootwood</b>.</p>
-    <p style="font-size:13px">Your partner comes with you. If you're knocked out you wake up at home and can try again.</p>
-    ${weapon ? '' : '<p style="font-size:13px;color:#943C3F"><b>You have no weapon.</b> Make one in your journal first.</p>'}
-    <div class="row" style="justify-content:flex-end;gap:6px"><button class="mbtn" id="mClose">Not yet</button>${weapon ? '<button class="mbtn go" id="mGo">Step through</button>' : ''}</div>`, () => { $('mClose').onclick = closeModal; if ($('mGo')) $('mGo').onclick = () => { closeModal(); rwStart(); }; });
-  modal(`<h2>The Rootgate</h2><p>Light moves in the hollow at the tree's foot. Beyond it you can see trees: a deep green forest that isn't in the valley. <b>Rootwood</b>.</p>
-    <p style="font-size:13px">Eight depths down to whatever guards it. Every visit is a new forest. Shrines and extraction stones can bring you home with everything you've found; if you're knocked out you keep half. Time in the valley stands still while you're away, but a trip takes the rest of your day: you come home in the evening.</p>
-    ${S.restored === 'done' ? '<p style="font-size:13px"><b>The Sunken Hollows:</b> a second path now winds south under the blossom, smelling of marsh water. It opens in the full game.</p>' : ''}
-    ${weapon ? '' : '<p style="font-size:13px;color:#943C3F"><b>You have no weapon.</b> Craft a wooden sword in your journal first.</p>'}
-    <div class="row" style="justify-content:flex-end;gap:6px"><button class="mbtn" id="mClose">Not yet</button><button class="mbtn go" id="mGo">Step through</button></div>`, () => { $('mClose').onclick = closeModal; $('mGo').onclick = () => { closeModal(); rwStart(); }; });
+  openJournal('gate', { btn: 'bJournal' });   /* the regions, whether you're ready, and Step through (the menu brief, 9 Dec 2026); the first trip too */
 }
