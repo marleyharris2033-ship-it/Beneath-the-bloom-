@@ -537,7 +537,7 @@ JP.mon = {
 };
 
 // ================= Crafting =================
-const craftHave = id => matHave(id);   /* your inventory, and your chests once Abel's workshop is at tier 2 (storeOn) */
+const craftHave = id => matHave(id);   /* your inventory, and your chests whenever you're at home (storeOn) */
 const craftCan = (r, n = 1) => Object.entries(r.need).every(([id, k]) => craftHave(id) >= k * n);
 const craftMax = r => Math.min(99, ...Object.entries(r.need).map(([id, k]) => Math.floor(craftHave(id) / k)));
 const craftState = r => craftCan(r) ? 'ready' : Object.entries(r.need).some(([id, k]) => craftHave(id) >= k) ? 'part' : 'miss';

@@ -669,6 +669,11 @@ body.bagopen #hotbar{z-index:24}
 #jb .jmon{border:1px solid var(--edge);border-radius:10px;background:var(--tile);display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 10px 12px;text-align:center;box-shadow:0 2px 0 rgba(58,58,80,.15)}
 #jb .jmon .mp{height:62px;display:grid;place-items:end center}#jb .jmon .mp img{max-height:60px}
 /* a machine's progress in its pop-up */
+/* no pop-up scrolls sideways (9 Dec 2026, the developer: "No menu should have to scroll left to right in portrait"): a shop row's words
+   take the room they need and its buttons wrap underneath when they don't fit; long words break rather than push the box wider */
+#mbox{overflow-wrap:anywhere}
+#mbox .row.shop{flex-wrap:wrap}#mbox .row.shop>span{flex:1 1 150px;min-width:0}#mbox .row.shop>img,#mbox .row.shop>.mbtn{flex:none}#mbox .row.shop>.mbtn:first-of-type{margin-left:auto}
+#mbox .row{flex-wrap:wrap}#mbox .row>*{min-width:0}
 .mqty{display:inline-flex;align-items:center;gap:5px;margin-top:4px}.row.shop .mbtn{white-space:nowrap}.mqty .mbtn{padding:2px 10px;min-width:34px}.mqty b{min-width:20px;text-align:center}
 .mprog{position:relative;height:22px;margin:8px 0 10px;background:#5C4A44;border:3px solid #3A3A50;border-radius:8px;overflow:hidden}.mprog i{display:block;height:100%;background:#F2B22B;box-shadow:inset 0 4px 0 #F8D239}.mprog b{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;color:#FFF9EA!important;text-shadow:0 1px 0 #3A3A50}
 /* ---- the talk box (art/ui_dialogue): fixed left end with the portrait frame and name plate, a middle that stretches, a right end. 1 art pixel = 1 CSS pixel ---- */
@@ -898,15 +903,17 @@ body.bagopen #hotbar{z-index:24}
 @keyframes pkIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 /* the chest's window (9 Dec 2026): slot grids like the inventory's */
 #modal #mbox:has(.chestui){width:auto;max-width:96vw;padding:10px 12px}
+.chestui .islot{touch-action:pan-y}.chestui img{-webkit-touch-callout:none;-webkit-user-drag:none}   /* a swipe up or down scrolls; hold or move sideways to drag */
 .chestui .islot img{width:calc(var(--sl)*.8);height:calc(var(--sl)*.8)}
 #mbox .chestui .islot b{right:3px;bottom:1px;font:700 calc(var(--sl)*.3)/1 Fable,Georgia,serif;color:#fff;text-shadow:0 0 2px #2a1a1a,0 0 2px #2a1a1a,1px 1px 0 #2a1a1a}
 .chestui h2{margin:0 0 4px}
 .chestui .ch-cols{display:flex;flex-direction:column;gap:6px}
-.chestui.wide .ch-cols{flex-direction:row;align-items:flex-start;gap:12px}
-.chestui .ch-lab{display:flex;align-items:center;gap:8px;margin:0 0 3px!important;font-size:13px}.chestui .ch-lab span{opacity:.8;flex:1}
+.chestui.wide .ch-cols{flex-direction:row;align-items:flex-start;justify-content:center;gap:12px}
+.chestui .ch-lab{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin:0 0 3px!important;font-size:13px}.chestui .ch-lab span{opacity:.8;flex:1}
 .chestui .ch-lab .mbtn{min-height:0;padding:4px 10px;font-size:12px}
 .chestui .ch-tray{border-style:solid;border-width:8px;border-image-source:var(--ch-tray);border-image-slice:8 fill;max-height:calc(var(--sl)*4.4 + 10px);overflow-y:auto;scrollbar-width:none}
 .chestui .ch-tray::-webkit-scrollbar{display:none}
+.chestui .ch-btns{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-top:4px}
 .chestui .ch-grid{display:grid;grid-template-columns:repeat(var(--cols),var(--sl));gap:2px;justify-content:center}
 .chestui .ch-grid .hr{grid-column:1/-1;height:2px;background:rgba(244,232,204,.3);margin:1px 0}
 .chestui .ch-info{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:40px;margin-top:4px;font-size:13px}
@@ -1068,7 +1075,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '09 Dec 21:11';
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '09 Dec 21:51';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -1948,10 +1955,11 @@ function invAdd(id, n = 1) {
 const FREE_MATS = ['wood', 'stone', 'fiber'], freeMat = id => S.freeMats && FREE_MATS.includes(id);
 const invCount = id => freeMat(id) ? 999 : S.inv.reduce((a, s) => a + (s && s.id === id ? s.n : 0), 0);
 function invRemove(id, n) { if (freeMat(id)) return; for (let i = INV - 1; i >= 0 && n > 0; i--) { const s = S.inv[i]; if (s && s.id === id) { const k = Math.min(n, s.n); s.n -= k; n -= k; if (!s.n) S.inv[i] = null; } } }
-// shared storage (7 Dec 2026, the master design's "shared storage for material costs at home"): once Abel's workshop is at tier 2, crafting,
-// cooking, building and upgrading count what is in your chests (on the farm and in the house) as well as your inventory, and take from
-// the satchel first. matHave/matTake are for costs only; everything else still counts the satchel alone.
-const storeOn = () => bTier('abel') >= 2;
+// shared storage: crafting, cooking, building, upgrading, loading machines, the notice board and the trough count what is in your chests
+// (on the farm and in the house) as well as your inventory, and take from the inventory first. Since 9 Dec 2026 (the developer: "use
+// anything in your chest anywhere on your farm") it is always on at home, wherever you stand; only on a run do your chests stay home.
+// (It used to wait for Abel's workshop at tier 2.) matHave/matTake are for using things; selling and handing in quests count the inventory alone.
+const storeOn = () => !(S.run && window.scene && window.scene.scene && window.scene.scene.key === 'rootwood');
 // chests (9 Dec 2026, the developer: the chest "should be the same size as the cooking pot and take up 1 space", "keep the bigger chest to have
 // double the space"): the Chest is one tile, 24 slots; the Big Chest is the old trunk, 2 tiles, 48. A slot holds one stack (ITEMS[id].stack).
 // Storage is still o.items (id -> count). Older, fuller chests keep everything; they just take nothing new until there is room.
@@ -3588,13 +3596,17 @@ const TALKERS = new RegExp('^\\s*<h2>(Hollis|' + Object.values(VILLAGER).join('|
 // Any pop-up that starts with a talker's name shows in it. Text is cut into pages that fit; tap to read on. A paragraph
 // may start with a mood in braces, e.g. "{worried}Help!", which picks the face until the next one.
 const FACES = { neutral: 0, happy: 1, laugh: 2, think: 3, shock: 4, worried: 5, angry: 6, wink: 7, confused: 8, idea: 9, calm: 10, tired: 11 };
+// the talk box's frame is at least 400 px wide (its two ends are fixed pictures); on a narrower phone it is shrunk to fit rather than run
+// off the side (9 Dec 2026, the menu check: no menu scrolls sideways in portrait)
+function dlgFit() { const box = $('mbox'), D = box && box.querySelector(':scope > .dlg'); if (!D) return; D.style.zoom = ''; const w = box.clientWidth; if (w && w < 400) D.style.zoom = (w / 400).toFixed(3); }
+addEventListener('resize', () => setTimeout(dlgFit, 60));
 function dialog(html, wire) {
   const t = document.createElement('div'); t.innerHTML = html; const who = t.querySelector('h2').textContent, ps = [...t.querySelectorAll('p')], rest = [...t.children].filter(e => e.tagName !== 'H2' && e.tagName !== 'P');
   const M = $('modal'), box = $('mbox'); M.classList.remove('talk'); M.classList.add('dlgm');
   const vid = villagerOf(who), sheet = vid && vid !== 'bram' && ASSETS['dlg_' + vid], hollis = who === 'Hollis' || (vid === 'bram' && !!ASSETS.dlg_bram) || !!sheet,   /* a sheet of twelve faces; a villager without one shows their sprite, close up */
     face = who === 'Hollis' ? '<i class="face"></i>' : vid === 'bram' && ASSETS.dlg_bram ? '<i class="face fb"></i>' : sheet ? `<i class="face" style="background-image:url(${sheet})"></i>` : vid && ASSETS['npc_' + vid] ? `<i class="face bram" style="--db:url(${ASSETS['npc_' + vid]})"></i>` : '';   // 'hollis' = this talker has a sheet of faces
   box.innerHTML = `<div class="dlgA"></div><div class="dlg"><i class="l"></i><i class="m"></i><i class="r"></i>${face}<b class="nm">${who.split(' ')[0]}</b><div class="tx"></div><i class="nx"></i></div>`;
-  const acts = box.firstChild, D = box.lastChild, tx = D.querySelector('.tx'), F = D.querySelector('.face'), nx = D.querySelector('.nx'); for (const e of rest) acts.appendChild(e); acts.style.display = 'none'; M.style.display = 'flex';
+  const acts = box.firstChild, D = box.lastChild, tx = D.querySelector('.tx'), F = D.querySelector('.face'), nx = D.querySelector('.nx'); for (const e of rest) acts.appendChild(e); acts.style.display = 'none'; M.style.display = 'flex'; dlgFit();
   // pages: [mood, html]. Whole sentences are packed while they fit; a sentence too long for the box is packed by words.
   const fits = h => { tx.innerHTML = h; return tx.scrollHeight <= tx.clientHeight + 1; }, pages = []; let mood = 'neutral';
   for (const p of ps) { let h = p.innerHTML; const mm = h.match(/^\{(\w+)\}/); if (mm) { mood = FACES[mm[1]] !== undefined ? mm[1] : mood; h = h.slice(mm[0].length); }
@@ -4187,7 +4199,7 @@ const B_UP_FX = {
   bram: ['Gear upgrades up to +2. Copper bars and coal in his shop', 'Gear upgrades up to +4. Iron bars in his shop too', 'Gear upgrades up to +5. Crystal and gold bars in his shop too'],
   iris: ['Treatment: you and your Bloombeast back to full health', 'Treatment restores your energy too', 'And a remedy each morning: a Garden Soup and a Veggie Biscuit'],
   rowan: ['The herd: look over your Bloombeasts', `Bloombeasts not with you train: ${RANCH_XP[2]} XP each morning`, `They train harder: ${RANCH_XP[3]} XP each morning`],
-  abel: ['Woodwork: lights and decor', 'Shared storage: crafting, cooking, building and upgrades use what is in your chests too', 'And offcuts each morning: 10 wood and 2 Ironbark logs'],
+  abel: ['Woodwork: lights and decor', 'Offcuts each morning: 5 wood and an Ironbark log', 'More offcuts: 10 wood and 2 Ironbark logs'],   /* tier 2 was shared storage until 9 Dec 2026, when your chests became usable everywhere at home (a starting value) */
 };
 function bTier(id) { const r = resRec(id); return r && r.state === 'resident' ? r.tier || 1 : 0; }
 function openBuildWork() {
@@ -4197,7 +4209,7 @@ function openBuildWork() {
     const act = r.up ? `<small class="ok">Being upgraded: ready tomorrow</small>` : !c ? `<small>Finished: the best it can be</small>` :
       `<small><b>Tier ${nx}:</b> ${fx[nx - 1]}.<br>${costText(c)}${costLack(c).length ? ` · <span style="color:#b04040">needs ${costLack(c).join(', ')}</span>` : ''}</small><button class="mbtn go" data-up="${id}"${costLack(c).length ? ' disabled' : ''}>Upgrade</button>`;
     return `<div class="row shop" style="flex-wrap:wrap"><span style="flex:1 1 100%"><b>${B.name}</b> · tier ${t} of 3<br>${now}</span>${act}</div>`; }).join('');
-  modal(`<h2>Building work</h2><p style="font-size:13px">Abel can extend each building twice. It looks the same from outside; what changes is what its owner can do for you. The work is done overnight.${storeOn() ? ' Costs come from your inventory and your chests.' : ''}</p>${rows}${closeBtn}`, () => { $('mClose').onclick = closeModal;
+  modal(`<h2>Building work</h2><p style="font-size:13px">Abel can extend each building twice. It looks the same from outside; what changes is what its owner can do for you. The work is done overnight. Costs come from your inventory and your chests.</p>${rows}${closeBtn}`, () => { $('mClose').onclick = closeModal;
     for (const b of document.querySelectorAll('[data-up]')) b.onclick = () => { const id = b.dataset.up, r = resRec(id), nx = bTier(id) + 1, c = bupCost(nx); if (!c || r.up || costLack(c).length) return;
       costPay(c); r.up = nx; r.upDay = S.day; save(); ui(); sfx('coin'); toast(`${TOWN_B[RESIDENTS[id].b].name} will be tier ${nx} by morning.`, 2600); openBuildWork(); }; });
 }
@@ -4209,9 +4221,10 @@ function townMorning() {
     while (c.lv < S.mon.lv && c.xp >= Math.round(xpNext(c.lv) * .9)) { c.xp -= Math.round(xpNext(c.lv) * .9); c.lv++; c.pts = (c.pts || 0) + PTS_PER_LV; } if (c.lv >= S.mon.lv) c.xp = 0; }
 }
 // a tier-3 building's owner has something for you once a day (R.gift), handed over when you speak to them (S.res[id].gift = the day)
-function resGift(id) { const R = RESIDENTS[id], r = resRec(id); if (!R.gift || bTier(id) < 3 || r.gift === S.day) return false;
-  if (Object.entries(R.gift).some(([k, n]) => !invRoom(k, n))) return false;
-  for (const [k, n] of Object.entries(R.gift)) addItem(k, n); r.gift = S.day; save(); ui(); sfx('get'); toast('+' + Object.entries(R.gift).map(([k, n]) => `${n} ${itemName(k)}`).join(', +'), 2400); return R.giftSay; }
+const GIFT2 = { abel: { wood: 5, ironbark_log: 1 } };   // a smaller morning gift at tier 2 (Abel, since 9 Dec 2026)
+function resGift(id) { const R = RESIDENTS[id], r = resRec(id), t = bTier(id), G = t >= 3 ? R.gift : t === 2 ? GIFT2[id] : null; if (!G || r.gift === S.day) return false;
+  if (Object.entries(G).some(([k, n]) => !invRoom(k, n))) return false;
+  for (const [k, n] of Object.entries(G)) addItem(k, n); r.gift = S.day; save(); ui(); sfx('get'); toast('+' + Object.entries(G).map(([k, n]) => `${n} ${itemName(k)}`).join(', +'), 2400); return R.giftSay; }
 // ---------- Bram's Shop and Upgrade (7 Dec 2026; the town doc: "equipment purchases, equipment upgrades") ----------
 // the shop: [item, price, how many a day, smithy tier it needs]. S.bshop (new field) = { day, n: { id: bought today } }
 const BSHOP = [['copper_bar', 150, 5, 1], ['coal', 40, 10, 1], ['iron_bar', 300, 3, 2], ['crystal', 360, 1, 3], ['gold_bar', 600, 1, 3]];
@@ -4375,10 +4388,10 @@ function boardToday() { const B = S.board; if (B && B.day === S.day) return B.li
     const [id, n] = opts[Math.floor(r() * opts.length)]; list.push({ who: w, id, n, gold: Math.max(40, Math.round(ITEMS[id].sell * n * BOARD_PAY / 5) * 5), done: false }); }
   S.board = { day: S.day, list }; save(); return list; }
 function openBoard() { if ((S.orderGift || []).length) orderGiftGive(); const list = boardToday();
-  const card = (q, i) => { const have = invCount(q.id), ok = !q.done && have >= q.n; return `<div class="row shop"><img src="${ASSETS[itemIcon(q.id)] || ''}" style="width:28px;image-rendering:pixelated"><span><b>${BOARD_WHO(q.who)}</b> needs ${q.n} ${itemName(q.id)}<br><small>${q.done ? '✓ Delivered' : `You have ${have} · pays ${q.gold}g`}</small></span>${q.done ? '' : `<button class="mbtn${ok ? ' go' : ''}" data-q="${i}" ${ok ? '' : 'disabled'}>Deliver</button>`}</div>`; };
+  const card = (q, i) => { const have = matHave(q.id), ok = !q.done && have >= q.n; return `<div class="row shop"><img src="${ASSETS[itemIcon(q.id)] || ''}" style="width:28px;image-rendering:pixelated"><span><b>${BOARD_WHO(q.who)}</b> needs ${q.n} ${itemName(q.id)}<br><small>${q.done ? '✓ Delivered' : `You have ${have} · pays ${q.gold}g`}</small></span>${q.done ? '' : `<button class="mbtn${ok ? ' go' : ''}" data-q="${i}" ${ok ? '' : 'disabled'}>Deliver</button>`}</div>`; };
   const draw = () => modal(`<h2>Notice board</h2><p>Requests from the valley. New ones go up every morning.</p>${orderLine()}${list.length ? list.map(card).join('') : '<p><i>Nothing pinned up today.</i></p>'}<div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Close</button></div>`, () => {
-    $('mClose').onclick = closeModal; document.querySelectorAll('#modal [data-q]').forEach(b => b.onclick = () => { const q = list[+b.dataset.q]; if (!q || q.done || invCount(q.id) < q.n) return;
-      invRemove(q.id, q.n); q.done = true; stat('board'); const pay = Math.round(q.gold * (regular('hollis') ? 1.25 : 1)); S.gold += pay; sfx('coin'); toast(`${BOARD_WHO(q.who)} paid you ${pay}g.`, 2000);
+    $('mClose').onclick = closeModal; document.querySelectorAll('#modal [data-q]').forEach(b => b.onclick = () => { const q = list[+b.dataset.q]; if (!q || q.done || matHave(q.id) < q.n) return;
+      matTake(q.id, q.n); q.done = true; stat('board'); const pay = Math.round(q.gold * (regular('hollis') ? 1.25 : 1)); S.gold += pay; sfx('coin'); toast(`${BOARD_WHO(q.who)} paid you ${pay}g.`, 2000);
       { const O = S.orders = S.orders || {}; O[q.who] = (O[q.who] || 0) + 1; orderGift(q.who, O[q.who]); hint('regular'); } ui(); save(); if (list.every(x => x.done)) SND.jingle && SND.jingle('quest'); draw(); }); });
   draw(); }
 function boardDraw(sc) { if (sc.boardSpr) { sc.boardSpr.destroy(); sc.boardSpr = null; } if (!boardOn() || !sc.textures.exists('o_noticeboard')) return; const at = boardSpot(); if (!at) return;
@@ -4906,14 +4919,14 @@ Object.assign(Farm.prototype, {
     if (o.out) { const pc = Math.round(machFrac(o) * 100), q0 = o.q0 || 1;   // busy: show what it's making and how far along it is
       return modal(`<h2>${M.name}</h2><div class="row shop"><img src="${ASSETS[itemIcon(o.out.id)] || ''}"><span><b>${o.out.id[0] === '@' ? 'Hatching ' + machOutName(o) : itemName(o.out.id)}${q0 > 1 ? ` · ${q0 - (o.q || 1) + 1} of ${q0}` : ''}</b><br><small>This one: ${fmtMins(o.done - nowMin())}${(o.q || 1) > 1 ? ` · all done in ${machLeft(o)}` : ''} · ready at ${clockAt(o.done + ((o.q || 1) - 1) * (o.per || 0))}</small></span></div>
         <div class="mprog"><i style="width:${pc}%"></i><b>${pc}%</b></div>${closeBtn}`, () => { $('mClose').onclick = closeModal; }); }
-    const maxOf = id => M.ins[id][0][0] === '@' ? 1 : Math.floor((S.bag[id] || 0) / (M.ins[id][3] || 1));
-    const start = (id, q = 1) => { const r = M.ins[id], need = (r[3] || 1) * q; if ((S.bag[id] || 0) < need) return toast(`That needs ${need} ${itemName(id)}.`);
+    const maxOf = id => M.ins[id][0][0] === '@' ? 1 : Math.floor(matHave(id) / (M.ins[id][3] || 1));
+    const start = (id, q = 1) => { const r = M.ins[id], need = (r[3] || 1) * q; if (matHave(id) < need) return toast(`That needs ${need} ${itemName(id)}.`);
       const hot = emberFire(o.t, ...k.split(',').map(Number)), per = hot ? Math.round(r[2] * EMBER_FIRE) : r[2];
-      invRemove(id, need); o.out = { id: r[0], n: r[1] }; o.q = o.q0 = q; o.per = per; o.t0 = nowMin(); o.done = o.t0 + per; this.drawObj(k); ui(); save(); closeModal(); questEv('load', o.t);
+      matTake(id, need); o.out = { id: r[0], n: r[1] }; o.q = o.q0 = q; o.per = per; o.t0 = nowMin(); o.done = o.t0 + per; this.drawObj(k); ui(); save(); closeModal(); questEv('load', o.t);
       toast(`${M.verb}: ${q > 1 ? q * r[1] + ' ' : ''}${itemName(r[0]).replace(/^a /, '')}${q > 1 ? `, one every ${fmtMins(per)}. All done` : ' ready'} in ${machLeft(o)} (at ${clockAt(o.done + (q - 1) * per)}).${hot ? ` ${S.mon.name}'s fire keeps it hot: a third quicker.` : ''}`, 3600); };
     if (h && M.ins[h.id] && maxOf(h.id) === 1) return start(h.id);
-    const have = Object.keys(M.ins).filter(id => (S.bag[id] || 0) >= (M.ins[id][3] || 1));
-    modal(`<h2>${M.name}</h2><p>${M.desc}</p>${have.length ? have.map(id => `<div class="row shop"><img src="${ASSETS[itemIcon(id)]}"><span>${itemName(id)}${(M.ins[id][3] || 1) > 1 ? ' ×' + M.ins[id][3] : ''}<br><small>You have ${S.bag[id]} · makes ${M.ins[id][1] > 1 ? M.ins[id][1] + ' ' : ''}${M.ins[id][0][0] === '@' ? 'a chick' : itemName(M.ins[id][0])} in ${fmtMins(M.ins[id][2])}</small>${maxOf(id) > 1 ? `<br><span class="mqty"><button class="mbtn" data-q="${id}" data-d="-1">−</button><b data-qn="${id}">1</b><button class="mbtn" data-q="${id}" data-d="1">+</button><button class="mbtn" data-q="${id}" data-d="max">All ${maxOf(id)}</button></span>` : ''}</span><button class="mbtn go" data-m="${id}">${M.verb}</button></div>`).join('')
+    const have = Object.keys(M.ins).filter(id => matHave(id) >= (M.ins[id][3] || 1));
+    modal(`<h2>${M.name}</h2><p>${M.desc}</p>${have.length ? have.map(id => `<div class="row shop"><img src="${ASSETS[itemIcon(id)]}"><span>${itemName(id)}${(M.ins[id][3] || 1) > 1 ? ' ×' + M.ins[id][3] : ''}<br><small>You have ${matHave(id)} · makes ${M.ins[id][1] > 1 ? M.ins[id][1] + ' ' : ''}${M.ins[id][0][0] === '@' ? 'a chick' : itemName(M.ins[id][0])} in ${fmtMins(M.ins[id][2])}</small>${maxOf(id) > 1 ? `<br><span class="mqty"><button class="mbtn" data-q="${id}" data-d="-1">−</button><b data-qn="${id}">1</b><button class="mbtn" data-q="${id}" data-d="1">+</button><button class="mbtn" data-q="${id}" data-d="max">All ${maxOf(id)}</button></span>` : ''}</span><button class="mbtn go" data-m="${id}">${M.verb}</button></div>`).join('')
       : `<p style="opacity:.75">It takes: ${[...new Set(Object.keys(M.ins).map(itemName))].join(', ')}.</p>`}${closeBtn}`, () => {
       $('mClose').onclick = closeModal; const Q = {};
       for (const b of document.querySelectorAll('[data-q]')) b.onclick = () => { const id = b.dataset.q, mx = maxOf(id); Q[id] = b.dataset.d === 'max' ? mx : Math.max(1, Math.min(mx, (Q[id] || 1) + +b.dataset.d)); document.querySelector(`[data-qn="${id}"]`).textContent = Q[id]; document.querySelector(`[data-m="${id}"]`).textContent = `${M.verb} ${Q[id] > 1 ? Q[id] + ' · ' + fmtMins(M.ins[id][2] * Q[id]) : ''}`.trim(); };
@@ -5049,6 +5062,9 @@ Farm.prototype.makeAnimalsAgain = function () { for (const b of this.animals) { 
 // the inventory's (its slot pictures, rarity frames, counts in the corner), the chest's (its capacity, empty slots shown) and your inventory's
 // (all 36 slots in order, the hotbar above the line). Tap a slot to choose it, then Move all, Move half or Move 1; tapping the chosen slot
 // again moves the whole stack. Store all puts everything below the hotbar in (tools stay); Take all fills your inventory from the chest.
+// Since 9 Dec 2026 (the developer): drag a stack from one grid to the other (or to a slot of your inventory, which also rearranges it):
+// press and hold, or move sideways, to pick it up, so an up-and-down swipe still scrolls the grid; and Quick stack puts in everything
+// you carry that the chest already holds (hotbar too; not tools).
 function openChest(k, sel = null) {
   const o = typeof k === 'string' ? S.objs[k] : k; o.items = o.items || {};
   const cap = chestCap(o), title = typeof k === 'string' ? itemName(o.t) : FURN[k.id].name;
@@ -5065,15 +5081,15 @@ function openChest(k, sel = null) {
   for (let i = stacks.length; i < Math.max(cap, Math.ceil(stacks.length / cols) * cols); i++) cg += cell(null, 'data-e="1"');
   let ig = ''; for (let i = 0; i < INV; i++) { ig += cell(S.inv[i], `data-i="${i}"`, sel && sel.i === i, i === S.sel); if (i === HOT - 1) ig += '<div class="hr"></div>'; }
   const free = S.inv.filter(q => !q).length;
-  let info = '<span class="ch-hint">Tap a slot to choose it, tap it again to move the stack. Store all moves everything below the hotbar line.</span>';
+  let info = '<span class="ch-hint">Tap a slot to choose it and tap again to move the stack, or hold and drag it across. Quick stack puts in what the chest already holds.</span>';
   if (pick) { const fromC = sel.c != null, it = ITEMS[pick.id], max = fromC ? Math.min(pick.n, roomFor(pick.id)) : Math.min(pick.n, roomIn(pick.id));
     const can = n => Math.min(n, max), btn = (n, w) => `<button class="mbtn${n === pick.n ? ' go' : ''}" data-mv="${n}"${can(n) ? '' : ' disabled'}>${w}</button>`;
     info = `<span class="ch-name"><b>${it.name}</b> ×${pick.n}<br><small>${fromC ? 'In the chest' : 'In your inventory'}${!max ? (fromC ? ' · your inventory is full' : ' · the chest is full') : ''}</small></span>
       <span class="ch-mv">${btn(pick.n, `${fromC ? 'Take' : 'Store'} ${pick.n}`)}${pick.n > 1 ? btn(Math.ceil(pick.n / 2), 'Half') + btn(1, 'One') : ''}</span>`; }
   modal(`<div class="chestui${wide ? ' wide' : ''}" style="--sl:${sl}px;--cols:${cols};--ch-tray:${cssUrl('ui_tray')}">
     <h2>${title}</h2>
-    <div class="ch-cols"><div class="ch-side"><p class="ch-lab"><b>In the chest</b><span>${used}/${cap} slots${used > cap ? ' (full)' : ''}</span><button class="mbtn" id="mTakeAll"${stacks.length && free ? '' : ' disabled'}>Take all</button></p><div class="ch-tray"><div class="ch-grid">${cg}</div></div></div>
-      <div class="ch-side"><p class="ch-lab"><b>Your inventory</b><span>${free} free</span><button class="mbtn" id="mStoreAll" title="Everything below the hotbar (not tools)">Store all</button></p><div class="ch-tray"><div class="ch-grid">${ig}</div></div></div></div>
+    <div class="ch-cols"><div class="ch-side"><p class="ch-lab"><b>In the chest</b><span>${used}/${cap} slots${used > cap ? ' (full)' : ''}</span></p><div class="ch-tray"><div class="ch-grid">${cg}</div></div><div class="ch-btns"><button class="mbtn" id="mTakeAll"${stacks.length && free ? '' : ' disabled'}>Take all</button></div></div>
+      <div class="ch-side"><p class="ch-lab"><b>Your inventory</b><span>${free} free</span></p><div class="ch-tray"><div class="ch-grid">${ig}</div></div><div class="ch-btns"><button class="mbtn" id="mQuick" title="Put in everything the chest already holds"${S.inv.some(q => q && !ITEMS[q.id].tool && o.items[q.id] > 0) ? '' : ' disabled'}>Quick stack</button><button class="mbtn" id="mStoreAll" title="Everything below the hotbar (not tools)">Store all</button></div></div></div>
     <div class="ch-info">${info}</div>
     ${typeof k === 'string' ? `<p class="ch-cook"><label><input type="checkbox" id="mCook" ${o.noCook ? '' : 'checked'}> Your Bloombeast may cook from this chest</label></p>` : ''}</div>${closeBtn}`, () => {
     $('mClose').onclick = closeModal; if ($('mCook')) $('mCook').onchange = e => { o.noCook = !e.target.checked; save(); };
@@ -5090,6 +5106,36 @@ function openChest(k, sel = null) {
     $('mTakeAll').onclick = () => { let n = 0; for (const id of Object.keys(o.items)) n += take(id, o.items[id]); if (!n) return toast('Your inventory is full!'); sfx('pick'); if (Object.keys(o.items).length) toast('Your inventory is full: the rest stays in the chest.'); again(null); };
     $('mStoreAll').onclick = () => { let n = 0, left = 0; for (let i = HOT; i < INV; i++) { const s = S.inv[i]; if (!s || ITEMS[s.id].tool) continue; n += put(i, s.n); if (S.inv[i]) left++; }
       if (!n) return toast(left ? 'The chest is full.' : 'Nothing to store below the hotbar.'); sfx('pick'); if (left) toast('The chest is full: the rest stays with you.'); again(null); };
+    $('mQuick').onclick = () => { let n = 0, left = 0; for (let i = 0; i < INV; i++) { const s = S.inv[i]; if (!s || ITEMS[s.id].tool || !(o.items[s.id] > 0)) continue; n += put(i, s.n); if (S.inv[i]) left++; }
+      if (!n) return toast(left ? 'The chest is full.' : 'Nothing you carry is in this chest yet.'); sfx('pick'); toast(`Quick stacked ${n} item${n > 1 ? 's' : ''}${left ? '. The chest is full: the rest stays with you' : ''}`, 1600); again(null); };
+    // dragging: a stack follows your finger; drop it on the other grid, or on a slot of your inventory
+    const ui0 = document.querySelector('.chestui'); let dr = null, eat = 0;
+    const endDr = () => { if (dr && dr.ghost) dr.ghost.remove(); if (dr && dr.el) dr.el.style.opacity = ''; dr = null; };
+    const lift = () => { if (!dr || dr.on) return; dr.on = true; const g = dr.ghost = document.createElement('img'); g.src = ASSETS[itemIcon(dr.s.id)];
+      g.style.cssText = `position:fixed;z-index:60;width:${sl}px;height:${sl}px;image-rendering:pixelated;pointer-events:none;transform:translate(-50%,-60%) scale(1.15);filter:drop-shadow(0 3px 2px rgba(0,0,0,.35))`;
+      g.style.left = dr.x + 'px'; g.style.top = dr.y + 'px'; document.body.appendChild(g); dr.el.style.opacity = '.35'; sfx('click'); };
+    ui0.addEventListener('pointerdown', e => { const c = e.target.closest('[data-c],[data-i]'); if (!c) return; const fromC = c.dataset.c != null, s = fromC ? stacks[+c.dataset.c] : S.inv[+c.dataset.i]; if (!s) return;
+      endDr(); dr = { el: c, fromC, i: fromC ? +c.dataset.c : +c.dataset.i, s, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, pid: e.pointerId, on: false };
+      if (e.pointerType !== 'mouse') dr.hold = setTimeout(lift, 300); });
+    const mv = e => { if (!dr || e.pointerId !== dr.pid) return; dr.x = e.clientX; dr.y = e.clientY; const dx = Math.abs(dr.x - dr.x0), dy = Math.abs(dr.y - dr.y0);
+      if (!dr.on) { if (dx < 7 && dy < 7) return; clearTimeout(dr.hold); if (e.pointerType === 'mouse' || dx > dy) lift(); else { dr = null; return; } }
+      dr.ghost.style.left = dr.x + 'px'; dr.ghost.style.top = dr.y + 'px'; };
+    const up = e => { if (!dr || e.pointerId !== dr.pid) return; clearTimeout(dr.hold); if (!dr.on) { dr = null; return; }
+      const D = dr; endDr(); eat = performance.now() + 400; const t = document.elementFromPoint(D.x, D.y), side = t && t.closest('.ch-side'), sides = [...document.querySelectorAll('.chestui .ch-side')];
+      const toInv = side === sides[1], toChest = side === sides[0], slot = t && t.closest('[data-i]'), ti = slot ? +slot.dataset.i : -1;
+      if (D.fromC && toInv) { const id = D.s.id, n = Math.min(D.s.n, o.items[id] || 0); let got = 0;
+        if (ti >= 0 && !S.inv[ti]) { S.inv[ti] = { id, n }; got = n; }   /* onto an empty slot: exactly there */
+        else if (ti >= 0 && S.inv[ti].id === id && S.inv[ti].n < ITEMS[id].stack) { got = Math.min(n, ITEMS[id].stack - S.inv[ti].n); S.inv[ti].n += got; }
+        if (got) { o.items[id] -= got; if (!o.items[id]) delete o.items[id]; } else got = take(id, n);
+        if (!got) return toast('Your inventory is full!'); sfx('pick'); return again(null); }
+      if (!D.fromC && toChest) { if (!put(D.i, D.s.n)) return toast('The chest is full.'); sfx('pick'); return again(null); }
+      if (!D.fromC && toInv && ti >= 0 && ti !== D.i) { const A = S.inv[D.i], B = S.inv[ti];   /* rearranging your inventory, as in the bag */
+        if (A && B && A.id === B.id) { const k2 = Math.min(A.n, ITEMS[B.id].stack - B.n); B.n += k2; A.n -= k2; if (!A.n) S.inv[D.i] = null; } else { S.inv[D.i] = B; S.inv[ti] = A; } sfx('click'); return again(null); } };
+    const cancel = e => { if (dr && e.pointerId === dr.pid) { clearTimeout(dr.hold); endDr(); } };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', cancel); ui0.addEventListener('dragstart', e => e.preventDefault());
+    ui0.addEventListener('touchmove', e => { if (dr && dr.on) e.preventDefault(); }, { passive: false });   /* once a stack is lifted, the grid doesn't scroll under it */
+    ui0.addEventListener('click', e => { if (performance.now() < eat) { e.stopPropagation(); e.preventDefault(); } }, true);
+    const off = new MutationObserver(() => { if (!document.body.contains(ui0)) { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); endDr(); off.disconnect(); } }); off.observe($('mbox'), { childList: true });
   });
 }
 function openCooking() {   // a pick menu since 8 Dec 2026: choose how many to cook
@@ -5130,8 +5176,8 @@ function openTrough(k) {   // a pick menu (9 Dec 2026, the menu review): choose 
   const o = S.objs[k]; if (!o) return; o.food = o.food || 0; const hearts = Math.floor((S.mon.bond || 0) / 200);
   pickMenu({ id: 'trough', title: 'Feeding Trough', intro: `Food in the trough: <b>${o.food}</b>. Each night ${S.mon.name} eats 1 (when it's on the farm) and grows closer to you. ${S.mon.name}: ${hearts ? '♥'.repeat(hearts) : 'no hearts yet'}.`, redraw: () => openTrough(k),
     empty: 'Bring crops to put in.',
-    rows: Object.keys(CROPS).filter(id => invCount(id)).map(id => ({ k: id, icon: itemIcon(id), name: itemName(id), sub: `You have ${invCount(id)}`, max: invCount(id), verb: 'Put in', cost: n => `${n} into the trough`,
-      act: n => { n = Math.min(n, invCount(id)); if (!n || !S.objs[k]) return false; invRemove(id, n); o.food += n; if (scene && scene.drawObj) scene.drawObj(k); sfx('pick'); return true; } })) }); }
+    rows: Object.keys(CROPS).filter(id => matHave(id)).map(id => ({ k: id, icon: itemIcon(id), name: itemName(id), sub: `You have ${matHave(id)}`, max: matHave(id), verb: 'Put in', cost: n => `${n} into the trough`,
+      act: n => { n = Math.min(n, matHave(id)); if (!n || !S.objs[k]) return false; matTake(id, n); o.food += n; if (scene && scene.drawObj) scene.drawObj(k); sfx('pick'); return true; } })) }); }
 
 
 
@@ -7905,7 +7951,7 @@ JP.mon = {
 };
 
 // ================= Crafting =================
-const craftHave = id => matHave(id);   /* your inventory, and your chests once Abel's workshop is at tier 2 (storeOn) */
+const craftHave = id => matHave(id);   /* your inventory, and your chests whenever you're at home (storeOn) */
 const craftCan = (r, n = 1) => Object.entries(r.need).every(([id, k]) => craftHave(id) >= k * n);
 const craftMax = r => Math.min(99, ...Object.entries(r.need).map(([id, k]) => Math.floor(craftHave(id) / k)));
 const craftState = r => craftCan(r) ? 'ready' : Object.entries(r.need).some(([id, k]) => craftHave(id) >= k) ? 'part' : 'miss';

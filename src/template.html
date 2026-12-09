@@ -669,6 +669,11 @@ body.bagopen #hotbar{z-index:24}
 #jb .jmon{border:1px solid var(--edge);border-radius:10px;background:var(--tile);display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 10px 12px;text-align:center;box-shadow:0 2px 0 rgba(58,58,80,.15)}
 #jb .jmon .mp{height:62px;display:grid;place-items:end center}#jb .jmon .mp img{max-height:60px}
 /* a machine's progress in its pop-up */
+/* no pop-up scrolls sideways (9 Dec 2026, the developer: "No menu should have to scroll left to right in portrait"): a shop row's words
+   take the room they need and its buttons wrap underneath when they don't fit; long words break rather than push the box wider */
+#mbox{overflow-wrap:anywhere}
+#mbox .row.shop{flex-wrap:wrap}#mbox .row.shop>span{flex:1 1 150px;min-width:0}#mbox .row.shop>img,#mbox .row.shop>.mbtn{flex:none}#mbox .row.shop>.mbtn:first-of-type{margin-left:auto}
+#mbox .row{flex-wrap:wrap}#mbox .row>*{min-width:0}
 .mqty{display:inline-flex;align-items:center;gap:5px;margin-top:4px}.row.shop .mbtn{white-space:nowrap}.mqty .mbtn{padding:2px 10px;min-width:34px}.mqty b{min-width:20px;text-align:center}
 .mprog{position:relative;height:22px;margin:8px 0 10px;background:#5C4A44;border:3px solid #3A3A50;border-radius:8px;overflow:hidden}.mprog i{display:block;height:100%;background:#F2B22B;box-shadow:inset 0 4px 0 #F8D239}.mprog b{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;color:#FFF9EA!important;text-shadow:0 1px 0 #3A3A50}
 /* ---- the talk box (art/ui_dialogue): fixed left end with the portrait frame and name plate, a middle that stretches, a right end. 1 art pixel = 1 CSS pixel ---- */
@@ -898,15 +903,17 @@ body.bagopen #hotbar{z-index:24}
 @keyframes pkIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 /* the chest's window (9 Dec 2026): slot grids like the inventory's */
 #modal #mbox:has(.chestui){width:auto;max-width:96vw;padding:10px 12px}
+.chestui .islot{touch-action:pan-y}.chestui img{-webkit-touch-callout:none;-webkit-user-drag:none}   /* a swipe up or down scrolls; hold or move sideways to drag */
 .chestui .islot img{width:calc(var(--sl)*.8);height:calc(var(--sl)*.8)}
 #mbox .chestui .islot b{right:3px;bottom:1px;font:700 calc(var(--sl)*.3)/1 Fable,Georgia,serif;color:#fff;text-shadow:0 0 2px #2a1a1a,0 0 2px #2a1a1a,1px 1px 0 #2a1a1a}
 .chestui h2{margin:0 0 4px}
 .chestui .ch-cols{display:flex;flex-direction:column;gap:6px}
-.chestui.wide .ch-cols{flex-direction:row;align-items:flex-start;gap:12px}
-.chestui .ch-lab{display:flex;align-items:center;gap:8px;margin:0 0 3px!important;font-size:13px}.chestui .ch-lab span{opacity:.8;flex:1}
+.chestui.wide .ch-cols{flex-direction:row;align-items:flex-start;justify-content:center;gap:12px}
+.chestui .ch-lab{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin:0 0 3px!important;font-size:13px}.chestui .ch-lab span{opacity:.8;flex:1}
 .chestui .ch-lab .mbtn{min-height:0;padding:4px 10px;font-size:12px}
 .chestui .ch-tray{border-style:solid;border-width:8px;border-image-source:var(--ch-tray);border-image-slice:8 fill;max-height:calc(var(--sl)*4.4 + 10px);overflow-y:auto;scrollbar-width:none}
 .chestui .ch-tray::-webkit-scrollbar{display:none}
+.chestui .ch-btns{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-top:4px}
 .chestui .ch-grid{display:grid;grid-template-columns:repeat(var(--cols),var(--sl));gap:2px;justify-content:center}
 .chestui .ch-grid .hr{grid-column:1/-1;height:2px;background:rgba(244,232,204,.3);margin:1px 0}
 .chestui .ch-info{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:40px;margin-top:4px;font-size:13px}
