@@ -2,7 +2,7 @@
 // One book that fills the screen: a header, an optional summary, section tabs, one scrolling content area, an action bar,
 // and the five sections along the bottom. Details open as bottom sheets. In landscape the summary and tabs move to a left column.
 // The bag keeps its own satchel (openBag); nothing here touches it.
-const JSEC = [['you', 'Character', 'character'], ['mon', 'Bloombeasts', 'monsters'], ['craft', 'Crafting', 'crafting'], ['map', 'Map', 'map'], ['set', 'Settings', 'settings']];
+const JSEC = [['idx', 'Journal', 'journal'], ['bag', 'Bag', 'bag'], ['map', 'Map', 'map']];   // along the bottom of the book (the menu brief, 9 Dec 2026)
 let J = null;
 const jrOpen = () => $('jr').classList.contains('show');
 const jMotion = () => !(opts.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -31,64 +31,105 @@ const tierOf = id => /iron/.test(id) ? 'Iron' : /copper/.test(id) ? 'Copper' : /
 { const C = Phaser.Cameras.Scene2D.Camera.prototype, sh = C.shake; C.shake = function (...a) { return opts.noShake ? this : sh.apply(this, a); }; }
 
 // ---- the shell ----
-function openJournal(tab = 'you', o = {}) { sfx('open');
+// The journal's index and history (the menu brief, 9 Dec 2026). The book opens on an index (Character, Bloombeasts, Town, Recipes,
+// Quests, Rootgate) with an "In focus" row; Journal, Bag and Map run along the bottom; Settings sits in the header beside Close.
+// Every move inside the book is kept on a history stack (J.hist): the page, its state (sub-tab, creature id, search, filters) and how
+// far it was scrolled, so Back (or Escape) puts you exactly where you were. A top sheet closes first; Back on the page you opened
+// the book on returns you to the game. Going to the page you are already on adds nothing.
+function openJournal(tab = 'idx', o = {}) {
   if (!window._smithNext) window._smith = 0; window._smithNext = 0;   /* the smithy's recipes show only when the journal is opened at Bram's */
   if (tab === 'bag') return openBag();
-  if (!JP[tab]) tab = 'you';
-  if (modalOpen() && !o.fromBag) return; if (jrOpen()) return J.go(tab);
+  if (!JP[tab]) tab = 'idx';
+  if (jrOpen()) return J && J.go(tab, o);
+  if (modalOpen() && !o.fromBag) return; sfx('open'); monIds();
   const jr = $('jr'); jr.innerHTML = '<div id="jb"></div>'; const bk = $('jb');
-  J = { tab, btn: 'bJournal', st: { you: { t: 'eq', pend: {} }, mon: { t: 'grow', f: 'all', pend: {}, view: null }, craft: { cat: craftTab || 0, q: '', only: false, pick: -1, n: 1 }, map: { z: null }, set: { t: 'game' } } };
+  J = { tab, hist: [], btn: o.btn || (tab === 'map' ? 'bMap' : tab === 'craft' ? 'bCraft' : 'bJournal'), st: { idx: {}, you: { t: 'eq', pend: {} }, mon: { t: 'grow', f: 'all', pend: {}, view: null }, town: { sel: null }, craft: { cat: craftTab || 0, q: '', only: false, pick: -1, n: 1 }, quest: { sel: null }, gate: {}, map: { z: null }, set: { t: 'game' } } };
+  jSet(tab, o);
   const lay = () => { J.tall = innerWidth < innerHeight * 1.05; bk.classList.toggle('tall', J.tall); bk.classList.toggle('wide', !J.tall); };
-  J.draw = how => {   // how: 'tab' (fade the content), 'sec' (page turn), 'content' (just the content), or nothing
+  J.draw = (how, keepTop) => {   // how: 'tab' (fade the content), 'sec' / 'back' (page turn), 'content' (just the content), or nothing; keepTop: a scroll position to restore
     const s = J.st[J.tab], P = JP[J.tab].render(s), old = bk.querySelector('.jcontent');
     const after = P.after || JP[J.tab].after;
-    if (how === 'content' && old) { old.innerHTML = P.main; if (after) after(s); return; }
-    const top = old && !how ? old.scrollTop : 0;
+    if (how === 'content' && old) { const t0 = old.scrollTop; old.innerHTML = P.main; old.scrollTop = t0; if (after) after(s); return; }
+    const top = keepTop != null ? keepTop : old && !how ? old.scrollTop : 0;
     const tabs = P.tabs && P.tabs.length ? `<div class="jtabs${P.chips ? ' chips' : ''}" role="tablist">${P.tabs.map(([k, l, ic]) => `<button class="${k === P.tab ? 'on' : ''}" data-a="tab" data-t="${k}" role="tab" aria-selected="${k === P.tab}">${ic || ''}<span>${l}</span></button>`).join('')}</div>` : '';
+    const nav = JSEC.map(([k, l, ic]) => { const on = k === 'idx' ? J.tab !== 'map' : k === J.tab;
+      return `<button class="${on ? 'on' : ''}${k === 'idx' && jDot() ? ' dot' : ''}" data-a="sec" data-s="${k}" ${on ? 'aria-current="page"' : ''}>${jIcon('nav_' + ic + (on ? '_sel' : ''), '2px')}<span>${l}</span></button>`; }).join('');
     bk.innerHTML = `<div class="jpaper${P.cls ? ' ' + P.cls : ''}${P.sum ? '' : ' nosum'}${tabs ? '' : ' notabs'}${P.sum && tabs && !P.chips ? ' tr' : ''}">
-      <header class="jhead">${P.back ? `<button class="jback" data-a="back" aria-label="Back">${SVGI.back}</button>` : `<span class="jleaf">${jIcon('leaf_a', '2px')}</span>`}<h1>${P.title}</h1><small>${P.sub || 'Field journal'}</small><button class="jx" data-a="close" aria-label="Close journal">${SVGI.x}</button></header>
+      <header class="jhead">${J.hist.length ? `<button class="jback" data-a="back" aria-label="Back">${SVGI.back}</button>` : `<span class="jleaf">${jIcon('leaf_a', '2px')}</span>`}<h1>${P.title}</h1><small>${P.sub || 'Field journal'}</small>${J.tab === 'set' ? '' : `<button class="jset" data-a="sec" data-s="set" aria-label="Settings">${jIcon('nav_settings', '2px')}</button>`}<button class="jx" data-a="close" aria-label="Close journal">${SVGI.x}</button></header>
       ${P.sum ? `<section class="jsum">${P.sum}</section>` : ''}${tabs}
-      <section class="jcontent" aria-label="${P.title}">${P.main}</section>
+      <section class="jcontent" aria-label="${P.title.replace(/<[^>]+>/g, '')}">${P.main}</section>
       ${P.foot ? `<div class="jfoot">${P.foot}</div>` : ''}
-      <nav class="jnav" aria-label="Journal sections">${JSEC.map(([k, l, ic]) => `<button class="${k === J.tab ? 'on' : ''}${(k === 'you' && (S.hero.pts || 0) > 0) || (k === 'mon' && ((S.mon.pts || 0) > 0 || dexDue())) ? ' dot' : ''}" data-a="sec" data-s="${k}" ${k === J.tab ? 'aria-current="page"' : ''}>${jIcon('nav_' + ic + (k === J.tab ? '_sel' : ''), '2px')}<span>${l}</span></button>`).join('')}</nav></div>`;
-    const c = bk.querySelector('.jcontent'); if (c && top) c.scrollTop = top;
+      <nav class="jnav" aria-label="Journal">${nav}</nav></div>`;
+    const c = bk.querySelector('.jcontent'); if (c && top) c.scrollTop = top; if (c) { J.sr = [c.scrollTop, c.scrollHeight - c.clientHeight]; c.onscroll = () => { J.sr = [c.scrollTop, c.scrollHeight - c.clientHeight]; }; }   /* how far down, kept for a turn of the screen */
     const t = bk.querySelector('.jtabs .on'); if (t && t.parentElement.classList.contains('chips')) t.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     if (after) after(s);
     if (!jMotion() || !c) return;
     if (how === 'tab') c.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 130, easing: 'ease-out' });
     if (how === 'sec' || how === 'back' || how === 'in') { const d = how === 'back' ? -1 : J.dir || 1;
-      for (const el of bk.querySelectorAll('.jsum,.jtabs,.jcontent,.jfoot,.jhead h1')) el.animate([{ opacity: 0, transform: `translateX(${18 * d}px)` }, { opacity: 1, transform: 'none' }], { duration: 230, easing: 'cubic-bezier(.2,.8,.3,1)' }); } };
-  J.go = t => { if (t === 'close') return J.close(); if (t === 'bag') { J.close(); return setTimeout(openBag, 240); } if (!JP[t] || J.closing) return;
-    if (t === J.tab) { const s = J.st[t]; if (s.view) { s.view = null; s.tree = null; J.dir = -1; return J.draw('back'); } return; }
-    const order = JSEC.map(x => x[0]); J.dir = order.indexOf(t) > order.indexOf(J.tab) ? 1 : -1; J.tab = t; jSheetClose(true); J.draw('sec'); };
-  J.close = () => { if (J.closing) return; J.closing = true; sfx('close'); removeEventListener('resize', J.rs); const d = J.delta(); jr.classList.remove('dim');
-    const done = () => { jr.classList.remove('show'); jr.innerHTML = ''; J = null; ui(); };
+      for (const el of bk.querySelectorAll('.jsum,.jtabs,.jcontent,.jfoot,.jhead h1')) el.animate([{ opacity: 0, transform: `translateX(${18 * d}px) rotateY(${6 * d}deg)` }, { opacity: 1, transform: 'none' }], { duration: 230, easing: 'cubic-bezier(.2,.8,.3,1)' }); } };
+  // where you are now, so Back can put you here again
+  J.snap = () => { const c = bk.querySelector('.jcontent'); return { tab: J.tab, st: jClone(J.st[J.tab]), top: c ? c.scrollTop : 0 }; };
+  J.push = () => { J.hist.push(J.snap()); if (J.hist.length > 40) J.hist.shift(); };
+  J.locked = () => { const lk = bk.querySelector('.jsbg.lock:not(.going) .jsheet'); if (lk && jMotion()) lk.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: 220 }); return !!lk; };   /* a confirmation that deletes something must be answered first */
+  J.go = (t, o = {}) => { if (t === 'close') return J.close(); if (J.locked()) return; if (t === 'bag') return J.close(openBag); if (!JP[t] || J.closing) return;
+    if (t === J.tab && !jWants(t, o)) return;   /* tapping where you already are adds no history */
+    J.push(); J.tab = t; jSet(t, o); jSheetClose(true); J.dir = 1; sfx('page'); J.draw('sec'); };
+  J.into = f => { J.push(); f(J.st[J.tab]); jSheetClose(true); J.dir = 1; J.draw('sec'); };   // a step deeper on the same page (a creature, a skill tree)
+  J.back = () => { if (J.closing) return; const bg = bk.querySelector('.jsbg:not(.going)'); if (bg) { if (J.sheet && J.sheet.lock) return; return jSheetClose(); }
+    const h = J.hist.pop(); if (!h) return J.close();
+    J.tab = h.tab; J.st[h.tab] = h.st; J.dir = -1; sfx('page'); J.draw('back', h.top); };
+  J.close = (then, force) => { if (J.closing) return;
+    if (!force && J.locked()) return;
+    J.closing = true; sfx('close'); removeEventListener('resize', J.rs); removeEventListener('keydown', J.key, true); const d = J.delta(); jr.classList.remove('dim');
+    const done = () => { jr.classList.remove('show'); jr.innerHTML = ''; J = null; ui(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); if (typeof then === 'function') then(); };
     if (!jMotion()) return done();
-    bk.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${d[0]}px),calc(-50% + ${d[1]}px)) scale(.08)`, opacity: 0 }], { duration: 220, easing: 'ease-in', fill: 'forwards' });
-    setTimeout(done, 220); };
-  J.delta = () => { const b = $(J.btn).getBoundingClientRect(); return [b.left + b.width / 2 - innerWidth / 2, b.top + b.height / 2 - innerHeight / 2]; };
-  J.rs = () => { const was = J.tall; lay(); if (was !== J.tall) { jSheetClose(true); J.draw(); } else { const P = JP[J.tab]; if (P.resize) P.resize(J.st[J.tab]); } };
+    const an = bk.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${d[0]}px),calc(-50% + ${d[1]}px)) scale(.08)`, opacity: 0 }], { duration: 220, easing: 'ease-in', fill: 'forwards' });
+    let once = 0; const fin = () => { if (!once++) done(); }; an.onfinish = fin; setTimeout(fin, 400); };   /* the animation's own end; the timer only in case it never comes */
+  J.delta = () => { const b = ($(J.btn) || $('bJournal')).getBoundingClientRect(); return [b.left + b.width / 2 - innerWidth / 2, b.top + b.height / 2 - innerHeight / 2]; };
+  J.rs = () => { const was = J.tall; lay(); if (was !== J.tall) { const r = J.sr && J.sr[1] > 0 ? J.sr[0] / J.sr[1] : 0, sh = J.sheet && bk.querySelector('.jsbg:not(.going)') ? J.sheetRe : null; jSheetClose(true); J.draw(null, 0); const c = bk.querySelector('.jcontent'); if (c && r) { c.scrollTop = Math.round(r * (c.scrollHeight - c.clientHeight)); J.sr = [c.scrollTop, c.scrollHeight - c.clientHeight]; } if (sh) sh(); }   /* the same place in the list after turning the screen, and the same sheet open */ else { const P = JP[J.tab]; if (P.resize) P.resize(J.st[J.tab]); } };
   addEventListener('resize', J.rs);
+  // Escape = Back; Tab closes the book (it opens it too, from the game)
+  J.key = e => { if (!J || J.closing) return; if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (document.activeElement && document.activeElement.matches('input') && document.activeElement.value) { document.activeElement.value = ''; document.activeElement.dispatchEvent(new Event('input', { bubbles: true })); return; } return J.back(); }
+    if (e.key === 'Tab' && !(document.activeElement && document.activeElement.matches('input,textarea,select'))) { e.preventDefault(); e.stopPropagation(); if (!bk.querySelector('.jsbg.lock')) J.close(); } };
+  addEventListener('keydown', J.key, true);
   bk.onclick = e => { if (!J || J.closing) return; if (J.moved) { J.moved = false; return; } const el = e.target.closest('[data-a]'); if (!el || !bk.contains(el) || el.disabled) return; const a = el.dataset.a, s = J.st[J.tab];
-    if (a === 'close') return J.close(); if (a === 'sec') return J.go(el.dataset.s); if (a === 'sheetx') return jSheetClose();
-    if (a === 'back') { if (s.view) { s.view = null; s.tree = null; } jSheetClose(true); J.dir = -1; return J.draw('back'); }
+    if (JONCE.test(a)) { const k = a + '|' + (el.dataset.k || el.dataset.i || ''), now = performance.now(); if (J.last && J.last[0] === k && now - J.last[1] < 450) return; J.last = [k, now]; }   /* a double tap never pays twice */
+    if (a === 'close') return J.close(); if (a === 'sec') return J.go(el.dataset.s, el.dataset.o ? JSON.parse(el.dataset.o) : {}); if (a === 'sheetx') return jSheetClose();
+    if (a === 'back') return J.back();
     if (a === 'tab') { JP[J.tab].tab(s, el.dataset.t); return J.draw('tab'); }
     if (JP[J.tab].act) JP[J.tab].act(a, el, s); };
   bk.oninput = e => { const el = e.target.closest('[data-in]'); if (el && JP[J.tab].input) JP[J.tab].input(el.dataset.in, el, J.st[J.tab]); };
   jr.onpointerdown = e => { if (J && e.target === jr) J.close(); };
   jr.classList.add('show'); lay(); J.draw(); requestAnimationFrame(() => jr.classList.add('dim'));   // shown first, so pages can measure themselves
   if (jMotion()) { const d = J.delta(); bk.animate([{ transform: `translate(calc(-50% + ${d[0]}px),calc(-50% + ${d[1]}px)) scale(.08)`, opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }], { duration: 340, easing: 'cubic-bezier(.2,1.15,.4,1)' }); }
-  window._closeJ = () => J && J.close();
+  { const f = bk.querySelector('.jx'); if (f && matchMedia('(pointer:fine)').matches) f.focus({ preventScroll: true }); }
+  window._closeJ = then => J && J.close(then);
 }
+// actions that change the save: a second tap within a moment of the first is ignored
+const JONCE = /^(make|cfm|mok|aok|kok|tswap|thome|tjoin|depart|pin|unpin|dexclaim|equip|uneq|unequip|skbuy|sklearn|buy|sell)$/;
+const jClone = o => JSON.parse(JSON.stringify(o || {}, (k, v) => typeof v === 'function' || k === '_k' ? undefined : v));
+// what a link into a page asks for: a sub-tab (t), one creature (id), one quest or villager (sel), a recipe category (cat)
+function jSet(t, o) { const s = J.st[t]; if (!s || !o) return;
+  if (o.t) { s.t = o.t; s.view = null; }
+  if (o.id != null) { s.view = 'prof'; s.id = o.id; if (!o.t) s.t = 'grow'; }
+  if (o.sel !== undefined) s.sel = o.sel;
+  if (o.cat != null) s.cat = o.cat; }
+const jWants = (t, o) => !!o && (o.t != null || o.id != null || o.sel !== undefined || o.cat != null);
+// the gold dot on the Journal button at the bottom: points to spend or a collection reward waiting
+const jDot = () => (S.hero.pts || 0) > 0 || (S.mon.pts || 0) > 0 || dexDue() || (typeof skFree === 'function' && skFree() > 0);
+// every Bloombeast keeps its own id (S.mon.id and S.monSeq are save fields monNew already writes; the first partner gets one here)
+function monIds() { for (const c of monAll()) if (c && !c.id) { S.monSeq = (S.monSeq || 1) + 1; c.id = S.monSeq; } }
+const monById = id => monAll().find(c => c && c.id === id) || null;
 // ---- the bottom sheet: slides up over the journal; tap outside, swipe the handle down or × to close (not for confirmations that delete things) ----
 function jSheet(title, body, foot = '', o = {}) {
   const bk = $('jb'); if (!bk) return; let bg = bk.querySelector('.jsbg'); const fresh = !bg;
   if (fresh) { bg = document.createElement('div'); bg.className = 'jsbg'; bk.appendChild(bg); }
+  bg.classList.toggle('lock', !!o.lock);
   const keep = !fresh && bg.querySelector('.jsbody') ? bg.querySelector('.jsbody').scrollTop : 0;
   bg.innerHTML = `<div class="jsheet${o.cls ? ' ' + o.cls : ''}" role="dialog" aria-modal="true" aria-label="${title.replace(/<[^>]+>/g, '')}"><div class="jsgrab" aria-hidden="true"><i></i></div>
     <header><h2>${title}</h2>${o.lock ? '' : `<button class="jx" data-a="sheetx" aria-label="Close">${SVGI.x}</button>`}</header><div class="jsbody">${body}</div>${foot ? `<div class="jsfoot">${foot}</div>` : ''}</div>`;
   const sh = bg.firstChild; if (keep) sh.querySelector('.jsbody').scrollTop = keep;
-  J.sheet = o;
+  J.sheet = o; J.sheetRe = o.re || null;   /* re: how to draw this sheet again (after the screen turns) */
   if (fresh && jMotion()) { bg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); sh.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 230, easing: 'cubic-bezier(.2,.8,.3,1)' }); }
   bg.onpointerdown = e => { if (e.target === bg && !o.lock) jSheetClose(); };
   const g = sh.querySelector('.jsgrab'); let y0 = null;
@@ -124,6 +165,124 @@ const jStatRow = (ic, name, val, pend, can, k, kind) => `<div class="jstat"><but
 const pendSum = p => Object.values(p).reduce((a, b) => a + b, 0);
 
 const JP = {};
+// ================= Index, Town, Quests, Rootgate (the menu brief, 9 Dec 2026) =================
+const glyphImg = (k, n = 3) => `<img class="jg" src="${glyph(k)}" style="width:${11 * n}px;height:${11 * n}px" alt="">`;
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+// a quest card's title and its next unfinished step, as plain words
+const qText = h => { const d = document.createElement('div'); d.innerHTML = h || ''; const b = d.querySelector('b'), st = [...d.querySelectorAll('small')].find(x => !x.classList.contains('ok') && !x.classList.contains('qmore'));
+  return { title: b ? b.textContent : '', step: st ? st.textContent.replace(/^[•✓]\s*/, '') : (d.querySelector('div') || {}).textContent || '' }; };
+// "In focus": on a run, where you are (tap for the explored map); at home, the quest you pinned, or one you could take up
+function jFocus() {
+  if (S.run) { const R = S.run, tot = R.tut ? 3 : RW_DEPTHS, seen = (R.path || []).length;
+    return `<button class="jfocus run" data-a="sec" data-s="map"><span class="ji">${glyphImg('rw_roots')}</span><span class="jt"><i>In focus</i><b>Rootwood · room ${R.depth} of ${tot}</b><small>${plural(seen, 'room')} explored · tap for the map</small></span>${SVGI.chev}</button>`; }
+  const list = questList(); if (!list.length) return '';
+  const t = questTracked(list), e = t || list[0], q = qText(e.html);
+  return `<button class="jfocus" data-a="sec" data-s="quest" data-o='{"sel":"${e.id}"}'><span class="ji">${glyphImg('board')}</span><span class="jt"><i>${t ? 'In focus · pinned' : 'In focus · you could do'}</i><b>${q.title}</b><small>${q.step}</small></span>${SVGI.chev}</button>`; }
+const gateOpen = () => !!S.named && !['wake', 'start', 'fight', 'weapon'].includes(S.intro);
+JP.idx = {
+  render() { const H = S.hero, sk = typeof skFree === 'function' ? skFree() : 0, team = S.team || [], ranch = S.ranch || [], list = questList(), t = questTracked(list);
+    const homes = RESTORE_WHO.filter(id => bTier(id)).length, saved = RESTORE_WHO.filter(id => S.villagers && S.villagers[id]).length, building = RESTORE_WHO.filter(id => resRec(id) && resRec(id).state === 'construction').length;
+    const ready = RECIPES.filter(r => ITEMS[r.out] && !r.smith && craftCan(r)).length;
+    const ent = (k, name, icon, line, dot) => `<button class="jix" data-a="sec" data-s="${k}"><span class="ji">${icon}</span><span class="jt"><b>${name}</b><small>${line}</small></span>${dot ? '<i class="jdot" aria-label="Something new"></i>' : ''}${SVGI.chev}</button>`;
+    const pts = [H.pts ? plural(H.pts, 'attribute point') : '', sk ? plural(sk, 'skill point') : ''].filter(Boolean).join(' · ');
+    const rows = [
+      ent('you', 'Character', jIcon('nav_character', '2px'), pts ? `${pts} to spend` : `Level ${H.lv} · equipment, attributes, skills, awards`, !!pts),
+      ent('mon', 'Bloombeasts', jIcon('nav_monsters', '2px'), !S.named ? 'Not met yet' : `${plural(1 + team.length + ranch.length, 'Bloombeast')} · ${S.mon.name} ${S.mon.job ? 'working on the farm' : 'beside you'}${S.mon.pts ? ` · ${S.mon.pts} points` : ''}`, (S.mon.pts || 0) > 0 || dexDue()),
+      ent('town', 'Town', jIcon('nav_settlement', '2px'), homes ? `${homes} of ${RESTORE_WHO.length} open${building ? ` · ${building} being built` : ''}` : building ? `${building} being built overnight` : saved ? `${plural(saved, 'villager')} rescued` : 'Nobody has moved in yet'),
+      ent('craft', 'Recipes', jIcon('nav_crafting', '2px'), ready ? `${ready} ready to make` : 'Search, filter and make things'),
+      ent('quest', 'Quests', glyphImg('board'), list.length ? `${list.length} under way${t ? ` · pinned: ${qText(t.html).title}` : ' · none pinned'}` : 'Nothing right now'),
+      ent('gate', 'Rootgate', glyphImg('gate'), S.run ? `In the Rootwood · room ${S.run.depth}` : gateOpen() ? 'The Rootwood is open' : 'Hollis wants a word first')];
+    return { title: 'Field journal', sub: S.hero.name ? `${S.hero.name}'s journal` : 'Day ' + S.day, main: `${jFocus()}<div class="jidx">${rows.join('')}</div>`, cls: 'idx' }; },
+  act() {},
+};
+// ---- Town: who lives here, what they do for you and where to find them ----
+const TOWN_SVC = id => { const R = RESIDENTS[id]; return [R.service && R.service[0], R.runes ? 'Runestones' : '', ...(R.extra || []).map(e => e[0])].filter(Boolean); };
+function townLine(id) { const R = RESIDENTS[id], B = TOWN_B[R.b], st = resState(id), r = resRec(id) || {}, t = bTier(id);
+  if (st === 'resident') return { state: 'open', now: `${B.name} · tier ${t} of 3${r.up ? ' · being extended tonight' : ''}`, where: `Inside ${B.name} on the town ground`, open: true };
+  if (st === 'construction') return { state: 'build', now: `${B.name} is being built · ready tomorrow`, where: 'At the building site on the town ground', open: false };
+  if (st === 'ready') return { state: 'ready', now: `Ready to set up shop: talk to ${R.first}`, where: "At Hollis's camp, east of the valley road", open: false };
+  return { state: 'help', now: `Settling in: finish ${R.first}'s first task`, where: "At Hollis's camp, east of the valley road", open: false }; }
+JP.town = {
+  render(st) { const ids = Object.keys(RESIDENTS).filter(id => S.villagers && S.villagers[id]), lost = Object.keys(RESIDENTS).length - ids.length;
+    const card = id => { const R = RESIDENTS[id], B = TOWN_B[R.b], L = townLine(id), svc = TOWN_SVC(id);
+      return `<button class="jtown${st.sel === id ? ' on' : ''}" data-a="who" data-k="${id}"><span class="ji">${glyphImg(B.glyph || 'smithy')}</span><span class="jt"><b>${R.name}</b><small class="tr">${R.what[0].toUpperCase() + R.what.slice(1)}</small><small>${L.now}</small>
+        <small class="${L.open ? 'ok' : 'dim'}">${L.open ? '✓ ' + svc.join(', ') : 'Services open once ' + B.name + ' stands'}</small><small class="dim">${L.where}</small></span>${SVGI.chev}</button>`; };
+    const hollis = S.intro === 'done' || S.intro === 'loop' ? `<button class="jtown" data-a="who" data-k="hollis"><span class="ji">${glyphImg('camp')}</span><span class="jt"><b>Hollis</b><small class="tr">Guide and seller</small><small class="ok">✓ Shop, animals and feed</small><small class="dim">At his camp, east of the valley road</small></span>${SVGI.chev}</button>` : '';
+    const board = boardOn() ? (() => { const L = boardToday(), done = L.filter(q => q.done).length; return `<button class="jtown" data-a="sec" data-s="quest" data-o='{"sel":"board"}'><span class="ji">${glyphImg('board')}</span><span class="jt"><b>Notice board</b><small>${L.length ? `${plural(L.length, 'request')} today · ${done} delivered` : 'Nothing pinned up today'}</small><small class="dim">Where the road meets the town ground</small></span>${SVGI.chev}</button>`; })() : '';
+    const main = (ids.length || hollis ? `<div class="jgrid2 town">${hollis}${ids.map(card).join('')}${board}</div>` : '<p class="jhint">Nobody has moved in yet. The valley\'s people are lost in the Rootwood.</p>')
+      + (lost && ids.length ? `<p class="jhint">${plural(lost, 'more villager')} still lost in the Rootwood.</p>` : '')
+      + `<div class="row" style="display:flex;margin-top:8px"><button class="jbtn" data-a="sec" data-s="map" style="flex:1">Show the valley map</button></div>`;
+    return { title: 'Town', sub: `${RESTORE_WHO.filter(id => bTier(id)).length} of ${RESTORE_WHO.length} homes open`, main }; },
+  act(a, el, st) {
+    if (a === 'who') { st.sel = el.dataset.k; return townSheet(st.sel); } },
+};
+function townSheet(id) {
+  if (id === 'hollis') return jSheet('Hollis', `<p class="jp">Hollis keeps a camp east of the valley road and sells seeds, animals and feed. Talk to him there; he knows the valley, the Bloombeasts and the Rootgate.</p><p class="jp dim">Open every day.</p>`, `<button class="jbtn go wide" data-a="sec" data-s="map">Show on the map</button>`);
+  const R = RESIDENTS[id], B = TOWN_B[R.b], L = townLine(id), t = bTier(id), fx = B_UP_FX[id] || [], r = resRec(id) || {};
+  const svc = TOWN_SVC(id).map(n => `<div class="jmat ${L.open ? 'ok' : 'lack'}"><span class="mi">${L.open ? '✓' : SVGI.lock}</span><span>${n}</span><b>${L.open ? 'Open' : 'Not yet'}</b></div>`).join('');
+  const tiers = fx.map((f, i) => `<div class="jabil${t > i ? '' : ' off'}"><span class="ji">${t > i ? '✓' : i + 1}</span><div><b>Tier ${i + 1}</b><small>${f}</small>${i === t && L.open && !r.up && B_UP[i + 1] ? `<small class="dim">Abel can do this: ${costText(bupCost(i + 1))}</small>` : ''}</div></div>`).join('');
+  jSheet(R.name, `<p class="jp"><b>${R.what[0].toUpperCase() + R.what.slice(1)}</b> · ${L.now}</p><p class="jp dim">${L.where}.${L.open ? ` Go inside and talk to ${R.first}.` : ''}</p>
+    <h3 class="jh3">What ${R.first} does for you</h3>${svc}${L.open ? `<h3 class="jh3">${B.name}</h3>${tiers}` : ''}`, `<button class="jbtn go wide" data-a="sec" data-s="map">Show on the map</button>`, { re: () => townSheet(id) }); }
+// ---- Quests: everything under way, pin one for the box on your screen ----
+JP.quest = {
+  render(st) { const list = questList(), t = questTracked(list);
+    const card = e => { const on = t && e.id === t.id;
+      return `<div class="qc jq${on ? ' on' : ''}${st.sel === e.id ? ' sel' : ''}" id="jq_${e.id}">${e.main ? '<i class="qk">Main quest</i>' : '<i class="qk side">Side quest</i>'}${e.html}
+        <div class="jqa">${on ? `<span class="qt">Pinned to your screen</span><button class="jbtn" data-a="unpin" data-k="${e.id}">Unpin</button>` : `<button class="jbtn go" data-a="pin" data-k="${e.id}">Pin</button>`}</div></div>`; };
+    const main = list.filter(e => e.main), side = list.filter(e => !e.main);
+    let html = (t ? '' : `<p class="jhint">${list.length ? 'Nothing pinned: pin a quest to keep its steps on your screen.' : 'No quests right now.'}</p>`)
+      + (main.length ? `<h3 class="jh3">Main quest</h3><div class="qlog">${main.map(card).join('')}</div>` : '') + (side.length ? `<h3 class="jh3">Side quests · ${side.length}</h3><div class="qlog">${side.map(card).join('')}</div>` : '');
+    if (boardOn()) { const L = boardToday();
+      html += `<h3 class="jh3" id="jq_board">Notice board · today</h3>` + (L.length ? L.map(q => { const have = invCount(q.id); return `<div class="jmat ${q.done ? 'ok' : have >= q.n ? 'ok' : 'lack'}"><span class="mi"><img src="${ASSETS[itemIcon(q.id)] || ''}" alt=""></span><span>${BOARD_WHO(q.who)}: ${q.n} ${itemName(q.id)} · pays ${q.gold}g</span><b>${q.done ? '✓ Delivered' : `${Math.min(have, q.n)} / ${q.n}`}</b></div>`; }).join('') + '<p class="jhint">Deliver at the notice board, where the road meets the town ground. New requests go up every morning.</p>' : '<p class="jhint">Nothing pinned up today.</p>'); }
+    return { title: 'Quests', sub: list.length ? `${list.length} under way` : 'Quest log', main: html, foot: `<button class="jbtn" data-a="qmin">${opts.qmin ? 'Show quest steps on screen' : 'Shrink the quest box'}</button>` }; },
+  after(st) { if (!st.sel || st._at === st.sel) return; st._at = st.sel; const el = document.getElementById('jq_' + st.sel); if (el) el.scrollIntoView({ block: 'center' }); },
+  act(a, el, st) { const k = el.dataset.k;
+    if (a === 'pin') { if (!questList().some(e => e.id === k)) { toast('That quest is finished.', 1400); return J.draw('content'); } S.qTrack = k; st.sel = k; save(); questUi(); sfx('click'); return J.draw('content'); }
+    if (a === 'unpin') { S.qTrack = '-'; save(); questUi(); sfx('click'); return J.draw('content'); }
+    if (a === 'qmin') { opts.qmin = !opts.qmin; saveOpts(); $('quest').classList.toggle('min', !!opts.qmin); return J.draw(); } },
+};
+// ---- Rootgate: the regions, whether you're ready, and the way in (only at the tree itself) ----
+const gateNear = () => { const sc = window.scene, p = sc && sc.p; return !!(sc && sc.scene && sc.scene.key === 'farm' && p && Math.abs(p.tx - ROOTGATE.door[0]) <= 2 && p.ty >= ROOTGATE.door[1] - 1 && p.ty <= ROOTGATE.door[1] + 2); };
+const hasWeapon = () => S.inv.some(q => q && ITEMS[q.id] && ITEMS[q.id].weapon);
+// what stops you leaving right now ('' when nothing does); asked again when you press Step through
+function gateBlock() {
+  if (S.run) return 'You are on an expedition now.';
+  if (!gateOpen()) return 'Hollis wants a word first.';
+  if (!hasWeapon()) return 'Make a weapon first (Recipes).';
+  if (window.scene && scene.wasFighting) return 'Not in the middle of a fight!';
+  if (!gateNear()) return 'Go to the Rootgate to step through: the great tree at the top of the valley.';
+  return ''; }
+const clockStr = m => { m = ((m % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${(h % 12) || 12}:${String(mm).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
+JP.gate = {
+  render(st) { const R = S.run;
+    if (R) { const tot = R.tut ? 3 : RW_DEPTHS, got = Object.entries(R.got || {}).filter(([, n]) => n > 0), gold = Math.max(0, S.gold - (R.gold0 || 0));
+      return { title: 'Rootgate', sub: 'On an expedition', main: `<div class="jcard on"><b>The Rootwood · room ${R.depth} of ${tot}</b><small>${plural((R.path || []).length, 'room')} explored · ${plural(R.kills || 0, 'foe')} beaten · +${gold}g so far</small></div>
+        <h3 class="jh3">Gathered so far</h3>${got.length ? got.map(([id, n]) => `<div class="jmat ok"><span class="mi"><img src="${ASSETS[itemIcon(id)] || ''}" alt=""></span><span>${itemName(id)}</span><b>${n}</b></div>`).join('') : '<p class="jhint">Nothing yet.</p>'}
+        <p class="jhint">${R.tut ? 'The Rootgate brings you home once the prisoner is free.' : `Extraction stones stand in rooms ${RW_EXTRACT.join(' and ')}, and shrines can send you home too: you keep everything. If you're knocked out you keep half of what you gathered and half the gold.`} Rooms you haven't entered stay hidden on the map.</p>`,
+        foot: `<button class="jbtn go" data-a="sec" data-s="map">Open the run map</button>` }; }
+    const H = S.hero, team = S.team || [], w = S.inv.filter(q => q && WEAPONS[q.id]).map(q => q.id).sort((a, b) => (WEAPONS[b].atk || 0) - (WEAPONS[a].atk || 0))[0];
+    const you = S.inv.filter(q => q && ITEMS[q.id] && ITEMS[q.id].eat).reduce((a, q) => a + q.n, 0), beast = S.inv.filter(q => q && ITEMS[q.id] && ITEMS[q.id].mfood).reduce((a, q) => a + q.n, 0), free = S.inv.filter(q => !q).length;
+    const axe = S.inv.find(q => q && toolKind(q.id) === 'axe'), home = Math.min(25 * 60 + 30, Math.max(18 * 60, S.time + 4 * 60));
+    const chk = (ok, txt, warn) => `<div class="jmat ${ok ? 'ok' : warn ? 'warn' : 'lack'}"><span class="mi">${ok ? '✓' : '!'}</span><span>${txt}</span></div>`;
+    const ready = [
+      chk(!!w, w ? `Weapon: ${itemName(w)} (attack ${WEAPONS[w].atk})` : 'No weapon: make one in Recipes first'),
+      chk(H.hp >= heroMax() * .5, `Health ${Math.round(H.hp)} / ${heroMax()}${H.hp < heroMax() * .5 ? ': eat or rest first' : ''}`, true),
+      chk(S.named && !S.mon.job && !S.mon.down, !S.named ? 'No partner yet' : S.mon.job ? `${S.mon.name} is working on the farm and stays home` : S.mon.down ? `${S.mon.name} has fainted: rest first` : `${S.mon.name} beside you · ${Math.round(S.mon.hp)} / ${monMax()} health`, true),
+      chk(true, `Party: ${1 + team.length} of ${TEAM_MAX}${team.length ? ` (${team.map(t => t.name).join(', ')})` : ''}`),
+      chk(you > 0, you ? `${plural(you, 'meal')} for you${beast ? ` · ${beast} for your Bloombeast` : ''}` : 'No food: cook something to heal with', true),
+      chk(!!axe && toolOk(axe.id, 'copper_axe'), axe && toolOk(axe.id, 'copper_axe') ? `${itemName(axe.id)}: cuts Ironbark` : 'Ironbark needs a copper axe or better', true),
+      chk(free >= 4, `${plural(free, 'free satchel slot')}`, true)].join('');
+    const block = gateBlock(), rw = cnt('chief'), dex = dexFound().length, homes = RESTORE_WHO.filter(id => bTier(id)).length;
+    const main = `<h3 class="jh3">Regions</h3>
+      <div class="jcard${gateOpen() ? ' on' : ' off'}"><b>The Rootwood</b><small>${RW_DEPTHS} depths, a new forest every visit. Guardian: the Bramble Chief${rw ? ` · beaten ${plural(rw, 'time')}` : ''}.</small><small>Bloombeasts found: ${dex} of ${RW_CREATURES.length}</small><small class="${gateOpen() ? 'ok' : 'dim'}">${gateOpen() ? '✓ Open' : 'Opens once Hollis has shown you the way'}</small></div>
+      <div class="jcard off"><b>The Sunken Hollows</b><small>A swamp beyond the blossom. Guardian: the Bog Mother.</small><small class="dim">${S.restored === 'done' ? 'The path is open under the blossom: it opens in the full game.' : `Restore the Rootwood first: ${homes} of ${RESTORE_WHO.length} homes built. It opens in the full game.`}</small></div>
+      <h3 class="jh3">Difficulty</h3><div class="jmat ok"><span class="mi">✓</span><span>Normal</span></div><div class="jmat lack"><span class="mi">${SVGI.lock}</span><span>Hard and Nightmare open after the Bog Mother, in the full game</span></div>
+      <h3 class="jh3">Ready?</h3>${ready}<p class="jhint">${S.intro === 'gate' ? 'Your first trip is short: find the voice.' : `The valley's clock stands still while you're away, but a trip takes your day: you'll be home about ${clockStr(home)}.`}</p>`;
+    return { title: 'Rootgate', sub: gateNear() ? 'At the tree' : 'Away from the tree', main, foot: block ? `<button class="jbtn wide" disabled>${block}</button>` : `<button class="jbtn go wide" data-a="depart">Step through</button>` }; },
+  act(a) { if (a !== 'depart') return; const why = gateBlock(); if (why) { toast(why, 2200); return J.draw('content'); }   /* asked again: you may have walked off or started a fight */
+    J.close(() => { if (!gateBlock()) rwStart(); }); },
+};
+
 // ================= Character =================
 const EQ9 = [['head', 'Helmet', 'helm'], ['body', 'Chestplate', 'chest'], ['hand', 'Shield', 'shield'], ['weapon', 'Weapon', 'sword'], null, ['legs', 'Leggings', 'legs'], ['ring1', 'Ring I', 'ring'], ['feet', 'Boots', 'boot'], ['ring2', 'Ring II', 'ring']];
 const ATTR_MORE = { str: 'Each point adds 1 to melee weapon damage.', dex: 'Each point adds 1 to bow and sling damage, and makes attacks and dodges come round 2% sooner.', int: 'Each point adds 1 to staff damage.',
@@ -170,7 +329,7 @@ JP.you = {
     if (a === 'unequip') { const sl = el.dataset.s, id = S.equip[sl]; if (!id) return; if (!invRoom(id)) return toast('Your backpack is full!'); addItem(id, 1); S.equip[sl] = null; S.hero.hp = Math.min(S.hero.hp, heroMax()); save(); ui(); toast('Took off ' + itemName(id), 1200); jSheetClose(); return J.draw(); }
     if (a === 'hold') { const i = +el.dataset.i; if (i >= HOT) { const t = S.inv[S.sel]; S.inv[S.sel] = S.inv[i]; S.inv[i] = t; } else S.sel = i; save(); ui(); toast('Holding ' + itemName(held().id), 1200); jSheetClose(); return J.draw(); }
     if (a === 'tocraft') { const c = CRAFT_TABS.findIndex(t => t[0] === (el.dataset.k === 'arm' ? 'Armour' : 'Weapons')); if (c >= 0) J.st.craft.cat = craftTab = c; jSheetClose(true); return J.go('craft'); }
-    if (a === 'tree') { st.view = 'tree'; st.tree = el.dataset.t; st.node = null; st.cam = null; J.dir = 1; return J.draw('sec'); }
+    if (a === 'tree') return J.into(s => { s.view = 'tree'; s.tree = el.dataset.t; s.node = null; s.cam = null; });
     if (a === 'ults') return ultSheet();
     if (a === 'ulteq') { const u = skS().ults, id = el.dataset.id, at = u.indexOf(id); if (at >= 0) u[at] = null; else { const f = u.indexOf(null); if (f < 0) return toast('Both slots are full. Take one off first.'); u[f] = id; } save(); skHud(); ultSheet(); return J.draw('content'); }
     // skill tree screen
@@ -264,19 +423,46 @@ function dexSheet() { const got = new Set(dexFound()), n = got.size, cl = S.dexC
 function dexClaim(k) { const cl = S.dexClaim = S.dexClaim || {}; if (cl[k] || dexFound().length < k || !DEX_REWARD[k]) return;
   const g = dexGift(k); if (g.some(([id, v]) => id !== 'gold' && !invRoom(id, v))) return toast('Your backpack is full!');
   for (const [id, v] of g) { if (id === 'gold') S.gold += v; else addItem(id, v); } cl[k] = 1; save(); ui(); sfx('quest'); toast('Collection reward: ' + g.map(([id, v]) => id === 'gold' ? `+${v}g` : `+${v} ${itemName(id)}`).join(', '), 3000); dexSheet(); }
+// a Bloombeast's line from its first form (any creature, not only the one beside you)
+const chainOf = sp0 => { const out = []; let sp = sp0 || 'emberkin', lv = 1; while (sp && SPECIES[sp] && out.length < 4) { out.push([sp, lv]); const e = SPECIES[sp].evo; if (!e) break; sp = e[0]; lv = e[1]; } return out; };
+// who travels with you and who rests at home, with the moves you can make from here (by id)
+function monTeamTab(sel) { const home = !S.run, team = S.team || [], ranch = S.ranch || [], job = monJob();
+  const row = (c, where, btns) => { const f = c === S.mon ? monSp() : formAt(c.sp, c.lv), Q = SPECIES[f]; return `<div class="jcard${c === sel ? ' on' : ''}"><div style="display:flex;gap:10px;align-items:center"><span>${monPic(f, 40)}</span><div style="flex:1"><b style="display:block">${c.name}${c.fabled ? ' ★ Fabled' : ''}</b><small style="display:block">Lv ${c.lv} · ${Q.name} · ${Q.type} · ${ROLES[Q.role].name}</small><small style="display:block">${where}${Q.standin ? ' · walking sprite to come' : ''}</small></div></div>${btns ? `<div class="row" style="justify-content:flex-end;gap:6px;margin-top:6px">${btns}</div>` : ''}</div>`; };
+  return `<h3 class="jh3">With you (${1 + team.length} of ${TEAM_MAX})</h3>` + row(S.mon, job === 'farm' ? 'Working on the farm' : 'Beside you now', '') +
+    team.map(c => row(c, 'In your party', `<button class="jbtn go" data-a="tswap" data-k="${c.id}">Send out</button>${home ? `<button class="jbtn" data-a="thome" data-k="${c.id}">Send home</button>` : ''}`)).join('') +
+    `<h3 class="jh3">At home (${ranch.length})</h3>` + (ranch.length ? ranch.map(c => row(c, 'Resting in the valley', home ? (1 + team.length < TEAM_MAX ? `<button class="jbtn go" data-a="tjoin" data-k="${c.id}">Add to party</button>` : '<small>Party full</small>') : '')).join('') : '<p class="jhint">Nobody yet. A trapped Bloombeast waits somewhere around depth 6 or 7 of every expedition.</p>') +
+    (home ? '' : '<p class="jhint">You can change who is at home once you are back in the valley.</p>'); }
+// the profile of a Bloombeast that isn't beside you: its growth and abilities as they stand, and where it is
+function monOther(st, c, side) { const f = formAt(c.sp, c.lv), Q = SPECIES[f], team = S.team || [], inTeam = team.includes(c), nx = Math.round(xpNext(c.lv) * .9);
+  const head = `<div class="jport sm">${monPic(f, 60)}</div><div class="jsd"><b>${c.name}${c.fabled ? ' ★' : ''} · Lv ${c.lv}</b><span class="badges row">${jIcon(elBadge(Q.type))}<small>${Q.type}</small>${jIcon('role_' + Q.role)}<small>${ROLES[Q.role].name}</small></span>${jMeter('XP', c.xp || 0, nx, 'xp')}<small>${inTeam ? 'Travelling in your party' : 'Resting at home'} · Special: <b>${Q.move}</b></small><span style="display:flex;gap:6px;margin-top:6px"><button class="jbtn" data-a="elguide" data-k="${Q.type}" style="padding:4px 10px;font-size:13px">Elemental Guide</button><button class="jbtn" data-a="dex" style="padding:4px 10px;font-size:13px">Collection ${dexFound().length}/${RW_CREATURES.length}</button></span></div>`;
+  const t = ['grow', 'abil', 'job', 'team'].includes(st.t) ? st.t : 'grow'; let main = '', foot = '';
+  if (t === 'grow') { const evo = Q.evo; main = `<div class="jpts">${c.pts ? `<b>${c.pts}</b> point${c.pts === 1 ? '' : 's'} saved: spend them once ${c.name} is beside you.` : 'No points saved. It gets 3 each level.'}</div>`
+    + `<h3 class="jh3">Evolution</h3>${evo ? `<p class="jp">Stage ${Q.stage || 1}. Evolves into <b>${SPECIES[evo[0]].name}</b> at level ${evo[1]}.</p>${jMeter('Lv', c.lv, evo[1], 'xp', `${c.lv}/${evo[1]}`)}` : `<p class="jp">Stage ${Q.stage || 1}: its final form.</p>`}`; }
+  if (t === 'abil') main = chainOf(c.sp).map(([s, lv]) => { const A = SPECIES[s], on = c.lv >= lv; return `<div class="jabil${on ? '' : ' off'}"><span class="ji">${on ? jIcon(elBadge(A.type)) : SVGI.lock}</span><div><b>${A.move}</b><small>${A.type} · ${ROLES[A.role].name} · ${on ? 'learned' : `unlocks at level ${lv} as ${A.name}`}</small><small class="dim">${ROLES[A.role].desc}</small></div></div>`; }).join('');
+  if (t === 'job') main = `<div class="jcard ${inTeam ? 'on' : ''}"><b>Expedition party</b><small>${inTeam ? 'Comes on expeditions; send it out to have it beside you.' : 'Resting at home: add it to your party to take it along.'}</small></div>
+    <div class="jcard off"><b>Farm worker: ${JOBS[Q.type] ? JOBS[Q.type].name : '—'}</b><small>Only the Bloombeast beside you can take a farm job. Send ${c.name} out first${S.mon.job ? `, once ${S.mon.name} has been brought back from its work` : ''}.</small></div>`;
+  if (t === 'team') main = monTeamTab(c);
+  if (inTeam && !S.mon.job) foot = `<button class="jbtn go" data-a="tswap" data-k="${c.id}">Send out ${c.name}</button>`;
+  else if (!inTeam && !S.run) foot = 1 + team.length < TEAM_MAX ? `<button class="jbtn go" data-a="tjoin" data-k="${c.id}">Add to party</button>` : '<small>Your party is full</small>';
+  return { title: c.name, sub: Q.name, sum: J.tall ? head : side, tabs: [['grow', 'Growth'], ['abil', 'Abilities'], ['job', 'Job'], ['team', 'Team']], tab: t, main: J.tall ? main : `<div class="jmhead">${head}</div>` + main, foot, cls: J.tall ? '' : 'monld' }; }
 JP.mon = {
   render(st) { const sp = monSp(), P = SPECIES[sp], R = ROLES[monRole()], job = monJob(), named = S.named;
     if (!named) return { title: 'Bloombeasts', main: '<p class="jhint">You haven\'t met your partner yet.</p>' };
-    const filters = [['all', 'All'], ['party', 'Companions'], ['farm', 'Farm workers'], ['town', 'Defenders'], ['none', 'Unassigned']];
-    const card = () => `<button class="jmon" data-a="prof"><span class="mp">${monPic(sp, 56)}</span><b>${S.mon.name}</b><small>Lv ${S.mon.lv} · ${P.name}</small>
-        <span class="badges"><span title="${P.type}">${jIcon(elBadge(P.type))}</span><span title="${R.name}">${jIcon('role_' + monRole())}</span></span>
-        <small class="job">${job === 'farm' ? JOBS[P.type].name : 'Companion'}</small>${S.mon.down ? '<small class="lack">Fainted</small>' : jMeter('', S.mon.hp, monMax(), 'hp', '')}</button>`;
-    // the others: team-mates travelling with you and those resting at home
-    const other = (c, where) => { const f = formAt(c.sp, c.lv), Q = SPECIES[f]; return `<button class="jmon" data-a="team"><span class="mp">${monPic(f, 56)}</span><b>${c.name}${c.fabled ? ' ★' : ''}</b><small>Lv ${c.lv} · ${Q.name}</small>
-        <span class="badges"><span title="${Q.type}">${jIcon(elBadge(Q.type))}</span><span title="${ROLES[Q.role].name}">${jIcon('role_' + Q.role)}</span></span><small class="job">${where}</small></button>`; };
     const team = S.team || [], ranch = S.ranch || [], total = 1 + team.length + ranch.length;
-    if (!st.view && J.tall) { const show = st.f === 'all' || st.f === job, cards = (show ? card() : '') + (st.f === 'all' || st.f === 'party' ? team.map(c => other(c, 'In your team')).join('') : '') + (st.f === 'all' || st.f === 'none' ? ranch.map(c => other(c, 'Resting at home')).join('') : '');
-      return { title: 'Bloombeasts', sub: total === 1 ? '1 partner' : `${total} Bloombeasts`, tabs: filters, chips: true, tab: st.f, main: `<div class="row" style="display:flex;gap:6px;margin-bottom:8px"><button class="jbtn" data-a="elguide" style="flex:1">Elemental Guide</button><button class="jbtn" data-a="dex" style="flex:1">Collection ${dexFound().length}/${RW_CREATURES.length}${dexDue() ? ' •' : ''}</button></div><div class="jgrid2 mons">${cards || `<p class="jhint" style="grid-column:1/-1">No monsters here yet.${st.f === 'town' ? ' Town defenders come with the town.' : ''}</p>`}</div><p class="jhint">Free trapped Bloombeasts deep in the Rootwood and they join you. Up to ${TEAM_MAX} travel together; the rest wait at home.</p>` }; }
+    // every Bloombeast by its own id, so two of one kind are never mixed up
+    const card = c => { const me = c === S.mon, f = me ? sp : formAt(c.sp, c.lv), Q = SPECIES[f], role = me ? monRole() : Q.role, where = me ? (job === 'farm' ? `Working: ${JOBS[Q.type].name}` : 'Beside you') : team.includes(c) ? 'Travelling with you' : 'Resting at home';
+      return `<button class="jmon${me ? ' me' : ''}" data-a="prof" data-k="${c.id}"><span class="mp">${monPic(f, 56)}</span><b>${c.name}${c.fabled ? ' ★' : ''}</b><small>Lv ${c.lv} · ${Q.name}</small>
+        <span class="badges"><span title="${Q.type}">${jIcon(elBadge(Q.type))}</span><span title="${ROLES[role].name}">${jIcon('role_' + role)}</span></span>
+        <small class="job">${where}</small>${me ? (S.mon.down ? '<small class="lack">Fainted</small>' : jMeter('', S.mon.hp, monMax(), 'hp', '')) : ''}</button>`; };
+    const guide = `<div class="row" style="display:flex;gap:6px;margin-bottom:8px"><button class="jbtn" data-a="elguide" style="flex:1">Elemental Guide</button><button class="jbtn" data-a="dex" style="flex:1">Collection ${dexFound().length}/${RW_CREATURES.length}${dexDue() ? ' •' : ''}</button></div>`;
+    const party = `<h3 class="jh3">Your party · ${1 + team.length} of ${TEAM_MAX}</h3><div class="jgrid2 mons">${[S.mon, ...team].map(card).join('')}</div>
+      ${job === 'farm' ? `<p class="jhint">${S.mon.name} is working on the farm, so it stays home on expeditions${team.length ? ` and ${team[0].name} goes first` : ''}. Bring it back from its Job page.</p>` : ''}
+      <h3 class="jh3">At home · ${ranch.length}</h3>${ranch.length ? `<div class="jgrid2 mons">${ranch.map(card).join('')}</div>` : '<p class="jhint">Nobody yet. Free trapped Bloombeasts deep in the Rootwood and they join you; the rest wait here.</p>'}`;
+    const c = st.view === 'prof' && monById(st.id) || null, sel = c || S.mon;
+    if (!c && J.tall) return { title: 'Bloombeasts', sub: total === 1 ? '1 partner' : `${total} Bloombeasts`, main: guide + party };
+    // landscape: the list down the left, the one you picked on the right
+    const side = !J.tall ? `<div class="jmlist" role="list">${monAll().map(m => { const f = m === S.mon ? sp : formAt(m.sp, m.lv); return `<button class="jmrow${m === sel ? ' on' : ''}" data-a="pick" data-k="${m.id}" role="listitem"><span class="mp">${monPic(f, 32)}</span><b>${m.name}${m.fabled ? ' ★' : ''}</b><small>Lv ${m.lv}${m === S.mon ? (job === 'farm' ? ' · working' : ' · beside you') : team.includes(m) ? ' · party' : ' · home'}</small></button>`; }).join('')}</div>` : '';
+    if (sel !== S.mon) return monOther(st, sel, side);
     // a monster's profile (and, in landscape, the profile is shown straight away beside the journal's left column)
     const sum = `<div class="jport sm">${monPic(sp, 60)}</div><div class="jsd"><b>${S.mon.name} · Lv ${S.mon.lv}</b><span class="badges row">${jIcon(elBadge(P.type))}<small>${P.type}</small>${jIcon('role_' + monRole())}<small>${R.name}</small></span>
       ${S.mon.down ? '<small class="lack">Fainted: back on its feet soon</small>' : jMeter('HP', S.mon.hp, monMax(), 'hp')}${jMeter('XP', S.mon.xp, monNext(), 'xp')}<small>Special: <b>${P.move}</b></small><span style="display:flex;gap:6px;margin-top:6px"><button class="jbtn" data-a="elguide" data-k="${P.type}" style="padding:4px 10px;font-size:13px">Elemental Guide</button><button class="jbtn" data-a="dex" style="padding:4px 10px;font-size:13px">Collection ${dexFound().length}/${RW_CREATURES.length}${dexDue() ? ' •' : ''}</button></span></div>`;
@@ -294,33 +480,32 @@ JP.mon = {
     if (st.t === 'job') { const J0 = JOBS[P.type];
       main = `<div class="jcard ${job === 'party' ? 'on' : ''}"><b>Expedition companion</b><small>${job === 'party' ? 'Active · follows you and fights beside you' : 'Not now'}</small>${job === 'party' ? jMeter('HP', S.mon.hp, monMax(), 'hp') : ''}</div>
         <div class="jcard ${job === 'farm' ? 'on' : ''}"><b>Farm worker: ${J0.name}</b><small>${J0.desc}</small><small>Works a ${jobSize()}×${jobSize()} patch. Skill ${kStars(jobLv(), 5)}</small>${job === 'farm' ? '<small>While it works it stays on the farm and won\'t fight.</small>' : ''}</div>
-        <div class="jcard off"><b>Town defender</b><small>Not available yet: defenders come with the town.</small></div>`;
+        `
+        + `<p class="jhint">${job === 'farm' ? `While ${S.mon.name} works, it stays home on expeditions${(S.team || []).length ? `: send out ${(S.team || []).map(t => t.name).join(' or ')} from the Team page to have someone beside you` : ''}.` : `A farm job keeps ${S.mon.name} on the farm: it won't follow you or come on expeditions${(S.team || []).length ? `, and ${S.team[0].name} can take its place beside you` : ''}. Only this Bloombeast changes.`}</p>`;
       foot = job === 'farm' ? `<button class="jbtn" data-a="area">Move work area</button><button class="jbtn go" data-a="recall">Bring back</button>` : `<button class="jbtn go" data-a="towork">Give it a farm job</button>`; }
-    if (st.t === 'team') { const home = !S.run, row = (c, where, btns) => { const f = formAt(c.sp, c.lv), Q = SPECIES[f]; return `<div class="jcard"><div style="display:flex;gap:10px;align-items:center"><span>${monPic(f, 40)}</span><div style="flex:1"><b style="display:block">${c.name}${c.fabled ? ' ★ Fabled' : ''}</b><small style="display:block">Lv ${c.lv} · ${Q.name} · ${Q.type} · ${ROLES[Q.role].name}</small><small style="display:block">${where}${Q.standin ? ' · walking sprite to come' : ''}</small></div></div>${btns ? `<div class="row" style="justify-content:flex-end;gap:6px;margin-top:6px">${btns}</div>` : ''}</div>`; };
-      main = `<h3 class="jh3">With you (${1 + team.length} of ${TEAM_MAX})</h3>` + row(S.mon, job === 'farm' ? 'Working on the farm' : 'Beside you now', '') +
-        team.map((c, i) => row(c, 'In your team', `<button class="jbtn go" data-a="tswap" data-k="${i}">Send out</button>${home ? `<button class="jbtn" data-a="thome" data-k="${i}">Send home</button>` : ''}`)).join('') +
-        `<h3 class="jh3">At home (${ranch.length})</h3>` + (ranch.length ? ranch.map((c, i) => row(c, 'Resting in the valley', home ? (1 + team.length < TEAM_MAX ? `<button class="jbtn go" data-a="tjoin" data-k="${i}">Add to team</button>` : '<small>Team full</small>') : '')).join('') : '<p class="jhint">Nobody yet. A trapped Bloombeast waits somewhere around depth 6 or 7 of every expedition.</p>') +
-        (home ? '' : '<p class="jhint">You can change who is at home once you are back in the valley.</p>'); }
-    const r = { title: S.mon.name, sub: P.name, back: J.tall, sum, tabs: [['grow', 'Growth'], ['abil', 'Abilities'], ['job', 'Job'], ['team', 'Team']], tab: st.t, main, foot };
+    if (st.t === 'team') main = monTeamTab(S.mon);
+    const r = { title: S.mon.name, sub: P.name, sum: J.tall ? sum : side, tabs: [['grow', 'Growth'], ['abil', 'Abilities'], ['job', 'Job'], ['team', 'Team']], tab: st.t, main: J.tall ? main : `<div class="jmhead">${sum}</div>` + main, foot, cls: J.tall ? '' : 'monld' };
     return r; },
-  tab(st, t) { if (!st.view && J.tall) st.f = t; else st.t = t; },
+  tab(st, t) { st.t = t; },
   act(a, el, st) { const p = st.pend, k = el.dataset.k, pts = S.mon.pts || 0;
     if (elGuideAct(a, el)) return;
     if (a === 'dex') return dexSheet();
     if (a === 'dexclaim') return dexClaim(+el.dataset.k);
-    if (a === 'prof') { st.view = 'prof'; J.dir = 1; return J.draw('sec'); }
-    if (a === 'team') { st.view = 'prof'; st.t = 'team'; J.dir = 1; return J.draw('sec'); }
-    if (a === 'tswap') { monSwap(+k); return J.draw(); }
-    if (a === 'thome' && !S.run) { const c = S.team.splice(+k, 1)[0]; if (c) (S.ranch = S.ranch || []).push(c); save(); return J.draw(); }
-    if (a === 'tjoin' && !S.run && 1 + (S.team || []).length < TEAM_MAX) { const c = S.ranch.splice(+k, 1)[0]; if (c) (S.team = S.team || []).push(c); save(); return J.draw(); }
+    if (a === 'prof') { const id = +k; if (!monById(id)) return; return J.into(s => { s.view = 'prof'; s.id = id; s.pend = {}; }); }
+    if (a === 'pick') { const id = +k; if (!monById(id) || id === st.id) return; st.view = 'prof'; st.id = id; st.pend = {}; return J.draw('tab'); }   /* landscape: the list stays, the right side changes */
+    // team changes find the creature by its id again when you tap, so a stale button can't move the wrong one
+    if (a === 'tswap') { const i = (S.team || []).findIndex(c => c.id === +k); if (i >= 0) monSwap(i); return J.draw(); }
+    if (a === 'thome') { if (S.run) return toast('You can change who is at home once you are back in the valley.', 2200); const i = (S.team || []).findIndex(c => c.id === +k); if (i < 0) return; const c = S.team.splice(i, 1)[0]; (S.ranch = S.ranch || []).push(c); save(); toast(`${c.name} heads home`, 1400); return J.draw(); }
+    if (a === 'tjoin') { if (S.run) return toast('You can change who is at home once you are back in the valley.', 2200); if (1 + (S.team || []).length >= TEAM_MAX) return toast(`Your party is full: ${TEAM_MAX} travel together.`, 2000);
+      const i = (S.ranch || []).findIndex(c => c.id === +k); if (i < 0) return; const c = S.ranch.splice(i, 1)[0]; (S.team = S.team || []).push(c); save(); toast(`${c.name} joins your party`, 1400); return J.draw(); }
     if (a === 'minc' && pts - pendSum(p) > 0) { p[k] = (p[k] || 0) + 1; return J.draw(); }
     if (a === 'mdec' && p[k]) { p[k]--; if (!p[k]) delete p[k]; return J.draw(); }
     if (a === 'mundo') { st.pend = {}; return J.draw(); }
     if (a === 'mok') { const n = Math.min(pts, pendSum(p)); if (!n) return; for (const [s, v] of Object.entries(p)) { S.mon.st[s] = (S.mon.st[s] || 0) + v; if (s === 'vit') S.mon.hp += 6 * v; } S.mon.pts = pts - n; st.pend = {}; save(); ui(); toast(`+${n} point${n > 1 ? 's' : ''} for ${S.mon.name}`, 1200); return J.draw(); }
     if (a === 'sinfo') return jSheet(MON_STATS[k][0], `<div class="jinfo"><span class="ji big">${jIcon('st_' + MSK[k], '2px')}</span><div><p class="jp">${MON_STATS[k][1]}</p><p class="jp dim">${MON_MORE[k]}</p><p class="jp">Now <b>${monStat(k)}</b>.</p></div></div>`);
-    if (a === 'towork') return jConfirm('Give it a farm job?', `${S.mon.name} will work as a <b>${JOBS[SPECIES[monSp()].type].name}</b> on a patch you choose. While it works it stays on the farm and won't follow you or fight. You can bring it back from here.`, 'Choose a patch', () => { J.close(); setTimeout(chooseWorkArea, 240); });
-    if (a === 'area') { J.close(); return setTimeout(chooseWorkArea, 240); }
-    if (a === 'recall') return jConfirm('Bring it back?', `${S.mon.name} will stop working its patch and follow you again.`, 'Bring back', () => { S.mon.job = null; save(); toast(S.mon.name + ' is following you again'); J.close(); });
+    if (a === 'towork') return jConfirm('Give it a farm job?', `${S.mon.name} will work as a <b>${JOBS[SPECIES[monSp()].type].name}</b> on a patch you choose. While it works it stays on the farm and won't follow you or fight.${(S.team || []).length ? ` ${S.team[0].name} can be sent out in its place from the Team page.` : ''} You can bring it back from here.`, 'Choose a patch', () => J.close(chooseWorkArea));
+    if (a === 'area') return J.close(chooseWorkArea);
+    if (a === 'recall') return jConfirm('Bring it back?', `${S.mon.name} will stop working its patch and follow you again.`, 'Bring back', () => { S.mon.job = null; save(); toast(S.mon.name + ' is following you again'); J.draw(); });
     if (a === 'cfm') { const f = J.confirm; J.confirm = null; jSheetClose(); if (f) f(); } },
 };
 
@@ -362,7 +547,7 @@ JP.craft = {
     const cards = list.map(([r, i]) => { const s = craftState(r), h = head0 && head0(r), hd = h && h !== last ? `<h4 class="jgh${fresh ? ' in' : ''}">${h}</h4>` : ''; if (h) last = h;
       return `${hd}<button class="jrec${fresh ? ' in' : ''}" style="--i:${Math.min(ci++, 14)}" data-a="rec" data-i="${i}"><span class="pic"><img src="${ASSETS[itemIcon(r.out)]}" alt=""></span><b>${itemName(r.out)}${r.n > 1 ? ' ×' + r.n : ''}</b><small class="st ${s}"><i></i>${LBL[s]}</small></button>`; }).join('');
     const head = smith ? `${q ? `${list.length} result${list.length === 1 ? '' : 's'}` : SMITH_TABS[st.scat || 0]} · made at the anvil${st.only ? ' · craftable now' : ''}` : q ? `${list.length} result${list.length === 1 ? '' : 's'} for “${st.q.trim()}”` : `${CRAFT_TABS[st.cat][0]}${st.only ? ' · craftable now' : ''}${gearTab ? " · better gear is made at Bram's smithy" : ''}`;
-    return { title: smith ? "Bram's Smithy" : 'Crafting', sum: `${grpBar}<label class="jsearch">${SVGI.search}<input type="search" data-in="q" placeholder="Search recipes" value="${st.q.replace(/"/g, '&quot;')}" autocomplete="off" enterkeyhint="search"></label><button class="jicon${st.only ? ' on' : ''}" data-a="filter" aria-label="Filter recipes">${SVGI.filter}</button>`,
+    return { title: smith ? "Bram's Smithy" : 'Recipes', sum: `${grpBar}<label class="jsearch">${SVGI.search}<input type="search" data-in="q" placeholder="Search recipes" value="${st.q.replace(/"/g, '&quot;')}" autocomplete="off" enterkeyhint="search"></label><button class="jicon${st.only ? ' on' : ''}" data-a="filter" aria-label="Filter recipes">${SVGI.filter}</button>`,
       tabs: smith ? SMITH_TABS.map((nm, i) => { const r = RECIPES.find(r => r.smith && smithSees(r) && ITEMS[r.out] && smithGroup(r.out) === i); return [String(i), nm, r ? `<img src="${ASSETS[itemIcon(r.out)]}" alt="">` : '']; }) : CRAFT_TABS.map(([nm, ids, g], i) => { const id = ids.find(x => ITEMS[x]); return g === grp ? [String(i), nm, id ? `<img src="${ASSETS[itemIcon(id)]}" alt="">` : ''] : null; }).filter(Boolean), chips: true, tab: q ? '' : smith ? String(st.scat || 0) : String(st.cat),
       main: `<small class="jcount">${head}</small><div class="jgrid3">${cards || `<p class="jhint" style="grid-column:1/-1">${st.only ? 'Nothing here you can make right now.' : 'Nothing matches.'}</p>`}</div>`, cls: 'craft' }; },
   tab(st, t) { if (smithOpen()) st.scat = +t; else st.cat = craftTab = +t; st.q = ''; },
@@ -385,9 +570,10 @@ function recSheet(st) { const r = RECIPES[st.pick]; if (!r) return; const it = I
   const mats = Object.entries(r.need).map(([id, k]) => { const ok = craftHave(id) >= k * n; return `<div class="jmat ${ok ? 'ok' : 'lack'}"><span class="mi"><img src="${ASSETS[itemIcon(id)]}" alt=""></span><span>${itemName(id)}</span><b>${freeMat(id) ? '∞' : Math.min(craftHave(id), 9999)} / ${k * n}</b></div>`; }).join('');
   const lack = Object.entries(r.need).filter(([id, k]) => craftHave(id) < k * n).map(([id, k]) => `${k * n - craftHave(id)} more ${itemName(id).toLowerCase()}`).join(', ');
   const body = `<div class="jrhead"><span class="pic"><img src="${ASSETS[itemIcon(r.out)]}" alt=""></span><div><small>${it.desc || ''}</small>${own ? `<small class="dim">You have ${own}.</small>` : ''}</div></div>
+    <p class="jp dim">${r.smith ? "Made at Bram's anvil, inside his smithy." : 'Made here in your journal, anywhere.'}${storeOn() ? ' Counts your chests too.' : ''}</p>
     <h3 class="jh3">Materials</h3>${mats}
     ${m > 1 ? `<div class="jqty"><span>How many</span><button class="jpm" data-a="qty" data-d="-1" ${n > 1 ? '' : 'disabled'} aria-label="Fewer">−</button><b>${n}</b><button class="jpm" data-a="qty" data-d="1" ${n < m ? '' : 'disabled'} aria-label="More">+</button><button class="jbtn sm" data-a="qty" data-d="max">Max ${m}</button></div>` : ''}`;
-  jSheet(it.name + (r.n > 1 ? ' ×' + r.n : ''), body, craftCan(r, n) ? `<button class="jbtn go wide" data-a="make">Craft${n > 1 ? ' ' + n : ''}</button>` : `<button class="jbtn wide" disabled>Need ${lack}</button>`, { cls: 'rec' }); }
+  jSheet(it.name + (r.n > 1 ? ' ×' + r.n : ''), body, craftCan(r, n) ? `<button class="jbtn go wide" data-a="make">Craft${n > 1 ? ' ' + n : ''}</button>` : `<button class="jbtn wide" disabled>Need ${lack}</button>`, { cls: 'rec', re: () => recSheet(st) }); }
 
 // ================= Map =================
 const MAPGLYPH = { // tiny pixel symbols, 9×9, drawn once
@@ -533,7 +719,7 @@ JP.set = {
     if (k === 'cop') { opts.ctlOp = v; document.body.style.setProperty('--ctlop', v); }
     if (k === 'vall' || k === 'vsfx' || k === 'vmus') { opts.vol = Object.assign({ all: .8, sfx: .8, mus: .5 }, opts.vol || {}, { [k.slice(1)]: v }); SND.level(); if (k !== 'vmus') sfx('get'); }
     clearTimeout(J.optT); J.optT = setTimeout(saveOpts, 300); },
-  act(a, el, st) { const later = f => { J.close(); setTimeout(f, 240); };
+  act(a, el, st) { const later = f => J.close(f);
     if (a === 'save') { save(); let ok = false; try { const back = JSON.parse(localStorage.getItem(SAVE) || 'null'); ok = !!back && back.savedAt === S.savedAt; } catch (e) {}   // read it back, so "saved" is only said when it really was
       J.draw(); return ok ? jSheet('Game saved', `<p class="jp"><b>Slot ${SLOT + 1}</b> · Day ${S.day}, ${timeStr()} · Level ${S.hero.lv} · ${S.gold}g</p><p class="jp dim">Your game is saved on this device. It also saves by itself as you play and every night.</p>`, `<button class="jbtn go" data-a="sheetx">OK</button>`)
         : jSheet("Couldn't save", `<p class="jp">The game could not be saved on this device. Its storage may be full, or private browsing may be blocking it.</p><p class="jp dim">Use "Back up" below to keep a copy of your game.</p>`, `<button class="jbtn" data-a="sheetx">OK</button>`); }
