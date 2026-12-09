@@ -2065,10 +2065,16 @@ class Farm extends Phaser.Scene {
     // walk the farmer's own path and stay about 32px behind it (the developer asked for 10px more room, 4 Dec 2026), so it never lands on top of the farmer
     const m = this.mon, p = this.p, tr = this.trail; let tx = m.x, ty = m.y;
     if (stStun(m) || stMul(m, 'move') === 0) return this.idleMon(m, this.mspr);   /* rooted, frozen or stunned */
-    if (Math.hypot(p.x - m.x, p.y - m.y) > 110) { m.x = p.x; m.y = p.y + 14; tx = m.x; ty = m.y; }
+    if (Math.hypot(p.x - m.x, p.y - m.y) > 110) {   /* caught up after a jump: behind you, not on top of you (the playthrough, 9 Dec 2026, found it standing over the farmer) */
+      const [bx, by] = { down: [0, -1], up: [0, 1], left: [1, 0], right: [-1, 0] }[p.dir] || [0, 1];
+      const cand = [[bx, by], [-1, 0], [1, 0], [0, 1], [0, -1]].map(([x, y]) => [p.x + x * 30, p.y + y * 26]).find(([x, y]) => this.passable(Math.floor(x / T), Math.floor((y - 2) / T))) || [p.x + 26, p.y];
+      m.x = cand[0]; m.y = cand[1]; tx = m.x; ty = m.y; tr.length = 0; }
     let acc = 0;
     for (let i = tr.length - 1; i > 0; i--) { acc += Math.hypot(tr[i][0] - tr[i - 1][0], tr[i][1] - tr[i - 1][1]); if (acc >= 32) { tx = tr[i - 1][0]; ty = tr[i - 1][1]; break; } }
     if (acc < 32) { tx = m.x; ty = m.y; }
+    if (Math.hypot(tx - p.x, ty - p.y) < 18) {   /* you doubled back over your own trail: step aside rather than stand on you */
+      let ax = m.x - p.x, ay = m.y - p.y, al = Math.hypot(ax, ay); if (al < 1) { ax = 1; ay = 0; al = 1; }
+      const nx = p.x + ax / al * 24, ny = p.y + ay / al * 20; if (this.passable(Math.floor(nx / T), Math.floor((ny - 2) / T))) { tx = nx; ty = ny; } }
     const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy);
     if (d > .6) { const st = Math.min(d, (d > 8 ? 125 : 96) * dt); m.x += dx / d * st; m.y += dy / d * st;
       if (d > 1.5) m.dir = this.dirMon(dx, dy, m.dir); this.mspr.play(this.mspr.sp + '_walk_' + m.dir, true); }
