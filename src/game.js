@@ -3015,30 +3015,51 @@ Object.assign(Farm.prototype, {
 });
 // ---------- choosing a spot: your Fablemon's work patch, or where a coop or barn goes ----------
 Object.assign(Farm.prototype, {
-  pickSpot(o) {   // o: { w, h, title, bad(x, y) -> true if the tile can't be used, done(x0, y0), img?: [key, ox, oy] }
-    if (this.picking) return; this.picking = o; o.x = this.p.tx - Math.floor(o.w / 2); o.y = this.p.ty - Math.floor(o.h / 2) + (o.h > 4 ? -2 : 0);
+  // choosing a spot for something big (a building, a work area, a pen). Since 9 Dec 2026 (the developer: "It's not letting me place or drag
+  // the healers building, the text box restricts where you can move it"): the footprint sits in the middle of the screen and you drag the
+  // map under it, so it can go anywhere, including places off the screen and under the HUD; a tap moves the map to bring that spot to the
+  // middle. It starts on the nearest spot that fits (o.near, a tile to search from) if there is one. The bar sits low and slim.
+  pickSpot(o) {   // o: { w, h, title, bad(x, y) -> true if the tile can't be used, done(x0, y0), img?: [key, ox, oy], near?: [x, y] }
+    if (this.picking) return; this.picking = o; const cam = this.cam, view = () => cam.worldView;
     o.g = this.add.graphics().setDepth(9600); if (o.img) o.ghost = this.add.image(0, 0, o.img[0]).setOrigin(0, 1).setAlpha(.55).setDepth(9599);
     const bar = $('pick'); bar.style.display = 'flex'; $('pickT').textContent = o.title; document.body.classList.add('picking');
+    const fits = (x0, y0) => { for (let j = 0; j < o.h; j++) for (let i = 0; i < o.w; i++) { const x = x0 + i, y = y0 + j; if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1 || o.bad(x, y)) return false; } return true; };
     o.draw = () => { const g = o.g; g.clear(); let ok = true;
       for (let j = 0; j < o.h; j++) for (let i = 0; i < o.w; i++) { const x = o.x + i, y = o.y + j, b = x < 1 || y < 1 || x >= W - 1 || y >= H - 1 || o.bad(x, y); if (b) ok = false;
         g.fillStyle(b ? 0xCB2A2A : 0x9BC246, b ? .45 : .22).fillRect(x * T, y * T, T, T); }
       g.lineStyle(1, ok ? 0xF2B22B : 0xCB2A2A, 1).strokeRect(o.x * T + .5, o.y * T + .5, o.w * T - 1, o.h * T - 1);
       if (o.ghost) o.ghost.setPosition((o.x + o.img[1]) * T, (o.y + o.img[2]) * T); o.ok = ok; $('pickGo').classList.toggle('off', !ok); };
-    o.draw();
-    o.move = ptr => { if (ptr.event && ptr.event.target && ptr.event.target.tagName !== 'CANVAS') return; const wp = this.cam.getWorldPoint(ptr.x, ptr.y);
-      o.x = Math.floor(wp.x / T) - Math.floor(o.w / 2); o.y = Math.floor(wp.y / T) - Math.floor(o.h / 2); o.draw(); };
-    o.down = ptr => { o.dragging = true; o.move(ptr); }; o.mv = ptr => { if (o.dragging && ptr.isDown) o.move(ptr); }; o.up = () => { o.dragging = false; };
+    // the footprint follows the middle of what you can see (the camera stops following you while you choose)
+    // the spot it sits on: the middle of the screen above the bar (in landscape the bar takes much of the height)
+    const focusY = () => { const r = bar.getBoundingClientRect(); return Math.min(innerHeight / 2, Math.max(60, r.top / 2 + 20)) * DPR(); }, lift = () => (cam.height / 2 - focusY()) / cam.zoom;
+    const fromCam = () => { const p2 = cam.getWorldPoint(cam.width / 2, focusY()), nx = Math.floor(p2.x / T - o.w / 2 + .5), ny = Math.floor(p2.y / T - o.h / 2 + .5); if (nx !== o.x || ny !== o.y) { o.x = nx; o.y = ny; o.draw(); } };
+    const lookAt = (x0, y0, ms) => { const cx = (x0 + o.w / 2) * T, cy = (y0 + o.h / 2) * T + lift(); if (o.tw) o.tw.stop();
+      if (!ms) { cam.centerOn(cx, cy); return fromCam(); }
+      const sx = cam.scrollX, sy = cam.scrollY; cam.centerOn(cx, cy); const tx = cam.scrollX, ty = cam.scrollY; cam.setScroll(sx, sy);
+      o.tw = this.tweens.addCounter({ from: 0, to: 1, duration: ms, ease: 'Sine.easeOut', onUpdate: t => { const k = t.getValue(); cam.setScroll(sx + (tx - sx) * k, sy + (ty - sy) * k); fromCam(); } }); };
+    cam.stopFollow(); o.x = this.p.tx - Math.floor(o.w / 2); o.y = this.p.ty - Math.floor(o.h / 2) + (o.h > 4 ? -2 : 0);
+    { const [nx, ny] = o.near || [this.p.tx, this.p.ty]; let best = null;   /* the nearest spot that fits, searched outwards */
+      for (let r = 0; r <= 30 && !best; r++) for (let dy = -r; dy <= r && !best; dy++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const x0 = nx + dx - Math.floor(o.w / 2), y0 = ny + dy - Math.floor(o.h / 2); if (fits(x0, y0)) { best = [x0, y0]; break; } }
+      if (best) { o.x = best[0]; o.y = best[1]; } }
+    o.draw(); lookAt(o.x, o.y, 350);
+    const onCanvas = ptr => !(ptr.event && ptr.event.target && ptr.event.target.tagName !== 'CANVAS');
+    o.down = ptr => { if (!onCanvas(ptr)) return; if (o.tw) o.tw.stop(); o.d = { x: ptr.x, y: ptr.y, sx: cam.scrollX, sy: cam.scrollY, moved: false }; };
+    o.mv = ptr => { const d = o.d; if (!d || !ptr.isDown) return; const dx = ptr.x - d.x, dy = ptr.y - d.y; if (!d.moved && Math.hypot(dx, dy) < 10 * DPR()) return; d.moved = true;
+      cam.setScroll(d.sx - dx / cam.zoom, d.sy - dy / cam.zoom); fromCam(); };
+    o.up = ptr => { const d = o.d; o.d = null; if (!d || d.moved || !onCanvas(ptr)) return; const wp = cam.getWorldPoint(ptr.x, ptr.y);   /* a tap: bring that spot to the middle */
+      lookAt(Math.floor(wp.x / T) - Math.floor(o.w / 2), Math.floor(wp.y / T) - Math.floor(o.h / 2), 260); };
     this.input.on('pointerdown', o.down); this.input.on('pointermove', o.mv); this.input.on('pointerup', o.up);
     $('pickGo').onclick = () => { if (!o.ok) return toast(o.why || 'Something is in the way (the red squares)'); this.endPick(); o.done(o.x, o.y); };
     $('pickNo').onclick = () => { this.endPick(); toast('Cancelled', 900); };
   },
-  endPick() { const o = this.picking; if (!o) return; o.g.destroy(); if (o.ghost) o.ghost.destroy(); this.input.off('pointerdown', o.down); this.input.off('pointermove', o.mv); this.input.off('pointerup', o.up);
-    this.picking = null; $('pick').style.display = 'none'; document.body.classList.remove('picking'); },
+  endPick() { const o = this.picking; if (!o) return; if (o.tw) o.tw.stop(); o.g.destroy(); if (o.ghost) o.ghost.destroy(); this.input.off('pointerdown', o.down); this.input.off('pointermove', o.mv); this.input.off('pointerup', o.up);
+    this.picking = null; $('pick').style.display = 'none'; document.body.classList.remove('picking'); this.cam.startFollow(this.pspr, true, .2, .2); },
 });
 function chooseWorkArea() {
   const sc = scene; if (!sc || sc.scene.key !== 'farm') return toast('Go outside to choose where it works.', 1800);
   const n = jobSize(), [lo] = jobBox();
-  sc.pickSpot({ w: n, h: n, title: `Choose where ${S.mon.name} works: tap or drag the square, then Place.`, bad: (x, y) => false, done: (x0, y0) => {
+  sc.pickSpot({ w: n, h: n, title: `Where ${S.mon.name} works: drag the map to move the square, then Place.`, bad: (x, y) => false, done: (x0, y0) => {
     S.mon.job = { x: x0 - lo, y: y0 - lo }; save(); ui(); toast(`${S.mon.name} will work here: ${JOBS[SPECIES[monSp()].type].name}`); sc.showArea && sc.showArea(); questEv('job'); } });
 }
 // ---------- the town: rescued people set up shop where you choose (design/Town_Restoration_v1.0.docx, 5 Dec 2026) ----------
@@ -3365,7 +3386,7 @@ function resHome(sc, id) { const R = RESIDENTS[id], v = sc[R.spr]; sc.resFollow 
 // loose stones in the way are cleared as it goes up; trees, boulders, water, paths, soil, fences and anything you have placed are not.
 function resPlace(sc, id) { const R = RESIDENTS[id], B = TOWN_B[R.b]; if (resRec(id) && resRec(id).x != null) return;
   const light = d => d && !DEBRIS[d.k].tree && DEBRIS[d.k].hp <= 2;
-  sc.pickSpot({ w: B.w, h: B.h + 1, img: [B.img, 0, B.h], title: `Choose where ${B.name} goes: tap or drag, then Place. Costs ${costText(B.cost)}.`, why: 'It needs clear, open ground inside the town (the red squares are in the way)',
+  sc.pickSpot({ w: B.w, h: B.h + 1, img: [B.img, 0, B.h], near: inTownXY(sc.p.tx, sc.p.ty) ? null : [Math.round((TOWN.x0 + TOWN.x1) / 2), Math.round((TOWN.y0 + TOWN.y1) / 2)], title: `${B.name}: drag the map to move it, then Place. Costs ${costText(B.cost)}.`, why: 'It needs clear, open ground inside the town (the red squares are in the way)',
     bad: (x, y) => { const k = x + ',' + y, d = debAt(x, y); return !inTownXY(x, y) || solid[y][x] || !!ter[y][x] || (d && !light(d)) || !!S.objs[k] || !!S.soil[k] || !!S.fences[k] || !!S.paths[k] || dynBlock(x, y) || boardAt(x, y, 1); },
     done: (x0, y0) => { if (resRec(id) && resRec(id).x != null) return; if (costLack(B.cost).length) return toast('You no longer have what it costs.');
       costPay(B.cost);
@@ -3424,7 +3445,7 @@ function chooseSiteSpot(id, done) {
   const sc = scene; if (!sc || sc.scene.key !== 'farm') return;
   const st = SITES[id], b0 = siteBox(SITE0[id]), w = b0[2] - b0[0] + 1, h = b0[3] - b0[1] + 1;
   const others = Object.keys(SITES).filter(k => k !== id && S[k]).map(k => siteBox(SITES[k]));
-  sc.pickSpot({ w, h, title: `Choose where your ${st.name.toLowerCase()} goes, with its pen. Tap or drag, then Place.`, img: [st.img, SITE0[id].x - b0[0], SITE0[id].y - b0[1] + st.h],
+  sc.pickSpot({ w, h, title: `Your ${st.name.toLowerCase()} and its pen: drag the map to move it, then Place.`, img: [st.img, SITE0[id].x - b0[0], SITE0[id].y - b0[1] + st.h],
     bad: (x, y) => { if (solid[y][x] || ter[y][x] || debAt(x, y) || S.objs[x + ',' + y] || S.soil[x + ',' + y] || (S.fences[x + ',' + y])) return true;
       if (x === sc.p.tx && y === sc.p.ty) return true; if (others.some(([a, b, c, d]) => x >= a && x <= c && y >= b && y <= d)) return true;
       return Math.hypot(x - (DOOR.x), y - (DOOR.y)) < 2 || (x >= BIN.x && x <= BIN.x + 1 && y === BIN.y); },
