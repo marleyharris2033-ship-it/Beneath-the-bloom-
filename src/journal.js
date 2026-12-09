@@ -276,6 +276,9 @@ JP.gate = {
       chk(!!axe && toolOk(axe.id, 'copper_axe'), axe && toolOk(axe.id, 'copper_axe') ? `${itemName(axe.id)}: cuts Ironbark` : 'Ironbark needs a copper axe or better', true),
       chk(free >= 4, `${plural(free, 'free inventory slot')}`, true)].join('');
     const block = gateBlock(), rw = cnt('chief'), dex = dexFound().length, homes = RESTORE_WHO.filter(id => bTier(id)).length;
+    const first = S.intro === 'gate';   /* the first trip: only what it needs (the playthrough, 9 Dec 2026) */
+    if (first) return { title: 'Rootgate', sub: gateNear() ? 'At the tree' : 'Away from the tree', main: `<div class="jcard on"><b>The Rootwood</b><small>A voice is calling from beyond the tree. The first trip is short: three rooms, and the Rootgate brings you home once the prisoner is free.</small></div>
+      <h3 class="jh3">Ready?</h3>${[ready.split('</div>').slice(0, 3).join('</div>') + '</div>'].join('')}`, foot: block ? `<button class="jbtn wide" disabled>${block}</button>` : `<button class="jbtn go wide" data-a="depart">Step through</button>` };
     const main = `<h3 class="jh3">Regions</h3>
       <div class="jcard${gateOpen() ? ' on' : ' off'}"><b>The Rootwood</b><small>${RW_DEPTHS} depths, a new forest every visit. Guardian: the Bramble Chief${rw ? ` · beaten ${plural(rw, 'time')}` : ''}.</small><small>Bloombeasts found: ${dex} of ${RW_CREATURES.length}</small><small class="${gateOpen() ? 'ok' : 'dim'}">${gateOpen() ? '✓ Open' : 'Opens once Hollis has shown you the way'}</small></div>
       <div class="jcard off"><b>The Sunken Hollows</b><small>A swamp beyond the blossom. Guardian: the Bog Mother.</small><small class="dim">${S.restored === 'done' ? 'The path is open under the blossom: it opens in the full game.' : `Restore the Rootwood first: ${homes} of ${RESTORE_WHO.length} homes built. It opens in the full game.`}</small></div>
@@ -565,6 +568,7 @@ JP.craft = {
       if (!invRoom(r.out, r.n * n) && slot < 0) return toast('Your inventory is full!');
       for (let k = 0; k < n; k++) { for (const [id, c] of Object.entries(r.need)) matTake(id, c); addItem(r.out, r.n); questEv('craft', r.out); } gainXP(2 * n);
       if (slot >= 0 && !S.inv[slot]) { const j = S.inv.findIndex(q => q && q.id === r.out); if (j >= 0) { S.inv[slot] = S.inv[j]; S.inv[j] = null; } }
+      else if (ITEMS[r.out] && (ITEMS[r.out].weapon || ITEMS[r.out].tool || ITEMS[r.out].place || MACH[r.out])) toHotbar(r.out);   /* what you make to use or place goes where you can tap it */
       save(); ui(); toast(`Made ${itemName(r.out)}${r.n * n > 1 ? ' ×' + r.n * n : ''}`, 1400); st.n = 1;
       const sh = $('jb').querySelector('.jsheet'); if (sh && jMotion()) sh.animate([{ boxShadow: '0 -6px 30px #f8d23988' }, { boxShadow: '0 -5px 24px #192c2540' }], { duration: 300 });
       sfx('sparkle'); J.draw('content'); recSheet(st); const pic = $('jb').querySelector('.jsheet .jrhead .pic'); if (pic) menuPop(pic, n * r.n); return; } },

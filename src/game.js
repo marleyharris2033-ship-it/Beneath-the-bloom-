@@ -438,8 +438,8 @@ const WEAPONS = {
   slingshot: { name: 'Slingshot', atk: 9, kind: 'ranged', cd: .7, need: { wood: 8, fiber: 6 }, desc: 'Fires pebbles at range.' },
   oak_staff: { name: 'Oak Staff', atk: 11, kind: 'magic', cd: 1, need: { wood: 20, fiber: 10 }, desc: 'Casts a slow bolt that bursts on everything nearby.' },
   wooden_club: { name: 'Wooden Club', atk: 10, kind: 'melee', cd: .75, reach: 22, need: { wood: 25 }, desc: 'Slow, but it thumps.' },
-  dagger: { name: 'Dagger', atk: 8, kind: 'melee', cd: .3, reach: 18, need: { copper_bar: 1, wood: 3 }, desc: 'Short and very quick.' },
-  spear: { name: 'Spear', atk: 12, kind: 'melee', cd: .6, reach: 30, need: { wood: 15, stone: 10, copper_bar: 1 }, desc: 'Reaches further than a sword.' },
+  dagger: { name: 'Copper Dagger', atk: 8, kind: 'melee', cd: .3, reach: 18, need: { copper_bar: 1, wood: 3 }, desc: 'Short and very quick.' },
+  spear: { name: 'Copper Spear', atk: 12, kind: 'melee', cd: .6, reach: 30, need: { wood: 15, stone: 10, copper_bar: 1 }, desc: 'Reaches further than a sword.' },
   copper_sword: { name: 'Copper Sword', atk: 16, kind: 'melee', cd: .5, reach: 22, need: { copper_bar: 3, wood: 5 }, desc: 'A bright copper blade.' },
   iron_sword: { name: 'Iron Sword', atk: 22, kind: 'melee', cd: .5, reach: 22, need: { iron_bar: 3, wood: 5 }, desc: 'A proper sword.' },
   hammer: { name: 'War Hammer', atk: 27, kind: 'melee', cd: 1, reach: 24, need: { iron_bar: 2, wood: 10, stone: 20 }, desc: 'Very slow, very heavy.' },
@@ -1213,6 +1213,14 @@ function aimMark(sc) { const h = held(), Wp = h && WEAPONS[h.id], on = !!Wp && !
 function skTick(dt) { const K = skS(); let any = false; for (const id of Object.keys(K.cd)) { if (K.cd[id] > 0) { K.cd[id] = Math.max(0, K.cd[id] - dt * 1000); any = true; } else delete K.cd[id]; } if (any || !$('ults').dataset.k) skHud(); }
 
 const monSp = () => formAt(S.mon.sp || 'emberkin', S.mon.lv), monRole = () => SPECIES[['knellum', 'skimble'].includes(S.mon.sp) ? S.mon.sp : monSp()].role;   // Knellum (magic) and Skimble (ranged) keep their own role when they evolve into the older lines
+// put something you've just been given or made on the hotbar if it landed in the backpack (the run-through, 9 Dec 2026: the forge Bram
+// hands over went into the backpack when the hotbar was full of things from the first trip, while his card says "tap the forge on your
+// hotbar"). It swaps with an empty slot, else a stack of materials, else anything that isn't a tool or weapon; returns the slot.
+function toHotbar(id) { const at = S.inv.findIndex(q => q && q.id === id); if (at < 0 || at < HOT) return at;
+  const free = k => k < HOT, keep = q => ITEMS[q.id] && (ITEMS[q.id].tool || ITEMS[q.id].weapon || toolKind(q.id) || ITEMS[q.id].eat || ITEMS[q.id].mfood);
+  let i = S.inv.findIndex((q, k) => free(k) && !q); if (i < 0) for (let k = HOT - 1; k >= 0; k--) if (S.inv[k] && MAT_IDS.has(S.inv[k].id)) { i = k; break; }
+  if (i < 0) for (let k = HOT - 1; k >= 0; k--) if (S.inv[k] && !keep(S.inv[k])) { i = k; break; } if (i < 0) return at;
+  [S.inv[i], S.inv[at]] = [S.inv[at], S.inv[i]]; save(); return i; }
 const addItem = (id, n) => { const left = invAdd(id, n); if (left) toast('Your inventory is full!'); return left; };
 
 // ---------- map ----------
@@ -1632,7 +1640,7 @@ class Farm extends Phaser.Scene {
       if (this.guide) this.guideWalk([[72, PLAZA.y + PLAZA.h + 1], [72, O.y + 19], [73.5, 95], GUIDE.camp], null); });
     talkSeq(this, [...(L.pre && !S.quest.pre ? [L.pre] : []), ...L.talk.map(pg => [L.who, pg])], () => { S.quest.shown = 1; S.quest.pre = 1; save();
       if (L.card && !S.quest.card) { S.quest.card = 1; save(); this.tutCard(L.card[0], L.card[1]); }
-      if (L.gift && !S.quest.gift) { S.quest.gift = 1; for (const [id, n] of Object.entries(L.gift)) addItem(id, n); toast(Object.entries(L.gift).map(([id, n]) => `+${n} ${itemName(id)}`).join('  '), 2200); ui(); save(); }
+      if (L.gift && !S.quest.gift) { S.quest.gift = 1; for (const [id, n] of Object.entries(L.gift)) { addItem(id, n); toHotbar(id); } toast(Object.entries(L.gift).map(([id, n]) => `+${n} ${itemName(id)}`).join('  '), 2200); ui(); save(); }
       questEv('check');
       if (S.intro === 'loop' && S.quest.i === 0 && this.guide && Math.hypot(this.guide.x - GUIDE.camp[0] * T, this.guide.y - GUIDE.camp[1] * T) > 3 * T) this.guideWalk([[72, PLAZA.y + PLAZA.h + 1], [72, O.y + 19], [73.5, 95], GUIDE.camp], null); }); }
   nextStep() { if (modalOpen()) return setTimeout(() => this.nextStep(), 400); const Q = QUESTS[S.intro]; S.quest = { i: S.quest.i + 1, n: {} }; save(); questUi();
@@ -2392,7 +2400,16 @@ function slotHTML(i, sl, cls = '') {
   const it = ITEMS[sl.id], n = sl.n > 1 ? `<b>${sl.n}</b>` : '', wb = toolKind(sl.id) === 'can' ? `<span class="wb"><i style="width:${Math.min(100, S.water / CAN_CAP[toolTier(sl.id)] * 100)}%"></i></span>` : '';
   return `<div class="slot ${cls}" data-i="${i}" title="${it.name}"><img src="${ASSETS[it.icon]}">${n}${wb}</div>`;
 }
-function select(i) { S.sel = (i + HOT) % HOT; ui(); const h = held(); if (h) toast(itemName(h.id), 900); }
+/* the playthrough, 9 Dec 2026: walking into a fight with a watering can in hand, the action button watered the ground.
+   When foes close in and you aren't holding a weapon, the one you last fought with (or your best on the hotbar) comes to hand,
+   and what you held comes back when the fight is over. */
+function drawWeapon(on) { const h = held(), isW = q => q && ITEMS[q.id] && ITEMS[q.id].weapon && WEAPONS[q.id];
+  if (!on) { if (drawWeapon.back != null && isW(held())) { S.sel = drawWeapon.back; ui(); } drawWeapon.back = null; return; }
+  if (isW(h)) { drawWeapon.last = h.id; return; }
+  let i = drawWeapon.last ? S.inv.findIndex((q, k) => k < HOT && q && q.id === drawWeapon.last) : -1;
+  if (i < 0) { let best = -1; S.inv.forEach((q, k) => { if (k < HOT && isW(q) && WEAPONS[q.id].atk > best) { best = WEAPONS[q.id].atk; i = k; } }); }
+  if (i < 0) return; drawWeapon.back = S.sel; S.sel = i; drawWeapon.last = S.inv[i].id; ui(); toast(itemName(S.inv[i].id), 900); }
+function select(i) { drawWeapon.back = null; S.sel = (i + HOT) % HOT; ui(); const h = held(); if (h) toast(itemName(h.id), 900); }
 let hbMin = false;
 // ---------- the team switcher: a round picture for each Fablemon travelling with you, down the right-hand side. The one beside you is ringed;
 // tap another to bring it out. Each keeps its own place in the column (ordered by when it joined), so the pictures don't jump about. ----------
@@ -3006,7 +3023,7 @@ const TOWN_B = {   // w x h: the solid footprint in tiles (the picture is taller
 };
 const RESIDENTS = {
   bram: { name: 'Bram Ironwood', first: 'Bram', b: 'blacksmith', spr: 'bramV', anim: 'b_', what: 'blacksmith', ready: () => !!(S.villagers && S.villagers.bram) && S.intro === 'done',
-    offer: "{happy}Find me a decent spot on the old town grounds, and I'll set up shop. Ready when you are.", place: 'workshop',
+    offer: "{happy}Find me a decent spot on the old town grounds, and I'll set up shop. Ready when you are.", place: 'smithy',
     offerSeq: [['Bram', ["{think}You know, I've been thinking.", "{happy}If we're going to get this valley back on its feet, it's going to need a proper blacksmith.", "{laugh}And I don't fancy spending the rest of my days listening to Hollis talk about his vegetable garden."]],
       ['Hollis', ["{shock}I heard that!"]],
       ['Bram', ["{happy}Find me a decent spot on the old town grounds, and I'll set up shop.", "{think}Somewhere with room for a forge, an anvil and a good-sized chimney."]]],
@@ -4287,7 +4304,7 @@ Object.assign(Farm.prototype, {
         if (eo && hitW) eo.setPosition(hitW.x, hitW.y + 2).setDepth(hitW.y + 3);   /* the burst stays under a foe the blow has knocked back */
         b.spr.destroy(); this.shots.splice(this.shots.indexOf(b), 1); } }
     const fighting = this.wilds.some(w => w.aggro && w.hp > 0 && Math.hypot(w.x - p.x, w.y - p.y) < 140);
-    if (fighting !== this.wasFighting) { this.wasFighting = fighting; battleUi(fighting); if (!fighting) this.rangedHits = 0; }
+    if (fighting !== this.wasFighting) { this.wasFighting = fighting; battleUi(fighting); drawWeapon(fighting); if (!fighting) this.rangedHits = 0; }
     skTick(dt); aimMark(this);
     { const cd = Math.max(0, ((this.dodgeCd || 0) - now) / (this.dodgeLen || 1200)); if (cd !== this.cdShown) { this.cdShown = cd; $('dodge').style.setProperty('--cd', cd.toFixed(2)); } }
     { const it = ITEMS[S.quickHeal], t = it && (it.mfood ? feedMon.t : eatHeld.t), hc = t ? Math.max(0, Math.min(1, (t - performance.now()) / (EAT_FIGHT_CD * 1000))) : 0; if (hc !== this.hcShown) { this.hcShown = hc; $('heal').style.setProperty('--cd', hc.toFixed(2)); } }
