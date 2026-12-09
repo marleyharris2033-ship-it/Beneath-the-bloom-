@@ -8,11 +8,12 @@ import os, sys, numpy as np
 from PIL import Image
 from scipy import ndimage
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); D = os.path.join(ROOT, 'art', 'ui_hud'); SLATE = (0x3A, 0x3A, 0x50)
-WIDE = { 'map': 56, 'journal': 56, 'bag': 54 }; NCOL = 24; DARK = 72   # the second, matching set (bag, journal, map) is drawn finer than the first two were: about 16 source px to a game pixel at this size
+WIDE = { 'map': 56, 'journal': 56, 'bag': 54, 'craft': 56 }; OPEN = { 'craft' }   # craft (9 Dec 2026, the developer's workbench): the gap under its top stays see-through
+NCOL = 24; DARK = 72   # the second, matching set (bag, journal, map) is drawn finer than the first two were: about 16 source px to a game pixel at this size
 
 def cut(name):
     a = np.asarray(Image.open(os.path.join(D, 'source', name + '.png')).convert('RGBA')).astype(float); op = (a[..., 3] > 128) & (a[..., :3].min(2) < 238)
-    lab, n = ndimage.label(op); op = lab == 1 + int(np.argmax(ndimage.sum(op, lab, range(1, n + 1)))); op = ndimage.binary_fill_holes(op)
+    lab, n = ndimage.label(op); op = lab == 1 + int(np.argmax(ndimage.sum(op, lab, range(1, n + 1)))); op = op if name in OPEN else ndimage.binary_fill_holes(op)
     ys, xs = np.where(op); x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1; w = WIDE[name]; h = round((y1 - y0) * w / (x1 - x0))
     # the drawing's own pixels are big but not on an even grid, so averaging blurs them: cut the colours first, then give each game
     # pixel the colour that fills most of its share of the picture (and see-through if most of it is)

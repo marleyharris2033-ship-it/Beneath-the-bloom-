@@ -2132,12 +2132,17 @@ const stick = { x: 0, y: 0, id: null };
   ub.addEventListener('pointermove', e => { if (!ub0 || !actHeld) return; const dx = e.clientX - ub0[0], dy = e.clientY - ub0[1], d = Math.hypot(dx, dy); if (d > 14) aimPad = [dx / d, dy / d]; });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) ub.addEventListener(ev, () => { actHeld = false; ub0 = null; aimPad = null; });
   tap('dodge', () => scene.heroDodge && scene.heroDodge());
-  tap('heal', quickHeal);
+  { const hb = $('heal'); let ht = null, held = false;   /* tap: eat; the swap badge or a long press: choose the food (9 Dec 2026) */
+    hb.addEventListener('pointerdown', e => { e.preventDefault(); if (!window.scene || modalOpen()) return; if (e.target.closest('.hsw')) { held = true; return openHealPick(); } held = false; clearTimeout(ht); ht = setTimeout(() => { held = true; openHealPick(); }, 450); });
+    const up = e => { clearTimeout(ht); if (e.type === 'pointerup' && !held && window.scene && !modalOpen()) quickHeal(); held = true; };
+    hb.addEventListener('pointerup', up); hb.addEventListener('pointercancel', up); hb.addEventListener('contextmenu', e => e.preventDefault()); }
   $('ults').addEventListener('pointerdown', e => { const u = e.target.closest('[data-u]'); if (u) { e.preventDefault(); skUse(+u.dataset.u); } });
 
   for (const k of Object.keys(ASSETS)) if (k.startsWith('mk_') || (k.startsWith('ui_') && !k.startsWith('ui_title')) || k.startsWith('jk_')) document.documentElement.style.setProperty('--' + k.replace('_', '-'), `url(${ASSETS[k]})`);
   for (const k of Object.keys(ASSETS)) if (k.startsWith('bl_')) document.documentElement.style.setProperty('--' + k.replace(/_/g, '-'), `url(${ASSETS[k]})`);
   for (const [v, k] of [['dl', 'dlg_l'], ['dm', 'dlg_m'], ['dr', 'dlg_r'], ['dn', 'dlg_next'], ['dh', 'dlg_hollis'], ['dbf', 'dlg_bram'], ['db', 'npc_bram']]) if (ASSETS[k]) document.documentElement.style.setProperty('--' + v, `url(${ASSETS[k]})`);   // the talk box
+  $('bCraft').innerHTML = ASSETS.hud_craft ? `<img src="${ASSETS.hud_craft}" alt="">` : `<span class="stand">${bl('nav_crafting', '3px')}</span>`;   /* crafting straight from the top (9 Dec 2026, the developer's ask): their workbench picture, cut by tools/art/cut_hud_icons.py like the map, journal and bag */
+  $('bCraft').addEventListener('click', () => { if (modalOpen() && !J) return; if (J && J.tab === 'craft') return J.close(); if (J) { J.close(); return setTimeout(() => openJournal('craft'), 260); } openJournal('craft'); });
   $('bJournal').innerHTML = ASSETS.hud_journal ? `<img src="${ASSETS.hud_journal}" alt="">` : bl('nav_journal', '2px', 'up') + bl('nav_journal_dn', '2px', 'dn');   /* the developer's own journal and map pictures (tools/art/cut_hud_icons.py), shown with no frame */
   $('bMap').innerHTML = ASSETS.hud_map ? `<img src="${ASSETS.hud_map}" alt="">` : bl('nav_map', '2px');   /* straight to the journal's map; tap again to close it */
   { let HB = null; try { HB = JSON.parse(ASSETS.ui_hudbars || 'null'); } catch (e) {}   /* health red, energy yellow, your Fablemon green (the developer's choice) */
@@ -2433,13 +2438,26 @@ function btnCool() {}
 // ---------- the heal button (the developer, 5 Dec 2026): one food you choose (yours or your Bloombeast's), eaten or fed with one tap.
 // S.quickHeal (new field): the item's id, '' when you emptied it, unset until the first food you carry is put on it for you.
 function quickHeal() { const id = S.quickHeal, i = id ? S.inv.findIndex(q => q && q.id === id) : -1;
-  if (i < 0) return toast(id ? `You have no ${itemName(id)} left. Choose another food from your satchel.` : 'Put a food on this button from your satchel.', 2400);
+  if (i < 0) return openHealPick();   /* nothing to eat on it: choose another food */
   eatHeld(i); healUi(); }
+// choosing the heal button's food (9 Dec 2026, the developer: "I need to be able to change my food easily, I don't even know how to"):
+// the swap badge on the button, holding the button, or tapping it when it's empty opens this; the satchel's "Heal button" still works too
+function openHealPick() { const foods = [...new Set(S.inv.filter(q => q && ITEMS[q.id] && (ITEMS[q.id].eat || ITEMS[q.id].mfood)).map(q => q.id))];
+  const cell = id => { const it = ITEMS[id]; return `<button class="hpk${id === S.quickHeal ? ' on' : ''}" data-h="${id}"><span class="pki"><img src="${ASSETS[it.icon] || ''}" alt=""></span><b>${it.name}</b><small>${it.mfood ? `🐾 +${it.mfood} health` : `❤ +${Math.round(it.eat / 2)} · ⚡ +${it.eat}`}</small><i>${invCount(id)}</i></button>`; };
+  const you = foods.filter(id => !ITEMS[id].mfood), beast = foods.filter(id => ITEMS[id].mfood);
+  modal(`<h2>Heal button</h2><p class="pkintro">Choose the food your heal button uses. Tap the button to eat it in one go${beast.length ? ', or to feed your Bloombeast' : ''}.</p>
+    ${you.length ? `<h4 class="hph">For you</h4><div class="hpg">${you.map(cell).join('')}</div>` : ''}${beast.length ? `<h4 class="hph">For your Bloombeast</h4><div class="hpg">${beast.map(cell).join('')}</div>` : ''}
+    ${foods.length ? '' : '<p>You have no food with you. Cook some at the pot, or buy some.</p>'}<div class="row" style="justify-content:flex-end;gap:6px;margin-top:8px">${S.quickHeal ? '<button class="mbtn" id="hpOff">Empty it</button>' : ''}<button class="mbtn" id="mClose">Close</button></div>`, () => {
+    $('mClose').onclick = closeModal; if ($('hpOff')) $('hpOff').onclick = () => { S.quickHeal = ''; save(); healUi(); closeModal(); toast('Your heal button is empty.', 1600); };
+    for (const b of document.querySelectorAll('#mbox [data-h]')) b.onclick = () => { S.quickHeal = b.dataset.h; S.hints = S.hints || {}; S.hints.healpick = 1; save(); healUi(); sfx('click'); closeModal();
+      const hb = $('heal'); if (hb && menuMotion()) hb.animate([{ transform: 'scale(1.3)' }, { transform: 'scale(.92)' }, { transform: 'none' }], { duration: 380, easing: 'ease-out' }); toast(`${itemName(b.dataset.h)} is on your heal button.`, 1600); }; }); }
 function healUi() { const b = $('heal'); if (!b) return;
-  if (S.quickHeal === undefined && S.named) { const q = S.inv.find(q => q && ITEMS[q.id] && (ITEMS[q.id].eat || ITEMS[q.id].mfood)); if (q) { S.quickHeal = q.id; setTimeout(() => toast(`${itemName(q.id)} is on your heal button. Change it from your satchel.`, 3200), 400); } }
-  const id = S.quickHeal, it = id && ITEMS[id]; if (!it || !S.named) { b.style.display = 'none'; return; }
+  if (S.quickHeal === undefined && S.named) { const q = S.inv.find(q => q && ITEMS[q.id] && (ITEMS[q.id].eat || ITEMS[q.id].mfood)); if (q) { S.quickHeal = q.id; setTimeout(() => toast(`${itemName(q.id)} is on your heal button. Tap the little arrows on it to change the food.`, 3600), 400); } }
+  const id = S.quickHeal, it = id && ITEMS[id]; if (!S.named) { b.style.display = 'none'; return; }
+  if (!it) { b.style.display = 'grid'; b.classList.add('none', 'empty'); if (b.dataset.id !== '') { b.dataset.id = ''; b.dataset.n = ''; b.innerHTML = `<span class="hplus">+</span><u class="hsw" title="Choose food"></u>`; } return; }   /* empty: tap to choose a food */
+  b.classList.remove('empty');
   const n = S.inv.reduce((a, q) => a + (q && q.id === id ? q.n : 0), 0); b.style.display = 'grid'; b.classList.toggle('none', !n); b.classList.toggle('beast', !!it.mfood);
-  if (b.dataset.id !== id || b.dataset.n !== String(n)) { b.dataset.id = id; b.dataset.n = n; b.innerHTML = `<img src="${ASSETS[it.icon] || ''}" alt=""><b>${n}</b><i class="cd"></i>`; } }
+  if (b.dataset.id !== id || b.dataset.n !== String(n)) { b.dataset.id = id; b.dataset.n = n; b.innerHTML = `<img src="${ASSETS[it.icon] || ''}" alt=""><b>${n}</b><i class="cd"></i><u class="hsw" title="Change food"></u>`; } }
 const modalOpen = () => document.body.classList.contains('hudEdit') || !!document.getElementById('bagfx') || !!document.getElementById('bagpick') || $('modal').style.display === 'flex' || $('inv').classList.contains('show') || $('km').classList.contains('show') || $('jr').classList.contains('show');
 // Rootwood's villagers (6 Dec 2026): their full names (a talk box shows the first), sprites npc_<id> from the LimeZu Character Generator
 // (tools/build/rootwood_assets.py), animations <npcAnim(id)>idle_/walk_<dir>. Mabel became Abel at the developer's ask.
@@ -3025,7 +3043,7 @@ const RESIDENTS = {
     lead: "{happy}After you. The town ground's east of your farm. Tell me when you've found the place.",
     here: "{think}Here? Let me take a look at the ground.", away: "{think}We're not on the town ground yet. It's the open land east of your farm.",
     building: "{happy}It'll be standing by morning. I'll sleep on site, if it's all the same.", open: () => Math.random() < .5 ? `{happy}${S.hero.name || 'Friend'}! Mind the shavings.` : RESIDENTS.abel.chat[Math.floor(Math.random() * RESIDENTS.abel.chat.length)],
-    service: ['Woodwork', () => { const c = CRAFT_TABS.findIndex(t => t[0] === 'Lights & decor'); if (c >= 0) craftTab = c; openJournal('craft'); }], extra: [['Building work', () => openBuildWork()]],
+    service: ['Woodwork', () => { const c = CRAFT_TABS.findIndex(t => t[0] === 'Living room'); if (c >= 0) craftTab = c; openJournal('craft'); }], extra: [['Building work', () => openBuildWork()]],
     gift: { wood: 10, ironbark_log: 2 }, giftSay: "{happy}Offcuts from this morning. Too good to burn, so they're yours." },
 };
 // Iris's treatment: you and the Bloombeast with you back to full health, free (a knocked-out Bloombeast too)
@@ -4333,6 +4351,25 @@ CRAFT_TABS.push(['Bedroom & living', ['f_bed', 'f_bedside', 'f_armchair', 'f_rug
   ['Hearth & kitchen', ['f_fireplace', 'f_trolley', 'f_icebox', 'f_island', 'f_bakersrack', 'f_churn']],
   ['Workshop & garden', ['f_loom', 'f_potwheel', 'f_sewing', 'f_spinning', 'f_herbrack', 'f_potting']],
   ['Pet corner & conservatory', ['f_cattree', 'f_kennel', 'f_bowls', 'f_scratcher', 'f_terrarium', 'f_windowseat']]);
+// The crafting categories (9 Dec 2026, the developer: "the categories need renaming so they're easier to find what you want. At the moment
+// it's difficult to find where anything is"): four groups (Gear, Farm, Outdoors, Home), each a few tabs named for what's in them, and the
+// furniture by the room it goes in. CRAFT_TABS stays a flat list, now [name, ids, group]; anything not sorted here lands in Other.
+const CRAFT_GROUPS = ['Gear', 'Farm', 'Outdoors', 'Home'];
+{ const T = n => (CRAFT_TABS.find(t => t[0] === n) || [, []])[1];
+  const NEW = [['Weapons', T('Weapons'), 'Gear'], ['Armour', T('Armour'), 'Gear'],
+    ['Farming', ['sprinkler', 'scarecrow', 'compost', 'well', 'beehive', 'trough', 'oak_sapling', 'pine_sapling', 'apple_sapling'], 'Farm'],
+    ['Machines', [...new Set(['pot', ...T('Animals & machines')])], 'Farm'],
+    ['Storage & buildings', ['chest', 'mine', 'farmstand', 'fishing_hut'], 'Farm'],
+    ['Paths & fences', T('Paths & fences'), 'Outdoors'], ['Garden', T('Garden'), 'Outdoors'],
+    ['Lights & signs', ['lantern', 'lamp', 'signpost', 'mailbox', 'noticeboard', 'bunting'], 'Outdoors'],
+    ['Village', ['barrel', 'crate', 'well_bucket', 'market_umbrella', 'produce_crates', 'shop_counter', 'anvil', 'training_dummy', 'archery_target'], 'Outdoors'],
+    ['Bedroom', ['f_bed', 'f_bedside', 'f_wardrobe', 'f_mirror', 'f_chest', 'f_rug'], 'Home'],
+    ['Living room', ['f_sofa', 'f_armchair', 'f_coffeetable', 'f_rocker', 'f_fireplace', 'f_bookcase', 'f_stool', 'f_lamp', 'f_runner'], 'Home'],
+    ['Kitchen', ['f_table', 'f_chair', 'f_bench', 'f_stove', 'f_sink', 'f_dresser', 'f_trolley', 'f_icebox', 'f_island', 'f_bakersrack', 'f_churn'], 'Home'],
+    ['Workshop', ['f_workbench', 'f_desk', 'f_loom', 'f_potwheel', 'f_sewing', 'f_spinning', 'f_herbrack', 'f_potting'], 'Home'],
+    ['Pets & plants', ['f_basket', 'f_cattree', 'f_kennel', 'f_bowls', 'f_scratcher', 'f_fern', 'f_terrarium', 'f_windowseat'], 'Home']];
+  const placed = new Set(NEW.flatMap(t => t[1])), left = [...new Set(CRAFT_TABS.flatMap(t => t[1]))].filter(id => !placed.has(id));
+  CRAFT_TABS.length = 0; CRAFT_TABS.push(...NEW); if (left.length) CRAFT_TABS.push(['Other', left, 'Home']); }
 // placeholder furniture pictures (no pack art for interiors yet): a simple block per piece in its colour, made once
 function furnTextures(sc) {
   const shade = (c, k) => { const r = Math.min(255, Math.max(0, ((c >> 16) & 255) * k)), g = Math.min(255, Math.max(0, ((c >> 8) & 255) * k)), b = Math.min(255, Math.max(0, (c & 255) * k)); return `rgb(${r | 0},${g | 0},${b | 0})`; };

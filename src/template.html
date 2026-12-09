@@ -866,6 +866,24 @@ body.bagopen #hotbar{z-index:24}
 #jb .jgh:first-child{margin-top:0}
 #jb .jrec.in,#jb .jgh.in{animation:pkIn .3s both cubic-bezier(.2,.8,.3,1);animation-delay:calc(var(--i,0) * 22ms)}
 @media (prefers-reduced-motion:reduce){#modal.pop,#modal.pop #mbox,#mbox .pk.in,#mbox .pkx.in,#mbox .pkgo,#jb .jrec.in,#jb .jgh.in,#modal.pop #mbox .row.shop,#modal.pop #mbox .cell{animation:none!important}}
+/* the heal button's swap badge and food chooser (9 Dec 2026) */
+#heal .hsw{position:absolute;left:-7px;top:-7px;width:24px;height:24px;border-radius:50%;background:#F6ECD2 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1 3h7M6 1l2 2-2 2M9 7H2M4 5L2 7l2 2' stroke='%233A3A50' stroke-width='1.5' fill='none' stroke-linecap='square'/%3E%3C/svg%3E") center/14px no-repeat;border:2px solid var(--ink);box-shadow:0 2px 0 rgba(0,0,0,.3);text-decoration:none}
+#heal.empty{filter:none;opacity:.85;background:#B9A27A}#heal .hplus{font:700 30px/1 Fable,Georgia,serif;color:#F6ECD2;text-shadow:0 2px 0 var(--ink)}
+#mbox .hph{margin:8px 2px 4px;font-size:13px;color:#354F3D}
+#mbox .hpg{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}
+#mbox .hpk{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px 6px;border:2px solid var(--aged);border-radius:10px;background:#FBF3DD;font:inherit;color:var(--ink);cursor:pointer;transition:transform .15s,border-color .2s}
+#mbox .hpk:active{transform:scale(.95)}#mbox .hpk.on{border-color:#354F3D;background:#FFF8E6;box-shadow:0 0 0 2px #F2B22B}
+#mbox .hpk b{font-size:13px;line-height:1.15;text-align:center}#mbox .hpk small{font-size:11.5px;opacity:.8}
+#mbox .hpk i{position:absolute;top:4px;right:5px;font:700 12px Fable,Georgia,serif;font-style:normal;background:#354F3D;color:#F2E6CA;border-radius:99px;padding:1px 6px}
+#modal.pop #mbox .hpk{animation:pkIn .3s both cubic-bezier(.2,.8,.3,1)}
+#bCraft .stand{display:grid;place-items:center;height:50px;padding:0 2px}
+/* the crafting groups (9 Dec 2026) */
+#jb .jpaper.craft .jsum{flex-wrap:wrap}
+#jb .jgrp{display:flex;gap:4px;width:100%;padding:3px;border:2px solid var(--edge);border-radius:10px;background:var(--aged)}
+#jb .jgrp button{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;min-height:38px;border:0;border-radius:7px;background:none;font:700 14px Fable,Georgia,serif;color:var(--ink);cursor:pointer;transition:background .2s,color .2s}
+#jb .jgrp button img{width:20px;height:20px;image-rendering:pixelated}
+#jb .jgrp button.on{background:var(--green);color:#F2E6CA}
+@media (max-width:380px){#jb .jgrp button{font-size:12.5px;gap:3px}#jb .jgrp button img{width:16px;height:16px}}
 </style>
 </head>
 <body>
@@ -876,7 +894,7 @@ body.bagopen #hotbar{z-index:24}
 <div class="hbar en"><em class="ic e"></em><span class="bar eb"><i id="enFill"></i></span><s class="num" id="enN"></s></div>
 <div class="hbar mn" id="monRow"><em class="ic m"></em><span class="bar mb"><i id="monHp"></i></span><s class="num" id="monN"></s></div><div class="sts" id="monSt"></div></div>
 </div></div>
-<div id="team"></div><div id="topR"><div id="topRb"><div id="bMap" class="panel sq" title="Map"></div><div id="bJournal" class="panel sq" title="Journal (Tab)">J</div><div id="bBag" class="panel sq" title="Bag (I)">🎒</div></div><div id="purse"><div class="hd" id="goldB"><i class="coin"></i><span id="goldN">0g</span></div><div class="hd" id="lvB"><b id="heroLv">Lv 1</b><span class="xpb"><i id="heroXp"></i></span></div></div></div>
+<div id="team"></div><div id="topR"><div id="topRb"><div id="bMap" class="panel sq" title="Map"></div><div id="bJournal" class="panel sq" title="Journal (Tab)">J</div><div id="bCraft" class="panel sq" title="Crafting"></div><div id="bBag" class="panel sq" title="Bag (I)">🎒</div></div><div id="purse"><div class="hd" id="goldB"><i class="coin"></i><span id="goldN">0g</span></div><div class="hd" id="lvB"><b id="heroLv">Lv 1</b><span class="xpb"><i id="heroXp"></i></span></div></div></div>
 <div id="energy"></div><div id="boss"><b id="bossN"></b><span class="bar"><i id="bossHp"></i></span><span class="bar stag"><i id="bossSt"></i></span></div>
 <div id="battle"><div class="panel hp"><div id="myName">You</div><div class="bar"><i id="myHp"></i></div><div class="bar x"><i id="myXp"></i></div></div><div class="panel hp"><div id="foeName">Wild</div><div class="bar"><i id="foeHp"></i></div></div></div>
 <div id="hotbar" class="panel"></div>

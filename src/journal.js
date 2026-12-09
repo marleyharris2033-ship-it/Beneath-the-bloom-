@@ -347,7 +347,10 @@ const craftHead = r => ARMOUR[r.out] ? SLOT_HEAD[ARMOUR[r.out].slot] || 'Other' 
 const craftRank = r => ARMOUR[r.out] ? Math.max(0, SLOT_ORD.indexOf(ARMOUR[r.out].slot)) * 1000 + (ARMOUR[r.out].def || 0) : WEAPONS[r.out] ? WEAPONS[r.out].atk || 0 : 0;
 const smithSees = r => (r.st || 0) <= Math.max(1, bTier('bram')) && (!r.learn || learned(r.learn));   /* steel and later wait for the smithy's later tiers; new kinds and elemental gear wait until learned (mastery or a blueprint) */
 JP.craft = {
-  render(st) { const q = st.q.trim().toLowerCase(), short = craftShort();
+  render(st) { const q = st.q.trim().toLowerCase(), grp = (CRAFT_TABS[st.cat] || CRAFT_TABS[0])[2];   /* four groups, then that group's tabs (9 Dec 2026) */
+    if (!CRAFT_TABS[st.cat]) st.cat = craftTab = 0;
+    const gIcon = g => { const t = CRAFT_TABS.find(t => t[2] === g), id = t && t[1].find(x => ITEMS[x]); return id ? `<img src="${ASSETS[itemIcon(id)]}" alt="">` : ''; };
+    const grpBar = smithOpen() ? '' : `<div class="jgrp" role="tablist">${CRAFT_GROUPS.map(g => `<button class="${g === grp && !q ? 'on' : ''}" data-a="grp" data-g="${g}" role="tab">${gIcon(g)}<span>${g}</span></button>`).join('')}</div>`;
     const smith = smithOpen(), gearTab = /^(Weapons|Armour)$/.test(CRAFT_TABS[st.cat][0]);
     let list = RECIPES.map((r, i) => [r, i]).filter(([r]) => ITEMS[r.out] && (smith ? r.smith && smithSees(r) && (q ? itemName(r.out).toLowerCase().includes(q) : smithGroup(r.out) === (st.scat || 0)) : !r.smith && (q ? itemName(r.out).toLowerCase().includes(q) : CRAFT_TABS[st.cat][1].includes(r.out))));
     if (smith) list.sort((a, b) => smithRank(a[0]) - smithRank(b[0]) || a[1] - b[1]);
@@ -359,13 +362,14 @@ JP.craft = {
     const cards = list.map(([r, i]) => { const s = craftState(r), h = head0 && head0(r), hd = h && h !== last ? `<h4 class="jgh${fresh ? ' in' : ''}">${h}</h4>` : ''; if (h) last = h;
       return `${hd}<button class="jrec${fresh ? ' in' : ''}" style="--i:${Math.min(ci++, 14)}" data-a="rec" data-i="${i}"><span class="pic"><img src="${ASSETS[itemIcon(r.out)]}" alt=""></span><b>${itemName(r.out)}${r.n > 1 ? ' ×' + r.n : ''}</b><small class="st ${s}"><i></i>${LBL[s]}</small></button>`; }).join('');
     const head = smith ? `${q ? `${list.length} result${list.length === 1 ? '' : 's'}` : SMITH_TABS[st.scat || 0]} · made at the anvil${st.only ? ' · craftable now' : ''}` : q ? `${list.length} result${list.length === 1 ? '' : 's'} for “${st.q.trim()}”` : `${CRAFT_TABS[st.cat][0]}${st.only ? ' · craftable now' : ''}${gearTab ? " · better gear is made at Bram's smithy" : ''}`;
-    return { title: smith ? "Bram's Smithy" : 'Crafting', sum: `<label class="jsearch">${SVGI.search}<input type="search" data-in="q" placeholder="Search recipes" value="${st.q.replace(/"/g, '&quot;')}" autocomplete="off" enterkeyhint="search"></label><button class="jicon${st.only ? ' on' : ''}" data-a="filter" aria-label="Filter recipes">${SVGI.filter}</button>`,
-      tabs: smith ? SMITH_TABS.map((nm, i) => { const r = RECIPES.find(r => r.smith && smithSees(r) && ITEMS[r.out] && smithGroup(r.out) === i); return [String(i), nm, r ? `<img src="${ASSETS[itemIcon(r.out)]}" alt="">` : '']; }) : CRAFT_TABS.map(([nm, ids], i) => { const id = ids.find(x => ITEMS[x]); return [String(i), short[i], id ? `<img src="${ASSETS[itemIcon(id)]}" alt="">` : '']; }), chips: true, tab: q ? '' : smith ? String(st.scat || 0) : String(st.cat),
+    return { title: smith ? "Bram's Smithy" : 'Crafting', sum: `${grpBar}<label class="jsearch">${SVGI.search}<input type="search" data-in="q" placeholder="Search recipes" value="${st.q.replace(/"/g, '&quot;')}" autocomplete="off" enterkeyhint="search"></label><button class="jicon${st.only ? ' on' : ''}" data-a="filter" aria-label="Filter recipes">${SVGI.filter}</button>`,
+      tabs: smith ? SMITH_TABS.map((nm, i) => { const r = RECIPES.find(r => r.smith && smithSees(r) && ITEMS[r.out] && smithGroup(r.out) === i); return [String(i), nm, r ? `<img src="${ASSETS[itemIcon(r.out)]}" alt="">` : '']; }) : CRAFT_TABS.map(([nm, ids, g], i) => { const id = ids.find(x => ITEMS[x]); return g === grp ? [String(i), nm, id ? `<img src="${ASSETS[itemIcon(id)]}" alt="">` : ''] : null; }).filter(Boolean), chips: true, tab: q ? '' : smith ? String(st.scat || 0) : String(st.cat),
       main: `<small class="jcount">${head}</small><div class="jgrid3">${cards || `<p class="jhint" style="grid-column:1/-1">${st.only ? 'Nothing here you can make right now.' : 'Nothing matches.'}</p>`}</div>`, cls: 'craft' }; },
   tab(st, t) { if (smithOpen()) st.scat = +t; else st.cat = craftTab = +t; st.q = ''; },
   input(k, el, st) { st.q = el.value; J.draw('content'); },
   act(a, el, st) {
     if (a === 'filter') return jSheet('Show', `<button class="jopt${st.only ? '' : ' on'}" data-a="fall"><b>All recipes</b><small>Everything in the category</small></button><button class="jopt${st.only ? ' on' : ''}" data-a="fnow"><b>Craftable now</b><small>Only what your materials cover</small></button>`);
+    if (a === 'grp') { const i = CRAFT_TABS.findIndex(t => t[2] === el.dataset.g); if (i >= 0) { st.cat = craftTab = i; st.q = ''; sfx('click'); J.draw('tab'); } return; }
     if (a === 'fall' || a === 'fnow') { st.only = a === 'fnow'; jSheetClose(); return J.draw('content'); }
     if (a === 'rec') { st.pick = +el.dataset.i; st.n = 1; return recSheet(st); }
     if (a === 'qty') { const r = RECIPES[st.pick], m = Math.max(1, craftMax(r)); st.n = el.dataset.d === 'max' ? m : jClamp(st.n + +el.dataset.d, 1, Math.max(1, m)); return recSheet(st); }
