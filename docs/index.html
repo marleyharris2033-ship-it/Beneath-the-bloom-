@@ -1017,7 +1017,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '09 Dec 10:22';
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '09 Dec 10:33';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -2657,15 +2657,29 @@ class Farm extends Phaser.Scene {
     if (!Q[S.quest.i]) return this.endQuest();
     this.beginStep(); }
   endQuest() { questUi();
-    if (S.intro === 'weapon') return this.guideTalk([["{happy}Now that's more like it!", "{laugh}You already look twice as prepared as I was this morning.", "{happy}Come along! There's something wonderful I want to show you."]], () => this.guideToGate());
+    if (S.intro === 'weapon') { const g = this.guide, talk = () => this.guideTalk([["{happy}Now that's more like it!", "{laugh}You already look twice as prepared as I was this morning.", "{happy}Come along! There's something wonderful I want to show you."]], () => this.guideToGate());
+      if (!g || Math.hypot(this.p.x - g.x, this.p.y - g.y) < 5 * T) return talk();
+      toast('Hollis is waiting for you by the path', 2600); return this.guideWalk([[g.x / T, g.y / T]], talk, true); }   /* he speaks once you've come back to him */
     if (S.intro === 'loop') { S.intro = 'done'; S.quest = null; save(); questUi();
       this.guideTalk([["{happy}Now that's a weapon!", "{think}Good balance. Sturdy handle. Not bad at all.", "{laugh}Keep this up and I'll have to start worrying about the competition."]], () => toast("Bram has something to ask you. He's at Hollis's camp.", 3400), 'Bram'); } }
   guideToGate() { S.intro = 'gate'; S.gateTold = 0; questUi(); save(); toast('Follow Hollis to the Rootgate', 2400);
-    this.guideWalk([[DOOR.x + .5, O.y + 19], [72, O.y + 19], [72, PLAZA.y + PLAZA.h + 1], [ROOTGATE.door[0] + 2.5, ROOTGATE.door[1] + 3]], () => this.guideTalk(GUIDE.gate, () => {
+    this.guideWalk(this.guideRoute([[DOOR.x + .5, O.y + 19], [72, O.y + 19], [72, PLAZA.y + PLAZA.h + 1], [ROOTGATE.door[0] + 2.5, ROOTGATE.door[1] + 3]]), () => this.guideTalk(GUIDE.gate, () => {
       const [hx, hy] = ROOTGATE.door, t = this.add.text(hx * T + 8, hy * T - 6, 'Help...! Is anyone there...?', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'italic', fontSize: '8px', color: '#CFE8C0', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5, 1).setResolution(4).setDepth(9999).setAlpha(0);
       this.tweens.add({ targets: t, alpha: .9, duration: 500, yoyo: true, hold: 1100, onComplete: () => t.destroy() }); this.cam.shake(220, .002);   /* a distant voice from the hollow */
       this.time.delayedCall(2300, () => this.guideTalk(GUIDE.gate2(), () => { S.gateTold = 1; save(); questUi(); toast('Step into the hollow at the foot of the Rootgate', 2800); })); }), true); }
   // walk along points (tile units); when follow is set, wait whenever you fall behind, and only talk once you've caught up
+  // where Hollis waits during the weapon step: on the road just east of your house's path (the developer, 9 Dec 2026)
+  guideWait() { const g = this.guide, [wx, wy] = GUIDE_WAIT, d = Math.hypot(g.x - wx * T, g.y - wy * T);
+    if (d > T) return this.guideWalk(this.guideRoute([[wx, wy]]), null);
+    g.dir = this.dirOf(this.p.x - g.x, this.p.y - g.y, g.dir); g.spr.play('g_idle_' + g.dir, true); }
+  // a walk from where Hollis stands along the way given (tile units), joining it at the nearest point that's still ahead of him and
+  // walking round whatever is in the way to get there, so he never doubles back to an old starting point (the developer, 9 Dec 2026)
+  guideRoute(way) { const g = this.guide, D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), me = [g.x / T, g.y / T];
+    let k = 0, best = 1e9; way.forEach((w, i) => { const d = D(me, w); if (d < best) { best = d; k = i; } });
+    while (k + 1 < way.length && D(me, way[k + 1]) < D(way[k], way[k + 1])) k++;   /* already past it */
+    const [jx, jy] = way[k].map(Math.floor), path = this.findPath(Math.floor(me[0]), Math.floor((g.y - 2) / T), new Set([jx + ',' + jy]), 20000), pts = [];
+    if (path) { let dir = null; path.forEach(([x, y], i) => { const n = path[i + 1], d = n ? (n[0] - x) + ',' + (n[1] - y) : null; if (n && d !== dir) pts.push([x + .5, y + .6]); dir = d; }); }
+    return pts.concat(way.slice(k)); }
   guideWalk(pts, then, follow) { const g = this.guide; g.path = pts.map(([x, y]) => [x * T, y * T]); g.then = then; g.follow = !!follow; }
   guideTalk(lines, done, who = 'Hollis') { const g = this.guide; if (g && who === 'Hollis') g.dir = this.dirOf(this.p.x - g.x, this.p.y - g.y, g.dir);
     let i = 0; const show = () => modal(`<h2>${VILLAGER[villagerOf(who)] || who}</h2>${lines[i].map(t => `<p>${t}</p>`).join('')}<div class="row" style="justify-content:flex-end"><button class="mbtn go" id="mNext">${i < lines.length - 1 ? 'Next' : 'OK'}</button></div>`, () => {
@@ -2675,7 +2689,7 @@ class Farm extends Phaser.Scene {
     const g = this.guide; if (!g) return; const p = this.p, far = Math.hypot(p.x - g.x, p.y - g.y);
     if (S.intro === 'weapon') { const h = held(); if (h && ITEMS[h.id].weapon) questEv('hold_weapon'); }
     g.tag.setVisible((S.intro === 'gate' || S.intro === 'start') && (!g.path.length || g.wait) && !modalOpen()).setPosition(g.x, g.y - 34 + Math.sin(this.time.now / 200) * 2);
-    if (S.intro === 'weapon' && !g.path.length && !g.then) { if (!modalOpen()) this.guideFollow(dt); }
+    if (S.intro === 'weapon' && !g.path.length && !g.then) { if (!modalOpen()) this.guideWait(); }   /* he said he'd wait by the path, so he does (the developer, 9 Dec 2026: he used to follow you) */
     else if (g.path.length && !modalOpen()) {
       g.wait = g.follow && far > 6 * T;
       if (!g.wait) { const [tx, ty] = g.path[0], dx = tx - g.x, dy = ty - g.y, d = Math.hypot(dx, dy), st = Math.min(d, 84 * dt);
@@ -3767,6 +3781,7 @@ function drawValley() {
 // ---------- the opening quests: Hollis (and later Bram) walk you through your first trip and your first loop ----------
 // the opening quests (4 Dec 2026): 'weapon' before your first trip through the Rootgate, 'loop' once you're home with Bram,
 // until you've rescued, built, smelted and crafted: the whole first loop. Progress lives in S.quest {i, n, shown, gift}.
+const GUIDE_WAIT = [DOOR.x + 2.5, O.y + 18.6];   /* on the road east of your house's path, where Hollis waits while you make a weapon */
 const QUESTS = {   /* the revised opening (5 Dec 2026). A step may have: title (the quest's name in the box), pre ([who, lines]: the last step's closing words,
    said first), card ([title, lines]: a tutorial panel after the talk), reunion (the welcome home at the Rootgate). Five loop steps, as before, so saves part-way through still fit. */
   weapon: [{ name: 'A weapon of your own', title: 'Into the Unknown', who: 'Hollis', gift: { wood: 11 }, goals: [['clear_axe', 1, 'Gather wood using your axe'], ['craft_weapon', 1, 'Craft your first weapon'], ['hold_weapon', 1, 'Equip your weapon: tap it on your hotbar']],
@@ -4413,9 +4428,9 @@ Object.assign(Farm.prototype, {
     const path = this.findPath(p.tx, p.ty, goals); if (!path) return toast("Can't get there", 700);
     this.tap = { path, use: useIt ? [tx, ty] : null };
   },
-  findPath(sx, sy, goals) { if (goals.has(sx + ',' + sy)) return [];
+  findPath(sx, sy, goals, lim = 6000) { if (goals.has(sx + ',' + sy)) return [];
     const prev = new Map([[sx + ',' + sy, null]]), q = [[sx, sy]]; let n = 0;
-    while (q.length && n++ < 6000) { const [x, y] = q.shift();
+    while (q.length && n++ < lim) { const [x, y] = q.shift();
       for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + a, ny = y + b, k = nx + ',' + ny; if (prev.has(k) || !this.passable(nx, ny)) continue; prev.set(k, x + ',' + y);
         if (goals.has(k)) { const out = []; let c = k; while (c && c !== sx + ',' + sy) { out.unshift(c.split(',').map(Number)); c = prev.get(c); } return out; } q.push([nx, ny]); } }
     return null; },
