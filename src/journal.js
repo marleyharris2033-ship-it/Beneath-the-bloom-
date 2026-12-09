@@ -29,7 +29,7 @@ const jRow = (ic, title, sub, ctl, extra = '') => `<div class="jrow" ${extra}>${
 const jIcon = (n, unit) => bl(n, unit || (/^(ic_|leaf|flower)/.test(n) ? '3px' : /^nav_/.test(n) ? '2px' : '1px'));
 const elBadge = t => BL['el_' + String(t).toLowerCase()] ? 'el_' + String(t).toLowerCase() : 'el_wild';
 const RAR = { '': 'Common', uncommon: 'Uncommon', rare: 'Rare', epic: 'Epic', legend: 'Legendary' };
-const tierOf = id => /iron/.test(id) ? 'Iron' : /copper/.test(id) ? 'Copper' : /crystal|ember/.test(id) ? 'Crystal' : /stone/.test(id) ? 'Stone' : /leather|wool/.test(id) ? 'Leather' : /bark|wood|oak|club/.test(id) ? 'Wood' : /fiber|straw|flower/.test(id) ? 'Plant fibre' : /gold/.test(id) ? 'Gold' : 'Basic';
+const tierOf = id => /iron/.test(id) ? 'Iron' : /copper/.test(id) ? 'Copper' : /crystal|ember/.test(id) ? 'Crystal' : /stone/.test(id) ? 'Stone' : /leather|wool/.test(id) ? 'Leather' : /bark|wood|oak|club/.test(id) ? 'Wood' : /fiber|straw|flower/.test(id) ? 'Plant fiber' : /gold/.test(id) ? 'Gold' : 'Basic';
 // screen shake can be switched off in Display settings
 { const C = Phaser.Cameras.Scene2D.Camera.prototype, sh = C.shake; C.shake = function (...a) { return opts.noShake ? this : sh.apply(this, a); }; }
 
@@ -329,7 +329,7 @@ JP.you = {
     if (a === 'sinfo') return jSheet(HERO_STATS[k][0], `<div class="jinfo"><span class="ji big">${jIcon(HSK[k], HSK[k].startsWith('ic_') ? '4px' : '2px')}</span><div><p class="jp">${HERO_STATS[k][1]}</p><p class="jp dim">${ATTR_MORE[k] || ''}</p><p class="jp">Now <b>${heroStat(k)}</b>${eqBonus(k === 'dex' ? 'agi' : k) ? ` (gear adds ${eqBonus(k === 'dex' ? 'agi' : k)})` : ''}.</p></div></div>`);
     if (a === 'eq') return eqSheet(el.dataset.s);
     if (a === 'equip') { const id = el.dataset.id, sl = wearSlot(id, el.dataset.s); invRemove(id, 1); if (S.equip[sl]) addItem(S.equip[sl], 1); S.equip[sl] = id; S.hero.hp = Math.min(S.hero.hp, heroMax()); save(); ui(); toast('Wearing ' + itemName(id), 1200); jSheetClose(); return J.draw(); }
-    if (a === 'unequip') { const sl = el.dataset.s, id = S.equip[sl]; if (!id) return; if (!invRoom(id)) return toast('Your backpack is full!'); addItem(id, 1); S.equip[sl] = null; S.hero.hp = Math.min(S.hero.hp, heroMax()); save(); ui(); toast('Took off ' + itemName(id), 1200); jSheetClose(); return J.draw(); }
+    if (a === 'unequip') { const sl = el.dataset.s, id = S.equip[sl]; if (!id) return; if (!invRoom(id)) return toast('Your satchel is full!'); addItem(id, 1); S.equip[sl] = null; S.hero.hp = Math.min(S.hero.hp, heroMax()); save(); ui(); toast('Took off ' + itemName(id), 1200); jSheetClose(); return J.draw(); }
     if (a === 'hold') { const i = +el.dataset.i; if (i >= HOT) { const t = S.inv[S.sel]; S.inv[S.sel] = S.inv[i]; S.inv[i] = t; } else S.sel = i; save(); ui(); toast('Holding ' + itemName(held().id), 1200); jSheetClose(); return J.draw(); }
     if (a === 'tocraft') { const c = CRAFT_TABS.findIndex(t => t[0] === (el.dataset.k === 'arm' ? 'Armour' : 'Weapons')); if (c >= 0) J.st.craft.cat = craftTab = c; jSheetClose(true); return J.go('craft'); }
     if (a === 'tree') return J.into(s => { s.view = 'tree'; s.tree = el.dataset.t; s.node = null; s.cam = null; });
@@ -424,7 +424,7 @@ function dexSheet() { const got = new Set(dexFound()), n = got.size, cl = S.dexC
     return `<div class="jcard" style="display:flex;gap:8px;align-items:center;padding:6px 8px"><div style="flex:1"><b style="display:block">${k} of ${RW_CREATURES.length} found</b><small>${txt}</small></div>${cl[k] ? '<small class="ok">✓ Claimed</small>' : `<button class="jbtn go sm" data-a="dexclaim" data-k="${k}"${n >= k ? '' : ' disabled'}>${n >= k ? 'Claim' : `${n}/${k}`}</button>`}</div>`; }).join('');
   return jSheet(`Rootwood Bloombeasts · ${n} of ${RW_CREATURES.length}`, `<p class="jp">Every Bloombeast caged in the Rootwood that you set free is written in here.</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px">${cells}</div><h3 class="jh3">Rewards</h3>${rew}`); }
 function dexClaim(k) { const cl = S.dexClaim = S.dexClaim || {}; if (cl[k] || dexFound().length < k || !DEX_REWARD[k]) return;
-  const g = dexGift(k); if (g.some(([id, v]) => id !== 'gold' && !invRoom(id, v))) return toast('Your backpack is full!');
+  const g = dexGift(k); if (g.some(([id, v]) => id !== 'gold' && !invRoom(id, v))) return toast('Your satchel is full!');
   for (const [id, v] of g) { if (id === 'gold') S.gold += v; else addItem(id, v); } cl[k] = 1; save(); ui(); sfx('quest'); toast('Collection reward: ' + g.map(([id, v]) => id === 'gold' ? `+${v}g` : `+${v} ${itemName(id)}`).join(', '), 3000); dexSheet(); }
 // a Bloombeast's line from its first form (any creature, not only the one beside you)
 const chainOf = sp0 => { const out = []; let sp = sp0 || 'emberkin', lv = 1; while (sp && SPECIES[sp] && out.length < 4) { out.push([sp, lv]); const e = SPECIES[sp].evo; if (!e) break; sp = e[0]; lv = e[1]; } return out; };
@@ -562,7 +562,7 @@ JP.craft = {
     if (a === 'rec') { st.pick = +el.dataset.i; st.n = 1; return recSheet(st); }
     if (a === 'qty') { const r = RECIPES[st.pick], m = Math.max(1, craftMax(r)); st.n = el.dataset.d === 'max' ? m : jClamp(st.n + +el.dataset.d, 1, Math.max(1, m)); return recSheet(st); }
     if (a === 'make') { const r = RECIPES[st.pick], n = st.n; if (!craftCan(r, n)) return toast('Not enough materials'); const old = toolKind(r.out) && Object.keys(r.need).find(id => toolKind(id) === toolKind(r.out)), slot = old ? S.inv.findIndex(q => q && q.id === old) : -1;   /* a better tool takes the old one's place in your hotbar */
-      if (!invRoom(r.out, r.n * n) && slot < 0) return toast('Your backpack is full!');
+      if (!invRoom(r.out, r.n * n) && slot < 0) return toast('Your satchel is full!');
       for (let k = 0; k < n; k++) { for (const [id, c] of Object.entries(r.need)) matTake(id, c); addItem(r.out, r.n); questEv('craft', r.out); } gainXP(2 * n);
       if (slot >= 0 && !S.inv[slot]) { const j = S.inv.findIndex(q => q && q.id === r.out); if (j >= 0) { S.inv[slot] = S.inv[j]; S.inv[j] = null; } }
       save(); ui(); toast(`Made ${itemName(r.out)}${r.n * n > 1 ? ' ×' + r.n * n : ''}`, 1400); st.n = 1;
@@ -576,7 +576,7 @@ function recSheet(st) { const r = RECIPES[st.pick]; if (!r) return; const it = I
     <p class="jp dim">${r.smith ? "Made at Bram's anvil, inside his smithy." : 'Made here in your journal, anywhere.'}${storeOn() ? ' Counts your chests too.' : ''}</p>
     <h3 class="jh3">Materials</h3>${mats}
     ${m > 1 ? `<div class="jqty"><span>How many</span><button class="jpm" data-a="qty" data-d="-1" ${n > 1 ? '' : 'disabled'} aria-label="Fewer">−</button><b>${n}</b><button class="jpm" data-a="qty" data-d="1" ${n < m ? '' : 'disabled'} aria-label="More">+</button><button class="jbtn sm" data-a="qty" data-d="max">Max ${m}</button></div>` : ''}`;
-  jSheet(it.name + (r.n > 1 ? ' ×' + r.n : ''), body, craftCan(r, n) ? `<button class="jbtn go wide" data-a="make">Craft${n > 1 ? ' ' + n : ''}</button>` : `<button class="jbtn wide" disabled>Need ${lack}</button>`, { cls: 'rec', re: () => recSheet(st) }); }
+  jSheet(it.name + (r.n > 1 ? ' ×' + r.n : ''), body, craftCan(r, n) ? `<button class="jbtn go wide" data-a="make">Craft ${n}</button>` : `<button class="jbtn wide" disabled>Need ${lack}</button>`, { cls: 'rec', re: () => recSheet(st) }); }
 
 // ================= Map =================
 const MAPGLYPH = { // tiny pixel symbols, 9×9, drawn once
@@ -700,7 +700,7 @@ JP.set = {
       ${jRow(SVGI.restore, 'Restore save', 'Replace this slot with a backup.', btn('restore', 'Restore'))}
       ${jRow(SVGI.home, 'Main menu', 'Save and go back to the title screen.', btn('menu', 'Go'))}
       ${jRow(SVGI.trash, 'Start over', `Wipes slot ${SLOT + 1} for good.`, btn('wipe', 'Start over', 'danger'))}
-      <h3 class="jh3">Developer</h3>${jRow('', 'Unlimited materials', 'Testing only: endless wood, stone, fibre and money, and every skill point.', jTog('free', S.freeMats))}`;
+      <h3 class="jh3">Developer</h3>${jRow('', 'Unlimited materials', 'Testing only: endless wood, stone, fiber and money, and every skill point.', jTog('free', S.freeMats))}`;
     if (st.t === 'ctl') { const h = opts.hud || hudDef();
       main = `<h3 class="jh3">Movement</h3>${jRow('', 'Joystick', 'Walk with the joystick. Hold attack to keep attacking; drag it to aim.', '')}
       <h3 class="jh3">Touch controls</h3>
@@ -735,7 +735,7 @@ JP.set = {
     if (a === 'menu') return jConfirm('Go to the main menu?', 'Your game is saved first.', 'Main menu', () => { save(); try { sessionStorage.removeItem('fmNoTitle'); } catch (e) {} location.replace(location.pathname + location.search); });
     if (a === 'wipe') return jConfirm('Start over?', `This wipes <b>slot ${SLOT + 1}</b> for good: farm, Bloombeasts, items, everything. Your other slots are untouched. This can't be undone.`, 'Wipe and start over', () => { saveOff = true; localStorage.removeItem(SAVE); location.reload(); }, { danger: true });
     if (a === 'free') {   /* turning it on remembers your real gold (S.freeGold0, a new save field); turning it off gives that back. A save that turned it on before this was kept goes back to the starting 500g */
-      S.freeMats = !S.freeMats; let note = 'Unlimited wood, stone, fibre and money';
+      S.freeMats = !S.freeMats; let note = 'Unlimited wood, stone, fiber and money';
       if (S.freeMats) S.freeGold0 = S.gold;
       else { const had = typeof S.freeGold0 === 'number'; S.gold = had ? S.freeGold0 : 500; delete S.freeGold0; note = `Back to normal: ${S.gold.toLocaleString()}g${had ? '' : ' (your gold from before was not recorded, so you have the starting purse)'}`; }
       save(); ui(); toast(note, 3200); return J.draw(); }
@@ -745,7 +745,7 @@ JP.set = {
     if (a === 'hud') return later(() => hudEdit(true));
     if (a === 'hudreset') { opts.hud = null; opts.hud2 = null; opts.ctlOp = 1; document.body.style.setProperty('--ctlop', 1); applyHud(); saveOpts(); toast('Controls reset', 1000); return J.draw(); }
     if (a === 'help') return later(info);
-    if (a === 'ctlhelp') return jSheet('Controls', `<p class="jp"><b>Joystick</b> (bottom left): walk. Push further to run.</p><p class="jp"><b>Round button</b> (bottom right): use what you hold: dig, water, chop, attack. Hold it to keep going.</p><p class="jp"><b>Aiming:</b> attacks go the way you're moving. Press and drag the attack button to aim without moving.</p><p class="jp"><b>Dodge</b> (appears in a fight): dive the way you're pushing.</p><p class="jp"><b>Hotbar</b> (bottom): tap a slot to hold it. The bag button opens your backpack; the book opens this journal.</p>`);
+    if (a === 'ctlhelp') return jSheet('Controls', `<p class="jp"><b>Joystick</b> (bottom left): walk. Push further to run.</p><p class="jp"><b>Round button</b> (bottom right): use what you hold: dig, water, chop, attack. Hold it to keep going.</p><p class="jp"><b>Aiming:</b> attacks go the way you're moving. Press and drag the attack button to aim without moving.</p><p class="jp"><b>Dodge</b> (appears in a fight): dive the way you're pushing.</p><p class="jp"><b>Hotbar</b> (bottom): tap a slot to hold it. The bag button opens your satchel; the book opens this journal.</p>`);
     if (a === 'about') return jSheet('About the game', `<p class="jp"><b>Beneath the Bloom</b></p><p class="jp">Version ${BUILD}. Saves stay on this device, in this browser.</p><p class="jp dim">Made with Phaser. Code written with Claude; some art made with ChatGPT image generation and edited for the game.</p>`);
     if (a === 'credits') return jSheet('Credits', `<p class="jp"><b>Farm, characters, townsfolk and generator art</b><br>Modern Farm, Modern Interiors and Serene Village by LimeZu (limezu.itch.io)</p><p class="jp"><b>Forest, plants, rocks and trees</b><br>Pixel Crawler by Anokolisa (anokolisa.itch.io)</p><p class="jp"><b>Goblins, orcs and knights</b><br>Cute Fantasy Characters by Kenmi (kenmi-art.itch.io)</p><p class="jp"><b>Forest animals</b><br>Minifolks by LYASeeK</p><p class="jp"><b>Slimes</b><br>ASSET v1.0 monster pack</p><p class="jp"><b>Tool icons</b><br>Free 16×16 item icon pack</p><p class="jp"><b>Found weapons</b><br>16x16 Weapon RPG Icons by Shade (merchant-shade.itch.io, CC0)</p><p class="jp"><b>Guardian armour</b><br>Armor and Accessory pack by IvoryRed (ivoryred.itch.io, CC BY 4.0)</p><p class="jp"><b>Engine and font</b><br>Phaser (MIT) · Lora</p>`);
     if (a === 'cfm') { const f = J.confirm; J.confirm = null; jSheetClose(true); if (f) f(); } },
