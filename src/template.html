@@ -873,6 +873,23 @@ body.bagopen #hotbar{z-index:24}
 #modal.pop #mbox .row.shop,#modal.pop #mbox .cell{animation:pkIn .32s both cubic-bezier(.2,.8,.3,1)}
 #mbox .pk.in{animation:pkIn .34s both cubic-bezier(.2,.8,.3,1);animation-delay:calc(var(--i,0) * 32ms + 60ms)}
 @keyframes pkIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+/* the chest's window (9 Dec 2026): slot grids like the inventory's */
+#modal #mbox:has(.chestui){width:auto;max-width:96vw;padding:10px 12px}
+.chestui .islot img{width:calc(var(--sl)*.8);height:calc(var(--sl)*.8)}
+#mbox .chestui .islot b{right:3px;bottom:1px;font:700 calc(var(--sl)*.3)/1 Fable,Georgia,serif;color:#fff;text-shadow:0 0 2px #2a1a1a,0 0 2px #2a1a1a,1px 1px 0 #2a1a1a}
+.chestui h2{margin:0 0 4px}
+.chestui .ch-cols{display:flex;flex-direction:column;gap:6px}
+.chestui.wide .ch-cols{flex-direction:row;align-items:flex-start;gap:12px}
+.chestui .ch-lab{display:flex;align-items:center;gap:8px;margin:0 0 3px!important;font-size:13px}.chestui .ch-lab span{opacity:.8;flex:1}
+.chestui .ch-lab .mbtn{min-height:0;padding:4px 10px;font-size:12px}
+.chestui .ch-tray{border-style:solid;border-width:8px;border-image-source:var(--ch-tray);border-image-slice:8 fill;max-height:calc(var(--sl)*4.4 + 10px);overflow-y:auto;scrollbar-width:none}
+.chestui .ch-tray::-webkit-scrollbar{display:none}
+.chestui .ch-grid{display:grid;grid-template-columns:repeat(var(--cols),var(--sl));gap:2px;justify-content:center}
+.chestui .ch-grid .hr{grid-column:1/-1;height:2px;background:rgba(244,232,204,.3);margin:1px 0}
+.chestui .ch-info{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:40px;margin-top:4px;font-size:13px}
+.chestui .ch-name{flex:1;min-width:110px;line-height:1.2}.chestui .ch-mv{display:flex;gap:6px}.chestui .ch-hint{opacity:.8;font-size:12px}
+.chestui .ch-mv .mbtn{min-height:0;padding:6px 10px;font-size:13px}
+.chestui .ch-cook{font-size:12px;margin:4px 0 0!important}
 #mbox .pkintro{font-size:13px!important;opacity:.85;margin:0 0 8px!important}
 #mbox .pkt{display:flex;gap:4px;margin:0 0 8px;padding:3px;border:2px solid var(--ink);border-radius:9px;background:var(--aged)}
 #mbox .pkt button{flex:1;border:0;border-radius:6px;background:none;font:700 14px Fable,Georgia,serif;color:var(--ink);padding:7px 4px;cursor:pointer;transition:background .2s,color .2s}

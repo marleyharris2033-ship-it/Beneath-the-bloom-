@@ -85,7 +85,8 @@ const ITEMS = {
   grilled_trout: { name: 'Grilled Trout', icon: 'i_grilled_trout', eat: 70, sell: 150, desc: 'Smoky and crisp-skinned. Restores 70 energy.' },
   fish_bites: { name: 'Fish Bites', icon: 'i_fish_bites', mfood: 70, sell: 90, desc: 'Bloombeast food. Heals your Bloombeast 70 health.' },
   pumpkin_pie: { name: 'Pumpkin Pie', icon: 'i_pumpkin_pie', eat: 220, sell: 650, desc: 'A proper autumn treat. Restores 220 energy.' },
-  chest: { name: 'Chest', icon: 'chest2', place: 'obj', desc: 'Stores your things. Hit it with the axe to pick it up (empty it first).' },
+  chest: { name: 'Chest', icon: 'chest_s', place: 'obj', desc: 'Stores your things: 24 slots. One tile. Hit it with the axe to pick it up (empty it first).' },
+  big_chest: { name: 'Big Chest', icon: 'chest2', place: 'obj', w: 2, desc: 'A long trunk with double the room of a chest: 48 slots. 2 tiles wide. Hit it with the axe to pick it up (empty it first).' },
   sprinkler: { name: 'Sprinkler', icon: 'sprinkler', place: 'obj', desc: 'Waters the 8 soil tiles all around it every morning, corners included.' },
   scarecrow: { name: 'Scarecrow', icon: 'scarecrow', place: 'obj', desc: 'A cheerful straw friend for your fields. Decoration for now.' },
   crate: { name: 'Crate', icon: 'crate', place: 'obj', desc: 'Decoration.' },
@@ -115,7 +116,7 @@ const itemName = id => ITEMS[id].name + (typeof S !== 'undefined' && S && S.gup 
 const RECIPES = [
   { out: 'copper_axe', n: 1, need: { axe: 1, copper_bar: 2, wood: 5 }, smith: 1 },   /* at Bram's smithy only; your old axe goes into it */
   { out: 'fence', n: 1, need: { wood: 2 } }, { out: 'gate', n: 1, need: { wood: 10 } }, { out: 'path', n: 2, need: { stone: 1 } }, { out: 'dirt_path', n: 4, need: { fiber: 1 } },
-  { out: 'chest', n: 1, need: { wood: 40 } }, { out: 'sprinkler', n: 1, need: { stone: 15, wood: 5 } }, { out: 'scarecrow', n: 1, need: { wood: 15, fiber: 15 } },
+  { out: 'chest', n: 1, need: { wood: 40 } }, { out: 'big_chest', n: 1, need: { wood: 80, copper_bar: 1 } }, { out: 'sprinkler', n: 1, need: { stone: 15, wood: 5 } }, { out: 'scarecrow', n: 1, need: { wood: 15, fiber: 15 } },
   { out: 'lantern', n: 1, need: { wood: 8, stone: 4 } }, { out: 'barrel', n: 1, need: { wood: 10 } }, { out: 'crate', n: 1, need: { wood: 6 } }, { out: 'bench', n: 1, need: { wood: 20 } },
   { out: 'planter', n: 1, need: { stone: 15, fiber: 5 } }, { out: 'flowerbed', n: 1, need: { stone: 10, fiber: 10 } }, { out: 'hedge', n: 1, need: { fiber: 10, wood: 4 } },
   { out: 'gbush', n: 1, need: { fiber: 8 } }, { out: 'wildflowers', n: 1, need: { fiber: 3 } }, { out: 'rockery', n: 1, need: { stone: 5 } }, { out: 'lamp', n: 1, need: { stone: 10, wood: 4 } },
@@ -126,7 +127,7 @@ const RECIPES = [
   { out: 'fishing_hut', n: 1, need: { wood: 60, fiber: 30, stone: 10 } },
 ];
 const CRAFT_TABS = [
-  ['Farm', ['pot', 'mine', 'well', 'compost', 'beehive', 'trough', 'chest', 'sprinkler', 'scarecrow', 'oak_sapling', 'pine_sapling', 'apple_sapling', 'farmstand', 'fishing_hut']],
+  ['Farm', ['pot', 'mine', 'well', 'compost', 'beehive', 'trough', 'chest', 'big_chest', 'sprinkler', 'scarecrow', 'oak_sapling', 'pine_sapling', 'apple_sapling', 'farmstand', 'fishing_hut']],
   ['Paths & fences', ['fence', 'gate', 'path', 'dirt_path', 'wall', 'pillar']],
   ['Garden', ['bench', 'planter', 'flowerbed', 'hedge', 'gbush', 'wildflowers', 'rockery']],
   ['Lights & decor', ['lantern', 'lamp', 'barrel', 'crate']],
@@ -879,7 +880,13 @@ function invRemove(id, n) { if (freeMat(id)) return; for (let i = INV - 1; i >= 
 // cooking, building and upgrading count what is in your chests (on the farm and in the house) as well as your inventory, and take from
 // the satchel first. matHave/matTake are for costs only; everything else still counts the satchel alone.
 const storeOn = () => bTier('abel') >= 2;
-const storeBoxes = () => [...Object.values(S.objs || {}).filter(o => o && o.t === 'chest'), ...(S.furn || []).filter(f => FURN[f.id] && FURN[f.id].use === 'chest')].filter(o => o.items);
+// chests (9 Dec 2026, the developer: the chest "should be the same size as the cooking pot and take up 1 space", "keep the bigger chest to have
+// double the space"): the Chest is one tile, 24 slots; the Big Chest is the old trunk, 2 tiles, 48. A slot holds one stack (ITEMS[id].stack).
+// Storage is still o.items (id -> count). Older, fuller chests keep everything; they just take nothing new until there is room.
+const CHEST_CAP = { chest: 24, big_chest: 48 }, isChest = t => !!CHEST_CAP[t];
+const chestCap = o => o.t ? CHEST_CAP[o.t] || 24 : (FURN[o.id] && FURN[o.id].w > 1 ? 48 : 24);
+const chestUsed = o => Object.entries(o.items || {}).reduce((a, [id, n]) => a + (n > 0 && ITEMS[id] ? Math.ceil(n / ITEMS[id].stack) : 0), 0);
+const storeBoxes = () => [...Object.values(S.objs || {}).filter(o => o && isChest(o.t)), ...(S.furn || []).filter(f => FURN[f.id] && FURN[f.id].use === 'chest')].filter(o => o.items);
 const matHave = id => freeMat(id) ? 999 : invCount(id) + (storeOn() ? storeBoxes().reduce((a, o) => a + (o.items[id] || 0), 0) : 0);
 function matTake(id, n) { if (freeMat(id)) return; const a = Math.min(n, invCount(id)); invRemove(id, a); n -= a; if (n <= 0 || !storeOn()) return;
   for (const o of storeBoxes()) { const k = Math.min(n, o.items[id] || 0); if (!k) continue; o.items[id] -= k; n -= k; if (!o.items[id]) delete o.items[id]; if (n <= 0) return; } }
@@ -1951,7 +1958,7 @@ class Farm extends Phaser.Scene {
     S.weather = S.tomorrow || rollWeather(S.day); S.tomorrow = rollWeather(S.day + 1); S.rain = isWet(S.weather); if (S.rain) for (const s of Object.values(S.soil)) s.w = true;
     // Ember helper: warms the growing crops in its work area (7x7 for a first form); the warmth counts at the next night
     if (S.mon.job) { const { x, y } = S.mon.job, [lo, hi] = jobBox(), ty = SPECIES[monSp()].type; let n = 0;
-      const chests = ty === 'Leaf' ? Object.keys(S.objs).filter(k => S.objs[k].t === 'chest' && inJob(S.mon.job, ...k.split(',').map(Number))).map(k => S.objs[k]) : [];
+      const chests = ty === 'Leaf' ? Object.keys(S.objs).filter(k => isChest(S.objs[k].t) && inJob(S.mon.job, ...k.split(',').map(Number))).map(k => S.objs[k]) : [];
       for (let j = y + lo; j <= y + hi; j++) for (let i = x + lo; i <= x + hi; i++) { const s = S.soil[i + ',' + j];
         if (ty === 'Ember') { if (s && s.c && !cropRipe(s.c)) { s.heat = 1; n++; } }
         else if (ty === 'Tide') { if (s && !s.w) { s.w = true; n++; } }
@@ -2098,7 +2105,7 @@ class Farm extends Phaser.Scene {
     const j = S.mon.job; if (!j || S.time < 360 || S.time >= 1320) return;
     const inA = k => { const [x, y] = k.split(',').map(Number); return inJob(j, x, y); };
     const pot = Object.keys(S.objs).find(k => S.objs[k].t === 'pot' && inA(k)); if (!pot) return;
-    const chests = Object.keys(S.objs).filter(k => S.objs[k].t === 'chest' && !S.objs[k].noCook && inA(k)).map(k => S.objs[k]);
+    const chests = Object.keys(S.objs).filter(k => isChest(S.objs[k].t) && !S.objs[k].noCook && inA(k)).map(k => S.objs[k]);
     const cnt = id => chests.reduce((a, c) => a + ((c.items || {})[id] || 0), 0);
     const rcp = COOKING.filter(rc => Object.entries({ ...rc.need, wood: 1 }).every(([id, n]) => cnt(id) >= n)).sort((a, b) => ITEMS[b.out].sell - ITEMS[a.out].sell)[0];
     if (!rcp) return;
@@ -3647,7 +3654,7 @@ function info() {
 
 
 // ---------- the wider farm: placed things, fences, coop and barn, animals, crafting (rules from the original game) ----------
-const OBJ_TEX = { chest: 'chest2', sprinkler: 'sprinkler', scarecrow: 'scarecrow', crate: 'crate', compost: 'compost', beehive: 'beehive', fishing_hut: 'fishhut', oak_sapling: 'sap_oak', pine_sapling: 'sap_pine', apple_sapling: 'sap_apple', ironbark_seed: 'sap_ironbark', well: 'well_stone', trough: 'trough_f' };
+const OBJ_TEX = { chest: 'chest_s', big_chest: 'chest2', sprinkler: 'sprinkler', scarecrow: 'scarecrow', crate: 'crate', compost: 'compost', beehive: 'beehive', fishing_hut: 'fishhut', oak_sapling: 'sap_oak', pine_sapling: 'sap_pine', apple_sapling: 'sap_apple', ironbark_seed: 'sap_ironbark', well: 'well_stone', trough: 'trough_f' };
 for (const [id, it] of Object.entries(ITEMS)) if (it.place === 'obj' && !OBJ_TEX[id]) OBJ_TEX[id] = it.icon;
 const objW = t => ITEMS[t].w || 1;
 const objAt = k => { const o = S.objs[k]; return o && o.part ? [o.part, S.objs[o.part]] : [k, o]; };
@@ -3763,11 +3770,11 @@ Object.assign(Farm.prototype, {
       if (o.t === 'well' && tool === 'can') { if (S.water >= canMax()) toast('Your watering can is already full'); else this.act('water', 0, () => { S.water = canMax(); toast('Filled your watering can'); ui(); save(); }); return true; }
       if ((tool === 'axe' || tool === 'pickaxe') && MACH[o.t] && o.out) { toast(machReady(o) ? 'Take out what it made first.' : `It's busy. ${machOutName(o)} in about ${machLeft(o)}.`); return true; }
       if (tool === 'axe' || (tool === 'pickaxe' && o.t !== 'mine')) {
-        if (o.t === 'chest' && Object.keys(o.items || {}).length) { toast('Empty the chest first'); return true; }
+        if (isChest(o.t) && Object.keys(o.items || {}).length) { toast('Empty the chest first'); return true; }
         if (o.t === 'trough' && o.food) { toast('Empty the trough first'); return true; }
         this.act(tool === 'axe' ? 'chop' : 'mine', 0, () => { const [ax, ay] = k.split(',').map(Number); for (let i = 0; i < objW(o.t); i++) delete S.objs[(ax + i) + ',' + ay]; addItem(o.t, 1); this.drawObj(k); this.pop(fx, fy, { [o.t]: 1 }); toast('Picked up the ' + itemName(o.t).toLowerCase()); ui(); save(); }); return true; }
       if (MACH[o.t]) { this.useMachine(k, o, fx, fy); return true; }
-      if (o.t === 'chest') { openChest(k); return true; }
+      if (isChest(o.t)) { openChest(k); return true; }
       if (o.t === 'pot') { openCooking(); return true; }
       if (o.t === 'trough') { openTrough(k); return true; }
       if (o.t === 'mine') { toast('A little quarry. Hit it with your pickaxe for stone.'); return true; }
@@ -3963,13 +3970,51 @@ function openSiteDoor(id) {
   });
 }
 Farm.prototype.makeAnimalsAgain = function () { for (const b of this.animals) { b.spr.destroy(); if (b.bub) b.bub.destroy(); } this.makeAnimals(); };
-function openChest(k) {
+// The chest's window (9 Dec 2026, the developer: "a chest should be like the inventory not just a list of items"): two slot grids drawn like
+// the inventory's (its slot pictures, rarity frames, counts in the corner), the chest's (its capacity, empty slots shown) and your inventory's
+// (all 36 slots in order, the hotbar above the line). Tap a slot to choose it, then Move all, Move half or Move 1; tapping the chosen slot
+// again moves the whole stack. Store all puts everything below the hotbar in (tools stay); Take all fills your inventory from the chest.
+function openChest(k, sel = null) {
   const o = typeof k === 'string' ? S.objs[k] : k; o.items = o.items || {};
-  const grid = (src, attr) => { const ids = Object.keys(src).filter(id => src[id] > 0); return ids.length ? '<div class="grid">' + ids.map(id => `<div class="cell" ${attr}="${id}"><img src="${ASSETS[itemIcon(id)]}">${itemName(id)} ×${src[id]}</div>`).join('') + '</div>' : '<p style="opacity:.7">Empty.</p>'; };
-  modal(`<h2>${typeof k === 'string' ? 'Chest' : FURN[k.id].name}</h2><p class="pkintro">Tap something to move the whole stack across.</p><p><b>In the chest</b> · tap to take it out</p>${grid(o.items, 'data-out')}${typeof k === 'string' ? `<p style="font-size:12px"><label><input type="checkbox" id="mCook" ${o.noCook ? '' : 'checked'}> Your Bloombeast may cook from this chest</label></p>` : ''}<p><b>Your inventory</b> · tap to put it in the chest · ${S.inv.filter(q => !q).length} free slots</p>${grid(S.bag, 'data-in')}${closeBtn}`, () => {
+  const cap = chestCap(o), title = typeof k === 'string' ? itemName(o.t) : FURN[k.id].name;
+  // the chest's stacks, in the order things went in: each id split into slots of its stack size
+  const stacks = []; for (const [id, n] of Object.entries(o.items)) { if (!(n > 0) || !ITEMS[id]) continue; const st = ITEMS[id].stack; for (let left = n; left > 0; left -= st) stacks.push({ id, n: Math.min(st, left) }); }
+  const used = chestUsed(o), roomIn = id => { const st = ITEMS[id].stack, have = o.items[id] || 0; return Math.max(0, cap - used) * st + (have % st ? st - have % st : 0); };
+  const pick = sel && (sel.c != null ? stacks[sel.c] : S.inv[sel.i]); if (sel && !pick) sel = null;
+  const wide = innerWidth > innerHeight * 1.15, cols = 6;
+  const sl = Math.max(28, Math.min(46, Math.floor((wide ? Math.min(innerWidth * .94 - 70, 760) / 2 : Math.min(innerWidth * .92, 420) - 40) / cols) - 2,
+    Math.floor(wide ? (innerHeight * .9 - 190) / 4.3 : (innerHeight * .9 - 300) / 8.6)));   /* both grids and the buttons fit the screen */
+  const bg = (s, on, hot) => cssUrl(on ? 'ui_slot_sel' : hot ? 'ui_slot_hot' : s && rarity(s.id) ? 'ui_slot_' + rarity(s.id) : 'ui_slot');
+  const cell = (s, attr, on, hot) => `<div class="islot" ${attr} style="--slot:${bg(s, on, hot)}">${s ? `<img class="px" src="${ASSETS[itemIcon(s.id)]}">${s.n > 1 ? `<b>${s.n}</b>` : ''}` : ''}</div>`;
+  let cg = stacks.map((s, i) => cell(s, `data-c="${i}"`, sel && sel.c === i)).join('');
+  for (let i = stacks.length; i < Math.max(cap, Math.ceil(stacks.length / cols) * cols); i++) cg += cell(null, 'data-e="1"');
+  let ig = ''; for (let i = 0; i < INV; i++) { ig += cell(S.inv[i], `data-i="${i}"`, sel && sel.i === i, i === S.sel); if (i === HOT - 1) ig += '<div class="hr"></div>'; }
+  const free = S.inv.filter(q => !q).length;
+  let info = '<span class="ch-hint">Tap a slot to choose it, tap it again to move the stack. Store all moves everything below the hotbar line.</span>';
+  if (pick) { const fromC = sel.c != null, it = ITEMS[pick.id], max = fromC ? Math.min(pick.n, roomFor(pick.id)) : Math.min(pick.n, roomIn(pick.id));
+    const can = n => Math.min(n, max), btn = (n, w) => `<button class="mbtn${n === pick.n ? ' go' : ''}" data-mv="${n}"${can(n) ? '' : ' disabled'}>${w}</button>`;
+    info = `<span class="ch-name"><b>${it.name}</b> ×${pick.n}<br><small>${fromC ? 'In the chest' : 'In your inventory'}${!max ? (fromC ? ' · your inventory is full' : ' · the chest is full') : ''}</small></span>
+      <span class="ch-mv">${btn(pick.n, `${fromC ? 'Take' : 'Store'} ${pick.n}`)}${pick.n > 1 ? btn(Math.ceil(pick.n / 2), 'Half') + btn(1, 'One') : ''}</span>`; }
+  modal(`<div class="chestui${wide ? ' wide' : ''}" style="--sl:${sl}px;--cols:${cols};--ch-tray:${cssUrl('ui_tray')}">
+    <h2>${title}</h2>
+    <div class="ch-cols"><div class="ch-side"><p class="ch-lab"><b>In the chest</b><span>${used}/${cap} slots${used > cap ? ' (full)' : ''}</span><button class="mbtn" id="mTakeAll"${stacks.length && free ? '' : ' disabled'}>Take all</button></p><div class="ch-tray"><div class="ch-grid">${cg}</div></div></div>
+      <div class="ch-side"><p class="ch-lab"><b>Your inventory</b><span>${free} free</span><button class="mbtn" id="mStoreAll" title="Everything below the hotbar (not tools)">Store all</button></p><div class="ch-tray"><div class="ch-grid">${ig}</div></div></div></div>
+    <div class="ch-info">${info}</div>
+    ${typeof k === 'string' ? `<p class="ch-cook"><label><input type="checkbox" id="mCook" ${o.noCook ? '' : 'checked'}> Your Bloombeast may cook from this chest</label></p>` : ''}</div>${closeBtn}`, () => {
     $('mClose').onclick = closeModal; if ($('mCook')) $('mCook').onchange = e => { o.noCook = !e.target.checked; save(); };
-    for (const c of document.querySelectorAll('[data-in]')) c.onclick = () => { const id = c.dataset.in; o.items[id] = (o.items[id] || 0) + S.bag[id]; delete S.bag[id]; save(); ui(); openChest(k); };
-    for (const c of document.querySelectorAll('[data-out]')) c.onclick = () => { const id = c.dataset.out; addItem(id, o.items[id]); delete o.items[id]; save(); ui(); openChest(k); };
+    const again = s2 => { save(); ui(); openChest(k, s2); };
+    const take = (id, n) => { n = Math.min(n, o.items[id] || 0, roomFor(id)); if (n <= 0) return 0; invAdd(id, n); o.items[id] -= n; if (!o.items[id]) delete o.items[id]; return n; };
+    const put = (i, n) => { const s = S.inv[i]; if (!s) return 0; n = Math.min(n, s.n, roomIn(s.id)); if (n <= 0) return 0; o.items[s.id] = (o.items[s.id] || 0) + n; s.n -= n; if (!s.n) S.inv[i] = null; return n; };
+    const move = n => { if (!pick) return; const got = sel.c != null ? take(pick.id, n) : put(sel.i, n);
+      if (!got) return toast(sel.c != null ? 'Your inventory is full!' : 'The chest is full.'); sfx('pick'); again(null); };
+    for (const c of document.querySelectorAll('.chestui [data-c]')) c.onclick = () => { const i = +c.dataset.c; if (sel && sel.c === i) return move(stacks[i].n); sfx('click'); openChest(k, { c: i }); };
+    for (const c of document.querySelectorAll('.chestui [data-i]')) c.onclick = () => { const i = +c.dataset.i; if (!S.inv[i]) { if (sel) openChest(k, null); return; }
+      if (sel && sel.i === i) return move(S.inv[i].n); sfx('click'); openChest(k, { i }); };
+    for (const c of document.querySelectorAll('.chestui [data-e]')) c.onclick = () => { if (sel) openChest(k, null); };
+    for (const b of document.querySelectorAll('.chestui [data-mv]')) b.onclick = () => move(+b.dataset.mv);
+    $('mTakeAll').onclick = () => { let n = 0; for (const id of Object.keys(o.items)) n += take(id, o.items[id]); if (!n) return toast('Your inventory is full!'); sfx('pick'); if (Object.keys(o.items).length) toast('Your inventory is full: the rest stays in the chest.'); again(null); };
+    $('mStoreAll').onclick = () => { let n = 0, left = 0; for (let i = HOT; i < INV; i++) { const s = S.inv[i]; if (!s || ITEMS[s.id].tool) continue; n += put(i, s.n); if (S.inv[i]) left++; }
+      if (!n) return toast(left ? 'The chest is full.' : 'Nothing to store below the hotbar.'); sfx('pick'); if (left) toast('The chest is full: the rest stays with you.'); again(null); };
   });
 }
 function openCooking() {   // a pick menu since 8 Dec 2026: choose how many to cook
@@ -4405,7 +4450,7 @@ const CRAFT_GROUPS = ['Gear', 'Farm', 'Outdoors', 'Home'];
   const NEW = [['Weapons', T('Weapons'), 'Gear'], ['Armour', T('Armour'), 'Gear'],
     ['Farming', ['sprinkler', 'scarecrow', 'compost', 'well', 'beehive', 'trough', 'oak_sapling', 'pine_sapling', 'apple_sapling'], 'Farm'],
     ['Machines', [...new Set(['pot', ...T('Animals & machines')])], 'Farm'],
-    ['Storage & buildings', ['chest', 'mine', 'farmstand', 'fishing_hut'], 'Farm'],
+    ['Storage & buildings', ['chest', 'big_chest', 'mine', 'farmstand', 'fishing_hut'], 'Farm'],
     ['Paths & fences', T('Paths & fences'), 'Outdoors'], ['Garden', T('Garden'), 'Outdoors'],
     ['Lights & signs', ['lantern', 'lamp', 'signpost', 'mailbox', 'noticeboard', 'bunting'], 'Outdoors'],
     ['Village', ['barrel', 'crate', 'well_bucket', 'market_umbrella', 'produce_crates', 'shop_counter', 'anvil', 'training_dummy', 'archery_target'], 'Outdoors'],
