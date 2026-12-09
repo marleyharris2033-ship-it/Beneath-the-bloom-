@@ -157,3 +157,4 @@ Before any art work (prompts, cutting, cleaning, recolouring, importing or repla
 - One font everywhere (Lora / "Fable").
 - Fighting is real time.
 - Build with `python3 tools/build/build.py`, test in a browser, then push to main when done.
+- Don't publish or update the game's artifact (the developer, 9 Dec 2026: "Stop updating the artifact and just commit to github"). Commit and push to GitHub only.
