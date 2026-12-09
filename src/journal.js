@@ -2,7 +2,7 @@
 // One book that fills the screen: a header, an optional summary, section tabs, one scrolling content area, an action bar,
 // and the five sections along the bottom. Details open as bottom sheets. In landscape the summary and tabs move to a left column.
 // The bag keeps its own satchel (openBag); nothing here touches it.
-const JSEC = [['idx', 'Journal', 'journal'], ['bag', 'Bag', 'bag'], ['map', 'Map', 'map']];   // along the bottom of the book (the menu brief, 9 Dec 2026)
+const JSEC = [['idx', 'Journal', 'journal'], ['bag', 'Inventory', 'bag'], ['map', 'Map', 'map']];   // along the bottom of the book (the menu brief, 9 Dec 2026)
 let J = null;
 const jrOpen = () => $('jr').classList.contains('show');
 const jMotion = () => !(opts.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -35,7 +35,7 @@ const tierOf = id => /iron/.test(id) ? 'Iron' : /copper/.test(id) ? 'Copper' : /
 
 // ---- the shell ----
 // The journal's index and history (the menu brief, 9 Dec 2026). The book opens on an index (Character, Bloombeasts, Town, Recipes,
-// Quests, Rootgate) with an "In focus" row; Journal, Bag and Map run along the bottom; Settings sits in the header beside Close.
+// Quests, Rootgate) with an "In focus" row; Journal, Inventory and Map run along the bottom; Settings sits in the header beside Close.
 // Every move inside the book is kept on a history stack (J.hist): the page, its state (sub-tab, creature id, search, filters) and how
 // far it was scrolled, so Back (or Escape) puts you exactly where you were. A top sheet closes first; Back on the page you opened
 // the book on returns you to the game. Going to the page you are already on adds nothing.
@@ -274,7 +274,7 @@ JP.gate = {
       chk(true, `Party: ${1 + team.length} of ${TEAM_MAX}${team.length ? ` (${team.map(t => t.name).join(', ')})` : ''}`),
       chk(you > 0, you ? `${plural(you, 'meal')} for you${beast ? ` · ${beast} for your Bloombeast` : ''}` : 'No food: cook something to heal with', true),
       chk(!!axe && toolOk(axe.id, 'copper_axe'), axe && toolOk(axe.id, 'copper_axe') ? `${itemName(axe.id)}: cuts Ironbark` : 'Ironbark needs a copper axe or better', true),
-      chk(free >= 4, `${plural(free, 'free satchel slot')}`, true)].join('');
+      chk(free >= 4, `${plural(free, 'free inventory slot')}`, true)].join('');
     const block = gateBlock(), rw = cnt('chief'), dex = dexFound().length, homes = RESTORE_WHO.filter(id => bTier(id)).length;
     const main = `<h3 class="jh3">Regions</h3>
       <div class="jcard${gateOpen() ? ' on' : ' off'}"><b>The Rootwood</b><small>${RW_DEPTHS} depths, a new forest every visit. Guardian: the Bramble Chief${rw ? ` · beaten ${plural(rw, 'time')}` : ''}.</small><small>Bloombeasts found: ${dex} of ${RW_CREATURES.length}</small><small class="${gateOpen() ? 'ok' : 'dim'}">${gateOpen() ? '✓ Open' : 'Opens once Hollis has shown you the way'}</small></div>
@@ -316,7 +316,7 @@ JP.you = {
     if (st.t === 'ach') { const A = S.ach || {}, n = ACH.filter(a => A[a[0]]).length;   /* achievements (8 Dec 2026) */
       main = `<div class="jpts"><b>${n}</b> of ${ACH.length} achievements</div>` + ACH.map(([id, name, text, , prize]) => { const got = !!A[id];
         const ic = prize ? `<img src="${ASSETS[itemIcon(prize)]}" alt="" style="width:32px;height:32px;image-rendering:pixelated${got ? '' : ';filter:grayscale(1) brightness(.6)'}">` : `<span style="font-size:22px;${got ? 'color:#c9a227' : 'opacity:.35'}">${got ? '★' : '☆'}</span>`;
-        const sub = text + (prize ? ` <i>Prize: ${itemName(prize)}${A[id + '_p'] ? ' (waiting for room in your satchel)' : ''}</i>` : '') + (got ? ` · Day ${A[id]}` : '');
+        const sub = text + (prize ? ` <i>Prize: ${itemName(prize)}${A[id + '_p'] ? ' (waiting for room in your inventory)' : ''}</i>` : '') + (got ? ` · Day ${A[id]}` : '');
         return jRow(ic, got ? name : `<span style="opacity:.7">${name}</span>`, sub, got ? '<span class="jtick">✓</span>' : ''); }).join(''); }
     return { title: 'Character', sum, tabs: [['eq', 'Equipment'], ['attr', 'Attributes'], ['skills', 'Skills'], ['ach', 'Awards']]   /* Equipment first and opened on (8 Dec 2026, the developer's ask) */, tab: st.t, main, foot }; },
   tab(st, t) { st.t = t; },
@@ -329,7 +329,7 @@ JP.you = {
     if (a === 'sinfo') return jSheet(HERO_STATS[k][0], `<div class="jinfo"><span class="ji big">${jIcon(HSK[k], HSK[k].startsWith('ic_') ? '4px' : '2px')}</span><div><p class="jp">${HERO_STATS[k][1]}</p><p class="jp dim">${ATTR_MORE[k] || ''}</p><p class="jp">Now <b>${heroStat(k)}</b>${eqBonus(k === 'dex' ? 'agi' : k) ? ` (gear adds ${eqBonus(k === 'dex' ? 'agi' : k)})` : ''}.</p></div></div>`);
     if (a === 'eq') return eqSheet(el.dataset.s);
     if (a === 'equip') { const id = el.dataset.id, sl = wearSlot(id, el.dataset.s); invRemove(id, 1); if (S.equip[sl]) addItem(S.equip[sl], 1); S.equip[sl] = id; S.hero.hp = Math.min(S.hero.hp, heroMax()); save(); ui(); toast('Wearing ' + itemName(id), 1200); jSheetClose(); return J.draw(); }
-    if (a === 'unequip') { const sl = el.dataset.s, id = S.equip[sl]; if (!id) return; if (!invRoom(id)) return toast('Your satchel is full!'); addItem(id, 1); S.equip[sl] = null; S.hero.hp = Math.min(S.hero.hp, heroMax()); save(); ui(); toast('Took off ' + itemName(id), 1200); jSheetClose(); return J.draw(); }
+    if (a === 'unequip') { const sl = el.dataset.s, id = S.equip[sl]; if (!id) return; if (!invRoom(id)) return toast('Your inventory is full!'); addItem(id, 1); S.equip[sl] = null; S.hero.hp = Math.min(S.hero.hp, heroMax()); save(); ui(); toast('Took off ' + itemName(id), 1200); jSheetClose(); return J.draw(); }
     if (a === 'hold') { const i = +el.dataset.i; if (i >= HOT) { const t = S.inv[S.sel]; S.inv[S.sel] = S.inv[i]; S.inv[i] = t; } else S.sel = i; save(); ui(); toast('Holding ' + itemName(held().id), 1200); jSheetClose(); return J.draw(); }
     if (a === 'tocraft') { const c = CRAFT_TABS.findIndex(t => t[0] === (el.dataset.k === 'arm' ? 'Armour' : 'Weapons')); if (c >= 0) J.st.craft.cat = craftTab = c; jSheetClose(true); return J.go('craft'); }
     if (a === 'tree') return J.into(s => { s.view = 'tree'; s.tree = el.dataset.t; s.node = null; s.cam = null; });
@@ -424,7 +424,7 @@ function dexSheet() { const got = new Set(dexFound()), n = got.size, cl = S.dexC
     return `<div class="jcard" style="display:flex;gap:8px;align-items:center;padding:6px 8px"><div style="flex:1"><b style="display:block">${k} of ${RW_CREATURES.length} found</b><small>${txt}</small></div>${cl[k] ? '<small class="ok">✓ Claimed</small>' : `<button class="jbtn go sm" data-a="dexclaim" data-k="${k}"${n >= k ? '' : ' disabled'}>${n >= k ? 'Claim' : `${n}/${k}`}</button>`}</div>`; }).join('');
   return jSheet(`Rootwood Bloombeasts · ${n} of ${RW_CREATURES.length}`, `<p class="jp">Every Bloombeast caged in the Rootwood that you set free is written in here.</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px">${cells}</div><h3 class="jh3">Rewards</h3>${rew}`); }
 function dexClaim(k) { const cl = S.dexClaim = S.dexClaim || {}; if (cl[k] || dexFound().length < k || !DEX_REWARD[k]) return;
-  const g = dexGift(k); if (g.some(([id, v]) => id !== 'gold' && !invRoom(id, v))) return toast('Your satchel is full!');
+  const g = dexGift(k); if (g.some(([id, v]) => id !== 'gold' && !invRoom(id, v))) return toast('Your inventory is full!');
   for (const [id, v] of g) { if (id === 'gold') S.gold += v; else addItem(id, v); } cl[k] = 1; save(); ui(); sfx('quest'); toast('Collection reward: ' + g.map(([id, v]) => id === 'gold' ? `+${v}g` : `+${v} ${itemName(id)}`).join(', '), 3000); dexSheet(); }
 // a Bloombeast's line from its first form (any creature, not only the one beside you)
 const chainOf = sp0 => { const out = []; let sp = sp0 || 'emberkin', lv = 1; while (sp && SPECIES[sp] && out.length < 4) { out.push([sp, lv]); const e = SPECIES[sp].evo; if (!e) break; sp = e[0]; lv = e[1]; } return out; };
@@ -513,7 +513,7 @@ JP.mon = {
 };
 
 // ================= Crafting =================
-const craftHave = id => matHave(id);   /* your satchel, and your chests once Abel's workshop is at tier 2 (storeOn) */
+const craftHave = id => matHave(id);   /* your inventory, and your chests once Abel's workshop is at tier 2 (storeOn) */
 const craftCan = (r, n = 1) => Object.entries(r.need).every(([id, k]) => craftHave(id) >= k * n);
 const craftMax = r => Math.min(99, ...Object.entries(r.need).map(([id, k]) => Math.floor(craftHave(id) / k)));
 const craftState = r => craftCan(r) ? 'ready' : Object.entries(r.need).some(([id, k]) => craftHave(id) >= k) ? 'part' : 'miss';
@@ -562,7 +562,7 @@ JP.craft = {
     if (a === 'rec') { st.pick = +el.dataset.i; st.n = 1; return recSheet(st); }
     if (a === 'qty') { const r = RECIPES[st.pick], m = Math.max(1, craftMax(r)); st.n = el.dataset.d === 'max' ? m : jClamp(st.n + +el.dataset.d, 1, Math.max(1, m)); return recSheet(st); }
     if (a === 'make') { const r = RECIPES[st.pick], n = st.n; if (!craftCan(r, n)) return toast('Not enough materials'); const old = toolKind(r.out) && Object.keys(r.need).find(id => toolKind(id) === toolKind(r.out)), slot = old ? S.inv.findIndex(q => q && q.id === old) : -1;   /* a better tool takes the old one's place in your hotbar */
-      if (!invRoom(r.out, r.n * n) && slot < 0) return toast('Your satchel is full!');
+      if (!invRoom(r.out, r.n * n) && slot < 0) return toast('Your inventory is full!');
       for (let k = 0; k < n; k++) { for (const [id, c] of Object.entries(r.need)) matTake(id, c); addItem(r.out, r.n); questEv('craft', r.out); } gainXP(2 * n);
       if (slot >= 0 && !S.inv[slot]) { const j = S.inv.findIndex(q => q && q.id === r.out); if (j >= 0) { S.inv[slot] = S.inv[j]; S.inv[j] = null; } }
       save(); ui(); toast(`Made ${itemName(r.out)}${r.n * n > 1 ? ' ×' + r.n * n : ''}`, 1400); st.n = 1;
@@ -707,7 +707,7 @@ JP.set = {
       <div class="jslide"><span>Opacity</span><input type="range" min="35" max="100" step="5" value="${Math.round((opts.ctlOp || 1) * 100)}" data-in="cop" aria-label="Control opacity"><b>${Math.round((opts.ctlOp || 1) * 100)}%</b></div>
       ${jRow(SVGI.frame, 'Customise the HUD', 'Move, resize, hide or show every part of the screen: joystick, action and dodge buttons, skills, hotbar, clock, quest box. Portrait and landscape are set separately.', btn('hud', 'Customise'))}
       ${jRow(SVGI.reset, 'Reset layout', 'Put the controls back where they started.', btn('hudreset', 'Reset'))}
-      ${fine ? `<details class="jdet"><summary>Keyboard</summary><p class="jp">WASD or arrows to walk · Space to use · J attack · K dodge · 1–0 hotbar · Tab the journal · I the bag · M the map · Esc closes menus</p></details>` : ''}`; }
+      ${fine ? `<details class="jdet"><summary>Keyboard</summary><p class="jp">WASD or arrows to walk · Space to use · J attack · K dodge · 1–0 hotbar · Tab the journal · I the inventory · M the map · Esc closes menus</p></details>` : ''}`; }
     if (st.t === 'disp') main = `<h3 class="jh3">Motion</h3>${jRow('', 'Reduce motion', 'Calmer menus: no page turns or sliding sheets.', jTog('rm', opts.reduceMotion))}
       ${jRow('', 'Screen shake', 'The camera shakes on big hits.', jTog('shake', !opts.noShake))}
       <h3 class="jh3">Sound</h3>${[['vall', 'Volume', 'all'], ['vsfx', 'Sound effects', 'sfx'], ['vmus', 'Music', 'mus']].map(([k, n, f]) => { const v = Math.round(((opts.vol || {})[f] ?? (f === 'mus' ? .5 : .8)) * 100);
@@ -745,7 +745,7 @@ JP.set = {
     if (a === 'hud') return later(() => hudEdit(true));
     if (a === 'hudreset') { opts.hud = null; opts.hud2 = null; opts.ctlOp = 1; document.body.style.setProperty('--ctlop', 1); applyHud(); saveOpts(); toast('Controls reset', 1000); return J.draw(); }
     if (a === 'help') return later(info);
-    if (a === 'ctlhelp') return jSheet('Controls', `<p class="jp"><b>Joystick</b> (bottom left): walk. Push further to run.</p><p class="jp"><b>Round button</b> (bottom right): use what you hold: dig, water, chop, attack. Hold it to keep going.</p><p class="jp"><b>Aiming:</b> attacks go the way you're moving. Press and drag the attack button to aim without moving.</p><p class="jp"><b>Dodge</b> (appears in a fight): dive the way you're pushing.</p><p class="jp"><b>Hotbar</b> (bottom): tap a slot to hold it. The bag button opens your satchel; the book opens this journal.</p>`);
+    if (a === 'ctlhelp') return jSheet('Controls', `<p class="jp"><b>Joystick</b> (bottom left): walk. Push further to run.</p><p class="jp"><b>Round button</b> (bottom right): use what you hold: dig, water, chop, attack. Hold it to keep going.</p><p class="jp"><b>Aiming:</b> attacks go the way you're moving. Press and drag the attack button to aim without moving.</p><p class="jp"><b>Dodge</b> (appears in a fight): dive the way you're pushing.</p><p class="jp"><b>Hotbar</b> (bottom): tap a slot to hold it. The bag button opens your inventory; the book opens this journal.</p>`);
     if (a === 'about') return jSheet('About the game', `<p class="jp"><b>Beneath the Bloom</b></p><p class="jp">Version ${BUILD}. Saves stay on this device, in this browser.</p><p class="jp dim">Made with Phaser. Code written with Claude; some art made with ChatGPT image generation and edited for the game.</p>`);
     if (a === 'credits') return jSheet('Credits', `<p class="jp"><b>Farm, characters, townsfolk and generator art</b><br>Modern Farm, Modern Interiors and Serene Village by LimeZu (limezu.itch.io)</p><p class="jp"><b>Forest, plants, rocks and trees</b><br>Pixel Crawler by Anokolisa (anokolisa.itch.io)</p><p class="jp"><b>Goblins, orcs and knights</b><br>Cute Fantasy Characters by Kenmi (kenmi-art.itch.io)</p><p class="jp"><b>Forest animals</b><br>Minifolks by LYASeeK</p><p class="jp"><b>Slimes</b><br>ASSET v1.0 monster pack</p><p class="jp"><b>Tool icons</b><br>Free 16×16 item icon pack</p><p class="jp"><b>Found weapons</b><br>16x16 Weapon RPG Icons by Shade (merchant-shade.itch.io, CC0)</p><p class="jp"><b>Guardian armour</b><br>Armor and Accessory pack by IvoryRed (ivoryred.itch.io, CC BY 4.0)</p><p class="jp"><b>Engine and font</b><br>Phaser (MIT) · Lora</p>`);
     if (a === 'cfm') { const f = J.confirm; J.confirm = null; jSheetClose(true); if (f) f(); } },

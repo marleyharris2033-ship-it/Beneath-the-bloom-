@@ -615,7 +615,7 @@ WEAPONS.ironbark_bow = { ...WEAPONS.copper_bow, name: 'Ironbark Bow', atk: 22, n
 WEAPONS.ironbark_staff = { ...WEAPONS.copper_staff, name: 'Ironbark Staff', atk: 19, need: { ironbark_log: 6, glowroot: 2 }, desc: 'Glowroot sap set in Ironbark: a quick shard that jumps from the foe it hits to two more.' };
 for (const id of ['ironbark_bow', 'ironbark_staff']) { delete WEAPONS[id].learn; delete WEAPONS[id].st; }
 for (const [id, Wp] of Object.entries(WEAPONS)) { ITEMS[id] = { name: Wp.name, icon: 'i_' + id, weapon: 1, tool: 1, stack: 1, desc: `${Wp.desc} Attack ${Wp.atk}. Hold it and press USE.` }; RECIPES.push({ out: id, n: 1, need: Wp.need, ...(GEAR_ST[id] ? { st: GEAR_ST[id] } : {}), ...(Wp.learn ? { learn: Wp.learn } : {}) }); }
-for (const [id, Ar] of Object.entries(ARMOUR)) { ITEMS[id] = { name: Ar.name, icon: 'i_' + id, armour: Ar.slot, stack: 1, desc: `${Ar.desc} Defence +${Ar.def}. Wear it from your satchel or your page.` }; RECIPES.push({ out: id, n: 1, need: Ar.need, ...(GEAR_ST[id] ? { st: GEAR_ST[id] } : {}) }); }
+for (const [id, Ar] of Object.entries(ARMOUR)) { ITEMS[id] = { name: Ar.name, icon: 'i_' + id, armour: Ar.slot, stack: 1, desc: `${Ar.desc} Defence +${Ar.def}. Wear it from your inventory or your page.` }; RECIPES.push({ out: id, n: 1, need: Ar.need, ...(GEAR_ST[id] ? { st: GEAR_ST[id] } : {}) }); }
 // stand-in icons for the farm's gear until drawn ones come (the nearest piece's own picture)
 for (const [id, ic] of [['ironbark_bow', 'i_bow'], ['ironbark_staff', 'i_oak_staff'], ['ironbark_shield', 'i_wooden_shield'], ['padded_cap', 'i_hunter_hood'], ['padded_jacket', 'i_hunter_jerkin'], ['padded_trousers', 'i_hunter_trousers']]) if (ITEMS[id] && !ASSETS['i_' + id]) ITEMS[id].icon = ic;
 CRAFT_TABS.push(['Weapons', Object.keys(WEAPONS)], ['Armour', Object.keys(ARMOUR)]);   /* two tabs since 8 Dec 2026 (was 'Weapons & armour') */
@@ -677,7 +677,7 @@ Object.assign(ARMOUR, {
   bw_chest: { name: 'Bramblewarden Plate', slot: 'body', def: 9, str: 2, res: 'Leaf', desc: 'Bark plates bound with living briar. +2 Strength.' },
   bw_boots: { name: 'Bramblewarden Boots', slot: 'feet', def: 4, agi: 1, res: 'Leaf', desc: 'Roots that grip the ground. +1 Dexterity.' },
   bramble_crown: { name: 'Bramble Crown', slot: 'head', def: 4, vit: 3, desc: 'The Chief\'s crown of thorns, bent to fit you. +3 Vitality.' } });
-for (const id of ['bw_helm', 'bw_chest', 'bw_boots', 'bramble_crown']) { const Ar = ARMOUR[id]; ITEMS[id] = { name: Ar.name, icon: 'i_' + id, armour: Ar.slot, stack: 1, desc: `${Ar.desc}${Ar.res ? ` Takes ${EL_RES * 100}% less from ${Ar.res} foes.` : ''} Defence +${Ar.def}. Wear it from your satchel or your page.` }; }
+for (const id of ['bw_helm', 'bw_chest', 'bw_boots', 'bramble_crown']) { const Ar = ARMOUR[id]; ITEMS[id] = { name: Ar.name, icon: 'i_' + id, armour: Ar.slot, stack: 1, desc: `${Ar.desc}${Ar.res ? ` Takes ${EL_RES * 100}% less from ${Ar.res} foes.` : ''} Defence +${Ar.def}. Wear it from your inventory or your page.` }; }
 WEAPONS.brambleheart = { ...WEAPONS.iron_sword, name: 'Brambleheart', atk: Math.round(WEAPONS.iron_sword.atk * 1.15), crit: .1, el: 'Leaf', elp: .35, ech: .2, desc: 'The Bramble Chief\'s thorned blade. Part of each blow strikes as Leaf, and can root foes.' };   /* attack x1.15 and 35% Leaf (was x1.3 and 50%): balance check 8 Dec 2026, the developer's yes */
 delete WEAPONS.brambleheart.need;
 ITEMS.brambleheart = { name: 'Brambleheart', icon: 'i_brambleheart', weapon: 1, tool: 1, stack: 1, desc: `${WEAPONS.brambleheart.desc} Attack ${WEAPONS.brambleheart.atk}. Hold it and press USE.` };
@@ -693,7 +693,7 @@ const KEEP_W = { bram_axe: ['Bram\'s Masterwork Axe', 'copper_battleaxe', 1, { k
 for (const [id, [name, base, m, extra, desc]] of Object.entries(KEEP_W)) { const B = WEAPONS[base]; WEAPONS[id] = { ...B, ...extra, name, atk: Math.round(B.atk * m), desc }; delete WEAPONS[id].need; delete WEAPONS[id].learn;
   ITEMS[id] = { name, icon: 'i_' + id, weapon: 1, tool: 1, stack: 1, desc: `${desc} Attack ${WEAPONS[id].atk}. Hold it and press USE.` }; }
 ARMOUR.hollis_coat = { name: 'Hollis\'s Field Coat', slot: 'body', def: 4, vit: 2, desc: 'It has kept Hollis dry through worse than rain. +2 Vitality.' };
-ITEMS.hollis_coat = { name: ARMOUR.hollis_coat.name, icon: 'i_hollis_coat', armour: 'body', stack: 1, desc: `${ARMOUR.hollis_coat.desc} Defence +4. Wear it from your satchel or your page.` };
+ITEMS.hollis_coat = { name: ARMOUR.hollis_coat.name, icon: 'i_hollis_coat', armour: 'body', stack: 1, desc: `${ARMOUR.hollis_coat.desc} Defence +4. Wear it from your inventory or your page.` };
 const KEEPSAKE = {
   hollis: ['hollis_coat', () => S.intro === 'done', ["{happy}You've done more for this valley in a season than I managed in ten years.", "{wink}Here: my old field coat. It's kept me dry through worse than rain. Go on, it suits you better."]],
   bram: ['bram_axe', () => S.runeQ === 'done', ["{happy}You did that stone work proper. I've been at something every night since.", "{happy}My masterwork. Don't you dare use it on firewood."]],
@@ -716,7 +716,7 @@ Object.assign(ARMOUR, {
   swiftstep_boots: { name: 'Swiftstep Boots', slot: 'feet', def: 3, agi: 3, desc: 'For 50 perfect dodges. +3 Dexterity.' },
   rootwood_crest: { name: 'Rootwood Crest', slot: 'hand', def: 8, res: 'Leaf', desc: 'For beating the Bramble Chief 5 times. Carried in your other hand.' } });
 for (const id of ['bronze_medal', 'silver_medal', 'gold_medal', 'diamond_medal', 'champion_horns', 'laurel_wreath', 'swiftstep_boots', 'rootwood_crest']) { const Ar = ARMOUR[id];
-  ITEMS[id] = { name: Ar.name, icon: 'i_' + id, armour: Ar.slot, stack: 1, desc: `${Ar.desc}${Ar.res ? ` Takes ${EL_RES * 100}% less from ${Ar.res} foes.` : ''} Defence +${Ar.def}. Wear it from your satchel or your page.` }; }
+  ITEMS[id] = { name: Ar.name, icon: 'i_' + id, armour: Ar.slot, stack: 1, desc: `${Ar.desc}${Ar.res ? ` Takes ${EL_RES * 100}% less from ${Ar.res} foes.` : ''} Defence +${Ar.def}. Wear it from your inventory or your page.` }; }
 const ACH = [
   ['home', 'Home Again', 'Finish Hollis\'s first lessons.', () => S.intro === 'done'],
   ['smithy', 'The Forge Is Lit', 'Build Bram\'s smithy.', () => bTier('bram') > 0],
@@ -764,7 +764,7 @@ function achCheck() { if (!S || _achBusy || !S.named) return; _achBusy = true; t
   for (const [id, , , , prize] of ACH) if (S.ach[id + '_p'] && invRoom(prize, 1)) { addItem(prize, 1); delete S.ach[id + '_p']; toast(`+ ${itemName(prize)}`, 2200); }
   } finally { _achBusy = false; } }
 function keepsake(sc, who) { const K = KEEPSAKE[who]; if (!K || (S.keep || {})[who] || !K[1]()) return false;
-  if (!invRoom(K[0], 1)) { toast('They have something for you: make room in your satchel first.', 2600); return false; }
+  if (!invRoom(K[0], 1)) { toast('They have something for you: make room in your inventory first.', 2600); return false; }
   const first = who === 'hollis' ? 'Hollis' : VILLAGER[who] ? VILLAGER[who].split(' ')[0] : RESIDENTS[who].first;
   sc.guideTalk([K[2]], () => { if ((S.keep || {})[who]) return; (S.keep = S.keep || {})[who] = 1; addItem(K[0], 1); sfx('quest'); toast(`+ ${itemName(K[0])}`, 2400); save(); ui(); }, who === 'hollis' ? undefined : first); return true; }
 for (const [id, W] of Object.entries(WEAPONS)) W.id = id;   // every weapon knows its own id (wpnId, mastery)
@@ -804,7 +804,7 @@ function foundPick(src, depth = 1, o = {}) { const R = REGION_FOUND.rootwood, de
   const d = src === 'guard' ? 10 : src === 'elite' ? (o.el ? 8 : [6, 7, 9][Math.floor(Math.random() * 3)]) : deep ? 3 + Math.floor(Math.random() * 3) : 2 + Math.floor(Math.random() * 3);
   const id = `f${d}_${tier}_${k}`; return WEAPONS[id] ? id : null; }
 // the guardian's set: the first win always gives a piece (agreed 8 Dec); later wins a chance of another, of its design 10 weapon, or of its blueprint.
-// S.gGot (new field): region -> set pieces already given (marked once they reach your satchel), so the set comes one new piece at a time
+// S.gGot (new field): region -> set pieces already given (marked once they reach your inventory), so the set comes one new piece at a time
 function guardDrop(region, first) { const have = id => S.inv.some(q => q && q.id === id) || Object.values(S.equip || {}).includes(id) || ((S.gGot || {})[region] || []).includes(id);
   const left = (GUARD_GEAR[region] || []).filter(id => !have(id)), out = [];
   if (left.length && (first || Math.random() < FOUND_ODDS.guard)) { out.push(left[Math.floor(Math.random() * left.length)]); }
@@ -876,7 +876,7 @@ const FREE_MATS = ['wood', 'stone', 'fiber'], freeMat = id => S.freeMats && FREE
 const invCount = id => freeMat(id) ? 999 : S.inv.reduce((a, s) => a + (s && s.id === id ? s.n : 0), 0);
 function invRemove(id, n) { if (freeMat(id)) return; for (let i = INV - 1; i >= 0 && n > 0; i--) { const s = S.inv[i]; if (s && s.id === id) { const k = Math.min(n, s.n); s.n -= k; n -= k; if (!s.n) S.inv[i] = null; } } }
 // shared storage (7 Dec 2026, the master design's "shared storage for material costs at home"): once Abel's workshop is at tier 2, crafting,
-// cooking, building and upgrading count what is in your chests (on the farm and in the house) as well as your satchel, and take from
+// cooking, building and upgrading count what is in your chests (on the farm and in the house) as well as your inventory, and take from
 // the satchel first. matHave/matTake are for costs only; everything else still counts the satchel alone.
 const storeOn = () => bTier('abel') >= 2;
 const storeBoxes = () => [...Object.values(S.objs || {}).filter(o => o && o.t === 'chest'), ...(S.furn || []).filter(f => FURN[f.id] && FURN[f.id].use === 'chest')].filter(o => o.items);
@@ -893,7 +893,7 @@ const invRoom = (id, n = 1) => S.inv.reduce((a, s) => a + (!s ? ITEMS[id].stack 
 // S.bag reads and writes item totals across the slots (not saved: the slots are)
 Object.defineProperty(S, 'bag', { enumerable: false, value: new Proxy({}, {
   get: (_, id) => typeof id === 'string' && ITEMS[id] ? (invCount(id) || undefined) : undefined,
-  set: (_, id, v) => { const d = (v || 0) - invCount(id); if (d > 0) { const left = invAdd(id, d); if (left) toast('Your satchel is full!'); } else if (d < 0) invRemove(id, -d); return true; },
+  set: (_, id, v) => { const d = (v || 0) - invCount(id); if (d > 0) { const left = invAdd(id, d); if (left) toast('Your inventory is full!'); } else if (d < 0) invRemove(id, -d); return true; },
   deleteProperty: (_, id) => { invRemove(id, invCount(id)); return true; },
   ownKeys: () => [...new Set(S.inv.filter(Boolean).map(s => s.id).concat(S.freeMats ? FREE_MATS : []))],
   getOwnPropertyDescriptor: (_, id) => ({ enumerable: true, configurable: true, value: invCount(id) }),
@@ -1213,7 +1213,7 @@ function aimMark(sc) { const h = held(), Wp = h && WEAPONS[h.id], on = !!Wp && !
 function skTick(dt) { const K = skS(); let any = false; for (const id of Object.keys(K.cd)) { if (K.cd[id] > 0) { K.cd[id] = Math.max(0, K.cd[id] - dt * 1000); any = true; } else delete K.cd[id]; } if (any || !$('ults').dataset.k) skHud(); }
 
 const monSp = () => formAt(S.mon.sp || 'emberkin', S.mon.lv), monRole = () => SPECIES[['knellum', 'skimble'].includes(S.mon.sp) ? S.mon.sp : monSp()].role;   // Knellum (magic) and Skimble (ranged) keep their own role when they evolve into the older lines
-const addItem = (id, n) => { const left = invAdd(id, n); if (left) toast('Your satchel is full!'); return left; };
+const addItem = (id, n) => { const left = invAdd(id, n); if (left) toast('Your inventory is full!'); return left; };
 
 // ---------- map ----------
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -1849,12 +1849,12 @@ class Farm extends Phaser.Scene {
       return askHollis(this); }
     if (this.useFarm(fx, fy, tool)) return;
     if (S.mon.job && Math.hypot(this.mon.x - (fx * T + 8), this.mon.y - (fy * T + 10)) < 12) return monMenu();
-    if (s && s.c && cropRipe(s.c)) { if (!invRoom(s.c.t)) return toast('Your satchel is full!'); return this.act('pick', 0, () => { addItem(s.c.t, 1); stat('harvest'); gainXP(2); this.pop(fx, fy, { [s.c.t]: 1 }); { const C = CROPS[s.c.t], back = C.back && Math.random() < C.back && invRoom('seed_' + s.c.t); if (back) addItem('seed_' + s.c.t, 1); toast('+1 ' + C.name + (back ? '   +1 ' + C.name + ' Seeds' : '')); } s.c = null; s.heat = 0; this.drawSoil(k); ui(); save(); }); }
+    if (s && s.c && cropRipe(s.c)) { if (!invRoom(s.c.t)) return toast('Your inventory is full!'); return this.act('pick', 0, () => { addItem(s.c.t, 1); stat('harvest'); gainXP(2); this.pop(fx, fy, { [s.c.t]: 1 }); { const C = CROPS[s.c.t], back = C.back && Math.random() < C.back && invRoom('seed_' + s.c.t); if (back) addItem('seed_' + s.c.t, 1); toast('+1 ' + C.name + (back ? '   +1 ' + C.name + ' Seeds' : '')); } s.c = null; s.heat = 0; this.drawSoil(k); ui(); save(); }); }
     const d = debAt(fx, fy);
     const atWater = (ter[fy] && ter[fy][fx] === 2) || (fy === WELL.y + 1 && fx >= WELL.x && fx <= WELL.x + 2);
     if (tool === 'can' && atWater) {
       if (S.water >= canMax()) return toast('Your watering can is already full'); return this.act('water', 0, () => { S.water = canMax(); toast('Filled your watering can'); ui(); save(); }); }
-    if (d && DEBRIS[d.k].forage) { if (!invRoom(Object.keys(DEBRIS[d.k].drop())[0])) return toast('Your satchel is full!'); return this.act('pick', 0, () => this.hit(d)); }
+    if (d && DEBRIS[d.k].forage) { if (!invRoom(Object.keys(DEBRIS[d.k].drop())[0])) return toast('Your inventory is full!'); return this.act('pick', 0, () => this.hit(d)); }
     if (d) {
       const D = DEBRIS[d.k];
       if (tool !== D.tool) return toast(tool === 'hand' || tool === 'item' || tool === 'seeds' ? 'Hold the ' + D.tool + ' to clear that' :{ axe: 'Use the axe on that', pickaxe: 'Use the pickaxe on that', scythe: 'Use the scythe on that' }[D.tool]);
@@ -2150,7 +2150,7 @@ const stick = { x: 0, y: 0, id: null };
       for (const v of ['w', 'h', 'x', 'y', 'fw', 'fh']) el.style.setProperty('--' + v, b[v]); el.style.setProperty('--img', `url(${ASSETS['ui_hb_' + k]})`);
       el.style.setProperty('--fill', `linear-gradient(${b.fill.map((c, i) => `${c} ${i * 100 / b.fill.length}% ${(i + 1) * 100 / b.fill.length}%`).join(',')})`); el.classList.add('nb'); const st = el.nextElementSibling; if (st && st.classList.contains('sts')) st.style.setProperty('--sx', b.x); } }
   $('bMap').addEventListener('click', () => jHud('map'));
-  $('bJournal').addEventListener('click', () => jHud('idx')); $('top').appendChild($('quest')); $('quest').onclick = () => { if ($('quest').dataset.rw) { if (!modalOpen()) openJournal('map'); } else openQuests(); };   /* the tracker opens its own quest; on a run, the explored map */   /* the quest log (shrinking the box is in there) */ $('bBag').innerHTML = `<img src="${ASSETS.hud_bag || ASSETS.ui_bag0}" alt="Bag">`; $('bBag').addEventListener('click', openBag);  $('ctime').addEventListener('click', () => { if (!modalOpen()) openCalendar(); }); $('lvB').addEventListener('click', () => { if (!modalOpen()) openJournal('you', { t: 'eq', btn: 'lvB' }); }); $('monRow').addEventListener('click', () => { if (!modalOpen() && S.named && !(window.scene && scene.wasFighting)) { monIds(); openJournal('mon', { id: S.mon.id, btn: 'monRow' }); } }); $('monRow').style.cursor = 'pointer';   /* your Bloombeast's bar opens its own page (not mid-fight) */
+  $('bJournal').addEventListener('click', () => jHud('idx')); $('top').appendChild($('quest')); $('quest').onclick = () => { if ($('quest').dataset.rw) { if (!modalOpen()) openJournal('map'); } else openQuests(); };   /* the tracker opens its own quest; on a run, the explored map */   /* the quest log (shrinking the box is in there) */ $('bBag').innerHTML = `<img src="${ASSETS.hud_bag || ASSETS.ui_bag0}" alt="Inventory">`; $('bBag').addEventListener('click', openBag);  $('ctime').addEventListener('click', () => { if (!modalOpen()) openCalendar(); }); $('lvB').addEventListener('click', () => { if (!modalOpen()) openJournal('you', { t: 'eq', btn: 'lvB' }); }); $('monRow').addEventListener('click', () => { if (!modalOpen() && S.named && !(window.scene && scene.wasFighting)) { monIds(); openJournal('mon', { id: S.mon.id, btn: 'monRow' }); } }); $('monRow').style.cursor = 'pointer';   /* your Bloombeast's bar opens its own page (not mid-fight) */
   /* the HUD steps aside while someone is talking: the talk box is the pop-up in its 'dlgm' or 'talk' form */
   new MutationObserver(() => { const M = $('modal'); document.body.classList.toggle('talking', M.style.display === 'flex' && (M.classList.contains('dlgm') || M.classList.contains('talk'))); }).observe($('modal'), { attributes: true, attributeFilter: ['style', 'class'] });   
 })();
@@ -2402,7 +2402,7 @@ function teamUi() { const el = $('team'); if (!el) return; const team = S.team |
   el.innerHTML = list.map(q => { const sp = q.c.sp || monSp(), src = ASSETS['pt_' + sp];
     return `<button class="tm${q.i < 0 ? ' on' : ''}${q.c.down ? ' dn' : ''}" data-i="${q.i}" aria-label="${q.c.name}">${src ? `<img src="${src}" alt="">` : `<span>${(q.c.name || '?')[0]}</span>`}</button>`; }).join('');
   for (const b of el.querySelectorAll('.tm')) b.onclick = e => { e.stopPropagation(); const i = +b.dataset.i; if (i >= 0 && !document.body.classList.contains('hudEdit')) { monSwap(i); teamUi(); } }; }
-function ui() { achCheck(); teamUi(); SND.music(musicNow()); if (!(S.quest && QUESTS[S.intro])) questUi();   /* the home quest's counts follow your satchel and gold */
+function ui() { achCheck(); teamUi(); SND.music(musicNow()); if (!(S.quest && QUESTS[S.intro])) questUi();   /* the home quest's counts follow your inventory and gold */
   if (S.freeMats && S.gold < 999999) S.gold = 999999;   // test mode: money never runs out
   $('goldN').textContent = S.gold.toLocaleString() + 'g'; $('dateS').textContent = `${WEEK[(S.day - 1) % 7].toUpperCase()} · DAY ${S.day}`; $('timeT').textContent = timeStr();
   { const night = S.time >= 20 * 60 || S.time < 6 * 60, w = night && (S.weather || 'sun') === 'sun' ? 'night' : (S.weather || 'sun'), k = 'ui_hud_wx_' + w; $('wxI').style.backgroundImage = ASSETS[k] ? `url(${ASSETS[k]})` : ''; $('wxI').title = night && w === 'night' ? 'Night' : (WX[S.weather || 'sun'] || {}).name || ''; }
@@ -2565,7 +2565,7 @@ function itemRows(src, sell) { const ids = Object.keys(src).filter(id => src[id]
 function openBin() {   // a pick menu since 8 Dec 2026: put in as many as you like
   const shipVal = Object.entries(S.ship).reduce((t, [id, n]) => t + itemSell(id) * n, 0);
   const ids = Object.keys(S.bag).filter(id => S.bag[id] > 0 && itemSell(id) > 0 && !sockOf(id));   /* a weapon with a Runestone set stays out (found weapons sell since 8 Dec 2026) */
-  pickMenu({ id: 'bin', title: 'Shipping bin', intro: "Tap an item to choose how many go in. You're paid the next morning.", redraw: openBin, empty: 'Nothing in your satchel sells.',
+  pickMenu({ id: 'bin', title: 'Shipping bin', intro: "Tap an item to choose how many go in. You're paid the next morning.", redraw: openBin, empty: 'Nothing in your inventory sells.',
     rows: ids.map(id => ({ k: id, icon: itemIcon(id), name: itemName(id), sub: `${itemSell(id)}g each · you have ${S.bag[id]}`, max: S.bag[id], verb: 'Ship', cost: n => `${(n * itemSell(id)).toLocaleString()}g tomorrow morning`,
       act: n => { n = Math.min(n, invCount(id)); if (!n) return false; invRemove(id, n); S.ship[id] = (S.ship[id] || 0) + n; questEv('ship'); sfx('coin'); return true; } })),
     foot: `<p class="pkfoot"><b>In the bin:</b> ${Object.entries(S.ship).map(([id, n]) => `${itemName(id)} ×${n}`).join(', ') || 'nothing'}${shipVal ? ` (${shipVal.toLocaleString()}g tomorrow)` : ''}</p>` });
@@ -2574,7 +2574,7 @@ function openShop() {   // a pick menu since 8 Dec 2026: buy as many packets as 
   pickMenu({ id: 'seeds', title: 'Seeds', intro: `You have ${S.gold.toLocaleString()}g. Everything grows all year round.`, redraw: openShop,
     rows: Object.entries(CROPS).filter(([, d]) => !d.rare).map(([c, d]) => { const id = 'seed_' + c, max = Math.min(99, Math.floor(S.gold / d.seed), roomFor(id));   /* rare crops are never sold: their seeds come from expeditions */
       return { k: c, icon: 'i_s_' + c, name: `${d.name} seeds`, sub: `Ready in ${d.days} days · sells for ${d.sell}g${invCount(id) ? ` · you have ${invCount(id)}` : ''}`, tag: `${d.seed}g`, max,
-        why: S.gold < d.seed ? `Needs ${d.seed}g` : 'Your satchel is full', verb: 'Buy', cost: n => `${(n * d.seed).toLocaleString()}g`,
+        why: S.gold < d.seed ? `Needs ${d.seed}g` : 'Your inventory is full', verb: 'Buy', cost: n => `${(n * d.seed).toLocaleString()}g`,
         act: n => { if (S.gold < n * d.seed) return false; S.gold -= n * d.seed; addItem(id, n); sfx('coin'); return true; } }; }) });
 }
 // ---------- the backpack: the satchel flies out of its button and opens, then the inventory grows out of it ----------
@@ -2750,7 +2750,7 @@ const QUESTS = {   /* the revised opening (5 Dec 2026). A step may have: title (
       card: ['Placing things', ['Tap the forge on your hotbar to hold it, face open ground and press the button to put it down.', 'Near your house is handy.']] },
     { name: 'Light the forge', title: 'The Old Forge', who: 'Bram', goals: [['smelt', 1, 'Load copper ore into the forge']],
       talk: [["{happy}Perfect spot. Now feed her that copper ore."]],
-      card: ['Smelting', ['Three copper ore can be smelted into one copper bar.', 'Face the forge with the ore in your satchel and press the button to begin smelting.']] },
+      card: ['Smelting', ['Three copper ore can be smelted into one copper bar.', 'Face the forge with the ore in your inventory and press the button to begin smelting.']] },
     { name: 'Get the farm started', title: 'A Little Green Again', who: 'Hollis', goals: [['dig', 1, 'Prepare soil using your hoe'], ['plant', 1, 'Plant seeds'], ['water', 1, 'Water your crops']],
       pre: ['Bram', ["{happy}Ah, the sound of a working forge!", "{think}Give it a couple of hours. Good metal takes patience."]],
       talk: [["{happy}Would you listen to that? Hammering, smelting, people wandering about...", "{laugh}The valley's practically bustling already!"],
@@ -3078,7 +3078,7 @@ function openBuildWork() {
     const act = r.up ? `<small class="ok">Being upgraded: ready tomorrow</small>` : !c ? `<small>Finished: the best it can be</small>` :
       `<small><b>Tier ${nx}:</b> ${fx[nx - 1]}.<br>${costText(c)}${costLack(c).length ? ` · <span style="color:#b04040">needs ${costLack(c).join(', ')}</span>` : ''}</small><button class="mbtn go" data-up="${id}"${costLack(c).length ? ' disabled' : ''}>Upgrade</button>`;
     return `<div class="row shop" style="flex-wrap:wrap"><span style="flex:1 1 100%"><b>${B.name}</b> · tier ${t} of 3<br>${now}</span>${act}</div>`; }).join('');
-  modal(`<h2>Building work</h2><p style="font-size:13px">Abel can extend each building twice. It looks the same from outside; what changes is what its owner can do for you. The work is done overnight.${storeOn() ? ' Costs come from your satchel and your chests.' : ''}</p>${rows}${closeBtn}`, () => { $('mClose').onclick = closeModal;
+  modal(`<h2>Building work</h2><p style="font-size:13px">Abel can extend each building twice. It looks the same from outside; what changes is what its owner can do for you. The work is done overnight.${storeOn() ? ' Costs come from your inventory and your chests.' : ''}</p>${rows}${closeBtn}`, () => { $('mClose').onclick = closeModal;
     for (const b of document.querySelectorAll('[data-up]')) b.onclick = () => { const id = b.dataset.up, r = resRec(id), nx = bTier(id) + 1, c = bupCost(nx); if (!c || r.up || costLack(c).length) return;
       costPay(c); r.up = nx; r.upDay = S.day; save(); ui(); sfx('coin'); toast(`${TOWN_B[RESIDENTS[id].b].name} will be tier ${nx} by morning.`, 2600); openBuildWork(); }; });
 }
@@ -3110,7 +3110,7 @@ function openBramShop(tab = 'buy') { const t = bTier('bram'); if (!S.bshop || S.
   if (tab === 'sell') {
     const ids = [...new Set(S.inv.filter(q => q && (WEAPONS[q.id] || ARMOUR[q.id])).map(q => q.id))].sort((a, b) => bramPrice(b) - bramPrice(a)), held0 = held() && held().id;
     return pickMenu({ id: 'bram_sell', title: "Bram's Shop", tab, tabs: [['buy', 'Buy'], ['sell', 'Sell']], onTab: go, redraw: () => go('sell'), intro: `"I'll take good metal off your hands." He pays half what it was made from, more for upgraded work. You have ${S.gold.toLocaleString()}g.`,
-      empty: 'Carry a weapon or a piece of armour in your satchel to sell it. Worn armour stays on you.',
+      empty: 'Carry a weapon or a piece of armour in your inventory to sell it. Worn armour stays on you.',
       rows: ids.map(id => { const W = WEAPONS[id], A = ARMOUR[id], ok = bramWill(id), have = invCount(id), p = bramPrice(id);
         return { k: id, icon: itemIcon(id), name: itemName(id), sub: `${W ? `Attack ${W.atk}` : `Defence ${A.def}`} · you have ${have}${id === held0 ? ' · in your hand' : ''}`, tag: ok ? `${p}g` : '', max: ok ? have : 0,
           why: KEEP_W[id] || id === 'hollis_coat' ? "A gift like that? Keep it." : 'Take the Runestone out first', verb: 'Sell', cost: n => `+${(n * p).toLocaleString()}g`,
@@ -3119,7 +3119,7 @@ function openBramShop(tab = 'buy') { const t = bTier('bram'); if (!S.bshop || S.
   pickMenu({ id: 'bram_buy', title: "Bram's Shop", tab, tabs: [['buy', 'Buy'], ['sell', 'Sell']], onTab: go, redraw: () => go('buy'), intro: `Bars, coal and crystal, fresh each morning. You have ${S.gold.toLocaleString()}g.`,
     rows: BSHOP.map(([id, pr, a, need]) => { const left = Math.max(0, a * many - (S.bshop.n[id] || 0)), max = t < need ? 0 : Math.min(left, Math.floor(S.gold / pr), roomFor(id));
       return { k: id, icon: itemIcon(id), name: itemName(id), sub: t < need ? `Once Abel has made the smithy tier ${need}` : `${left} left today${invCount(id) ? ` · you have ${invCount(id)}` : ''}`, tag: `${pr}g`, max,
-        why: t < need ? `Once Abel has made the smithy tier ${need}` : !left ? 'Sold out till tomorrow' : S.gold < pr ? `Needs ${pr}g` : 'Your satchel is full', verb: 'Buy', cost: n => `${(n * pr).toLocaleString()}g`,
+        why: t < need ? `Once Abel has made the smithy tier ${need}` : !left ? 'Sold out till tomorrow' : S.gold < pr ? `Needs ${pr}g` : 'Your inventory is full', verb: 'Buy', cost: n => `${(n * pr).toLocaleString()}g`,
         act: n => { if (S.gold < n * pr) return false; S.gold -= n * pr; S.bshop.n[id] = (S.bshop.n[id] || 0) + n; addItem(id, n); sfx('coin'); return true; } }; }) });
 }
 function openUpgrade() { const cap = GUP.cap[bTier('bram')] || 0, gear = [...new Set([...S.inv.filter(q => q && (WEAPONS[q.id] || ARMOUR[q.id])).map(q => q.id), ...Object.values(S.equip || {}).filter(id => id && ARMOUR[id])])];
@@ -3178,7 +3178,7 @@ function villagerTalk(sc, id) { if (keepsake(sc, id)) return true; const q = S.v
       talk(ls, () => { for (const [k, n] of Object.entries(Rw)) { if (k === 'gold') S.gold += n; else addItem(k, n); } save(); ui();
         sfx('coin'); const got = Object.entries(Rw).map(([k, n]) => k === 'gold' ? `+${n}g` : `+${n} ${itemName(k)}`).join('   ');   /* after any note the new things bring up (the heal button) */
         setTimeout(() => toast(got, 2600), 1800); setTimeout(() => toast(`Quest complete: ${title}.`, 2600), 4500); }); };
-    const full = () => talk([[`{think}Make a little room in your satchel first. I've something for you.`]]);
+    const full = () => talk([[`{think}Make a little room in your inventory first. I've something for you.`]]);
   if (id === 'iris' && q.iris === 'herbs') { const n = invCount('herb');
     if (n >= VQ_NEED.iris) { if (!room()) return full(); invRemove('herb', VQ_NEED.iris); q.iris = 'done'; return finish('Gather Medicinal Herbs', [["{happy}Oh, these are perfect! Fresh as anything.", "{idea}With these I can make salves again. You'd be amazed what a little green can mend."], ["{think}I heard another voice while I was caged, you know. Somebody calling for their animals.", "{worried}If you go back down, keep an ear out."]]); }
     return talk([["{think}Medicinal Herb grows in lilac patches all over the Rootwood.", `{happy}Bring me ${VQ_NEED.iris}, and I can start making medicine again. You've ${n} so far.`]]); }
@@ -3230,7 +3230,7 @@ function orderGift(who, n) { const nm = BOARD_WHO(who), G = S.orderGift = S.orde
   if (n === ORDER_HALF) { const els = Object.keys(RUNE_GEM), r = runeId(els[Math.floor(Math.random() * els.length)], 0); G.push({ [r]: 1 }); setTimeout(() => toast(`${nm} left you a thank-you: ${itemName(r)}.`, 3400), 2100); }
   if (n === ORDER_N) { G.push({ ...(ORDER_GIFT[who] || {}) }); setTimeout(() => toast(`${nm} counts you a regular now. ${ORDER_PERK[who] || ''}. And a gift: ${Object.entries(ORDER_GIFT[who] || {}).map(([k, c]) => `${c} ${itemName(k)}`).join(', ')}.`, 4600), 2100); }
   orderGiftGive(); }
-function orderGiftGive() { const G = S.orderGift || []; while (G.length) { const g = G[0]; if (!Object.entries(g).every(([k, c]) => invRoom(k, c))) { toast('A thank-you gift is waiting for room in your satchel.', 2200); break; }
+function orderGiftGive() { const G = S.orderGift || []; while (G.length) { const g = G[0]; if (!Object.entries(g).every(([k, c]) => invRoom(k, c))) { toast('A thank-you gift is waiting for room in your inventory.', 2200); break; }
     for (const [k, c] of Object.entries(g)) addItem(k, c); G.shift(); } save(); ui(); }
 const orderLine = () => { const who = Object.keys(ORDER_PERK).filter(id => id === 'hollis' || ((S.res || {})[id] && S.res[id].state === 'resident')); if (!who.length) return '';
   return `<p style="font-size:12px;opacity:.85">Fill ${ORDER_HALF} of someone's requests for a thank-you, ${ORDER_N} to become a regular: ${who.map(id => `${BOARD_WHO(id)} ${regular(id) ? '✓' : `${Math.min(ORDER_N, (S.orders || {})[id] || 0)}/${ORDER_N}`}`).join(' · ')}</p>`; };
@@ -3332,23 +3332,23 @@ function openRunes(tab, pickW) { tab = tab || 'socket';   /* opens on Socket */
   const gems = [...new Set(S.inv.filter(q => q && runeOf(q.id)).map(q => q.id))].sort((a, b) => runeOf(b).r - runeOf(a).r || a.localeCompare(b));
   let body = '';
   if (tab === 'socket' && pickW) { const W = WEAPONS[pickW], cur = sockOf(pickW);
-    body = `<p>Choose a stone for your <b>${W.name}</b>${cur ? ` (it holds a ${itemName(cur)}, which comes back to your satchel)` : ''}.</p>` + (gems.length ? gems.map(g => { const G = runeOf(g);
-      return `<div class="row shop">${runeImg(g)}<span>${itemName(g)} ×${invCount(g)}<br><small>${runeLine(g)}. With its ${W.atk} attack: +${Math.max(1, Math.round(W.atk * G.pct))} ${G.el} on each hit.</small></span><button class="mbtn go" data-set="${g}">Set</button></div>`; }).join('') : '<p style="opacity:.75">You have no Runestones in your satchel.</p>') + '<div class="row"><button class="mbtn" data-back="1">Back</button></div>';
+    body = `<p>Choose a stone for your <b>${W.name}</b>${cur ? ` (it holds a ${itemName(cur)}, which comes back to your inventory)` : ''}.</p>` + (gems.length ? gems.map(g => { const G = runeOf(g);
+      return `<div class="row shop">${runeImg(g)}<span>${itemName(g)} ×${invCount(g)}<br><small>${runeLine(g)}. With its ${W.atk} attack: +${Math.max(1, Math.round(W.atk * G.pct))} ${G.el} on each hit.</small></span><button class="mbtn go" data-set="${g}">Set</button></div>`; }).join('') : '<p style="opacity:.75">You have no Runestones in your inventory.</p>') + '<div class="row"><button class="mbtn" data-back="1">Back</button></div>';
   } else if (tab === 'socket') { const ws = [...new Set(S.inv.filter(q => q && ITEMS[q.id] && ITEMS[q.id].weapon && WEAPONS[q.id] && !WEAPONS[q.id].el).map(q => q.id))];   /* elemental weapons carry their own element */
     body = `<p style="font-size:13px">Each weapon has one socket. A stone adds its element to every hit and can leave its status. Stones can be swapped or taken out here at any time, and always come back whole.</p>` + (ws.length ? ws.map(w => { const cur = sockOf(w);
       return `<div class="row shop"><img src="${ASSETS[itemIcon(w)]}" alt="" style="width:32px;height:32px;image-rendering:pixelated"><span><b>${WEAPONS[w].name}</b><br><small>${cur ? `${itemName(cur)}: ${runeLine(cur)}` : 'Empty socket'}</small></span>${cur ? runeImg(cur) : ''}<button class="mbtn go" data-pick="${w}">${cur ? 'Swap' : 'Set a stone'}</button>${cur ? `<button class="mbtn" data-out="${w}">Take out</button>` : ''}</div>`; }).join('') : '<p style="opacity:.75">Carry a weapon to set a stone in it.</p>');
   } else { body = `<p style="font-size:13px">Three stones of the same element and rarity, and a fee, make one stone of the next rarity. Legendary is the highest.</p>` + (gems.length ? gems.map(g => { const G = runeOf(g), n = invCount(g), nx = G.r < 4 ? runeId(G.el, G.r + 1) : null;
       const why = !nx ? 'Legendary is the highest' : n < 3 ? `Needs 3 (you have ${n})` : S.gold < G.fee ? `Needs ${G.fee}g` : '';
-      return `<div class="row shop">${runeImg(g)}<span>${itemName(g)} ×${n}<br><small>${nx ? `3 + ${G.fee}g → ${itemName(nx)}` : 'Cannot be refined further'}${why ? ` · ${why}` : ''}</small></span>${nx ? `<button class="mbtn go" data-ref="${g}"${why ? ' disabled' : ''}>Refine</button>` : ''}</div>`; }).join('') : '<p style="opacity:.75">You have no Runestones in your satchel.</p>'); }
+      return `<div class="row shop">${runeImg(g)}<span>${itemName(g)} ×${n}<br><small>${nx ? `3 + ${G.fee}g → ${itemName(nx)}` : 'Cannot be refined further'}${why ? ` · ${why}` : ''}</small></span>${nx ? `<button class="mbtn go" data-ref="${g}"${why ? ' disabled' : ''}>Refine</button>` : ''}</div>`; }).join('') : '<p style="opacity:.75">You have no Runestones in your inventory.</p>'); }
   questUi(); modal(`<h2>Runestones</h2>${tabs}${body}${closeBtn}`, () => { $('mClose').onclick = closeModal;
     $('mbox').onclick = e => { const t = e.target.closest('button'); if (!t || t.disabled) return; const d = t.dataset;
       if (d.rt) return openRunes(d.rt); if (d.back) return openRunes('socket'); if (d.pick) return openRunes('socket', d.pick);
-      if (d.out) { const g = sockOf(d.out); if (!g) return; if (!invRoom(g)) return toast('Your satchel is full!'); delete S.sock[d.out]; addItem(g, 1); save(); ui(); toast(`Took the ${itemName(g)} out.`); return openRunes('socket'); }
+      if (d.out) { const g = sockOf(d.out); if (!g) return; if (!invRoom(g)) return toast('Your inventory is full!'); delete S.sock[d.out]; addItem(g, 1); save(); ui(); toast(`Took the ${itemName(g)} out.`); return openRunes('socket'); }
       if (d.set && pickW) { const g = d.set, old = sockOf(pickW); if (!invCount(g)) return;
-        if (old && invCount(g) > 1 && !invRoom(old)) return toast('Your satchel is full!');   /* if this was the last of that stone, its own slot frees up for the old one */
+        if (old && invCount(g) > 1 && !invRoom(old)) return toast('Your inventory is full!');   /* if this was the last of that stone, its own slot frees up for the old one */
         invRemove(g, 1); if (old) addItem(old, 1); (S.sock = S.sock || {})[pickW] = g; save(); ui(); toast(`${itemName(g)} set in your ${WEAPONS[pickW].name}.`, 2400); if (runeDone()) return closeModal(); return openRunes('socket'); }
       if (d.ref) { const g = d.ref, G = runeOf(g), nx = G && G.r < 4 && runeId(G.el, G.r + 1); if (!nx || invCount(g) < 3 || S.gold < G.fee) return;
-        if (!invRoom(nx) && invCount(g) > 3) return toast('Your satchel is full!');
+        if (!invRoom(nx) && invCount(g) > 3) return toast('Your inventory is full!');
         invRemove(g, 3); S.gold -= G.fee; addItem(nx, 1); save(); ui(); toast(`Refined into a ${itemName(nx)}!`, 2400); return openRunes('refine'); } }; });
 }
 function openSmithy() { window._smith = 1; window._smithNext = 1; openJournal('craft'); }
@@ -3417,7 +3417,7 @@ function openBag() { sfx('open');
     const s = pick >= 0 ? S.inv[pick] : null, it = s ? ITEMS[s.id] : eqPick ? ITEMS[S.equip[eqPick]] : null;
     const info = it ? `<span><b>${it.name}</b>: ${it.desc || ''}${it.weapon && s && sockOf(s.id) ? ` <b>Runestone:</b> ${itemName(sockOf(s.id))} (+${runeOf(sockOf(s.id)).pct * 100}% ${runeOf(sockOf(s.id)).el}).` : ''}${it.sell ? ` (sells for ${it.sell}g)` : ''}</span>${s && it.eat ? '<button class="ib go" data-act="eat">Eat</button>' : ''}${s && it.mfood ? '<button class="ib go" data-act="eat">Feed</button>' : ''}${s && (it.eat || it.mfood) ? `<button class="ib" data-act="qheal">${S.quickHeal === s.id ? 'Off heal button' : 'Heal button'}</button>` : ''}${s && it.armour ? '<button class="ib go" data-act="wear">Wear</button>' : ''}${eqPick ? '<button class="ib" data-act="off">Take off</button>' : ''}`
       : `<span style="opacity:.8">Tap an item, then tap another slot to move it, or drag it. ${tab === 'all' ? 'The row above the line is your hotbar. ' : ''} Drop things on the bin to throw them away.</span><button class="ib" data-act="sort">↕ Sort</button>`;
-    pan.innerHTML = `<div class="top"><div class="plq">Satchel</div><div class="tabs">${BAG_TABS.map(([t, nm, ic]) => `<button class="tab${t === tab ? ' on' : ''}" data-tab="${t}" title="${nm}"><img class="px" src="${ASSETS[ic]}" alt="${nm}"></button>`).join('')}</div><button class="x" data-act="close" title="Close"></button></div>
+    pan.innerHTML = `<div class="top"><div class="plq">Inventory</div><div class="tabs">${BAG_TABS.map(([t, nm, ic]) => `<button class="tab${t === tab ? ' on' : ''}" data-tab="${t}" title="${nm}"><img class="px" src="${ASSETS[ic]}" alt="${nm}"></button>`).join('')}</div><button class="x" data-act="close" title="Close"></button></div>
       <div class="body"><div class="side"><div class="eq">${eq}</div><div class="gb"><div class="gold"><img class="px" src="${ASSETS.ui_pouch}" style="width:calc(16px*var(--k));height:calc(16px*var(--k))"><div class="gbar">${S.gold.toLocaleString()}g</div></div><div class="bin" data-trash="1" title="Throw away"></div></div></div>
       <div class="tray"><div class="grid2">${cells}</div></div></div><div class="info">${info}</div>`;
   };
@@ -3427,7 +3427,7 @@ function openBag() { sfx('open');
   const trash = i => { const s = S.inv[i]; if (!s) return; if (ITEMS[s.id].tool) return toast("You'll need that. Tools can't be thrown away."); S.inv[i] = null; toast(`Threw away ${s.n} ${itemName(s.id)}`); save(); };
   const fits = (id, sl) => ITEMS[id].armour === sl || (ITEMS[id].armour === 'ring' && (sl === 'ring1' || sl === 'ring2'));
   const wear = (i, want) => { const s = S.inv[i]; if (!s || !ITEMS[s.id].armour) return; const sl = wearSlot(s.id, want), old = S.equip[sl]; S.inv[i] = old ? { id: old, n: 1 } : null; S.equip[sl] = s.id; S.hero.hp = Math.min(S.hero.hp, heroMax()); toast(`Wearing ${itemName(s.id)}`); save(); };
-  const takeOff = sl => { const id = S.equip[sl]; if (!id) return; if (!invRoom(id)) return toast('Your satchel is full!'); addItem(id, 1); S.equip[sl] = null; S.hero.hp = Math.min(S.hero.hp, heroMax()); save(); };
+  const takeOff = sl => { const id = S.equip[sl]; if (!id) return; if (!invRoom(id)) return toast('Your inventory is full!'); addItem(id, 1); S.equip[sl] = null; S.hero.hp = Math.min(S.hero.hp, heroMax()); save(); };
   const sortBag = () => { const sl = S.inv; for (let i = 0; i < INV; i++) { const a = sl[i]; if (!a) continue; for (let j = i + 1; j < INV && a.n < ITEMS[a.id].stack; j++) { const b = sl[j]; if (b && b.id === a.id) { const k = Math.min(ITEMS[a.id].stack - a.n, b.n); a.n += k; b.n -= k; if (!b.n) sl[j] = null; } } }
     const cat = id => { const t = ITEMS[id]; return t.tool ? 0 : t.seed ? 1 : CROPS[id] ? 2 : t.place ? 4 : 3; };
     const rest = sl.slice(HOT).filter(Boolean).sort((a, b) => cat(a.id) - cat(b.id) || itemName(a.id).localeCompare(itemName(b.id))); for (let i = HOT; i < INV; i++) sl[i] = rest[i - HOT] || null; save(); };
@@ -3548,7 +3548,7 @@ const GUIDE = {
     ["Good pick. They'll fight beside you, and back home they can work your farm: give them a job from their page in your journal, top right. Bloombeasts only work the farm, mind. The shops will need people."],
     ["The farm keeps you going. Dig soil with the hoe, plant seeds, water them, and they grow overnight. Put anything you want to sell in the bin by your house and you're paid in the morning. Talk to me at my camp down the road for seeds and animals."],
     ["Clear the land for wood, stone and fiber, and make what you need from the Crafting pages of your journal: tools, fences, machines, weapons and armour.",
-     "Fight with whatever's in your hand. You and your Bloombeast both get stronger as you level up: spend your points in your journal. Everything you carry is in your satchel, and you can put armour on from there."],
+     "Fight with whatever's in your hand. You and your Bloombeast both get stronger as you level up: spend your points in your journal. Everything you carry is in your inventory, and you can put armour on from there."],
     ["Get to bed before 2am, or you'll keel over wherever you're stood."],
   ],
   tree: [
@@ -3593,7 +3593,7 @@ function openRootgate() {
 }
 function info() {
   modal(`<h2>How to play</h2>
-    <p><b>Tools:</b> pick one on the bar (or keys 1–9, 0, - and =), face a tile and press USE. The hoe digs soil, the watering can waters it (refill at the pond or well), the axe chops trees, stumps and bushes for wood, the pickaxe breaks rocks for stone, and the scythe cuts weeds for fiber. Tap the satchel at the top to move things between your satchel and the 12-slot hotbar.</p>
+    <p><b>Tools:</b> pick one on the bar (or keys 1–9, 0, - and =), face a tile and press USE. The hoe digs soil, the watering can waters it (refill at the pond or well), the axe chops trees, stumps and bushes for wood, the pickaxe breaks rocks for stone, and the scythe cuts weeds for fiber. Tap the satchel at the top to move things between your inventory and the 12-slot hotbar.</p>
     <p><b>Making things:</b> the Crafting pages of your journal (top right) craft fences, paths, chests, sprinklers, scarecrows, compost bins, beehives, saplings and fishing huts from wood, stone and fiber. Hold one and press USE to place it; hit it with the axe or pickaxe to pick it back up.</p>
     <p><b>Animals:</b> use the signs by the house to build a coop and a barn, and choose where they go. Buy hens, cows and hay from Hollis at his camp down the valley road. Fill the manger, pet them once a day, and collect eggs and milk in the morning.</p>
     <p><b>Days:</b> each swing uses 2 energy (the scythe is free). Go to bed before 2am. Watered crops grow one day each night. Rain waters everything for you.</p>
@@ -3777,7 +3777,7 @@ Object.assign(Farm.prototype, {
       if (o.out.id[0] === '@') { const kind = o.out.id.slice(1); if (myAnimals('coop').length >= siteCap('coop')) return toast(`The egg is ready to hatch, but your coop is full${S.coop ? '' : ' (you need a coop)'}.`);
         return nameNewAnimal(kind, true, () => { o.out = null; this.drawObj(k); save(); }); }
       const f = machDone(o), n = o.out.n * f, left = (o.q || 1) - f;   // take out every batch that has finished; the rest carry on
-      if (!invRoom(o.out.id, n)) return toast('Your satchel is full!');
+      if (!invRoom(o.out.id, n)) return toast('Your inventory is full!');
       addItem(o.out.id, n); this.pop(fx, fy, { [o.out.id]: n }); toast(`+${n} ${itemName(o.out.id)}${left ? `. ${left} more on the way` : ''}`, 2200); gainXP(2 * f); questEv('collect', o.out.id);
       if (left) { o.t0 = o.done + (f - 1) * o.per; o.done = o.t0 + o.per; o.q = left; } else o.out = null;
       this.drawObj(k); ui(); save(); return; }
@@ -3801,7 +3801,7 @@ Object.assign(Farm.prototype, {
     const a = b.d, K = LV[a.kind], h = held(), id = h && h.id, hearts = () => '♥'.repeat(Math.floor((a.love || 0) / 200)) + '♡'.repeat(5 - Math.floor((a.love || 0) / 200));
     const heartsFx = n => { for (let i = 0; i < n; i++) { const t = this.add.text(b.x + (i - 1) * 5, b.y - b.h - 4, '♥', { fontFamily: 'Fable, Georgia, serif', fontSize: '10px', color: '#ff6a8a', stroke: '#5a1a2a', strokeThickness: 2 }).setOrigin(.5).setDepth(9999).setResolution(4);
       this.tweens.add({ targets: t, y: t.y - 12 - i * 3, alpha: 0, duration: 900 + i * 150, delay: i * 120, onComplete: () => t.destroy() }); } };
-    const collect = () => { const out = a.ready; if (!invRoom(out)) return toast('Your satchel is full!'); this.act('pick', 0, () => { addItem(out, 1); a.ready = null; love(a, 5); this.animalBubble(b); this.pop(Math.floor(b.x / T), Math.floor(b.y / T) - 1, { [out]: 1 }); toast('+1 ' + itemName(out)); ui(); save(); }); };
+    const collect = () => { const out = a.ready; if (!invRoom(out)) return toast('Your inventory is full!'); this.act('pick', 0, () => { addItem(out, 1); a.ready = null; love(a, 5); this.animalBubble(b); this.pop(Math.floor(b.x / T), Math.floor(b.y / T) - 1, { [out]: 1 }); toast('+1 ' + itemName(out)); ui(); save(); }); };
     if (id === 'milk_pail' || id === 'shears') {
       if (a.baby) return toast(`${a.name} is still a little ${K.bname.toLowerCase()}.`);
       if (K.tool !== id) return toast(id === 'shears' ? 'Shears are for sheep.' : 'Milk pails are for cows and goats.');
@@ -3875,9 +3875,9 @@ function openAnimalStall(tab) {   // a pick menu (9 Dec 2026, the menu review): 
       max: built && !full && S.gold >= K.price ? 1 : 0, why: !built ? `Needs a ${hn}` : full ? `Your ${hn} is full` : `Needs ${K.price.toLocaleString()}g`, verb: 'Buy', cost: () => `${K.price.toLocaleString()}g`,
       act: () => { nameNewAnimal(kind); return false; } }; });   /* naming it takes the window from here */
   if (tab === 'feed') rows = [...Object.entries(FEED).map(([id, [p, note]]) => ({ k: id, icon: itemIcon(id), name: itemName(id), sub: `${note} You have ${invCount(id)}.`, tag: `${p}g`, max: Math.min(99, Math.floor(S.gold / p), roomFor(id)),
-      why: S.gold < p ? `Needs ${p}g` : 'Your satchel is full', verb: 'Buy', cost: n => `${(n * p).toLocaleString()}g`, act: n => { if (S.gold < n * p) return false; S.gold -= n * p; addItem(id, n); sfx('coin'); return true; } })),
+      why: S.gold < p ? `Needs ${p}g` : 'Your inventory is full', verb: 'Buy', cost: n => `${(n * p).toLocaleString()}g`, act: n => { if (S.gold < n * p) return false; S.gold -= n * p; addItem(id, n); sfx('coin'); return true; } })),
     ...Object.entries(TOOLS).map(([id, p]) => { const have = !!invCount(id); return { k: id, icon: itemIcon(id), name: itemName(id), sub: ITEMS[id].desc, tag: have ? '✓' : `${p}g`, max: !have && S.gold >= p && invRoom(id) ? 1 : 0,
-      why: have ? 'You have one' : S.gold < p ? `Needs ${p}g` : 'Your satchel is full', verb: 'Buy', cost: () => `${p}g`, act: () => { if (S.gold < p || !invRoom(id)) return false; S.gold -= p; addItem(id, 1); sfx('coin'); return true; } }; })];
+      why: have ? 'You have one' : S.gold < p ? `Needs ${p}g` : 'Your inventory is full', verb: 'Buy', cost: () => `${p}g`, act: () => { if (S.gold < p || !invRoom(id)) return false; S.gold -= p; addItem(id, 1); sfx('coin'); return true; } }; })];
   if (tab === 'homes') rows = ['coop', 'barn'].map(k => { const h = S[k], c = SITE_UP[k], nm = SITES[k].name, ok = !!(h && h.built && h.lv !== 2 && !h.upgrading);
     const lack = ok ? [S.gold < c.gold ? `${c.gold.toLocaleString()}g` : '', invCount('wood') < c.wood ? `${c.wood - invCount('wood')} more wood` : '', invCount('stone') < c.stone ? `${c.stone - invCount('stone')} more stone` : ''].filter(Boolean) : [];
     return { k, icon: itemIcon(k === 'coop' ? 'egg' : 'milk'), name: `Big ${nm.toLowerCase()}`, sub: !h || !h.built ? `Build a ${nm.toLowerCase()} first, from the sign by your house.` : h.lv === 2 ? 'Done: room for 8.' : h.upgrading ? 'Being built tonight.' : `Room for 8 animals. ${c.wood} wood, ${c.stone} stone. Done overnight.`,
@@ -3926,7 +3926,7 @@ Farm.prototype.makeAnimalsAgain = function () { for (const b of this.animals) { 
 function openChest(k) {
   const o = typeof k === 'string' ? S.objs[k] : k; o.items = o.items || {};
   const grid = (src, attr) => { const ids = Object.keys(src).filter(id => src[id] > 0); return ids.length ? '<div class="grid">' + ids.map(id => `<div class="cell" ${attr}="${id}"><img src="${ASSETS[itemIcon(id)]}">${itemName(id)} ×${src[id]}</div>`).join('') + '</div>' : '<p style="opacity:.7">Empty.</p>'; };
-  modal(`<h2>${typeof k === 'string' ? 'Chest' : FURN[k.id].name}</h2><p class="pkintro">Tap something to move the whole stack across.</p><p><b>In the chest</b> · tap to take it out</p>${grid(o.items, 'data-out')}${typeof k === 'string' ? `<p style="font-size:12px"><label><input type="checkbox" id="mCook" ${o.noCook ? '' : 'checked'}> Your Bloombeast may cook from this chest</label></p>` : ''}<p><b>Your satchel</b> · tap to put it in the chest · ${S.inv.filter(q => !q).length} free slots</p>${grid(S.bag, 'data-in')}${closeBtn}`, () => {
+  modal(`<h2>${typeof k === 'string' ? 'Chest' : FURN[k.id].name}</h2><p class="pkintro">Tap something to move the whole stack across.</p><p><b>In the chest</b> · tap to take it out</p>${grid(o.items, 'data-out')}${typeof k === 'string' ? `<p style="font-size:12px"><label><input type="checkbox" id="mCook" ${o.noCook ? '' : 'checked'}> Your Bloombeast may cook from this chest</label></p>` : ''}<p><b>Your inventory</b> · tap to put it in the chest · ${S.inv.filter(q => !q).length} free slots</p>${grid(S.bag, 'data-in')}${closeBtn}`, () => {
     $('mClose').onclick = closeModal; if ($('mCook')) $('mCook').onchange = e => { o.noCook = !e.target.checked; save(); };
     for (const c of document.querySelectorAll('[data-in]')) c.onclick = () => { const id = c.dataset.in; o.items[id] = (o.items[id] || 0) + S.bag[id]; delete S.bag[id]; save(); ui(); openChest(k); };
     for (const c of document.querySelectorAll('[data-out]')) c.onclick = () => { const id = c.dataset.out; addItem(id, o.items[id]); delete o.items[id]; save(); ui(); openChest(k); };
@@ -3937,7 +3937,7 @@ function openCooking() {   // a pick menu since 8 Dec 2026: choose how many to c
   pickMenu({ id: 'cook', title: 'Cooking Pot', intro: 'Each meal uses 1 wood for the fire. Tap a dish to choose how many. Bloombeast food (🐾) is fed by holding it and pressing USE.', redraw: openCooking,
     rows: COOKING.map(r => { const it = ITEMS[r.out], can = Math.min(99, ...Object.entries(need(r)).map(([id, n]) => Math.floor(matHave(id) / n))), room = roomFor(r.out), max = Math.min(can, room), own = invCount(r.out);
       return { k: r.out, icon: it.icon, name: it.name, sub: `${it.mfood ? `🐾 +${it.mfood} Bloombeast health` : `⚡ +${it.eat} energy`} · ${Object.entries(need(r)).map(([id, n]) => n + ' ' + itemName(id).toLowerCase()).join(', ')}${own ? ` · you have ${own}` : ''}`,
-        max, why: !can ? `Need ${lack(r)}` : 'Your satchel is full', verb: 'Cook',
+        max, why: !can ? `Need ${lack(r)}` : 'Your inventory is full', verb: 'Cook',
         cost: n => `Uses ${Object.entries(need(r)).map(([id, k]) => `${k * n} ${itemName(id).toLowerCase()}`).join(', ')}`,
         act: n => { for (let i = 0; i < n; i++) for (const [id, k] of Object.entries(need(r))) matTake(id, k); addItem(r.out, n); stat('cook', n); gainXP(3 * n); sfx('sparkle'); toast(`Cooked ${it.name}${n > 1 ? ' ×' + n : ''}`, 1400); return true; } }; }) });
 }
@@ -4673,7 +4673,7 @@ class House extends Farm {
     if (h && (toolKind(h.id) === 'axe' || toolKind(h.id) === 'pickaxe')) {
       if (f.id === 'f_bed' && S.furn.filter(g => g.id === 'f_bed').length < 2) return toast("Keep a bed: you'll need somewhere to sleep.");
       if (f.items && Object.keys(f.items).length) return toast('Empty it first');
-      if (!invRoom(f.id)) return toast('Your satchel is full!');
+      if (!invRoom(f.id)) return toast('Your inventory is full!');
       return this.act('chop', 0, () => { S.furn.splice(S.furn.indexOf(f), 1); addItem(f.id, 1); this.drawFurn(); ui(); save(); toast('Picked up the ' + F.name.toLowerCase()); }); }
     if (F.use === 'sleep') return sleepAsk();
     if (F.use === 'chest') return openFurnChest(f);

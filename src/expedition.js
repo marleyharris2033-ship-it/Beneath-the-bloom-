@@ -587,7 +587,7 @@ class Expedition extends Farm {
     const draw = () => pickMenu({ id: 'trader', title: 'A wandering trader', intro: `"Ah, a customer! Not many come this deep. Everything's fair priced, more or less." You have ${S.gold.toLocaleString()}g.`, redraw: draw,   /* a pick menu since 8 Dec 2026 */
       rows: stock.map((q, i) => { const [id, p, n] = q; return { k: i + id, icon: itemIcon(id), name: itemName(id), sub: n ? `${n} for sale` : 'Sold out', tag: `${p}g`, max: Math.min(n, Math.floor(S.gold / p)),
         why: !n ? 'Sold out' : `Needs ${p}g`, verb: 'Buy', cost: k => `${(k * p).toLocaleString()}g`,
-        act: k => { let got = 0; for (; got < k && q[2] > 0 && S.gold >= p; got++) { if (!rwGain(id, 1)) break; S.gold -= p; q[2]--; } if (!got) { toast('Your satchel is full.', 1400); return false; } if (got < k) toast('Your satchel is full.', 1400); sfx('coin'); return true; } }; }) });
+        act: k => { let got = 0; for (; got < k && q[2] > 0 && S.gold >= p; got++) { if (!rwGain(id, 1)) break; S.gold -= p; q[2]--; } if (!got) { toast('Your inventory is full.', 1400); return false; } if (got < k) toast('Your inventory is full.', 1400); sfx('coin'); return true; } }; }) });
     draw(); }
   cursedShrine() { const R = S.run, k = rwNode(R).id + 'c', used = R.shrines[k];
     modal(`<h2>A cursed shrine</h2><p>The stone is cold, and something purple moves in the carvings. ${used ? 'Its bargain is already struck.' : `Take its curse and the foes in your next ${CURSE.rooms} rooms will be much stronger. Clear them both and it will reward you.`}</p>
