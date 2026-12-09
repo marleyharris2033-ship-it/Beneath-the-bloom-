@@ -3240,6 +3240,11 @@ function rwCaged() { const V = S.villagers || {}, q = S.vq || {};
   if (!V.rowan) return 'rowan'; if (q.rowan !== 'done') return null;
   return V.abel ? null : 'abel'; }
 const VQ_NEED = { iris: 5, rowan: 3 };   /* herbs for Iris, Bloombeasts freed for Rowan */
+// Rowan's count (9 Dec 2026, the developer: "it should count if you've freed the bloombeasts before you find him as well as from trainers"):
+// every Bloombeast you've ever freed from a cage or taken from a trainer counts, before or after his rescue. stat('freed') counts them from
+// now on; for older saves the Bloombeasts you have that aren't starters stand in. The quest reads rowanFreed(), never less than S.vq.rowan.
+const freedTotal = () => Math.max(cnt('freed'), monAll().filter(c => c && SPECIES[c.sp] && !STARTERS.includes(SPECIES[c.sp].line || c.sp) && !STARTERS.includes(c.sp)).length);
+const rowanFreed = () => { const q = (S.vq || {}).rowan; return typeof q === 'number' ? Math.max(q, freedTotal()) : 0; };
 const CAMP_SPOT = { iris: [-3, 4.4], rowan: [-5, 0.8], abel: [1.2, 6.7] };   /* where each waits at Hollis's camp, in tiles from his door */
 function vQuest() { const V = S.villagers || {}, q = S.vq || {}; if (!V.bram || !smithBuilt()) return ''; const who = rwCaged();
   const box = (t, sub, ls, rw) => `<b>${t}</b><div>${sub}</div>` + ls.map(([ok, x]) => `<small class="${ok ? 'ok' : ''}">${ok ? '✓' : '•'} ${x}</small>`).join('')
@@ -3247,7 +3252,7 @@ function vQuest() { const V = S.villagers || {}, q = S.vq || {}; if (!V.bram || 
   if (who === 'iris') return box('Deeper Roots', 'Another voice beneath the roots', [[0, 'Someone is caged deep in the Rootwood (room 6 or 7)'], [0, 'Find them and set them free']]);
   if (V.iris && q.iris === 'herbs') { const n = invCount('herb'); return box('Gather Medicinal Herbs', "Iris's medicine", [[n >= VQ_NEED.iris, `Pick Medicinal Herbs in the Rootwood (${Math.min(n, VQ_NEED.iris)}/${VQ_NEED.iris})`], [0, "Bring them to Iris at Hollis's camp"]], 'iris'); }
   if (who === 'rowan') return box('Lost in the Thicket', 'Iris heard someone calling', [[0, 'Someone else is caged deep in the Rootwood (room 6 or 7)'], [0, 'Find them and set them free']]);
-  if (V.rowan && typeof q.rowan === 'number') return box('Find the Missing Companions', "Rowan's scattered herd", [[q.rowan >= VQ_NEED.rowan, `Free caged Bloombeasts in the Rootwood (${Math.min(q.rowan, VQ_NEED.rowan)}/${VQ_NEED.rowan})`], [0, "Tell Rowan at Hollis's camp"]], 'rowan');
+  if (V.rowan && typeof q.rowan === 'number') return box('Find the Missing Companions', "Rowan's scattered herd", [[rowanFreed() >= VQ_NEED.rowan, `Free Bloombeasts from cages or trainers (${Math.min(rowanFreed(), VQ_NEED.rowan)}/${VQ_NEED.rowan})`], [0, "Tell Rowan at Hollis's camp"]], 'rowan');
   if (who === 'abel') return box('The Bramble Chief', "The Chief's prisoner", [[0, `Defeat ${EN.en_orc_chief.name} at the end of the Rootwood`], [0, 'Free the one it holds captive']]);
   if (V.abel && (q.abel === 'plans' || q.abel === 'got')) return box('Recover the Building Plans', "Abel's plans", [[q.abel === 'got', 'Find the plans in an old ruin in the Rootwood'], [0, "Bring them to Abel at Hollis's camp"]], 'abel');
   return ''; }
@@ -3271,8 +3276,8 @@ function villagerTalk(sc, id) { if (keepsake(sc, id)) return true; const q = S.v
     if (n >= VQ_NEED.iris) { if (!room()) return full(); invRemove('herb', VQ_NEED.iris); q.iris = 'done'; return finish('Gather Medicinal Herbs', [["{happy}Oh, these are perfect! Fresh as anything.", "{idea}With these I can make salves again. You'd be amazed what a little green can mend."], ["{think}I heard another voice while I was caged, you know. Somebody calling for their animals.", "{worried}If you go back down, keep an ear out."]]); }
     return talk([["{think}Medicinal Herb grows in lilac patches all over the Rootwood.", `{happy}Bring me ${VQ_NEED.iris}, and I can start making medicine again. You've ${n} so far.`]]); }
   if (id === 'rowan' && typeof q.rowan === 'number') {
-    if (q.rowan >= VQ_NEED.rowan) { if (!room()) return full(); q.rowan = 'done'; return finish('Find the Missing Companions', [["{happy}You found them! Every one safe and sound.", "{laugh}I knew you had a way with Bloombeasts the moment I saw yours."], ["{worried}There's one more thing. The goblins took someone else down to the Chief's glade, at the very end of the Rootwood.", "{think}Abel, our carpenter. If anyone can get him back, it's you."]]); }
-    return talk([["{think}The goblins caged Bloombeasts all over the Rootwood. Look for the thorn cages.", `{happy}Free ${VQ_NEED.rowan} and the herd will start to come home. That's ${q.rowan} so far.`]]); }
+    if (rowanFreed() >= VQ_NEED.rowan) { if (!room()) return full(); q.rowan = 'done'; return finish('Find the Missing Companions', [["{happy}You found them! Every one safe and sound.", "{laugh}I knew you had a way with Bloombeasts the moment I saw yours."], ["{worried}There's one more thing. The goblins took someone else down to the Chief's glade, at the very end of the Rootwood.", "{think}Abel, our carpenter. If anyone can get him back, it's you."]]); }
+    return talk([["{think}The goblins caged Bloombeasts all over the Rootwood. Look for the thorn cages, and the trainers who treat theirs like servants.", `{happy}Free ${VQ_NEED.rowan} and the herd will start to come home. That's ${rowanFreed()} so far, counting any you'd already saved.`]]); }
   if (id === 'abel' && (q.abel === 'plans' || q.abel === 'got')) {
     if (q.abel === 'got') { if (!room()) return full(); q.abel = 'done'; return finish('Recover the Building Plans', [["{shock}My plans! Not a page missing.", "{happy}Houses, a workshop, even a proper town hall. It's all in here."], ["{idea}When there's a spot for a workshop, I'll start putting this valley back together. Board by board."]]); }
     return talk([["{worried}The goblins carried my plans off to one of the old ruins in the Rootwood.", "{think}Rolled-up sheets, covered in blue lines. You can't miss them."]]); }

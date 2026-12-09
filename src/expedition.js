@@ -604,7 +604,7 @@ class Expedition extends Farm {
       <div class="row" style="justify-content:flex-end"><button class="mbtn" id="rLeave">Leave it</button><button class="mbtn go" id="rTake">Take ${P.name} with you</button></div>`, () => {
       $('rLeave').onclick = () => { closeModal(); st.recruit = 'left'; save(); this.tweens.add({ targets: pet, alpha: 0, duration: 400, onComplete: () => pet.destroy() }); };
       $('rTake').onclick = () => { closeModal(); st.recruit = 'took'; SND.jingle('befriend'); const mon = monNew(sp, lv); (S.run.freed = S.run.freed || []).push({ sp, name: mon.name });
-        if (S.vq && typeof S.vq.rowan === 'number') { S.vq.rowan++; questUi(); } save();
+        stat('freed'); if (S.vq && typeof S.vq.rowan === 'number') { S.vq.rowan++; questUi(); } save();
         this.trainerSay(rwSay('gone', this)); this.fx(pet.x, pet.y - 14, 'level_up');
         this.tweens.add({ targets: pet, x: this.p.x + 14, y: this.p.y, duration: 700, ease: 'Sine.easeInOut', onComplete: () => this.tweens.add({ targets: pet, y: pet.y - 8, duration: 140, yoyo: true, repeat: 1, onComplete: () => this.tweens.add({ targets: pet, alpha: 0, duration: 400, onComplete: () => pet.destroy() }) }) });
         this.time.delayedCall(1400, () => monGrant(mon)); }; }); }
@@ -645,7 +645,7 @@ class Expedition extends Farm {
   // and it's yours whatever happens next (safe home, knocked out, or the game closed).
   freeCreature() { const C = this.room.creature, c = this.crit, N = rwNode(S.run), P = SPECIES[C.sp];
     if (!this.cleared) return toast('Deal with its captors first!', 1200); if (!N.creature || N.creature.done) return;
-    c.free = true; N.creature.done = true; C.done = true; SND.jingle('befriend'); const lv = Math.max(1, Math.round((S.run.depth - 1) * 8 / 6) - 1),   /* two levels under the foes at this depth */ mon = monNew(C.sp, lv + sk('free_lv'), C.fabled); (S.run.freed = S.run.freed || []).push({ sp: C.sp, name: mon.name, fabled: !!C.fabled }); if (S.vq && typeof S.vq.rowan === 'number') { S.vq.rowan++; questUi(); }   /* Find the Missing Companions */
+    c.free = true; N.creature.done = true; C.done = true; SND.jingle('befriend'); const lv = Math.max(1, Math.round((S.run.depth - 1) * 8 / 6) - 1),   /* two levels under the foes at this depth */ mon = monNew(C.sp, lv + sk('free_lv'), C.fabled); (S.run.freed = S.run.freed || []).push({ sp: C.sp, name: mon.name, fabled: !!C.fabled }); stat('freed'); if (S.vq && typeof S.vq.rowan === 'number') { S.vq.rowan++; questUi(); }   /* Find the Missing Companions */
     for (const im of c.cage) this.tweens.add({ targets: im, alpha: 0, y: im.y + 6, duration: 400, onComplete: () => im.destroy() }); this.room.grid[C.y][C.x] = 0; this.tweens.killTweensOf(c.spr);
     this.fx(c.spr.x, c.spr.y - 14, 'level_up'); this.tweens.add({ targets: c.spr, y: c.spr.y - 8, duration: 160, yoyo: true, repeat: 2, onComplete: () => this.tweens.add({ targets: c.spr, alpha: 0, duration: 500, delay: 300, onComplete: () => c.spr.destroy() }) });
     save(); rwHud(true, this); useBtn();
