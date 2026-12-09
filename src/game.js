@@ -2139,7 +2139,7 @@ const stick = { x: 0, y: 0, id: null };
   $('ults').addEventListener('pointerdown', e => { const u = e.target.closest('[data-u]'); if (u) { e.preventDefault(); skUse(+u.dataset.u); } });
 
   for (const k of Object.keys(ASSETS)) if (k.startsWith('mk_') || (k.startsWith('ui_') && !k.startsWith('ui_title')) || k.startsWith('jk_')) document.documentElement.style.setProperty('--' + k.replace('_', '-'), `url(${ASSETS[k]})`);
-  for (const k of Object.keys(ASSETS)) if (k.startsWith('bl_')) document.documentElement.style.setProperty('--' + k.replace(/_/g, '-'), `url(${ASSETS[k]})`);
+  for (const k of Object.keys(ASSETS)) if (k.startsWith('bl_') || k.startsWith('bu_')) document.documentElement.style.setProperty('--' + k.replace(/_/g, '-'), `url(${ASSETS[k]})`);
   for (const [v, k] of [['dl', 'dlg_l'], ['dm', 'dlg_m'], ['dr', 'dlg_r'], ['dn', 'dlg_next'], ['dh', 'dlg_hollis'], ['dbf', 'dlg_bram'], ['db', 'npc_bram']]) if (ASSETS[k]) document.documentElement.style.setProperty('--' + v, `url(${ASSETS[k]})`);   // the talk box
   $('bCraft').innerHTML = ASSETS.hud_craft ? `<img src="${ASSETS.hud_craft}" alt="">` : `<span class="stand">${bl('nav_crafting', '3px')}</span>`;   /* crafting straight from the top (9 Dec 2026, the developer's ask): their workbench picture, cut by tools/art/cut_hud_icons.py like the map, journal and bag */
   $('bCraft').addEventListener('click', () => jHud('craft'));   /* each HUD shortcut: opens its page, goes there if the journal is open, closes it if you're already there */
@@ -2497,6 +2497,10 @@ function modal(html, wire) { $('modal').classList.remove('tbm'); if (TALKERS.tes
   const was = $('modal').style.display === 'flex'; $('modal').style.display = 'flex';
   if (!was && !$('modal').classList.contains('talk') && menuMotion()) { const m = $('modal'); m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); clearTimeout(modal.t); modal.t = setTimeout(() => m.classList.remove('pop'), 700); }   /* a window pops open and its rows slide in (8 Dec 2026) */
   if (wire) wire(); }
+// buttons whose words run to two lines use the pack's plain button (its rivets would stretch into lines): marked as menus change
+{ let q = 0; const mark = () => { q = 0; for (const b of document.querySelectorAll('#jr .jbtn, #modal .mbtn')) b.classList.toggle('tall', b.offsetHeight > 48); };
+  const ob = new MutationObserver(() => { if (!q) q = requestAnimationFrame(mark); }); for (const id of ['jr', 'modal']) { const el = document.getElementById(id); if (el) ob.observe(el, { childList: true, subtree: true }); }
+  addEventListener('resize', () => { if (!q) q = requestAnimationFrame(mark); }); }
 const menuMotion = () => !(opts.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches);
 function closeModal() { $('modal').classList.remove('tbm'); $('modal').style.display = 'none'; $('mbox').style.width = ''; $('mbox').onclick = null; }
 // ---------- pick menus (8 Dec 2026, the developer: "I want all the menus to be more interactive and to be able to select exactly how many I want
@@ -4780,7 +4784,7 @@ function openSlots(note) {
     $('mClose').onclick = closeModal; $('mRestore').onclick = () => restoreSave();
     $('mbox').onclick = e => { const u = e.target.closest('[data-use]'), d = e.target.closest('[data-del]');
       if (u) { $('mbox').onclick = null; try { if (+u.dataset.use !== SLOT) save(); } catch (e) {} return useSlot(+u.dataset.use); }
-      if (d) { if (!d.dataset.sure) { d.dataset.sure = 1; d.classList.add('danger'); d.textContent = `Delete slot ${+d.dataset.del + 1}? Tap again`; return; } const i = +d.dataset.del; if (i === SLOT) saveOff = true; localStorage.removeItem(SLOT_KEYS[i]); if (i === SLOT) return useSlot(i); $('mbox').onclick = null; openSlots(); } }; });
+      if (d) { if (!d.dataset.sure) { d.dataset.sure = 1; d.classList.add('danger'); d.textContent = `Delete slot ${+d.dataset.del + 1}?`; d.setAttribute('aria-label', `Tap again to delete slot ${+d.dataset.del + 1} for good`); return; } const i = +d.dataset.del; if (i === SLOT) saveOff = true; localStorage.removeItem(SLOT_KEYS[i]); if (i === SLOT) return useSlot(i); $('mbox').onclick = null; openSlots(); } }; });
 }
 
 // ---------- boot ----------

@@ -20,6 +20,9 @@ const SVGI = (() => { const w = d => `<svg viewBox="0 0 24 24" fill="none" strok
   helm: w('<path d="M4 15v-3a8 8 0 0 1 16 0v3M2 15h20v4H2z"/>'), chest: w('<path d="m8 3-5 4 3 5 2-1.5V21h8V10.5l2 1.5 3-5-5-4a4 4 0 0 1-8 0z"/>'), legs: w('<path d="M6 3h12l1 18h-5l-2-10-2 10H5z"/>'),
   boot: w('<path d="M7 3h7v10l6 3v5H4v-6l3-2z"/>'), sword: w('<path d="m14 4 6-1-1 6-9 9-5-5zM6 13l5 5M4 20l3-3"/>'), shield: w('<path d="m12 2 8 3v6c0 5-3.5 8.5-8 11-4.5-2.5-8-6-8-11V5z"/>'),
   ring: w('<circle cx="12" cy="15" r="6"/><path d="m9 6 3-3 3 3-3 3z"/>'), neck: w('<path d="M5 3c0 6 3 10 7 10s7-4 7-10"/><path d="m12 13-3 3 3 5 3-5z"/>') }; })();
+// the developer's pixel glyphs (art/ui_bloomui, 9 Dec 2026) take the place of the line-drawn ones where they exist
+for (const [k, n] of [['x', 'close'], ['back', 'back'], ['chev', 'next'], ['up', 'up'], ['down', 'down'], ['plus', 'plus'], ['minus', 'minus']]) if (ASSETS['bu_glyph_' + n]) SVGI[k] = `<img class="bug" src="${ASSETS['bu_glyph_' + n]}" alt="" aria-hidden="true">`;
+const buIcon = (n, cls = '') => ASSETS['bu_icon_' + n] ? `<img class="bui ${cls}" src="${ASSETS['bu_icon_' + n]}" alt="">` : '';   // the pack's 32 px pictures, drawn 1:1
 const jMeter = (label, val, max, cls, text) => `<div class="jm ${cls}"><span class="l">${label}</span><div class="t"><i style="width:${max ? jClamp(val / max * 100, 0, 100) : 0}%"></i></div><span class="v">${text != null ? text : `${val}/${max}`}</span></div>`;
 const jTog = (a, on, extra = '') => `<button class="jtog${on ? ' on' : ''}" data-a="${a}" ${extra} role="switch" aria-checked="${!!on}"><i></i></button>`;
 const jRow = (ic, title, sub, ctl, extra = '') => `<div class="jrow" ${extra}>${ic ? `<span class="ji">${ic}</span>` : ''}<span class="jt"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span>${ctl || ''}</div>`;
@@ -53,7 +56,7 @@ function openJournal(tab = 'idx', o = {}) {
     const top = keepTop != null ? keepTop : old && !how ? old.scrollTop : 0;
     const tabs = P.tabs && P.tabs.length ? `<div class="jtabs${P.chips ? ' chips' : ''}" role="tablist">${P.tabs.map(([k, l, ic]) => `<button class="${k === P.tab ? 'on' : ''}" data-a="tab" data-t="${k}" role="tab" aria-selected="${k === P.tab}">${ic || ''}<span>${l}</span></button>`).join('')}</div>` : '';
     const nav = JSEC.map(([k, l, ic]) => { const on = k === 'idx' ? J.tab !== 'map' : k === J.tab;
-      return `<button class="${on ? 'on' : ''}${k === 'idx' && jDot() ? ' dot' : ''}" data-a="sec" data-s="${k}" ${on ? 'aria-current="page"' : ''}>${jIcon('nav_' + ic + (on ? '_sel' : ''), '2px')}<span>${l}</span></button>`; }).join('');
+      return `<button class="${on ? 'on' : ''}${k === 'idx' && jDot() ? ' dot' : ''}" data-a="sec" data-s="${k}" ${on ? 'aria-current="page"' : ''}>${buIcon(ic) || jIcon('nav_' + ic + (on ? '_sel' : ''), '2px')}<span>${l}</span></button>`; }).join('');
     bk.innerHTML = `<div class="jpaper${P.cls ? ' ' + P.cls : ''}${P.sum ? '' : ' nosum'}${tabs ? '' : ' notabs'}${P.sum && tabs && !P.chips ? ' tr' : ''}">
       <header class="jhead">${J.hist.length ? `<button class="jback" data-a="back" aria-label="Back">${SVGI.back}</button>` : `<span class="jleaf">${jIcon('leaf_a', '2px')}</span>`}<h1>${P.title}</h1><small>${P.sub || 'Field journal'}</small>${J.tab === 'set' ? '' : `<button class="jset" data-a="sec" data-s="set" aria-label="Settings">${jIcon('nav_settings', '2px')}</button>`}<button class="jx" data-a="close" aria-label="Close journal">${SVGI.x}</button></header>
       ${P.sum ? `<section class="jsum">${P.sum}</section>` : ''}${tabs}
@@ -174,10 +177,10 @@ const qText = h => { const d = document.createElement('div'); d.innerHTML = h ||
 // "In focus": on a run, where you are (tap for the explored map); at home, the quest you pinned, or one you could take up
 function jFocus() {
   if (S.run) { const R = S.run, tot = R.tut ? 3 : RW_DEPTHS, seen = (R.path || []).length;
-    return `<button class="jfocus run" data-a="sec" data-s="map"><span class="ji">${glyphImg('rw_roots')}</span><span class="jt"><i>In focus</i><b>Rootwood · room ${R.depth} of ${tot}</b><small>${plural(seen, 'room')} explored · tap for the map</small></span>${SVGI.chev}</button>`; }
+    return `<button class="jfocus run" data-a="sec" data-s="map"><span class="ji">${buIcon('compass') || glyphImg('rw_roots')}</span><span class="jt"><i>In focus</i><b>Rootwood · room ${R.depth} of ${tot}</b><small>${plural(seen, 'room')} explored · tap for the map</small></span>${SVGI.chev}</button>`; }
   const list = questList(); if (!list.length) return '';
   const t = questTracked(list), e = t || list[0], q = qText(e.html);
-  return `<button class="jfocus" data-a="sec" data-s="quest" data-o='{"sel":"${e.id}"}'><span class="ji">${glyphImg('board')}</span><span class="jt"><i>${t ? 'In focus · pinned' : 'In focus · you could do'}</i><b>${q.title}</b><small>${q.step}</small></span>${SVGI.chev}</button>`; }
+  return `<button class="jfocus" data-a="sec" data-s="quest" data-o='{"sel":"${e.id}"}'><span class="ji">${buIcon('pin') || glyphImg('board')}</span><span class="jt"><i>${t ? 'In focus · pinned' : 'In focus · you could do'}</i><b>${q.title}</b><small>${q.step}</small></span>${SVGI.chev}</button>`; }
 const gateOpen = () => !!S.named && !['wake', 'start', 'fight', 'weapon'].includes(S.intro);
 JP.idx = {
   render() { const H = S.hero, sk = typeof skFree === 'function' ? skFree() : 0, team = S.team || [], ranch = S.ranch || [], list = questList(), t = questTracked(list);
@@ -187,11 +190,11 @@ JP.idx = {
     const pts = [H.pts ? plural(H.pts, 'attribute point') : '', sk ? plural(sk, 'skill point') : ''].filter(Boolean).join(' · ');
     const rows = [
       ent('you', 'Character', jIcon('nav_character', '2px'), pts ? `${pts} to spend` : `Level ${H.lv} · equipment, attributes, skills, awards`, !!pts),
-      ent('mon', 'Bloombeasts', jIcon('nav_monsters', '2px'), !S.named ? 'Not met yet' : `${plural(1 + team.length + ranch.length, 'Bloombeast')} · ${S.mon.name} ${S.mon.job ? 'working on the farm' : 'beside you'}${S.mon.pts ? ` · ${S.mon.pts} points` : ''}`, (S.mon.pts || 0) > 0 || dexDue()),
-      ent('town', 'Town', jIcon('nav_settlement', '2px'), homes ? `${homes} of ${RESTORE_WHO.length} open${building ? ` · ${building} being built` : ''}` : building ? `${building} being built overnight` : saved ? `${plural(saved, 'villager')} rescued` : 'Nobody has moved in yet'),
-      ent('craft', 'Recipes', jIcon('nav_crafting', '2px'), ready ? `${ready} ready to make` : 'Search, filter and make things'),
-      ent('quest', 'Quests', glyphImg('board'), list.length ? `${list.length} under way${t ? ` · pinned: ${qText(t.html).title}` : ' · none pinned'}` : 'Nothing right now'),
-      ent('gate', 'Rootgate', glyphImg('gate'), S.run ? `In the Rootwood · room ${S.run.depth}` : gateOpen() ? 'The Rootwood is open' : 'Hollis wants a word first')];
+      ent('mon', 'Bloombeasts', buIcon('paw') || jIcon('nav_monsters', '2px'), !S.named ? 'Not met yet' : `${plural(1 + team.length + ranch.length, 'Bloombeast')} · ${S.mon.name} ${S.mon.job ? 'working on the farm' : 'beside you'}${S.mon.pts ? ` · ${S.mon.pts} points` : ''}`, (S.mon.pts || 0) > 0 || dexDue()),
+      ent('town', 'Town', buIcon('farm') || jIcon('nav_settlement', '2px'), homes ? `${homes} of ${RESTORE_WHO.length} open${building ? ` · ${building} being built` : ''}` : building ? `${building} being built overnight` : saved ? `${plural(saved, 'villager')} rescued` : 'Nobody has moved in yet'),
+      ent('craft', 'Recipes', buIcon('craft') || jIcon('nav_crafting', '2px'), ready ? `${ready} ready to make` : 'Search, filter and make things'),
+      ent('quest', 'Quests', buIcon('pin') || glyphImg('board'), list.length ? `${list.length} under way${t ? ` · pinned: ${qText(t.html).title}` : ' · none pinned'}` : 'Nothing right now'),
+      ent('gate', 'Rootgate', buIcon('rootgate') || glyphImg('gate'), S.run ? `In the Rootwood · room ${S.run.depth}` : gateOpen() ? 'The Rootwood is open' : 'Hollis wants a word first')];
     return { title: 'Field journal', sub: S.hero.name ? `${S.hero.name}'s journal` : 'Day ' + S.day, main: `${jFocus()}<div class="jidx">${rows.join('')}</div>`, cls: 'idx' }; },
   act() {},
 };
@@ -205,9 +208,9 @@ function townLine(id) { const R = RESIDENTS[id], B = TOWN_B[R.b], st = resState(
 JP.town = {
   render(st) { const ids = Object.keys(RESIDENTS).filter(id => S.villagers && S.villagers[id]), lost = Object.keys(RESIDENTS).length - ids.length;
     const card = id => { const R = RESIDENTS[id], B = TOWN_B[R.b], L = townLine(id), svc = TOWN_SVC(id);
-      return `<button class="jtown${st.sel === id ? ' on' : ''}" data-a="who" data-k="${id}"><span class="ji">${glyphImg(B.glyph || 'smithy')}</span><span class="jt"><b>${R.name}</b><small class="tr">${R.what[0].toUpperCase() + R.what.slice(1)}</small><small>${L.now}</small>
+      return `<button class="jtown${st.sel === id ? ' on' : ''}" data-a="who" data-k="${id}"><span class="ji">${(B.glyph || 'smithy') === 'smithy' && buIcon('smithy') || glyphImg(B.glyph || 'smithy')}</span><span class="jt"><b>${R.name}</b><small class="tr">${R.what[0].toUpperCase() + R.what.slice(1)}</small><small>${L.now}</small>
         <small class="${L.open ? 'ok' : 'dim'}">${L.open ? '✓ ' + svc.join(', ') : 'Services open once ' + B.name + ' stands'}</small><small class="dim">${L.where}</small></span>${SVGI.chev}</button>`; };
-    const hollis = S.intro === 'done' || S.intro === 'loop' ? `<button class="jtown" data-a="who" data-k="hollis"><span class="ji">${glyphImg('camp')}</span><span class="jt"><b>Hollis</b><small class="tr">Guide and seller</small><small class="ok">✓ Shop, animals and feed</small><small class="dim">At his camp, east of the valley road</small></span>${SVGI.chev}</button>` : '';
+    const hollis = S.intro === 'done' || S.intro === 'loop' ? `<button class="jtown" data-a="who" data-k="hollis"><span class="ji">${buIcon('camp') || glyphImg('camp')}</span><span class="jt"><b>Hollis</b><small class="tr">Guide and seller</small><small class="ok">✓ Shop, animals and feed</small><small class="dim">At his camp, east of the valley road</small></span>${SVGI.chev}</button>` : '';
     const board = boardOn() ? (() => { const L = boardToday(), done = L.filter(q => q.done).length; return `<button class="jtown" data-a="sec" data-s="quest" data-o='{"sel":"board"}'><span class="ji">${glyphImg('board')}</span><span class="jt"><b>Notice board</b><small>${L.length ? `${plural(L.length, 'request')} today · ${done} delivered` : 'Nothing pinned up today'}</small><small class="dim">Where the road meets the town ground</small></span>${SVGI.chev}</button>`; })() : '';
     const main = (ids.length || hollis ? `<div class="jgrid2 town">${hollis}${ids.map(card).join('')}${board}</div>` : '<p class="jhint">Nobody has moved in yet. The valley\'s people are lost in the Rootwood.</p>')
       + (lost && ids.length ? `<p class="jhint">${plural(lost, 'more villager')} still lost in the Rootwood.</p>` : '')
@@ -434,7 +437,7 @@ function monTeamTab(sel) { const home = !S.run, team = S.team || [], ranch = S.r
     (home ? '' : '<p class="jhint">You can change who is at home once you are back in the valley.</p>'); }
 // the profile of a Bloombeast that isn't beside you: its growth and abilities as they stand, and where it is
 function monOther(st, c, side) { const f = formAt(c.sp, c.lv), Q = SPECIES[f], team = S.team || [], inTeam = team.includes(c), nx = Math.round(xpNext(c.lv) * .9);
-  const head = `<div class="jport sm">${monPic(f, 60)}</div><div class="jsd"><b>${c.name}${c.fabled ? ' ★' : ''} · Lv ${c.lv}</b><span class="badges row">${jIcon(elBadge(Q.type))}<small>${Q.type}</small>${jIcon('role_' + Q.role)}<small>${ROLES[Q.role].name}</small></span>${jMeter('XP', c.xp || 0, nx, 'xp')}<small>${inTeam ? 'Travelling in your party' : 'Resting at home'} · Special: <b>${Q.move}</b></small><span style="display:flex;gap:6px;margin-top:6px"><button class="jbtn" data-a="elguide" data-k="${Q.type}" style="padding:4px 10px;font-size:13px">Elemental Guide</button><button class="jbtn" data-a="dex" style="padding:4px 10px;font-size:13px">Collection ${dexFound().length}/${RW_CREATURES.length}</button></span></div>`;
+  const head = `<div class="jport sm">${monPic(f, 60)}</div><div class="jsd"><b>${c.name}${c.fabled ? ' ★' : ''} · Lv ${c.lv}</b><span class="badges row">${jIcon(elBadge(Q.type))}<small>${Q.type}</small>${jIcon('role_' + Q.role)}<small>${ROLES[Q.role].name}</small></span>${jMeter('XP', c.xp || 0, nx, 'xp')}<small>${inTeam ? 'Travelling in your party' : 'Resting at home'} · Special: <b>${Q.move}</b></small><span style="display:flex;gap:6px;margin-top:6px"><button class="jbtn" data-a="elguide" data-k="${Q.type}" style="font-size:13px">Elemental Guide</button><button class="jbtn" data-a="dex" style="font-size:13px">Collection ${dexFound().length}/${RW_CREATURES.length}</button></span></div>`;
   const t = ['grow', 'abil', 'job', 'team'].includes(st.t) ? st.t : 'grow'; let main = '', foot = '';
   if (t === 'grow') { const evo = Q.evo; main = `<div class="jpts">${c.pts ? `<b>${c.pts}</b> point${c.pts === 1 ? '' : 's'} saved: spend them once ${c.name} is beside you.` : 'No points saved. It gets 3 each level.'}</div>`
     + `<h3 class="jh3">Evolution</h3>${evo ? `<p class="jp">Stage ${Q.stage || 1}. Evolves into <b>${SPECIES[evo[0]].name}</b> at level ${evo[1]}.</p>${jMeter('Lv', c.lv, evo[1], 'xp', `${c.lv}/${evo[1]}`)}` : `<p class="jp">Stage ${Q.stage || 1}: its final form.</p>`}`; }
@@ -465,7 +468,7 @@ JP.mon = {
     if (sel !== S.mon) return monOther(st, sel, side);
     // a monster's profile (and, in landscape, the profile is shown straight away beside the journal's left column)
     const sum = `<div class="jport sm">${monPic(sp, 60)}</div><div class="jsd"><b>${S.mon.name} · Lv ${S.mon.lv}</b><span class="badges row">${jIcon(elBadge(P.type))}<small>${P.type}</small>${jIcon('role_' + monRole())}<small>${R.name}</small></span>
-      ${S.mon.down ? '<small class="lack">Fainted: back on its feet soon</small>' : jMeter('HP', S.mon.hp, monMax(), 'hp')}${jMeter('XP', S.mon.xp, monNext(), 'xp')}<small>Special: <b>${P.move}</b></small><span style="display:flex;gap:6px;margin-top:6px"><button class="jbtn" data-a="elguide" data-k="${P.type}" style="padding:4px 10px;font-size:13px">Elemental Guide</button><button class="jbtn" data-a="dex" style="padding:4px 10px;font-size:13px">Collection ${dexFound().length}/${RW_CREATURES.length}${dexDue() ? ' •' : ''}</button></span></div>`;
+      ${S.mon.down ? '<small class="lack">Fainted: back on its feet soon</small>' : jMeter('HP', S.mon.hp, monMax(), 'hp')}${jMeter('XP', S.mon.xp, monNext(), 'xp')}<small>Special: <b>${P.move}</b></small><span style="display:flex;gap:6px;margin-top:6px"><button class="jbtn" data-a="elguide" data-k="${P.type}" style="font-size:13px">Elemental Guide</button><button class="jbtn" data-a="dex" style="font-size:13px">Collection ${dexFound().length}/${RW_CREATURES.length}${dexDue() ? ' •' : ''}</button></span></div>`;
     let main = '', foot = '';
     if (st.t === 'grow') { const pts = S.mon.pts || 0, p = st.pend, left = pts - pendSum(p);
       main = `<div class="jpts">${pts ? `<b>${left}</b> point${left === 1 ? '' : 's'} to spend` : 'No points to spend. It gets 3 each level.'}</div>${Object.keys(MON_STATS).map(k => jStatRow(jIcon('st_' + MSK[k]), MON_STATS[k][0], monStat(k), p[k] || 0, pts ? left > 0 : null, k, 'm')).join('')}`;
@@ -606,6 +609,9 @@ const glyph = (() => { const C = {}; return k => { if (C[k]) return C[k]; const 
   for (let y = 0; y < 9; y++) for (let i = 0; i < 9; i++) { const col = MAPCOL[g[y][i]]; if (col) { x.fillStyle = '#3A3A50'; x.fillRect(i, y, 3, 3); } }
   for (let y = 0; y < 9; y++) for (let i = 0; i < 9; i++) { const col = MAPCOL[g[y][i]]; if (col) { x.fillStyle = col; x.fillRect(i + 1, y + 1, 1, 1); } }
   return C[k] = c.toDataURL(); }; })();
+// a place's marker: the pack's pictures where there is one (art/ui_bloomui), else the little drawn glyph
+const MK_BU = { house: 'farm', gate: 'rootgate', camp: 'camp', smithy: 'smithy', me: 'pin', mon: 'paw' };
+const mkPic = g => MK_BU[g] && ASSETS['bu_icon_' + MK_BU[g]] ? `<img class="bu" src="${ASSETS['bu_icon_' + MK_BU[g]]}" alt="">` : `<img src="${glyph(g)}" alt="">`;
 const mapPlaces = () => [['Your farm', HOUSE.x + 4, HOUSE.y + 4, 'house'], ['The Rootgate', ROOTGATE.door[0] + .5, ROOTGATE.y + 1, 'gate'], ['Town ground', (TOWN.x0 + TOWN.x1) / 2, TOWN.y0 + 3, 'town']   /* at the top of the ground, clear of the buildings */,
   ["Hollis's camp", STAND.x + 1.5, STAND.y + 2, 'camp'],
   ...(boardOn() && boardSpot() ? [['Notice board', boardSpot()[0] + 1, boardSpot()[1] + 1.5, 'board']] : []),
@@ -618,7 +624,7 @@ JP.map = {
     const me = shopB ? [shopR.x + shopB.door + .5, shopR.y + shopB.h + .5] : inside ? [DOOR.x + .5, DOOR.y + 1.5] : [scene.p.x / T, scene.p.y / T], mon = !inside && scene.mon && S.named && !S.mon.job ? [scene.mon.x / T, scene.mon.y / T] : null; st.me = me;
     const marks = [...PL.map(([n, x, y, g], i) => ({ n, x, y, g, i })), ...(mon ? [{ n: S.mon.name, x: mon[0], y: mon[1], g: 'mon', who: 1 }] : []), { n: (S.hero && S.hero.name) || 'You', x: me[0], y: me[1], g: 'me', who: 1 }];
     st.marks = marks; st.PL = PL;
-    const places = PL.map(([n, , , g], i) => `<button class="jplace" data-a="go" data-i="${i}"><img src="${glyph(g)}" alt="">${n}</button>`).join('');
+    const places = PL.map(([n, , , g], i) => `<button class="jplace" data-a="go" data-i="${i}">${mkPic(g)}${n}</button>`).join('');
     return { title: 'The valley', sub: shopB ? `You are in ${shopB.name}` : inside ? 'You are indoors' : 'Map', cls: 'map', sum: J.tall ? '' : `<div class="jplist">${places}</div>`,
       main: `<div class="jvp mapvp"><div class="jworld" style="width:${W * P}px;height:${H * P}px"><img class="mimg" src="${img}" style="width:${W * P}px;height:${H * P}px" alt="Map of the valley"></div><div class="mlay"></div>
         <div class="jfloat"><button class="jicon" data-a="mz" data-z="1" aria-label="Zoom in">${SVGI.plus}</button><button class="jicon" data-a="mz" data-z="-1" aria-label="Zoom out">${SVGI.minus}</button><button class="jicon go" data-a="me" aria-label="Find me">${SVGI.target}</button><button class="jicon" data-a="mreset" aria-label="Reset view">${SVGI.reset}</button></div>
@@ -626,7 +632,7 @@ JP.map = {
   after(st) { const vp = $('jb').querySelector('.mapvp'); if (!vp) return; const w = vp.querySelector('.jworld'), lay = vp.querySelector('.mlay'), P = 3;
     const fit = () => Math.min(vp.clientWidth / (W * P), vp.clientHeight / (H * P)), cover = () => Math.max(vp.clientWidth / (W * P), vp.clientHeight / (H * P));
     if (!st.cam) st.cam = { x: st.me[0] * P, y: st.me[1] * P, z: Math.max(cover(), 1.6) };
-    lay.innerHTML = st.marks.map((m, i) => `<span class="mk ${m.who ? 'who' : ''} ${m.g}" data-m="${i}"><img src="${glyph(m.g)}" alt="">${m.who ? '' : `<em>${m.n.replace(/ · .*/, '')}</em>`}</span>`).join('');
+    lay.innerHTML = st.marks.map((m, i) => `<span class="mk ${m.who ? 'who' : ''} ${m.g}" data-m="${i}">${mkPic(m.g)}${m.who ? '' : `<em>${m.n.replace(/ · .*/, '')}</em>`}</span>`).join('');
     const apply = () => { const z = st.cam.z, hw = vp.clientWidth / 2 / z, hh = vp.clientHeight / 2 / z;   // keep the map filling the view when it's bigger than it
       st.cam.x = W * P > hw * 2 ? jClamp(st.cam.x, hw, W * P - hw) : W * P / 2; st.cam.y = H * P > hh * 2 ? jClamp(st.cam.y, hh, H * P - hh) : H * P / 2; const ox = vp.clientWidth / 2 - st.cam.x * z, oy = vp.clientHeight / 2 - st.cam.y * z;
       w.style.transform = `translate(${ox}px,${oy}px) scale(${z})`;

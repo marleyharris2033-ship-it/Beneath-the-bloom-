@@ -927,6 +927,52 @@ body.bagopen #hotbar{z-index:24}
 #jb .jgrp button img{width:20px;height:20px;image-rendering:pixelated}
 #jb .jgrp button.on{background:var(--green);color:#F2E6CA}
 @media (max-width:380px){#jb .jgrp button{font-size:12.5px;gap:3px}#jb .jgrp button img{width:16px;height:16px}}
+
+/* ===== the developer's interface pack (9 Dec 2026, art/ui_bloomui, cut by tools/art/cut_bloomui_pack.py) =====
+   Buttons, tabs and cards are its nine-slices at twice their own pixels (a 22 px button is 44 px tall); pressed, selected and
+   disabled are the pack's own states. Words stay dark ink on the pale pieces and cream on the green. */
+#jb .jbtn,#jb .jx,#jb .jback,#jb .jset,#jb .jicon,#jb .jpm,.mbtn,#modal #mbox .mbtn{border:0;border-radius:0;box-shadow:none;background:none;border-image:var(--bu-button-paper-normal) 9 fill / 18px / 0 stretch;image-rendering:pixelated;color:var(--ink);transition:none}
+.mbtn,#modal #mbox .mbtn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;padding:6px 16px}
+.mqty .mbtn,#modal #mbox .mqty .mbtn{min-width:44px;padding:4px 10px}
+#jb .jbtn:active:not(:disabled),#jb .jx:active,#jb .jback:active,#jb .jset:active,#jb .jicon:active,#jb .jpm:active:not(:disabled),.mbtn:active:not(:disabled),#modal #mbox .mbtn:active:not(:disabled),#modal #mbox .mbtn:active{border-image-source:var(--bu-button-paper-pressed);transform:none;box-shadow:none;padding-top:8px;padding-bottom:4px}
+#jb .jbtn.go,#jb .jicon.go,.mbtn.go,#modal #mbox .mbtn.go{border-image-source:var(--bu-button-primary-normal);color:#F2E6CA;background:none}
+#jb .jbtn.go:active:not(:disabled),#jb .jicon.go:active,.mbtn.go:active:not(:disabled),#modal #mbox .mbtn.go:active:not(:disabled),#modal #mbox .mbtn.go:active{border-image-source:var(--bu-button-primary-pressed)}
+#jb .jbtn.danger,.mbtn.danger,#modal #mbox .mbtn.danger{border-image-source:var(--bu-button-wood-normal);color:#FFF3DA;background:none}#jb .jbtn.danger:active,.mbtn.danger:active,#modal #mbox .mbtn.danger:active{border-image-source:var(--bu-button-wood-pressed)}
+#jb .jbtn:disabled,#jb .jpm:disabled,.mbtn:disabled,#modal #mbox .mbtn:disabled,.mbtn.off,#modal #mbox .mbtn.off{border-image-source:var(--bu-button-paper-disabled);color:#565972;opacity:1;background:none}
+#jb .jbtn.go:disabled,.mbtn.go:disabled,#modal #mbox .mbtn.go:disabled{border-image-source:var(--bu-button-primary-disabled);color:#46465E}
+#jb .jicon.on{border-image-source:var(--bu-button-paper-selected)}
+#jb .jbtn.sm{min-height:44px}
+#jb .jbtn{padding:6px 20px}#jb .jbtn.sm{padding:4px 18px}.mbtn,#modal #mbox .mbtn{padding-left:20px;padding-right:20px}
+/* squares and two-line buttons: the plain pieces, without the rivets */
+#jb .jx,#jb .jback,#jb .jset,#jb .jicon,#jb .jpm,#jb .jbtn.tall,.mbtn.tall,#modal #mbox .mbtn.tall,.mqty .mbtn,#modal #mbox .mqty .mbtn{border-image-source:var(--bu-button-paper-normal-plain)}
+#jb .jx:active,#jb .jback:active,#jb .jset:active,#jb .jicon:active,#jb .jpm:active:not(:disabled),#jb .jbtn.tall:active:not(:disabled),.mbtn.tall:active:not(:disabled),#modal #mbox .mbtn.tall:active:not(:disabled),.mqty .mbtn:active:not(:disabled),#modal #mbox .mqty .mbtn:active:not(:disabled){border-image-source:var(--bu-button-paper-pressed-plain)}
+#jb .jpm:disabled,#jb .jbtn.tall:disabled,.mbtn.tall:disabled,#modal #mbox .mbtn.tall:disabled,.mqty .mbtn:disabled,#modal #mbox .mqty .mbtn:disabled{border-image-source:var(--bu-button-paper-disabled-plain)}
+#jb .jicon.go,#jb .jbtn.go.tall,.mbtn.go.tall,#modal #mbox .mbtn.go.tall{border-image-source:var(--bu-button-primary-normal-plain)}#jb .jicon.go:active,#jb .jbtn.go.tall:active:not(:disabled),.mbtn.go.tall:active:not(:disabled),#modal #mbox .mbtn.go.tall:active:not(:disabled){border-image-source:var(--bu-button-primary-pressed-plain)}
+#jb .jbtn.go.tall:disabled,.mbtn.go.tall:disabled,#modal #mbox .mbtn.go.tall:disabled{border-image-source:var(--bu-button-primary-disabled-plain)}
+#jb .jbtn.danger.tall,.mbtn.danger.tall,#modal #mbox .mbtn.danger.tall{border-image-source:var(--bu-button-wood-normal-plain)}
+#jb .jicon.on{border-image-source:var(--bu-button-paper-selected-plain)}
+#jb .jx,#jb .jback,#jb .jset,#jb .jicon,#jb .jpm{padding:0}
+#modal #mbox .pkq .mbtn{min-width:44px;border-image-source:var(--bu-button-paper-normal-plain)}#modal #mbox .pkq .mbtn:active:not(:disabled){border-image-source:var(--bu-button-paper-pressed-plain)}#modal #mbox .pkq .mbtn:disabled{border-image-source:var(--bu-button-paper-disabled-plain)}
+#modal #mbox .pkq .mbtn[data-pq="max"]{padding:5px 14px!important}
+#jb .jbtn.tall,.mbtn.tall,#modal #mbox .mbtn.tall{padding-top:12px;padding-bottom:12px;line-height:1.25}
+#jb .jtabs button{border:0;border-radius:0;background:none;box-shadow:none;border-image:var(--bu-tab-normal) 9 fill / 18px / 0 stretch;image-rendering:pixelated;color:var(--ink);transition:none}
+#jb .jtabs button:active{border-image-source:var(--bu-tab-pressed)}
+#jb .jtabs button.on{border-image-source:var(--bu-tab-selected);background:none;color:var(--green);box-shadow:none}
+#jb img.bug{width:32px;height:32px;image-rendering:pixelated;display:block}
+#jb .jsheet .jx img.bug,#jb .jhead img.bug{width:32px;height:32px}
+#jb img.bui{width:32px;height:32px;image-rendering:pixelated;display:block}
+#jb .jnav button img.bui{width:32px;height:32px}
+#jb .jdot,#jb .jnav button.dot::after,#bJournal.dot::after,#lvB.dot::after{width:10px;height:10px;border-radius:0;box-shadow:none;background:var(--bu-notification) 0 0/10px 10px;image-rendering:pixelated}
+#jb .mk img.bu{width:32px;height:32px;margin:-30px 0 0 -16px;filter:drop-shadow(0 1px 0 rgba(0,0,0,.35))}#jb .mk.who img.bu{width:32px;height:32px;margin:-32px 0 0 -16px}
+#jb .mk em{top:4px}
+#jb .jplace img.bu{width:32px;height:32px;image-rendering:pixelated}
+#jb .jrec .pic{background:var(--bu-slot-normal) 0 0/100% 100%;image-rendering:pixelated;border:0;border-radius:0;width:64px;height:64px;display:grid;place-items:center}
+#jb .jrec .pic img{width:32px;height:32px}
+#jb .jrhead .pic{background:var(--bu-slot-selected) 0 0/100% 100%;image-rendering:pixelated;border:0;border-radius:0;width:64px;height:64px;display:grid;place-items:center}#jb .jrhead .pic img{width:32px;height:32px}
+/* the joystick: the pack's base and knob at twice their pixels */
+#stick{width:112px;height:112px;border:0;border-radius:50%;background:var(--bu-stick-base) 0 0/100% 100%;image-rendering:pixelated}
+#knob{left:30px;top:30px;width:52px;height:52px;border:0;border-radius:50%;background:var(--bu-stick-thumb) 0 0/100% 100%;image-rendering:pixelated;box-shadow:none}
+#goldB .coin{width:16px;height:16px}
 </style>
 </head>
 <body>

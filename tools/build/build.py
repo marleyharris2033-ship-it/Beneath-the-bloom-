@@ -47,6 +47,10 @@ for _n in ('journal', 'map', 'bag', 'craft'): A['hud_' + _n] = uri(_I.open(os.pa
 for _n in ('health', 'energy', 'fablemon'): A['ui_hb_' + _n] = uri(_I.open(os.path.join(ROOT, 'art', 'ui_hud', 'bar_' + _n + '.png')).convert('RGBA'))   # the bars by the clock (tools/art/cut_hud_bars.py): frame and icon with a window for the fill
 for _n in ('wx_sun', 'wx_cloud', 'wx_rain', 'wx_storm', 'wx_snow', 'wx_night', 'coin'): A['ui_hud_' + _n] = uri(_I.open(os.path.join(ROOT, 'art', 'ui_hud', _n + '.png')).convert('RGBA'))   # HUD glyphs (tools/art/hud_glyphs.py, stand-ins)
 A['ui_hudbars'] = open(os.path.join(ROOT, 'art', 'ui_hud', 'bars.json')).read()
+_BU = os.path.join(ROOT, 'art', 'ui_bloomui')   # the developer's interface pack (9 Dec 2026): buttons, tabs, slots, glyphs, joystick, icons (tools/art/cut_bloomui_pack.py)
+for _f in sorted(os.listdir(_BU)):
+    if _f.endswith('.png'): A['bu_' + _f[:-4]] = uri(_I.open(os.path.join(_BU, _f)).convert('RGBA'))
+if 'bu_coin16' in A: A['ui_hud_coin'] = A['bu_coin16']   # the pack's coin, at 16 px, by your gold
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'art'))
 from treat_icons import treat_icons
 A.update(treat_icons(A, uri))   # stand-in icons for Bloombeast food
