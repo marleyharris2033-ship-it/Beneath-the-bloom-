@@ -982,6 +982,17 @@ body.bagopen #hotbar{z-index:24}
 #stick{width:112px;height:112px;border:0;border-radius:50%;background:var(--bu-stick-base) 0 0/100% 100%;image-rendering:pixelated}
 #knob{left:30px;top:30px;width:52px;height:52px;border:0;border-radius:50%;background:var(--bu-stick-thumb) 0 0/100% 100%;image-rendering:pixelated;box-shadow:none}
 #goldB .coin{width:16px;height:16px}
+
+/* messages (9 Dec 2026, the developer: the framed box "pops up all the time for everything ... so distracting especially in fights"):
+   a slim dark strip like the HUD's own panels, small type, sliding up a little above the controls and fading; quieter still in a fight.
+   The framed text box stays for the dream and tutorial panels. */
+#toast,#toast.tick{border:2px solid #1E1C2A!important;border-image:none!important;border-radius:3px!important;background:rgba(42,40,58,.86)!important;box-shadow:inset 0 0 0 1px #8C7448,0 2px 0 rgba(0,0,0,.25)!important;
+  color:#F4E8CC!important;font-size:12.5px!important;font-weight:700;line-height:1.25!important;padding:3px 10px 4px!important;max-width:min(78vw,380px)!important;width:max-content;filter:none!important;
+  transform:translate(-50%,6px);transition:opacity .2s,transform .2s!important}
+#toast.on{transform:translate(-50%,0)}
+#toast::before,#toast::after,#toast.tick::before,#toast.tick::after{display:none!important}
+#toast.tick{color:#FFE7A8!important}
+#toast.fight.on{opacity:.8!important;font-size:11.5px!important;padding:2px 8px 3px!important}
 </style>
 </head>
 <body>
@@ -1017,7 +1028,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '09 Dec 10:33';
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '09 Dec 10:52';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -3407,8 +3418,10 @@ function autoTool(fx, fy) {
   const d = debAt(fx, fy), s = S.soil[fx + ',' + fy], want = d && !DEBRIS[d.k].forage ? DEBRIS[d.k].tool : s && s.c && !s.w ? 'can' : (ter[fy] && ter[fy][fx] === 2) && S.water < canMax() ? 'can' : null;
   const is = id => toolKind(id) === want, need = d && DEBRIS[d.k].need;   /* any tier of the tool counts; Ironbark wants the copper axe or better */
   if (!want || (h && is(h.id) && (!need || toolOk(h.id, need)))) return;
-  let i = need ? S.inv.findIndex((q, k) => k < HOT && q && toolOk(q.id, need)) : -1; if (i < 0) i = S.inv.findIndex((q, k) => k < HOT && q && is(q.id)); if (i >= 0) { if (item) autoTool.back = S.sel; S.sel = i; ui(); }
+  let i = need ? S.inv.findIndex((q, k) => k < HOT && q && toolOk(q.id, need)) : -1; if (i < 0) i = S.inv.findIndex((q, k) => k < HOT && q && is(q.id)); if (i >= 0) { if (h && ITEMS[h.id] && ITEMS[h.id].weapon) drawWeapon.last = h.id; else if (item) autoTool.back = S.sel; S.sel = i; ui(); }   /* from a weapon the tool stays in your hand, so holding the button keeps working (the developer, 9 Dec 2026); the weapon comes back when foes close in (drawWeapon) */
 }
+// the tool a job wants from your hotbar, any tier (need: the lowest that will do), or -1
+function toolSlot(kind, need) { let i = need ? S.inv.findIndex((q, k) => k < HOT && q && toolOk(q.id, need)) : -1; if (i < 0 && !need) i = S.inv.findIndex((q, k) => k < HOT && q && toolKind(q.id) === kind); return i; }
 function backupSave() { save(); const txt = btoa(unescape(encodeURIComponent(localStorage.getItem(SAVE) || '')));
   modal(`<h2>Back up</h2><p>This is your whole save. Copy it and keep it somewhere safe, like a note on your phone.</p><textarea id="mSave" readonly style="width:100%;height:110px;font:12px monospace;user-select:text;-webkit-user-select:text">${txt}</textarea>
     <div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Close</button><button class="mbtn go" id="mCopy">Copy</button></div>`, () => {
@@ -3420,7 +3433,7 @@ function restoreSave() {
 
 // ---------- UI ----------
 let toastT;
-function toast(t, ms = 1800) { if (/^Quest complete/.test(t)) { sfx('quest'); SND.jingle('quest'); } else if (/rescued!$/.test(t)) { sfx('sparkle'); SND.jingle('rescue'); } else if (/ is open!$/.test(t)) SND.jingle('opened'); const el = $('toast'); el.textContent = t; el.classList.toggle('tick', /^\s*[+✓\-−]/.test(t));   /* things you got or did (+11 Wood, ✓ a goal) keep the small plain box; other messages get the text box (the developer, 5 Dec 2026) */ el.classList.toggle('fight', !!(window.scene && scene.wasFighting)); el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), ms); }
+function toast(t, ms = 1800) { if (/^Quest complete/.test(t)) { sfx('quest'); SND.jingle('quest'); } else if (/rescued!$/.test(t)) { sfx('sparkle'); SND.jingle('rescue'); } else if (/ is open!$/.test(t)) SND.jingle('opened'); const el = $('toast'), fighting = !!(window.scene && scene.wasFighting); if (fighting && /^\s*[+✓]/.test(t)) return;   /* in a fight, no notes about things picked up (the developer, 9 Dec 2026) */ if (el.classList.contains('on') && el.textContent === t) { clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), ms); return; } el.textContent = t; el.classList.toggle('tick', /^\s*[+✓\-−]/.test(t));   /* things you got or did (+11 Wood, ✓ a goal) keep the small plain box; other messages get the text box (the developer, 5 Dec 2026) */ el.classList.toggle('fight', !!(window.scene && scene.wasFighting)); el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), ms); }
 function dateStr() { return `${WEEK[(S.day - 1) % 7]}, Day ${S.day}`; }
 function timeStr() { const t = S.time % (24 * 60), h = Math.floor(t / 60), m = t % 60; return `${(h + 11) % 12 + 1}:${String(m - m % 10).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; }
 function slotSize() { return Math.max(24, Math.min(40, Math.floor((Math.min(innerWidth, 640) - 96) / 12))); }
@@ -3438,7 +3451,7 @@ function drawWeapon(on) { const h = held(), isW = q => q && ITEMS[q.id] && ITEMS
   if (isW(h)) { drawWeapon.last = h.id; return; }
   let i = drawWeapon.last ? S.inv.findIndex((q, k) => k < HOT && q && q.id === drawWeapon.last) : -1;
   if (i < 0) { let best = -1; S.inv.forEach((q, k) => { if (k < HOT && isW(q) && WEAPONS[q.id].atk > best) { best = WEAPONS[q.id].atk; i = k; } }); }
-  if (i < 0) return; drawWeapon.back = S.sel; S.sel = i; drawWeapon.last = S.inv[i].id; ui(); toast(itemName(S.inv[i].id), 900); }
+  if (i < 0) return; drawWeapon.back = S.sel; S.sel = i; drawWeapon.last = S.inv[i].id; ui(); }   /* no message: it would cover the room's own (the hotbar shows the change) */
 function select(i) { drawWeapon.back = null; S.sel = (i + HOT) % HOT; ui(); const h = held(); if (h) toast(itemName(h.id), 900); }
 let hbMin = false;
 // ---------- the team switcher: a round picture for each Fablemon travelling with you, down the right-hand side. The one beside you is ringed;
@@ -6672,7 +6685,7 @@ class Expedition extends Farm {
     this.cam.shake(180, .003); sfx('seal'); if (this.room.kind === 'guardian') this.time.delayedCall(250, () => sfx('growl')); toast(this.room.kind === 'guardian' ? `${EN.en_orc_chief.name} rises from its throne of thorns!` : 'Thorns close the way behind you!', 2000);
     this.wilds.forEach((w, i) => this.time.delayedCall(150 + i * 120, () => { if (w.hp <= 0) return; w.cool = 0; w.aggro = true; w.target = 'hero'; w.t = rnd(.6, 1.4);
       const ex = this.add.text(w.x, w.y - 34, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '14px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setDepth(9999).setResolution(4); this.time.delayedCall(600, () => ex.destroy()); }));
-    const h = held(); if (!h || !ITEMS[h.id].weapon) { const i = S.inv.findIndex((q, k) => k < HOT && q && ITEMS[q.id].weapon); if (i >= 0) { S.sel = i; ui(); } }
+    drawWeapon(true);   /* the weapon you last fought with, or your best */
     rwHud(true, this); battleUi(true);
     { const e = this.wilds.find(w => w.twist && w.hp > 0); if (e) this.time.delayedCall(2200, () => toast(`A ${RW_TWIST[e.twist].name.toLowerCase()} ${e.en.name}! It ${RW_TWIST[e.twist].say}.`, 2600)); }
     if (this.trainer) { const f = this.wilds.find(w => w.en && w.en.trainer); this.trainerSay(rwSay('hello', this)); if (f) this.time.delayedCall(1500, () => this.trainerSay(rwSay('go', this, f))); }
@@ -6708,7 +6721,10 @@ class Expedition extends Farm {
       S.vq.abel = 'got'; this.plans.destroy(); this.plans = null; if (this.plansTag) this.plansTag.destroy(); room.grid[room.plans[1]][room.plans[0]] = 0; this.fx(fx * T + 8, fy * T, 'level_up');
       save(); questUi(); return toast("Found Abel's building plans! Take them to him at Hollis's camp.", 3000); }
     if (this.crit && !this.crit.free && at(room.creature.x, room.creature.y)) return this.freeCreature();
-    const nd = this.nodes.find(q => !q.gone && q.x === fx && q.y === fy); if (nd) return this.harvest(nd);
+    const nd = this.nodes.find(q => !q.gone && q.x === fx && q.y === fy);
+    if (nd) { const h = held(), D = RW_NODE[nd.k], kind = D.anim === 'chop' ? 'axe' : D.anim === 'mine' ? 'pickaxe' : null;   /* a weapon in hand: the axe or pickaxe comes out and stays out, so holding the button keeps working (the developer, 9 Dec 2026); the weapon comes back when foes close in */
+      if (kind && h && ITEMS[h.id] && ITEMS[h.id].weapon && !nd.lock && !this.wasFighting) { const i = toolSlot(kind, D.need); if (i >= 0) { drawWeapon.last = h.id; drawWeapon.back = null; S.sel = i; ui(); } }
+      return this.harvest(nd); }
     for (const g of room.exits) if (g.flav && fx === g.at + 4 && fy === 3) return toast(`${g.kind ? RW_KIND_NAME[g.kind] + '. ' : ''}${RW_FLAV[g.flav].tip}`, 2200);
     this.attack();
   }

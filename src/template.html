@@ -982,6 +982,17 @@ body.bagopen #hotbar{z-index:24}
 #stick{width:112px;height:112px;border:0;border-radius:50%;background:var(--bu-stick-base) 0 0/100% 100%;image-rendering:pixelated}
 #knob{left:30px;top:30px;width:52px;height:52px;border:0;border-radius:50%;background:var(--bu-stick-thumb) 0 0/100% 100%;image-rendering:pixelated;box-shadow:none}
 #goldB .coin{width:16px;height:16px}
+
+/* messages (9 Dec 2026, the developer: the framed box "pops up all the time for everything ... so distracting especially in fights"):
+   a slim dark strip like the HUD's own panels, small type, sliding up a little above the controls and fading; quieter still in a fight.
+   The framed text box stays for the dream and tutorial panels. */
+#toast,#toast.tick{border:2px solid #1E1C2A!important;border-image:none!important;border-radius:3px!important;background:rgba(42,40,58,.86)!important;box-shadow:inset 0 0 0 1px #8C7448,0 2px 0 rgba(0,0,0,.25)!important;
+  color:#F4E8CC!important;font-size:12.5px!important;font-weight:700;line-height:1.25!important;padding:3px 10px 4px!important;max-width:min(78vw,380px)!important;width:max-content;filter:none!important;
+  transform:translate(-50%,6px);transition:opacity .2s,transform .2s!important}
+#toast.on{transform:translate(-50%,0)}
+#toast::before,#toast::after,#toast.tick::before,#toast.tick::after{display:none!important}
+#toast.tick{color:#FFE7A8!important}
+#toast.fight.on{opacity:.8!important;font-size:11.5px!important;padding:2px 8px 3px!important}
 </style>
 </head>
 <body>

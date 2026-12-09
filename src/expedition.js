@@ -489,7 +489,7 @@ class Expedition extends Farm {
     this.cam.shake(180, .003); sfx('seal'); if (this.room.kind === 'guardian') this.time.delayedCall(250, () => sfx('growl')); toast(this.room.kind === 'guardian' ? `${EN.en_orc_chief.name} rises from its throne of thorns!` : 'Thorns close the way behind you!', 2000);
     this.wilds.forEach((w, i) => this.time.delayedCall(150 + i * 120, () => { if (w.hp <= 0) return; w.cool = 0; w.aggro = true; w.target = 'hero'; w.t = rnd(.6, 1.4);
       const ex = this.add.text(w.x, w.y - 34, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '14px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setDepth(9999).setResolution(4); this.time.delayedCall(600, () => ex.destroy()); }));
-    const h = held(); if (!h || !ITEMS[h.id].weapon) { const i = S.inv.findIndex((q, k) => k < HOT && q && ITEMS[q.id].weapon); if (i >= 0) { S.sel = i; ui(); } }
+    drawWeapon(true);   /* the weapon you last fought with, or your best */
     rwHud(true, this); battleUi(true);
     { const e = this.wilds.find(w => w.twist && w.hp > 0); if (e) this.time.delayedCall(2200, () => toast(`A ${RW_TWIST[e.twist].name.toLowerCase()} ${e.en.name}! It ${RW_TWIST[e.twist].say}.`, 2600)); }
     if (this.trainer) { const f = this.wilds.find(w => w.en && w.en.trainer); this.trainerSay(rwSay('hello', this)); if (f) this.time.delayedCall(1500, () => this.trainerSay(rwSay('go', this, f))); }
@@ -525,7 +525,10 @@ class Expedition extends Farm {
       S.vq.abel = 'got'; this.plans.destroy(); this.plans = null; if (this.plansTag) this.plansTag.destroy(); room.grid[room.plans[1]][room.plans[0]] = 0; this.fx(fx * T + 8, fy * T, 'level_up');
       save(); questUi(); return toast("Found Abel's building plans! Take them to him at Hollis's camp.", 3000); }
     if (this.crit && !this.crit.free && at(room.creature.x, room.creature.y)) return this.freeCreature();
-    const nd = this.nodes.find(q => !q.gone && q.x === fx && q.y === fy); if (nd) return this.harvest(nd);
+    const nd = this.nodes.find(q => !q.gone && q.x === fx && q.y === fy);
+    if (nd) { const h = held(), D = RW_NODE[nd.k], kind = D.anim === 'chop' ? 'axe' : D.anim === 'mine' ? 'pickaxe' : null;   /* a weapon in hand: the axe or pickaxe comes out and stays out, so holding the button keeps working (the developer, 9 Dec 2026); the weapon comes back when foes close in */
+      if (kind && h && ITEMS[h.id] && ITEMS[h.id].weapon && !nd.lock && !this.wasFighting) { const i = toolSlot(kind, D.need); if (i >= 0) { drawWeapon.last = h.id; drawWeapon.back = null; S.sel = i; ui(); } }
+      return this.harvest(nd); }
     for (const g of room.exits) if (g.flav && fx === g.at + 4 && fy === 3) return toast(`${g.kind ? RW_KIND_NAME[g.kind] + '. ' : ''}${RW_FLAV[g.flav].tip}`, 2200);
     this.attack();
   }

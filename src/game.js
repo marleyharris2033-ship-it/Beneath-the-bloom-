@@ -2397,8 +2397,10 @@ function autoTool(fx, fy) {
   const d = debAt(fx, fy), s = S.soil[fx + ',' + fy], want = d && !DEBRIS[d.k].forage ? DEBRIS[d.k].tool : s && s.c && !s.w ? 'can' : (ter[fy] && ter[fy][fx] === 2) && S.water < canMax() ? 'can' : null;
   const is = id => toolKind(id) === want, need = d && DEBRIS[d.k].need;   /* any tier of the tool counts; Ironbark wants the copper axe or better */
   if (!want || (h && is(h.id) && (!need || toolOk(h.id, need)))) return;
-  let i = need ? S.inv.findIndex((q, k) => k < HOT && q && toolOk(q.id, need)) : -1; if (i < 0) i = S.inv.findIndex((q, k) => k < HOT && q && is(q.id)); if (i >= 0) { if (item) autoTool.back = S.sel; S.sel = i; ui(); }
+  let i = need ? S.inv.findIndex((q, k) => k < HOT && q && toolOk(q.id, need)) : -1; if (i < 0) i = S.inv.findIndex((q, k) => k < HOT && q && is(q.id)); if (i >= 0) { if (h && ITEMS[h.id] && ITEMS[h.id].weapon) drawWeapon.last = h.id; else if (item) autoTool.back = S.sel; S.sel = i; ui(); }   /* from a weapon the tool stays in your hand, so holding the button keeps working (the developer, 9 Dec 2026); the weapon comes back when foes close in (drawWeapon) */
 }
+// the tool a job wants from your hotbar, any tier (need: the lowest that will do), or -1
+function toolSlot(kind, need) { let i = need ? S.inv.findIndex((q, k) => k < HOT && q && toolOk(q.id, need)) : -1; if (i < 0 && !need) i = S.inv.findIndex((q, k) => k < HOT && q && toolKind(q.id) === kind); return i; }
 function backupSave() { save(); const txt = btoa(unescape(encodeURIComponent(localStorage.getItem(SAVE) || '')));
   modal(`<h2>Back up</h2><p>This is your whole save. Copy it and keep it somewhere safe, like a note on your phone.</p><textarea id="mSave" readonly style="width:100%;height:110px;font:12px monospace;user-select:text;-webkit-user-select:text">${txt}</textarea>
     <div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Close</button><button class="mbtn go" id="mCopy">Copy</button></div>`, () => {
@@ -2410,7 +2412,7 @@ function restoreSave() {
 
 // ---------- UI ----------
 let toastT;
-function toast(t, ms = 1800) { if (/^Quest complete/.test(t)) { sfx('quest'); SND.jingle('quest'); } else if (/rescued!$/.test(t)) { sfx('sparkle'); SND.jingle('rescue'); } else if (/ is open!$/.test(t)) SND.jingle('opened'); const el = $('toast'); el.textContent = t; el.classList.toggle('tick', /^\s*[+✓\-−]/.test(t));   /* things you got or did (+11 Wood, ✓ a goal) keep the small plain box; other messages get the text box (the developer, 5 Dec 2026) */ el.classList.toggle('fight', !!(window.scene && scene.wasFighting)); el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), ms); }
+function toast(t, ms = 1800) { if (/^Quest complete/.test(t)) { sfx('quest'); SND.jingle('quest'); } else if (/rescued!$/.test(t)) { sfx('sparkle'); SND.jingle('rescue'); } else if (/ is open!$/.test(t)) SND.jingle('opened'); const el = $('toast'), fighting = !!(window.scene && scene.wasFighting); if (fighting && /^\s*[+✓]/.test(t)) return;   /* in a fight, no notes about things picked up (the developer, 9 Dec 2026) */ if (el.classList.contains('on') && el.textContent === t) { clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), ms); return; } el.textContent = t; el.classList.toggle('tick', /^\s*[+✓\-−]/.test(t));   /* things you got or did (+11 Wood, ✓ a goal) keep the small plain box; other messages get the text box (the developer, 5 Dec 2026) */ el.classList.toggle('fight', !!(window.scene && scene.wasFighting)); el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), ms); }
 function dateStr() { return `${WEEK[(S.day - 1) % 7]}, Day ${S.day}`; }
 function timeStr() { const t = S.time % (24 * 60), h = Math.floor(t / 60), m = t % 60; return `${(h + 11) % 12 + 1}:${String(m - m % 10).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; }
 function slotSize() { return Math.max(24, Math.min(40, Math.floor((Math.min(innerWidth, 640) - 96) / 12))); }
@@ -2428,7 +2430,7 @@ function drawWeapon(on) { const h = held(), isW = q => q && ITEMS[q.id] && ITEMS
   if (isW(h)) { drawWeapon.last = h.id; return; }
   let i = drawWeapon.last ? S.inv.findIndex((q, k) => k < HOT && q && q.id === drawWeapon.last) : -1;
   if (i < 0) { let best = -1; S.inv.forEach((q, k) => { if (k < HOT && isW(q) && WEAPONS[q.id].atk > best) { best = WEAPONS[q.id].atk; i = k; } }); }
-  if (i < 0) return; drawWeapon.back = S.sel; S.sel = i; drawWeapon.last = S.inv[i].id; ui(); toast(itemName(S.inv[i].id), 900); }
+  if (i < 0) return; drawWeapon.back = S.sel; S.sel = i; drawWeapon.last = S.inv[i].id; ui(); }   /* no message: it would cover the room's own (the hotbar shows the change) */
 function select(i) { drawWeapon.back = null; S.sel = (i + HOT) % HOT; ui(); const h = held(); if (h) toast(itemName(h.id), 900); }
 let hbMin = false;
 // ---------- the team switcher: a round picture for each Fablemon travelling with you, down the right-hand side. The one beside you is ringed;
