@@ -1397,7 +1397,7 @@ class Farm extends Phaser.Scene {
       if (ev.key === 'j' || ev.key === 'J') this.attack();
       if (ev.key === 'm' || ev.key === 'M') openMap();
       if (ev.key === 'i' || ev.key === 'I') openBag();
-      if (ev.key === 'Tab') { ev.preventDefault && ev.preventDefault(); openJournal('you'); }
+      if (ev.key === 'Tab') { ev.preventDefault && ev.preventDefault(); openJournal('idx'); }
     });
     this.clockAcc = 0; this.placeAll(); battleUi(false); ui(); this.light();
     if (typeof rwValley === 'function') rwValley(this);
@@ -2142,15 +2142,15 @@ const stick = { x: 0, y: 0, id: null };
   for (const k of Object.keys(ASSETS)) if (k.startsWith('bl_')) document.documentElement.style.setProperty('--' + k.replace(/_/g, '-'), `url(${ASSETS[k]})`);
   for (const [v, k] of [['dl', 'dlg_l'], ['dm', 'dlg_m'], ['dr', 'dlg_r'], ['dn', 'dlg_next'], ['dh', 'dlg_hollis'], ['dbf', 'dlg_bram'], ['db', 'npc_bram']]) if (ASSETS[k]) document.documentElement.style.setProperty('--' + v, `url(${ASSETS[k]})`);   // the talk box
   $('bCraft').innerHTML = ASSETS.hud_craft ? `<img src="${ASSETS.hud_craft}" alt="">` : `<span class="stand">${bl('nav_crafting', '3px')}</span>`;   /* crafting straight from the top (9 Dec 2026, the developer's ask): their workbench picture, cut by tools/art/cut_hud_icons.py like the map, journal and bag */
-  $('bCraft').addEventListener('click', () => { if (modalOpen() && !J) return; if (J && J.tab === 'craft') return J.close(); if (J) { J.close(); return setTimeout(() => openJournal('craft'), 260); } openJournal('craft'); });
+  $('bCraft').addEventListener('click', () => jHud('craft'));   /* each HUD shortcut: opens its page, goes there if the journal is open, closes it if you're already there */
   $('bJournal').innerHTML = ASSETS.hud_journal ? `<img src="${ASSETS.hud_journal}" alt="">` : bl('nav_journal', '2px', 'up') + bl('nav_journal_dn', '2px', 'dn');   /* the developer's own journal and map pictures (tools/art/cut_hud_icons.py), shown with no frame */
   $('bMap').innerHTML = ASSETS.hud_map ? `<img src="${ASSETS.hud_map}" alt="">` : bl('nav_map', '2px');   /* straight to the journal's map; tap again to close it */
   { let HB = null; try { HB = JSON.parse(ASSETS.ui_hudbars || 'null'); } catch (e) {}   /* health red, energy yellow, your Fablemon green (the developer's choice) */
     if (HB) for (const [q, k] of [['#bars .hbar.hh', 'health'], ['#bars .hbar.en', 'energy'], ['#monRow', 'fablemon']]) { const el = document.querySelector(q), b = HB[k]; if (!el || !b || !ASSETS['ui_hb_' + k]) continue;
       for (const v of ['w', 'h', 'x', 'y', 'fw', 'fh']) el.style.setProperty('--' + v, b[v]); el.style.setProperty('--img', `url(${ASSETS['ui_hb_' + k]})`);
       el.style.setProperty('--fill', `linear-gradient(${b.fill.map((c, i) => `${c} ${i * 100 / b.fill.length}% ${(i + 1) * 100 / b.fill.length}%`).join(',')})`); el.classList.add('nb'); const st = el.nextElementSibling; if (st && st.classList.contains('sts')) st.style.setProperty('--sx', b.x); } }
-  $('bMap').addEventListener('click', () => { if (J && J.tab === 'map') return J.close(); if (J) { J.close(); return setTimeout(() => openJournal('map'), 260); } openJournal('map'); });
-  $('bJournal').addEventListener('click', () => { if (J && J.tab === 'bag') { J.close(); return setTimeout(() => openJournal('you'), 260); } openJournal(J ? J.tab : 'you'); }); $('top').appendChild($('quest')); $('quest').onclick = () => { if (!$('quest').dataset.rw) openQuests(); };   /* the quest log (shrinking the box is in there) */ $('bBag').innerHTML = `<img src="${ASSETS.hud_bag || ASSETS.ui_bag0}" alt="Bag">`; $('bBag').addEventListener('click', openBag);  $('ctime').addEventListener('click', () => { if (!modalOpen()) openCalendar(); }); $('lvB').addEventListener('click', () => { if (!modalOpen()) openJournal('you'); });
+  $('bMap').addEventListener('click', () => jHud('map'));
+  $('bJournal').addEventListener('click', () => jHud('idx')); $('top').appendChild($('quest')); $('quest').onclick = () => { if ($('quest').dataset.rw) { if (!modalOpen()) openJournal('map'); } else openQuests(); };   /* the tracker opens its own quest; on a run, the explored map */   /* the quest log (shrinking the box is in there) */ $('bBag').innerHTML = `<img src="${ASSETS.hud_bag || ASSETS.ui_bag0}" alt="Bag">`; $('bBag').addEventListener('click', openBag);  $('ctime').addEventListener('click', () => { if (!modalOpen()) openCalendar(); }); $('lvB').addEventListener('click', () => { if (!modalOpen()) openJournal('you', { t: 'eq', btn: 'lvB' }); }); $('monRow').addEventListener('click', () => { if (!modalOpen() && S.named && !(window.scene && scene.wasFighting)) { monIds(); openJournal('mon', { id: S.mon.id, btn: 'monRow' }); } }); $('monRow').style.cursor = 'pointer';   /* your Bloombeast's bar opens its own page (not mid-fight) */
   /* the HUD steps aside while someone is talking: the talk box is the pop-up in its 'dlgm' or 'talk' form */
   new MutationObserver(() => { const M = $('modal'); document.body.classList.toggle('talking', M.style.display === 'flex' && (M.classList.contains('dlgm') || M.classList.contains('talk'))); }).observe($('modal'), { attributes: true, attributeFilter: ['style', 'class'] });   
 })();
@@ -2197,6 +2197,7 @@ const SFX = {
   blip: { gap: .03, vary: .12, v: [{ w: 'square', f: 640, d: .03, v: .04 }] },
   open: { v: [{ w: 'triangle', f: 420, f2: 700, d: .07, v: .12 }] },
   close: { v: [{ w: 'triangle', f: 700, f2: 420, d: .07, v: .1 }] },
+  page: { gap: .08, v: [{ w: 'noise', d: .09, v: .07, hp: 1400, hp2: 3600, q: .6 }] },   /* a page turning in the journal */
   click: { gap: .05, v: [{ w: 'triangle', f: 900, d: .025, v: .08 }] },
   door: { v: [{ w: 'triangle', f: 140, f2: 90, d: .14, v: .28 }, { w: 'noise', d: .1, v: .1, lp: 700 }] },
   eat: { v: [{ w: 'noise', d: .06, v: .45, lp: 1400 }, { w: 'noise', d: .06, v: .45, lp: 1200, at: .13 }] },
@@ -2783,18 +2784,14 @@ function questList() { const out = [], Q = QUESTS[S.intro], L = Q && S.quest && 
     add('rune', `<b>Power Within the Stone</b><div>Bram's Runestones</div><small class="${has ? 'ok' : ''}">${has ? '✓' : '•'} Find a Runestone (the Rootwood's Chief carries one)</small><small>• ${S.runeQ === 'socket' ? 'Set it in a weapon at Bram\'s smithy' : 'Bring it to Bram at his smithy'}</small>`); }
   add('axe', axeQuest());
   return out; }
-const questTracked = (list = questList()) => list.find(e => e.id === S.qTrack) || list.find(e => e.main) || list[0] || null;
+const questTracked = (list = questList()) => S.qTrack === '-' ? null : list.find(e => e.id === S.qTrack) || list.find(e => e.main) || list[0] || null;   /* '-' = you unpinned it: the box stays empty until you pin one (journal, Quests) */
 function questUi() {
   const q = $('quest'); if (!q || q.dataset.rw) return; const list = questList(), t = questTracked(list);
   if (!t) { q.style.display = 'none'; return; }
   q.style.display = 'block'; q.innerHTML = t.html + (list.length > 1 ? `<small class="qmore">${list.length - 1} more quest${list.length > 2 ? 's' : ''} · tap for all</small>` : '');
 }
-function openQuests() { const list = questList(), t = questTracked(list); if (!list.length) return toast('No quests right now.', 1400); sfx('open');
-  const card = e => `<div class="qc${t && e.id === t.id ? ' on' : ''}">${e.main ? '<i class="qk">Main quest</i>' : '<i class="qk side">Side quest</i>'}${e.html}
-    ${t && e.id === t.id ? '<span class="qt">Tracking</span>' : `<button class="mbtn qtb" data-q="${e.id}">Track</button>`}</div>`;
-  modal(`<h2>Quests</h2><div class="qlog">${list.map(card).join('')}</div><div class="row" style="justify-content:space-between;gap:6px"><button class="mbtn" id="qMin">${opts.qmin ? 'Show quest steps' : 'Shrink the quest box'}</button><button class="mbtn go" id="mClose">Close</button></div>`, () => {
-    $('mClose').onclick = closeModal; $('qMin').onclick = () => { opts.qmin = !opts.qmin; saveOpts(); $('quest').classList.toggle('min', !!opts.qmin); closeModal(); };
-    for (const b of document.querySelectorAll('.qtb')) b.onclick = () => { S.qTrack = b.dataset.q; save(); questUi(); closeModal(); }; }); }
+function openQuests() { const t = questTracked(); openJournal('quest', { sel: t ? t.id : null, btn: 'quest' }); }   /* the quest log lives in the journal now (the menu brief, 9 Dec 2026) */
+function jHud(t) { if (J) { if (J.closing) return; if (J.tab === t) return J.close(); return J.go(t); } if (modalOpen()) return; openJournal(t); }
 // a conversation between people: seq is a list of [who, lines] (one page each; the talk box cuts them to fit) or functions(next) for
 // something that happens between the lines (someone walks, the camera looks somewhere); done when it's over
 function talkSeq(sc, seq, done) { let i = 0; const go = () => { if (i >= seq.length) return done && done(); const e = seq[i++];
@@ -3389,7 +3386,7 @@ Object.assign(Farm.prototype, {
     return [0, 0]; },
 });
 function openBag() { sfx('open');
-  if (jrOpen()) { J.close(); return setTimeout(openBag, 260); }
+  if (jrOpen()) return J.close(openBag);
   if (bagOpen() || modalOpen()) return;
   let pick = -1, eqPick = null, tab = 'all', drag = null, busy = true;
   const inv = $('inv'), sat = $('satch'), pan = $('ipan');
@@ -3472,7 +3469,7 @@ function openBag() { sfx('open');
   }
   window._closeBag = closeBag;
 }
-addEventListener('keydown', e => { if (J && (e.key === 'Escape' || e.key === 'Tab')) { e.preventDefault(); J.close(); } else if (e.key === 'Escape' && bagOpen() && window._closeBag) window._closeBag(); });
+addEventListener('keydown', e => { if (!J && e.key === 'Escape' && bagOpen() && window._closeBag) window._closeBag(); });   /* the journal handles its own keys (J.key): Escape is Back, Tab closes it */
 // Choose your partner (4 Dec 2026, from the user's mock-up): the inside of Hollis's open bag. Three pockets with a starter
 // peeking out of each, a card about the chosen one, its name, and Choose. Built from HTML so it fits portrait and landscape.
 // A new game asks who you are first (S.hero.name, a new save field; old saves simply have none).
@@ -3581,7 +3578,7 @@ function openRootgate() {
   if (typeof rwGateMenu === 'function' && ASSETS.ui_rw) return rwGateMenu();
   modal(`<h2>The Rootgate</h2><p>The oldest tree in the valley. Its roots run under the whole world, and through the hollow at its foot you can feel cool air from somewhere far away.</p>
     <p>One day this is how you'll travel: each journey takes you to a different land, every room of it new, full of loot, materials and Bloombeasts to rescue.</p>
-    <p style="opacity:.75;font-size:13px">Expeditions are coming soon.</p>${closeBtn}`, () => { $('mClose').onclick = closeModal; });
+    <p style="opacity:.75;font-size:13px">Step into the hollow at its foot to go.</p>${closeBtn}`, () => { $('mClose').onclick = closeModal; });
 }
 function info() {
   modal(`<h2>How to play</h2>
@@ -3590,7 +3587,7 @@ function info() {
     <p><b>Animals:</b> use the signs by the house to build a coop and a barn, and choose where they go. Buy hens, cows and hay from Hollis at his camp down the valley road. Fill the manger, pet them once a day, and collect eggs and milk in the morning.</p>
     <p><b>Days:</b> each swing uses 2 energy (the scythe is free). Go to bed before 2am. Watered crops grow one day each night. Rain waters everything for you.</p>
     <p><b>${S.mon.name}:</b> open its page in your journal, choose Work here and pick the patch it looks after; press USE facing it to call it back. There are no wild Bloombeasts in the valley: you fight beyond the Rootgate, and when raiders come.</p>
-    <p><b>The valley:</b> the open ground east of your farm is where your town will grow. The Rootgate, the great tree at the top of the valley, will one day open the way to other lands.</p>
+    <p><b>The valley:</b> the open ground east of your farm is where your town will grow. The Rootgate, the great tree at the top of the valley, opens the way to the Rootwood: walk to its hollow, or see the Rootgate page of your journal for what you'll need. Extraction stones and shrines bring you home with everything you found.</p>
     <p style="font-size:13px">Farm, character and animal art: <b>Modern Farm</b> by LimeZu (limezu.itch.io).</p>
     <div class="row" style="justify-content:flex-end"><button class="mbtn go" id="mClose">Close</button></div>`, () => {
     $('mClose').onclick = closeModal;
@@ -4783,7 +4780,7 @@ function openSlots(note) {
     $('mClose').onclick = closeModal; $('mRestore').onclick = () => restoreSave();
     $('mbox').onclick = e => { const u = e.target.closest('[data-use]'), d = e.target.closest('[data-del]');
       if (u) { $('mbox').onclick = null; try { if (+u.dataset.use !== SLOT) save(); } catch (e) {} return useSlot(+u.dataset.use); }
-      if (d) { if (!d.dataset.sure) { d.dataset.sure = 1; d.textContent = 'Tap again'; return; } const i = +d.dataset.del; if (i === SLOT) saveOff = true; localStorage.removeItem(SLOT_KEYS[i]); if (i === SLOT) return useSlot(i); $('mbox').onclick = null; openSlots(); } }; });
+      if (d) { if (!d.dataset.sure) { d.dataset.sure = 1; d.classList.add('danger'); d.textContent = `Delete slot ${+d.dataset.del + 1}? Tap again`; return; } const i = +d.dataset.del; if (i === SLOT) saveOff = true; localStorage.removeItem(SLOT_KEYS[i]); if (i === SLOT) return useSlot(i); $('mbox').onclick = null; openSlots(); } }; });
 }
 
 // ---------- boot ----------
@@ -4824,7 +4821,7 @@ function titleScreen() { setTimeout(() => SND.music('title'), 0);
     const [x, y, w, h] = D.start, st = $('tstart'); Object.assign(st.style, { left: x * s + 'px', top: y * s + 'px', width: w * s + 'px', height: h * s + 'px', display: open ? 'none' : 'block' });
     const [bx, by, bw, bh] = D.btn; [...$('tmenu').children].forEach((b, i) => Object.assign(b.style, { left: bx * s + 'px', top: (by + i * D.gap) * s + 'px', width: bw * s + 'px', height: bh * s + 'px', fontSize: Math.round(bh * s * .42) + 'px' })); };
   const has = !!localStorage.getItem(SAVE);
-  $('tmenu').innerHTML = [['go', 'Continue', !has], ['load', 'Save slots'], ['new', 'New game'], ['set', 'Settings']].map(([k, l, off], i) => `<button class="tb${i === 0 && !off ? ' on' : ''}${off ? ' off' : ''}" data-t="${k}" style="--d:${i * 70}ms"><i>‹</i>${l}<i>›</i></button>`).join('');
+  $('tmenu').innerHTML = [['go', 'Continue', !has], ['load', 'Load'], ['new', 'New game'], ['set', 'Settings']].map(([k, l, off], i) => `<button class="tb${i === 0 && !off ? ' on' : ''}${off ? ' off' : ''}" data-t="${k}" style="--d:${i * 70}ms"><i>‹</i>${l}<i>›</i></button>`).join('');
   lay(); addEventListener('resize', lay);
   const openBook = () => { if (open) return; open = true; $('tstart').style.display = 'none'; const t = box.dataset.t; img.src = ASSETS[`ui_title_${t}_anim`];
     setTimeout(() => { img.src = ASSETS[`ui_title_${box.dataset.t}_open`]; el.classList.add('menu'); }, 1150); };
