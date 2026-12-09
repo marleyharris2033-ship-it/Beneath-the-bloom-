@@ -1028,7 +1028,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '09 Dec 10:52';
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '09 Dec 11:05';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -6254,10 +6254,12 @@ function rwShuffle(a, rand) { a = a.slice(); for (let i = a.length - 1; i > 0; i
 // trainers met on runs (7 Dec 2026): their names and the Bloombeasts they might have (only species with a sheet are sent out)
 const RW_TRAINER_NAMES = ['Wren', 'Tobin', 'Mira', 'Fen', 'Cass', 'Juniper', 'Pell', 'Rook', 'Sorrel', 'Linnet'];
 const RW_TRAINER_SP = ['pipsprout', 'cobbleshell', 'rippletail', 'mossgrunt', 'gloamfox', 'acorrel', 'brookdart', 'sootander', 'joltpick', 'duskowl'];
-const RW_TRAINER_SAY = { hello: ["Hey! You there with the {mon}!", "A trainer, down here? Let's battle!", "Bet my {foe} can beat your {mon}!"],
-  go: ['Go, {foe}!', "{foe}, you're up!", 'Show them, {foe}!'], next: ['Back, {prev}! Go, {foe}!'],
-  lose: ["Wow... you and {mon} are something else.", "Ah, we lost! Good battle, though.", "We'll train harder. Here, you earned this."],
-  after: ['Good battle back there!', "We're resting up. You go on.", 'Your {mon} is really strong!'] };
+// they treat their Bloombeasts as servants (the developer, 9 Dec 2026), so a beaten trainer's Bloombeast can come with you (trainerRecruit)
+const RW_TRAINER_SAY = { hello: ["Out of my way. My {foe} does as it's told.", "Another softie with a pet? Let's see what yours is worth.", "You there with the {mon}! Mine's bred to fight. Yours is bred to cuddle."],
+  go: ['Get in there, {foe}! Earn your supper!', "Move, {foe}! Don't make me ask twice.", 'Fight, {foe}! That\'s what you\'re for!'], next: ['Useless, {prev}! {foe}, do it properly!'],
+  lose: ["Pathetic! All that feeding, and this is what I get?", "Beaten by a pet! Here, take your gold and go.", "Bah. I'll find a stronger one."],
+  after: ["Don't look at me like that. It's only a beast.", "Go on, then. I've better things to do.", "Your {mon} is soft. Mark my words."],
+  gone: ["Keep it. It never was any good to me.", "Fine. One less mouth to feed.", "Hmph. See if I care."] };
 function rwGraphMake(seed, o) {   // o: { tut, rescue } -> { v, start, nodes: { id: { id, d, col, kind, flav, seed, tpl, to: [ids], dead, shrine } } }
   const rand = mulberry((seed ^ 0x51ED270B) >>> 0), nodes = {}, used = {}, usedT = {}, int = (a, b) => a + Math.floor(rand() * (b - a + 1));
   if (o && o.tut) { const mk = (id, d, kind) => nodes[id] = { id, d, col: .5, kind, flav: null, seed: Math.floor(rand() * 1e9), tpl: null, to: [] }; mk('1', 1, 'clearing'); mk('2', 2, rand() < .5 ? 'logs' : 'pond'); mk('3', 3, 'workshop'); nodes['1'].to = ['2']; nodes['2'].to = ['3']; return { v: RW_GRAPH_V, start: '1', nodes }; }
@@ -6288,8 +6290,8 @@ function rwGraphMake(seed, o) {   // o: { tut, rescue } -> { v, start, nodes: { 
   // often hides a treasure chest; and most runs hold one Bloombeast trainer (one Bloombeast in the Rootwood, `team` can hold more later)
   for (const n of all) if (n.shrine) { const r = rand(); n.alc = n.d <= 3 ? (r < .35 ? 'trader' : 'shrine') : (r < .3 ? 'cursed' : r < .55 ? 'trader' : 'shrine'); }
   for (const n of all) if (n.dead && rand() < .65) n.ev = 'treasure';
-  { const c = all.filter(n => n.d >= 3 && n.d <= 6 && !n.dead && !n.creature && n.id !== rescueAt && !n.ev && n.kind !== 'workshop'); const pick = rand(), who = int(0, 2), nm = int(0, RW_TRAINER_NAMES.length - 1), sp = int(0, RW_TRAINER_SP.length - 1);
-    if (c.length && pick < .8) { const n = c[int(0, c.length - 1)]; n.ev = 'trainer'; n.trainer = { who: ['trainer_a', 'trainer_b', 'trainer_c'][who], name: RW_TRAINER_NAMES[nm], team: [RW_TRAINER_SP[sp]] }; } }
+  { const c = all.filter(n => n.d >= 3 && n.d <= 6 && !n.dead && !n.creature && n.id !== rescueAt && !n.ev && n.kind !== 'workshop'); const pick = rand(), who = int(0, 2), nm = int(0, RW_TRAINER_NAMES.length - 1), spR = rand();   /* one roll, as before, now naming a Rootwood Bloombeast for the room's depth (the developer, 9 Dec 2026: recruiting them speeds up the collection) */
+    if (c.length && pick < .8) { const n = c[int(0, c.length - 1)]; n.ev = 'trainer'; n.trainer = { who: ['trainer_a', 'trainer_b', 'trainer_c'][who], name: RW_TRAINER_NAMES[nm], team: [rwCreaturePick(n.d, n.kind, () => spR) || RW_TRAINER_SP[Math.floor(spR * RW_TRAINER_SP.length)]] }; } }
   return { v: RW_GRAPH_V, start: '1', nodes };
 }
 // every room can be reached from the first and the guardian can be reached (a passage may lead only to a dead end); passages only go one depth deeper;
@@ -6773,7 +6775,23 @@ class Expedition extends Farm {
     const d = S.run.depth, gold = TRAINER_PAY(d), got = {}; S.gold += gold; const gift = Math.random() < .5 ? ['kibble', 2] : ['veg_biscuit', 1]; const k = rwGain(gift[0], gift[1]); if (k) got[gift[0]] = k;
     if (Math.random() < .25) { const id = runeId(EL.order[Math.floor(Math.random() * EL.order.length)], 0), k2 = rwGain(id, 1); if (k2) got[id] = k2; }
     (S.run.trainers = (S.run.trainers || 0) + 1); S.trainersBeat = (S.trainersBeat || 0) + 1; if (S.trainersBeat >= 10) learnKind('katana', 'Ten trainers beaten');
-    this.time.delayedCall(900, () => { this.trainerSay(rwSay('lose', this)); if (Object.keys(got).length) this.pop(this.trainer.x, this.trainer.y + 1, got); toast(`${this.trainer.name} gave you ${gold}g.`, 2200); sfx('coin'); ui(); save(); }); }
+    this.time.delayedCall(900, () => { this.trainerSay(rwSay('lose', this)); if (Object.keys(got).length) this.pop(this.trainer.x, this.trainer.y + 1, got); toast(`${this.trainer.name} gave you ${gold}g.`, 2200); sfx('coin'); ui(); save(); });
+    this.time.delayedCall(3000, () => this.trainerRecruit(w)); }
+  // the beaten trainer's Bloombeast (the developer, 9 Dec 2026): it was treated as a servant, and it can come with you if you like.
+  // Like a rescued one it joins two levels under the room's foes, counts for Rowan's missing companions and for the collection.
+  trainerRecruit(w) { const tr = this.trainer, sp = w && w.sp, P = SPECIES[sp], st = S.run && S.run.rooms[this.roomKey]; if (!P || !tr || !st || st.recruit) return;
+    if (modalOpen()) return this.time.delayedCall(800, () => this.trainerRecruit(w));
+    st.recruit = 'asked'; save(); const lv = Math.max(1, Math.round((S.run.depth - 1) * 8 / 6) - 1) + sk('free_lv'), at = [tr.x * T + 8, (tr.y + 2) * T + 12];
+    const pet = this.add.sprite(at[0], at[1], monTex(sp), 1).setOrigin(.5, spOY(sp)).setDepth(at[1]).setAlpha(0); pet.sp = sp; this.tweens.add({ targets: pet, alpha: 1, duration: 300 });
+    if (this.anims.exists(sp + '_idle_down')) pet.play(sp + '_idle_down');
+    modal(`<h2>${tr.name}'s ${P.name}</h2><div style="display:flex;gap:12px;align-items:center"><div>${monPic(sp, 64)}</div><p style="margin:0">${tr.name} turns away from ${P.name} without a word. It's thin, its coat is scuffed, and it looks up at you, then at ${S.mon.name}.<br><small>${P.type} · ${ROLES[P.role].name} · Level ${lv} · Farm job: ${JOBS[P.type].name}</small></p></div>
+      <div class="row" style="justify-content:flex-end"><button class="mbtn" id="rLeave">Leave it</button><button class="mbtn go" id="rTake">Take ${P.name} with you</button></div>`, () => {
+      $('rLeave').onclick = () => { closeModal(); st.recruit = 'left'; save(); this.tweens.add({ targets: pet, alpha: 0, duration: 400, onComplete: () => pet.destroy() }); };
+      $('rTake').onclick = () => { closeModal(); st.recruit = 'took'; SND.jingle('befriend'); const mon = monNew(sp, lv); (S.run.freed = S.run.freed || []).push({ sp, name: mon.name });
+        if (S.vq && typeof S.vq.rowan === 'number') { S.vq.rowan++; questUi(); } save();
+        this.trainerSay(rwSay('gone', this)); this.fx(pet.x, pet.y - 14, 'level_up');
+        this.tweens.add({ targets: pet, x: this.p.x + 14, y: this.p.y, duration: 700, ease: 'Sine.easeInOut', onComplete: () => this.tweens.add({ targets: pet, y: pet.y - 8, duration: 140, yoyo: true, repeat: 1, onComplete: () => this.tweens.add({ targets: pet, alpha: 0, duration: 400, onComplete: () => pet.destroy() }) }) });
+        this.time.delayedCall(1400, () => monGrant(mon)); }; }); }
   splitFoe(w) { const tx = Math.round(w.x / T), ty = Math.round((w.y - 4) / T);
     for (const dx of [-1, 1]) { const f = this.addFoe(w.sp, tx + dx, ty); f.small = true; f.twist = null; if (f.aura) { f.aura.destroy(); f.aura = null; } f.max = f.hp = Math.max(10, Math.round(w.max * .35)); f.lv = w.lv; f.spr.setScale(.75); f.aggro = true; f.target = 'hero'; f.cool = 0; f.t = .6; this.fx(f.x, f.y - 8, 'leaf_whirl'); }
     toast('It split in two!', 1400); }
