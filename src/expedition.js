@@ -11,6 +11,11 @@
 
 const RWM = JSON.parse(ASSETS.ui_rw || 'null');
 const RW_DEPTHS = 8, RW_EXTRACT = [4, 7], RW_BRANCH = [2, 4, 6], RW_SHRINE = [2, 6];
+// iron ore and crystal (9 Dec 2026, the developer: "only spawn in the later levels of the first stage and it can be more common in the second
+// stage"): by region, the first depth they appear at; shallower, an iron or crystal rock is a copper one and an elite drops copper instead.
+// The second stage (Sunken Hollows, not built yet) has them from the start and swaps a copper rock for one `more` of the time.
+const ORE_DEEP = { rootwood: { iron: 5, crystal: 5, more: 0 }, hollows: { iron: 1, crystal: 1, more: .35 } };
+const oreOk = (k, depth, reg = 'rootwood') => !ORE_DEEP[reg] || !(k in ORE_DEEP[reg]) || depth >= ORE_DEEP[reg][k];
 // enemy kinds: role as for wild Fablemon (WILD_ROLE), multipliers for hp/atk/def/speed, budget weight w
 // el: each foe's element (design/Combat_Expansion_v2.0.docx): what your Fablemon's attacks are strong or weak against, and what its own
 // blows are to your Fablemon. These pairings are a first proposal, taken from what each creature is; balance, to tune with the developer.
@@ -161,7 +166,13 @@ function rwStart() {
   save(); fadeThen(() => { window._rwArrive = 'start'; rwScene(); });
 }
 function rwScene() { if (!game.scene.getScene('rootwood')) game.scene.add('rootwood', Expedition); scene.scene.start('rootwood'); }
-function rwGain(id, n) { if (!ITEMS[id] || n <= 0) return 0; const left = addItem(id, n) || 0, got = n - left; if (got && FOUND[id]) hint('found'); if (got && FOUND[id] && /epic|legend/.test(FOUND[id].r)) stat('epic'); if (S.run && got) S.run.got[id] = (S.run.got[id] || 0) + got; return got; }
+// a run gives about a fifth fewer resources (9 Dec 2026, the developer: "a bit too many resources on runs reduce that by about 20% across the
+// whole run"). Each kind of thing keeps a running fifth in S.run.cut (new field) and whole ones come off the next gains of it, so over
+// a run it comes to RUN_CUT without a random roll (a lone drop is sometimes the one that goes). Not weapons, armour, Runestones, seeds or quest items; not the first trip.
+const RUN_CUT = .2, rwCutOk = id => { const it = ITEMS[id]; return it && it.stack > 1 && !it.weapon && !it.armour && !id.startsWith('rune_') && !id.startsWith('seed_') && !/_seed$|^rw_plans$/.test(id); };
+function rwCut(id, n) { const R = S.run; if (!R || R.tut || !rwCutOk(id)) return n; const C = R.cut = R.cut || {}; C[id] = (C[id] || 0) + n * RUN_CUT;
+  const k = Math.min(Math.floor(C[id]), n); if (k > 0) C[id] -= k; return n - k; }
+function rwGain(id, n) { if (!ITEMS[id] || n <= 0) return 0; n = rwCut(id, n); const left = addItem(id, n) || 0, got = n - left; if (got && FOUND[id]) hint('found'); if (got && FOUND[id] && /epic|legend/.test(FOUND[id].r)) stat('epic'); if (S.run && got) S.run.got[id] = (S.run.got[id] || 0) + got; return got; }
 function rwSummary(kind) {
   const R = S.run, got = Object.entries(R.got).filter(([, n]) => n > 0), gold = Math.max(0, S.gold - R.gold0);
   const head = { victory: 'Rootwood cleared!', extract: 'Back in the valley', defeat: 'Knocked out in Rootwood' }[kind];
@@ -357,6 +368,7 @@ function rwBuild(R, depth, alcove, tpl, salt) {
   const sock = (L, r) => { while (L.length) { const q = L.pop(); if (free(q[0], q[1], r)) return q; } return null; };
   for (let i = 0; i < N0 + extra; i++) { const s = sock(nodeS, 0) || spot(1); if (!s) continue; let k = kinds[i % kinds.length]; if ((k === 'tree') && hides(s[0], s[1])) k = 'stump';
     if (i >= N0) k = room.flav === 'ore' ? pick(['copper', 'copper', 'iron', 'rock']) : room.flav === 'wood' ? (hides(s[0], s[1]) ? 'stump' : pick(['tree', 'tree', 'stump'])) : pick(['forage', 'forage', 'berry', 'forage']);
+    if ((k === 'iron' || k === 'crystal') && !oreOk(k, depth)) k = 'copper';   /* iron and crystal only deep in the Rootwood (ORE_DEEP) */
     if (k === 'forage' && rand() < .35) k = 'berry';
     if (k === 'forage' && !R.tut && ((N.seed >>> 3) + s[0] * 31 + s[1] * 17) % RW_SEED.wild === 0) k = 'glowroot';   /* decided from where it is, not by another roll, so rooms of a run already under way keep their layout */
     room.nodes.push({ k, x: s[0], y: s[1] }); if (k !== 'forage' && k !== 'glowroot') G[s[1]][s[0]] = 3; }
@@ -680,7 +692,7 @@ class Expedition extends Farm {
     Farm.prototype.defeat.call(this, w); if (!w.en) return; S.run.kills++; if (w.aura) this.tweens.add({ targets: w.aura, alpha: 0, duration: 500, onComplete: () => w.aura.destroy() });
     const drops = {}, r = Math.random(), add = (id, n) => { if (ITEMS[id]) drops[id] = (drops[id] || 0) + n; };
     if (w.en.boss) { add('amber', 2); add('iron_ore', 6); add('crystal', 2); add('copper_ore', 6); S.gold += 150; }
-    else if (w.en.elite && !w.small) { add('copper_ore', 3); if (r < .5) add('amber', 1); else add('iron_ore', 2); }
+    else if (w.en.elite && !w.small) { add('copper_ore', 3); if (r < .5) add('amber', 1); else if (oreOk('iron', S.run.depth)) add('iron_ore', 2); else add('copper_ore', 2); }
     else if (w.en.trainer) { }
     else { if (r < .35) add('fiber', 1 + (Math.random() < .3 ? 1 : 0)); else if (r < .5) add(Math.random() < .5 ? 'acorn' : 'pine_cone', 1); else if (r < .6) add('wild_feather', 1); else if (r < .63 || (this.room.flav === 'danger' && r < .72)) add('amber', 1); }
     // Runestones: the guardian's first defeat gives one of the region's element for sure (once ever), later defeats and elites a chance

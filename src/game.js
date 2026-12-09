@@ -657,7 +657,8 @@ for (const r of RECIPES) if ((WEAPONS[r.out] || ARMOUR[r.out]) && !SMITH_FREE.in
 const FOUND_KINDS = ['sword', 'dagger', 'spear', 'hammer', 'battleaxe', 'bow', 'greatsword', 'katana', 'rapier', 'halberd', 'trident', 'scythe'];
 const FOUND_D = { 2: ['Keen', ['keen'], 'uncommon'], 3: ['Heavy', ['heavy'], 'uncommon'], 4: ['Swift', ['swift'], 'rare'], 5: ['Long', ['long'], 'rare'],
   6: ['Brutal', ['keen', 'heavy'], 'rare'], 7: ["Duellist's", ['swift', 'keen'], 'rare'], 8: ['Runed', ['el'], 'epic'], 9: ["Warlord's", ['heavy', 'long'], 'epic'], 10: ['Heirloom', ['keen', 'el'], 'legend'] };
-const FOUND_MUL = { uncommon: 1.08, rare: 1.12, epic: 1.2, legend: 1.3 }, TIER_EL = { copper: 'Ember', iron: 'Frost', gold: 'Glow', steel: 'Spark', mithril: 'Gale', adamantite: 'Shade', rootsteel: 'Leaf' };
+const FOUND_MUL = { uncommon: 1.04, rare: 1.07, epic: 1.13, legend: 1.2 },   /* trimmed 9 Dec 2026 (the developer: "they need nerfing a little bit not much"; were 1.08, 1.12, 1.2, 1.3) */
+  TIER_EL = { copper: 'Ember', iron: 'Frost', gold: 'Glow', steel: 'Spark', mithril: 'Gale', adamantite: 'Shade', rootsteel: 'Leaf' };
 const FOUND_B = { keen: Wp => ({ crit: (Wp.crit || 0) + .1 }), heavy: Wp => ({ kb: (Wp.kb || 0) + 2, atk: Wp.atk * 1.05 }), swift: Wp => ({ cd: +(Wp.cd * .85).toFixed(3) }),
   long: Wp => Wp.kind === 'melee' ? { reach: Math.round(Wp.reach * 1.15) } : { range: (Wp.range || 1) * 1.2, pspd: (Wp.pspd || 200) * 1.1 }, el: (Wp, t) => ({ el: TIER_EL[t], elp: .35, ech: .15 }) };
 const FOUND_T = { keen: 'Keen: more critical hits.', heavy: 'Heavy: hits harder and knocks foes back further.', swift: 'Swift: swings faster.', long: 'Long: reaches further.' };
@@ -679,7 +680,7 @@ Object.assign(ARMOUR, {
   bw_boots: { name: 'Bramblewarden Boots', slot: 'feet', def: 4, agi: 1, res: 'Leaf', desc: 'Roots that grip the ground. +1 Dexterity.' },
   bramble_crown: { name: 'Bramble Crown', slot: 'head', def: 4, vit: 3, desc: 'The Chief\'s crown of thorns, bent to fit you. +3 Vitality.' } });
 for (const id of ['bw_helm', 'bw_chest', 'bw_boots', 'bramble_crown']) { const Ar = ARMOUR[id]; ITEMS[id] = { name: Ar.name, icon: 'i_' + id, armour: Ar.slot, stack: 1, desc: `${Ar.desc}${Ar.res ? ` Takes ${EL_RES * 100}% less from ${Ar.res} foes.` : ''} Defence +${Ar.def}. Wear it from your inventory or your page.` }; }
-WEAPONS.brambleheart = { ...WEAPONS.iron_sword, name: 'Brambleheart', atk: Math.round(WEAPONS.iron_sword.atk * 1.15), crit: .1, el: 'Leaf', elp: .35, ech: .2, desc: 'The Bramble Chief\'s thorned blade. Part of each blow strikes as Leaf, and can root foes.' };   /* attack x1.15 and 35% Leaf (was x1.3 and 50%): balance check 8 Dec 2026, the developer's yes */
+WEAPONS.brambleheart = { ...WEAPONS.iron_sword, name: 'Brambleheart', atk: Math.round(WEAPONS.iron_sword.atk * 1.08), crit: .08, el: 'Leaf', elp: .35, ech: .2, desc: 'The Bramble Chief\'s thorned blade. Part of each blow strikes as Leaf, and can root foes.' };   /* attack x1.15 and 35% Leaf (was x1.3 and 50%): balance check 8 Dec 2026, the developer's yes */
 delete WEAPONS.brambleheart.need;
 ITEMS.brambleheart = { name: 'Brambleheart', icon: 'i_brambleheart', weapon: 1, tool: 1, stack: 1, desc: `${WEAPONS.brambleheart.desc} Attack ${WEAPONS.brambleheart.atk}. Hold it and press USE.` };
 // keepsakes (8 Dec 2026, the plan's rewards map, approved): each early villager gives you something of theirs once their own quest is done,
@@ -1273,7 +1274,7 @@ rect(ter, 7 + O.x, 27 + O.y, 7, 6, 2); rect(ter, 10 + O.x, 30 + O.y, 6, 6, 2); r
   rect(ter, 6, 34, 18, 10, 2); rect(ter, 9, 32, 12, 14, 2); rect(ter, 4, 37, 22, 5, 2); rect(ter, 0, 39, 5, 2, 2); }
 for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (ter[y][x] === 2) solid[y][x] = true;
 rect(solid, HOUSE.x, HOUSE.y + 1, 8, 9, true); rect(solid, BIN.x, BIN.y, 2, 1, true); rect(solid, WELL.x, WELL.y + 1, 3, 1, true); 
-rect(solid, ROOTGATE.x, ROOTGATE.y + 2, ROOTGATE.w, ROOTGATE.h - 2, true); solid[ROOTGATE.door[1]] && (solid[ROOTGATE.door[1]][ROOTGATE.door[0]] = true);
+rect(solid, ROOTGATE.x, ROOTGATE.y + 2, ROOTGATE.w, ROOTGATE.h - 1, true);   /* down to the row of roots at its foot (9 Dec 2026: you could walk into them) */ solid[ROOTGATE.door[1]] && (solid[ROOTGATE.door[1]][ROOTGATE.door[0]] = true);
 // old stones round the plaza: the ruins of whoever lived here before
 const RUINS = [[61, 14, 'o_pillar'], [81, 14, 'o_pillar'], [61, 22, 'o_pillar'], [81, 22, 'o_pillar'], [63, 12, 'o_wall'], [76, 12, 'o_wall'], [64, 24, 'o_wall'], [76, 24, 'o_wall']];
 for (const [x, y, k] of RUINS) { if (k === 'o_wall') rect(solid, x, y, 4, 1, true); else solid[y][x] = true; }
@@ -3179,12 +3180,15 @@ function openBramShop(tab = 'buy') { const t = bTier('bram'); if (!S.bshop || S.
         why: t < need ? `Once Abel has made the smithy tier ${need}` : !left ? 'Sold out till tomorrow' : S.gold < pr ? `Needs ${pr}g` : 'Your inventory is full', verb: 'Buy', cost: n => `${(n * pr).toLocaleString()}g`,
         act: n => { if (S.gold < n * pr) return false; S.gold -= n * pr; S.bshop.n[id] = (S.bshop.n[id] || 0) + n; addItem(id, n); sfx('coin'); return true; } }; }) });
 }
-function openUpgrade() { const cap = GUP.cap[bTier('bram')] || 0, gear = [...new Set([...S.inv.filter(q => q && (WEAPONS[q.id] || ARMOUR[q.id])).map(q => q.id), ...Object.values(S.equip || {}).filter(id => id && ARMOUR[id])])];
+// weapons you find or win (found weapons, the guardian's) come as they are: Bram can't upgrade them (9 Dec 2026, the developer's ask).
+// Levels already paid for on an older save are kept.
+const noUpgrade = id => !!WEAPONS[id] && (!!FOUND[id] || Object.values(GUARD_GEAR).some(L => L.includes(id)));
+function openUpgrade() { const cap = GUP.cap[bTier('bram')] || 0, gear = [...new Set([...S.inv.filter(q => q && (WEAPONS[q.id] || ARMOUR[q.id]) && !noUpgrade(q.id)).map(q => q.id), ...Object.values(S.equip || {}).filter(id => id && ARMOUR[id])])];
   const stat = (id, lv) => WEAPONS[id] ? `attack ${+(WEAPONS[id].atk * (1 + GUP.atk * lv)).toFixed(1)}` : `defence ${ARMOUR[id].def + gupDef(id, lv)}`;
   const rows = gear.map(id => { const lv = gupLv(id), nx = lv + 1, c = GUP.cost[nx];
     const why = lv >= 5 ? '' : nx > cap ? `The smithy goes to +${cap}; Abel can extend it` : costLack(c).length ? `Needs ${costLack(c).join(', ')}` : '';
     return `<div class="row shop"><img src="${ASSETS[itemIcon(id)]}" alt=""><span><b>${itemName(id)}</b>${S.equip && Object.values(S.equip).includes(id) ? ' (worn)' : ''}<br><small>${lv >= 5 ? `${stat(id, lv)} · as good as it gets` : `${stat(id, lv)} → ${stat(id, nx)} · ${costText(c)}${why ? `<br><span style="color:#b04040">${why}</span>` : ''}`}</small></span>${lv < 5 ? `<button class="mbtn go" data-gup="${id}"${why ? ' disabled' : ''}>+${nx}</button>` : ''}</div>`; }).join('');
-  modal(`<h2>Upgrade gear</h2><p style="font-size:13px">Bram works your gear up a level at a time, to +5. It always takes. Weapons hit ${GUP.atk * 100}% harder a level; armour gains ${GUP.def * 100}% of its defence a level (at least 1). The smithy can go to +${cap} for now.</p>${rows || '<p style="opacity:.75">Carry or wear a weapon or a piece of armour to upgrade it.</p>'}${closeBtn}`, () => { $('mClose').onclick = closeModal;
+  modal(`<h2>Upgrade gear</h2><p style="font-size:13px">Bram works your gear up a level at a time, to +5. It always takes. Weapons hit ${GUP.atk * 100}% harder a level; armour gains ${GUP.def * 100}% of its defence a level (at least 1). The smithy can go to +${cap} for now.</p>${rows || '<p style="opacity:.75">Carry or wear a weapon or a piece of armour to upgrade it.</p>'}${S.inv.some(q => q && noUpgrade(q.id)) ? '<p style="font-size:12px;opacity:.75">Weapons you find or win on runs come as they are: Bram can\'t work them.</p>' : ''}${closeBtn}`, () => { $('mClose').onclick = closeModal;
     for (const b of document.querySelectorAll('[data-gup]')) b.onclick = () => { const id = b.dataset.gup, nx = gupLv(id) + 1, c = GUP.cost[nx]; if (!c || nx > cap || costLack(c).length) return;
       costPay(c); (S.gup = S.gup || {})[id] = nx; save(); ui(); sfx('level'); toast(`${itemName(id)}: ${stat(id, nx)}`, 2400); openUpgrade(); }; });
 }
@@ -4892,6 +4896,17 @@ let game = null;
 /* typing: the game holds W A S D E and space for moving, which kept those letters out of name boxes; let go of the keyboard while a text box is in use */
 addEventListener('focusin', e => { if (game && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) game.input.keyboard.enabled = false; });
 addEventListener('focusout', e => { if (game && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) game.input.keyboard.enabled = true; });
+// taps landing below where you touch (9 Dec 2026, the developer: "I had to click a fair bit above the thing I wanted"). On iPhones the page
+// can be left scrolled (after the keyboard for a name or a search closes, or when the toolbars move) although nothing should scroll here;
+// fixed buttons are then hit-tested off from where they are drawn and the game's idea of where its canvas sits goes stale. So the page is
+// put back to the top whenever it moves or a text box lets go, and the game checks where its canvas really is at the start of every touch.
+const pageHome = () => { if (scrollX || scrollY) scrollTo(0, 0); const se = document.scrollingElement; if (se && (se.scrollTop || se.scrollLeft)) se.scrollTop = se.scrollLeft = 0; if (document.body.scrollTop) document.body.scrollTop = 0; };
+const canvasCheck = () => { if (!game || !game.canvas || !game.scale) return; const r = game.canvas.getBoundingClientRect(), b = game.scale.canvasBounds;
+  if (Math.abs(r.left + scrollX - b.x) > .5 || Math.abs(r.top + scrollY - b.y) > .5 || Math.abs(r.width - b.width) > .5 || Math.abs(r.height - b.height) > .5) game.scale.refresh(); };
+addEventListener('scroll', pageHome, { passive: true });
+if (window.visualViewport) visualViewport.addEventListener('scroll', () => { if (!document.activeElement || !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) pageHome(); }, { passive: true });
+addEventListener('focusout', e => { if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) [0, 120, 400].forEach(t => setTimeout(() => { pageHome(); canvasCheck(); }, t)); });
+for (const ev of ['touchstart', 'pointerdown']) document.addEventListener(ev, () => { if (!document.activeElement || !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) pageHome(); canvasCheck(); }, { capture: true, passive: true });
 function crashNote(e) { const now = Date.now(), sc = window.scene, k = sc && sc.scene && sc.scene.key;
   const rec = { msg: String(e && e.message || e), where: String(e && e.stack || '').split('\n').slice(0, 4).map(l => l.trim()).join(' | ').slice(0, 500), at: new Date(now).toISOString(), scene: k, room: S.run ? S.run.depth : null, build: typeof BUILD !== 'undefined' ? BUILD : '' };
   console.error('Caught game error', e); if ((crashNote.last || 0) + 4000 > now && crashNote.msg === rec.msg) return; crashNote.last = now; crashNote.msg = rec.msg;
