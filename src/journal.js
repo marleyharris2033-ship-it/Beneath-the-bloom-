@@ -25,6 +25,25 @@ for (const [k, n] of [['x', 'close'], ['back', 'back'], ['chev', 'next'], ['up',
 const buIcon = (n, cls = '') => ASSETS['bu_icon_' + n] ? `<img class="bui ${cls}" src="${ASSETS['bu_icon_' + n]}" alt="">` : '';   // the pack's 32 px pictures, drawn 1:1
 const jMeter = (label, val, max, cls, text) => `<div class="jm ${cls}"><span class="l">${label}</span><div class="t"><i style="width:${max ? jClamp(val / max * 100, 0, 100) : 0}%"></i></div><span class="v">${text != null ? text : `${val}/${max}`}</span></div>`;
 const jTog = (a, on, extra = '') => `<button class="jtog${on ? ' on' : ''}" data-a="${a}" ${extra} role="switch" aria-checked="${!!on}"><i></i></button>`;
+// weapon mastery (9 Dec 2026, the developer: a perk every 5 levels, "displayed better than this"): a card per family with its level, the
+// damage it adds, a bar to the next level and a track of the ten perks; tapping it opens every perk and what it teaches.
+const mastIcon = k => { const id = Object.keys(WEAPONS).find(i => !FOUND[i] && wKind(i) === k); return id && ASSETS[itemIcon(id)] ? `<img src="${ASSETS[itemIcon(id)]}" alt="">` : jIcon('act_attack'); };
+const mastNext = L => MAST_STEPS.find(l => l > L);
+function mastCard(k) { const M = mastInfo(k), L = M.lv, nx = mastNext(L), P = nx && MAST_PERK[nx], got = MAST_STEPS.filter(l => l <= L).length;
+  const taught = mastFamOf(k).filter(learned).map(m => MAST_NAME[m].toLowerCase());
+  return `<button class="jmast" data-a="mperks" data-k="${k}" aria-label="${MAST_NAME[k]} mastery, level ${L}"><span class="mi">${mastIcon(k)}</span><span class="mb">
+    <span class="mh"><b>${MAST_NAME[k]}</b><span class="mlv">Lv ${L}</span><span class="mdm">+${L + mastFx(k, 'dmg')}% damage</span></span>
+    ${taught.length ? `<small class="mfam">Also counts for ${taught.join(', ')}</small>` : ''}
+    <span class="mbar"><i style="width:${M.need ? Math.round(M.xp / M.need * 100) : 100}%"></i></span><small>${M.need ? `${M.xp}/${M.need} hits to level ${L + 1}` : 'Mastered'}</small>
+    <span class="mtrack" aria-hidden="true">${MAST_STEPS.map(l => `<i class="${l <= L ? 'on' : l === nx ? 'nx' : ''}">${l}</i>`).join('')}</span>
+    <small class="mnext">${P ? `Next at ${nx}: <b>${P.name}</b>, ${P.t}` : 'Every perk earned'} · ${got}/${MAST_STEPS.length} perks</small></span></button>`; }
+function mastSheet(k) { const M = mastInfo(k), L = M.lv, nx = mastNext(L);
+  const teach = {}; for (const [l, nk] of MAST_LEARN[k] || []) (teach[l] = teach[l] || []).push(KIND_NAME(nk)); if (GEAR_EL.Ember.w[k]) (teach[25] = teach[25] || []).push(KIND_NAME('el_' + k));
+  const rows = MAST_STEPS.map(l => { const P = MAST_PERK[l], on = l <= L;
+    return `<div class="jperk${on ? ' on' : l === nx ? ' nx' : ''}"><span class="pl">${l}</span><span class="pt"><b>${P.name}</b><small>${P.t[0].toUpperCase() + P.t.slice(1)}${teach[l] ? ` · teaches Bram ${teach[l].join(' and ')}` : ''}</small></span>${on ? '<span class="jtick">✓</span>' : l === nx ? `<small class="pn">${MAST_NEED_TO(k, l)} hits to go</small>` : ''}</div>`; }).join('');
+  jSheet(`${MAST_NAME[k]} mastery`, `<div class="jinfo"><span class="ji big jmi">${mastIcon(k)}</span><div><p class="jp"><b>Level ${L}</b> of ${MAST_MAX} · +${L + mastFx(k, 'dmg')}% damage with this kind of weapon${mastFamOf(k).some(learned) ? ' and the ones it taught' : ''}.</p>
+    <p class="jp dim">${M.need ? `${M.xp}/${M.need} hits to level ${L + 1}.` : 'Fully mastered.'} Each level adds 1% damage; every 5 levels brings a perk, and perks stack.</p></div></div><div class="jperks">${rows}</div>`, '', { re: () => mastSheet(k) }); }
+const MAST_NEED_TO = (k, l) => { const M = mastInfo(k); let n = M.need - M.xp; for (let i = M.lv + 1; i < l; i++) n += MAST_NEED(i); return n; };
 const jRow = (ic, title, sub, ctl, extra = '') => `<div class="jrow" ${extra}>${ic ? `<span class="ji">${ic}</span>` : ''}<span class="jt"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span>${ctl || ''}</div>`;
 const jIcon = (n, unit) => bl(n, unit || (/^(ic_|leaf|flower)/.test(n) ? '3px' : /^nav_/.test(n) ? '2px' : '1px'));
 const elBadge = t => BL['el_' + String(t).toLowerCase()] ? 'el_' + String(t).toLowerCase() : 'el_wild';
@@ -303,8 +322,9 @@ JP.you = {
     if (st.t === 'attr') { const p = st.pend, left = H.pts - pendSum(p);
       main = `<div class="jpts">${H.pts ? `<b>${left}</b> attribute point${left === 1 ? '' : 's'} to spend` : 'No attribute points to spend. You get 3 each level.'}</div>`
         + Object.keys(HERO_STATS).map(k => jStatRow(jIcon(HSK[k]), HERO_STATS[k][0], heroStat(k), p[k] || 0, H.pts ? left > 0 : null, k, 'a')).join('');
-      { const ks = Object.keys(MAST_NAME).filter(k => !MAST_FAM[k] && mastInfo(k).lv + mastInfo(k).xp > 0), fl = k => [MAST_NAME[k], ...mastFamOf(k).filter(learned).map(m => MAST_NAME[m].toLowerCase())].join(', ');   /* by family (8 Dec 2026) */   /* weapon mastery (8 Dec 2026): every kind you've landed a blow with */
-        main += `<h3 class="jh3">Weapon mastery</h3>` + (ks.length ? ks.map(k => { const M = mastInfo(k); return jMeter(`${fl(k)} ${M.lv}`, M.need ? M.xp : 1, M.need || 1, 'xp'); }).join('') + `<p style="font-size:12px;opacity:.75;margin:6px 0">Each level adds 1% damage with that kind of weapon and the ones it teaches. Level 10 is Apprentice (+5% critical hits), 25 Journeyman (charged blows charge 20% faster), 50 Master (every fifth attack is a critical hit). Some levels teach Bram new weapons.</p>` : `<p style="font-size:12px;opacity:.75;margin:6px 0">Land blows with a weapon to master its kind: each level adds 1% damage, and some teach Bram new weapons.</p>`); }
+      { const ks = Object.keys(MAST_NAME).filter(k => !MAST_FAM[k] && mastInfo(k).lv + mastInfo(k).xp > 0);   /* weapon mastery: one card per family (9 Dec 2026) */
+        main += `<h3 class="jh3">Weapon mastery</h3>` + (ks.length ? `<div class="jmasts">${ks.map(mastCard).join('')}</div><p class="jp dim" style="font-size:12px">Tap a weapon to see every perk. A perk comes every 5 levels and they all stack.</p>`
+          : `<p class="jp dim" style="font-size:12px">Land blows with a weapon to master its kind: each level adds 1% damage, every 5 levels brings a perk, and some teach Bram new weapons.</p>`); }
       if (pendSum(p)) foot = `<button class="jbtn" data-a="aundo">Undo</button><button class="jbtn go" data-a="aok">Confirm +${pendSum(p)}</button>`; }
     if (st.t === 'eq') { const hw = heldWeapon();
       main = `<div class="jdoll">${EQ9.map(e => { if (!e) return `<div class="jme">${heroPic(3)}</div>`; const [sl, nm, sil] = e, id = sl === 'weapon' ? hw : S.equip[sl], r = id ? rarity(id) : '';
@@ -328,6 +348,7 @@ JP.you = {
     if (a === 'adec' && p[k]) { p[k]--; if (!p[k]) delete p[k]; return J.draw(); }
     if (a === 'aundo') { st.pend = {}; return J.draw(); }
     if (a === 'mastery') { st.t = 'attr'; return J.draw(); }
+    if (a === 'mperks') return mastSheet(k);
     if (a === 'aok') { const n = Math.min(H.pts, pendSum(p)); if (!n) return; for (const [s, v] of Object.entries(p)) { H.st[s] = (H.st[s] || 0) + v; if (s === 'vit') H.hp += 8 * v; } H.pts -= n; st.pend = {}; save(); ui(); toast(`+${n} attribute point${n > 1 ? 's' : ''} spent`, 1200); return J.draw(); }
     if (a === 'sinfo') return jSheet(HERO_STATS[k][0], `<div class="jinfo"><span class="ji big">${jIcon(HSK[k], HSK[k].startsWith('ic_') ? '4px' : '2px')}</span><div><p class="jp">${HERO_STATS[k][1]}</p><p class="jp dim">${ATTR_MORE[k] || ''}</p><p class="jp">Now <b>${heroStat(k)}</b>${eqBonus(k === 'dex' ? 'agi' : k) ? ` (gear adds ${eqBonus(k === 'dex' ? 'agi' : k)})` : ''}.</p></div></div>`);
     if (a === 'eq') return eqSheet(el.dataset.s);

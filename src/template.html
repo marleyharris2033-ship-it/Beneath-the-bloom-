@@ -597,6 +597,28 @@ body.bagopen #hotbar{z-index:24}
 #jb .jv{min-width:42px;text-align:right;font-weight:700;font-size:17px;font-variant-numeric:tabular-nums}#jb .jv em{font-style:normal;color:#477449;font-size:14px;margin-left:3px}
 #jb .jpm{width:44px;height:44px;flex:none;border-radius:9px;border:1px solid var(--edge);background:var(--tile);font-size:22px;font-weight:700;padding:0;color:var(--green);box-shadow:0 2px 0 rgba(58,58,80,.18)}
 #jb .jpm.go{background:var(--green);color:var(--paper);border-color:#26382c}
+/* weapon mastery cards and perk list (9 Dec 2026) */
+#jb .jmasts{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
+#jb .jmast{display:flex;gap:10px;align-items:flex-start;text-align:left;width:100%;padding:10px;border:2px solid var(--aged);border-radius:8px;background:rgba(255,250,235,.55);cursor:pointer;font:inherit;color:inherit}
+#jb .jmast:active{transform:translateY(1px)}
+#jb .jmast .mi{flex:none;width:44px;height:44px;display:grid;place-items:center;background:var(--aged);border-radius:6px}#jb .jmast .mi img{width:32px;height:32px;image-rendering:pixelated}
+#jb .jmast .mb{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+#jb .jmast .mh{display:flex;align-items:center;gap:6px;flex-wrap:wrap}#jb .jmast .mh b{font-size:16px;color:var(--green)}
+#jb .jmast .mlv{background:var(--green);color:#F4E8CC;font-size:12px;font-weight:700;padding:1px 7px;border-radius:10px}
+#jb .jmast .mdm{margin-left:auto;font-size:12px;font-weight:700;color:var(--moss)}
+#jb .jmast small{font-size:11.5px;color:#786B50;line-height:1.25}#jb .jmast .mfam{font-style:italic}
+#jb .jmast .mbar{height:8px;background:var(--aged);border-radius:4px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(58,58,80,.12)}#jb .jmast .mbar i{display:block;height:100%;background:var(--brass)}
+#jb .jmast .mtrack{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;margin-top:3px}
+#jb .jmast .mtrack i{font-style:normal;font-size:10px;font-weight:700;text-align:center;line-height:18px;border-radius:4px;background:rgba(58,58,80,.08);color:#A09378}
+#jb .jmast .mtrack i.on{background:var(--brass);color:#3A3A50}#jb .jmast .mtrack i.nx{background:transparent;box-shadow:inset 0 0 0 2px var(--brass);color:#786B50}
+#jb .jmast .mnext b{color:var(--green)}
+#jb .jmi img{width:48px;height:48px;image-rendering:pixelated}
+#jb .jperks{display:flex;flex-direction:column;margin-top:8px}
+#jb .jperk{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid var(--aged)}
+#jb .jperk .pl{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;font-weight:700;font-size:14px;background:rgba(58,58,80,.08);color:#A09378}
+#jb .jperk.on .pl{background:var(--brass);color:#3A3A50}#jb .jperk.nx .pl{box-shadow:inset 0 0 0 2px var(--brass);background:transparent;color:#786B50}
+#jb .jperk .pt{flex:1;display:flex;flex-direction:column}#jb .jperk .pt b{color:var(--green);font-size:15px}#jb .jperk .pt small{font-size:12px;color:#786B50}
+#jb .jperk:not(.on):not(.nx) .pt{opacity:.6}#jb .jperk .pn{font-size:11px;color:#786B50;white-space:nowrap}
 #jb .jh3{margin:14px 0 4px;font:700 18px/1.2 Fable,Georgia,serif;color:var(--green)}
 #jb .jp{margin:6px 0;line-height:1.45}#jb .dim{color:#786B50}#jb .ok{color:#477449}#jb .lack{color:var(--red)}
 #jb .jhint{font-size:13px;color:#786B50;margin:10px 0 4px;line-height:1.4}

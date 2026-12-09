@@ -748,7 +748,7 @@ let _achBusy = false;
 // one-time hints for the systems added on 8 Dec 2026 (polish pass): queued, then shown as a tutorial card when no fight, talk or window is on
 const HINTS = {
   awards: ['Awards', ['You earned your first award. Every award is listed in your journal under <b>Character › Awards</b>.', 'Some come with a prize: a medal, a piece of gear or a shield.']],
-  mastery: ['Weapon mastery', ['Every blow you land with a kind of weapon makes you better with it: each level adds 1% damage.', 'Levels 10, 25 and 50 bring a perk, and some levels teach Bram new kinds of weapon. Your progress is in the journal under <b>Character › Attributes</b>.']],
+  mastery: ['Weapon mastery', ['Every blow you land with a kind of weapon makes you better with it: each level adds 1% damage.', 'Every 5 levels brings a perk, and some levels teach Bram new kinds of weapon. Your progress is in the journal under <b>Character › Attributes</b>.']],
   ultimate: ['Ultimate learned', ['Its button sits beside your action buttons. It has a long wait before you can use it again.', 'Some ultimates need a particular kind of weapon in your hand.']],
   regular: ['Becoming a regular', ['Fill 5 of someone\'s notice-board requests and they\'ll thank you with a Runestone.', 'Fill 10 and you\'re their regular: a lasting bonus and a rare gift.']],
   found: ['A found weapon', ['Weapons found on runs are a little better than the ones Bram makes, and each has a bonus of its own.', 'Spares can go in the shipping bin.']] };
@@ -779,7 +779,16 @@ const MAST_MAX = 50, MAST_NEED = L => 15 + 5 * L;   // hits from level L to L+1
 const MAST_NAME = { sword: 'Sword', dagger: 'Dagger', spear: 'Spear', hammer: 'Hammer', mace: 'Mace and club', battleaxe: 'Battle axe', bow: 'Bow and sling', crossbow: 'Crossbow', staff: 'Staff', wand: 'Wand',
   greatsword: 'Greatsword', katana: 'Katana', rapier: 'Rapier', halberd: 'Halberd', trident: 'Trident', scythe: 'Scythe' };
 // mastery perks (8 Dec 2026, the plan: a perk at 10, 25 and 50; names and numbers are starting values, the developer's to rename and tune)
-const MAST_PERK = { 10: { name: 'Apprentice', crit: 5, t: '+5% critical hits' }, 25: { name: 'Journeyman', charge: .8, t: 'charged blows charge 20% faster' }, 50: { name: 'Master', t: 'every fifth attack is a critical hit' } };
+// a perk every 5 levels (9 Dec 2026, the developer: "We need a perk every 5 levels for the mastery"): 10, 25 and 50 as before, the new ones
+// small and stacking (each adds to the ones before). Fields: dmg % damage, crit % critical chance, cm critical damage, pen % armour ignored,
+// cut % less damage taken while that kind is in your hand, heavy % on charged blows, charge = charge time ×. New names and numbers are starting values.
+const MAST_PERK = { 5: { name: 'Novice', dmg: 3, t: '+3% damage' }, 10: { name: 'Apprentice', crit: 5, t: '+5% critical hits' },
+  15: { name: 'Adept', cm: .15, t: 'critical hits do 15% more' }, 20: { name: 'Veteran', pen: 10, t: 'ignore 10% of a foe\'s armour' },
+  25: { name: 'Journeyman', charge: .8, t: 'charged blows charge 20% faster' }, 30: { name: 'Expert', crit: 5, t: '+5% more critical hits' },
+  35: { name: 'Stalwart', cut: 5, t: 'take 5% less damage while you hold it' }, 40: { name: 'Elite', heavy: 15, t: 'charged blows do 15% more' },
+  45: { name: 'Virtuoso', dmg: 5, t: '+5% more damage' }, 50: { name: 'Master', t: 'every fifth attack is a critical hit' } };
+const MAST_STEPS = Object.keys(MAST_PERK).map(Number);
+const mastFx = (k, f) => { const L = mastLv(k); return MAST_STEPS.reduce((a, l) => a + (l <= L ? MAST_PERK[l][f] || 0 : 0), 0); };
 const MAST_LEARN = { sword: [[10, 'greatsword'], [25, 'katana']], dagger: [[10, 'rapier']], spear: [[10, 'trident'], [25, 'halberd']], battleaxe: [[10, 'scythe']] };
 // family mastery (balance check 8 Dec 2026, the developer's yes): a kind that mastery teaches shares the mastery of the kind that taught it, so
 // switching to it costs nothing. S.mast keeps counting by family; hits saved under a taught kind's own name still count towards its family.
@@ -794,6 +803,7 @@ function learnKind(k, how) { if (learned(k)) return false; (S.learn = S.learn ||
 function mastHit(id) { const k = mastFam(wKind(id)); if (!k) return; S.mast = S.mast || {}; const was = mastLv(k); S.mast[k] = (S.mast[k] || 0) + 1; const now = mastLv(k); if (now === was) return;
   if (now === 1) hint('mastery');
   toast(`${MAST_NAME[k] || k} mastery ${now}: +${now}% damage${MAST_PERK[now] ? ` · ${MAST_PERK[now].name}: ${MAST_PERK[now].t}` : ''}`, MAST_PERK[now] ? 3400 : 2200);
+  if (MAST_PERK[now]) sfx('level');
   for (const [L, nk] of MAST_LEARN[k] || []) if (now >= L) learnKind(nk, `${MAST_NAME[k]} mastery ${L}`);
   if (now >= 25 && GEAR_EL.Ember.w[k]) learnKind('el_' + k, `${MAST_NAME[k]} mastery 25`); }
 // drops: what a chest, an elite, a cursed shrine or a guardian gives (region -> its metal; deeper rooms reach the next one)
@@ -1029,7 +1039,7 @@ function skBoss(id) { const K = skS(); if (K.bosses[id]) return; K.bosses[id] = 
 // better ones (balance audit, 5 Dec 2026: the Dagger was matching the Golden Sword)
 // the 7 Dec 2026 audit (the developer's yes): your attribute counts STAT_PT a point and weapons hit harder, so a better weapon is a real step up
 const STAT_PT = .6, STAT_SPEED = Wp => Math.max(.6, Math.min(2, (Wp.cd || .5) / .5));
-function heroHit(Wp) { const k = Wp.kind; return { atk: (Wp.atk * gupMul(Wp) + heroStat(k === 'melee' ? 'str' : k === 'ranged' ? 'dex' : 'int') * STAT_PT * STAT_SPEED(Wp)) * (1 + sk(k + '_dmg') / 100) * (1 + mastLv(wKind(Wp.id)) / 100), crit: Math.min(75, sk(k + '_crit') + (mastLv(wKind(Wp.id)) >= 10 ? MAST_PERK[10].crit : 0)) / 100, mul: 1.5 + (k === 'ranged' ? sk('ranged_critmul') / 100 : 0), pen: Math.min(60, sk(k + '_pen')) / 100 }; }
+function heroHit(Wp) { const k = Wp.kind; return { atk: (Wp.atk * gupMul(Wp) + heroStat(k === 'melee' ? 'str' : k === 'ranged' ? 'dex' : 'int') * STAT_PT * STAT_SPEED(Wp)) * (1 + sk(k + '_dmg') / 100) * (1 + (mastLv(wKind(Wp.id)) + mastFx(wKind(Wp.id), 'dmg')) / 100), crit: Math.min(75, sk(k + '_crit') + mastFx(wKind(Wp.id), 'crit')) / 100, mul: 1.5 + (k === 'ranged' ? sk('ranged_critmul') / 100 : 0) + mastFx(wKind(Wp.id), 'cm'), pen: Math.min(60, sk(k + '_pen') + mastFx(wKind(Wp.id), 'pen')) / 100 }; }
 // the skill trees' timed effects (8 Dec 2026, every node finished): skBuf starts one, skHas asks whether it's running, skOnce keeps a once-every-N-seconds rule
 const skBuf = (k, ms) => { const s = window.scene; if (s && s.time) (s.skb = s.skb || {})[k] = s.time.now + ms; };
 const skHas = k => { const s = window.scene; return !!(s && s.time && s.skb && s.skb[k] > s.time.now); };
@@ -1037,7 +1047,7 @@ const skOnce = (k, ms) => { const s = window.scene; if (!s || !s.time) return fa
 const perfMs = () => PERFECT_MS + sk('perfect_ms');
 const chargeSecs = () => { const h = held(), W = h && WEAPONS[h.id]; return HEAVY.charge * (1 - Math.min(50, W ? sk(W.kind + '_charge') : 0) / 100) * (W && mastLv(wKind(h.id)) >= 25 ? MAST_PERK[25].charge : 1); };
 function heroTaken(dmg) { const cut = sk('dmg_taken') + (S.hero.hp < heroMax() * .25 ? sk('last_stand') : 0) + (S.equip && S.equip.hand && ARMOUR[S.equip.hand] ? sk('guard') : 0)
-    + (skHas('braced') ? sk('braced') : 0) + (skHas('bark') ? 15 : 0) + (skHas('pack') ? 10 : 0);
+    + (skHas('braced') ? sk('braced') : 0) + (skHas('bark') ? 15 : 0) + (skHas('pack') ? 10 : 0) + (held() && WEAPONS[held().id] ? mastFx(wKind(held().id), 'cut') : 0);   /* Stalwart */
   if (sk('braced')) skBuf('braced', 2000);   /* Shield Discipline: the next 2 seconds after a hit */
   return Math.max(1, Math.round(dmg * (1 - Math.min(60, cut) / 100))); }
 // a perfect dodge: Riposte, Unbroken Resolve, Barkskin and Second Wind
@@ -4071,7 +4081,7 @@ Object.assign(Farm.prototype, {
     if (!heavy && (this.heroCd || 0) > now) { if (this.heroCd - now < BUFFER_MS) this.atkBuf = now; return; }   /* a tap just early is kept for when you're ready */
     const slam0 = (Wp.style || 'sweep') === 'slam';
     if (Wp.kind === 'melee' && !heavy && !slam0) { this.comboN = now - (this.comboT || 0) < Wp.cd * 1000 + COMBO_GAP ? (this.comboN || 0) % 3 + 1 : 1; this.comboT = now; } else this.comboN = 0;
-    const big = heavy ? HEAVY.mul : this.comboN === 3 ? COMBO_MUL : 1;   /* the third swing of a chain, or a charged blow */
+    const big = heavy ? HEAVY.mul * (1 + mastFx(wKind(Wp.id), 'heavy') / 100) : this.comboN === 3 ? COMBO_MUL : 1;   /* the third swing of a chain, or a charged blow */
     if (heavy) { sfx('crit'); this.cam.shake(110, .005); }
     this.weaponFx(); questEv('swing'); sfx(Wp.kind === 'magic' ? 'magic' : Wp.kind === 'ranged' ? 'shot' : 'swing'); const H = heroHit(Wp), quick = Wp.kind === 'melee' ? 0 : Math.min(40, sk(Wp.kind + '_interval')) / 100;
     this.heroCd = now + Wp.cd * 1000 * Math.max(.5, 1 - heroStat('dex') * .02) * (1 - quick) / stMul(p, 'aspd');

@@ -597,6 +597,28 @@ body.bagopen #hotbar{z-index:24}
 #jb .jv{min-width:42px;text-align:right;font-weight:700;font-size:17px;font-variant-numeric:tabular-nums}#jb .jv em{font-style:normal;color:#477449;font-size:14px;margin-left:3px}
 #jb .jpm{width:44px;height:44px;flex:none;border-radius:9px;border:1px solid var(--edge);background:var(--tile);font-size:22px;font-weight:700;padding:0;color:var(--green);box-shadow:0 2px 0 rgba(58,58,80,.18)}
 #jb .jpm.go{background:var(--green);color:var(--paper);border-color:#26382c}
+/* weapon mastery cards and perk list (9 Dec 2026) */
+#jb .jmasts{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
+#jb .jmast{display:flex;gap:10px;align-items:flex-start;text-align:left;width:100%;padding:10px;border:2px solid var(--aged);border-radius:8px;background:rgba(255,250,235,.55);cursor:pointer;font:inherit;color:inherit}
+#jb .jmast:active{transform:translateY(1px)}
+#jb .jmast .mi{flex:none;width:44px;height:44px;display:grid;place-items:center;background:var(--aged);border-radius:6px}#jb .jmast .mi img{width:32px;height:32px;image-rendering:pixelated}
+#jb .jmast .mb{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+#jb .jmast .mh{display:flex;align-items:center;gap:6px;flex-wrap:wrap}#jb .jmast .mh b{font-size:16px;color:var(--green)}
+#jb .jmast .mlv{background:var(--green);color:#F4E8CC;font-size:12px;font-weight:700;padding:1px 7px;border-radius:10px}
+#jb .jmast .mdm{margin-left:auto;font-size:12px;font-weight:700;color:var(--moss)}
+#jb .jmast small{font-size:11.5px;color:#786B50;line-height:1.25}#jb .jmast .mfam{font-style:italic}
+#jb .jmast .mbar{height:8px;background:var(--aged);border-radius:4px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(58,58,80,.12)}#jb .jmast .mbar i{display:block;height:100%;background:var(--brass)}
+#jb .jmast .mtrack{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;margin-top:3px}
+#jb .jmast .mtrack i{font-style:normal;font-size:10px;font-weight:700;text-align:center;line-height:18px;border-radius:4px;background:rgba(58,58,80,.08);color:#A09378}
+#jb .jmast .mtrack i.on{background:var(--brass);color:#3A3A50}#jb .jmast .mtrack i.nx{background:transparent;box-shadow:inset 0 0 0 2px var(--brass);color:#786B50}
+#jb .jmast .mnext b{color:var(--green)}
+#jb .jmi img{width:48px;height:48px;image-rendering:pixelated}
+#jb .jperks{display:flex;flex-direction:column;margin-top:8px}
+#jb .jperk{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid var(--aged)}
+#jb .jperk .pl{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;font-weight:700;font-size:14px;background:rgba(58,58,80,.08);color:#A09378}
+#jb .jperk.on .pl{background:var(--brass);color:#3A3A50}#jb .jperk.nx .pl{box-shadow:inset 0 0 0 2px var(--brass);background:transparent;color:#786B50}
+#jb .jperk .pt{flex:1;display:flex;flex-direction:column}#jb .jperk .pt b{color:var(--green);font-size:15px}#jb .jperk .pt small{font-size:12px;color:#786B50}
+#jb .jperk:not(.on):not(.nx) .pt{opacity:.6}#jb .jperk .pn{font-size:11px;color:#786B50;white-space:nowrap}
 #jb .jh3{margin:14px 0 4px;font:700 18px/1.2 Fable,Georgia,serif;color:var(--green)}
 #jb .jp{margin:6px 0;line-height:1.45}#jb .dim{color:#786B50}#jb .ok{color:#477449}#jb .lack{color:var(--red)}
 #jb .jhint{font-size:13px;color:#786B50;margin:10px 0 4px;line-height:1.4}
@@ -1045,7 +1067,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '09 Dec 20:20';
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '09 Dec 20:31';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -1786,7 +1808,7 @@ let _achBusy = false;
 // one-time hints for the systems added on 8 Dec 2026 (polish pass): queued, then shown as a tutorial card when no fight, talk or window is on
 const HINTS = {
   awards: ['Awards', ['You earned your first award. Every award is listed in your journal under <b>Character › Awards</b>.', 'Some come with a prize: a medal, a piece of gear or a shield.']],
-  mastery: ['Weapon mastery', ['Every blow you land with a kind of weapon makes you better with it: each level adds 1% damage.', 'Levels 10, 25 and 50 bring a perk, and some levels teach Bram new kinds of weapon. Your progress is in the journal under <b>Character › Attributes</b>.']],
+  mastery: ['Weapon mastery', ['Every blow you land with a kind of weapon makes you better with it: each level adds 1% damage.', 'Every 5 levels brings a perk, and some levels teach Bram new kinds of weapon. Your progress is in the journal under <b>Character › Attributes</b>.']],
   ultimate: ['Ultimate learned', ['Its button sits beside your action buttons. It has a long wait before you can use it again.', 'Some ultimates need a particular kind of weapon in your hand.']],
   regular: ['Becoming a regular', ['Fill 5 of someone\'s notice-board requests and they\'ll thank you with a Runestone.', 'Fill 10 and you\'re their regular: a lasting bonus and a rare gift.']],
   found: ['A found weapon', ['Weapons found on runs are a little better than the ones Bram makes, and each has a bonus of its own.', 'Spares can go in the shipping bin.']] };
@@ -1817,7 +1839,16 @@ const MAST_MAX = 50, MAST_NEED = L => 15 + 5 * L;   // hits from level L to L+1
 const MAST_NAME = { sword: 'Sword', dagger: 'Dagger', spear: 'Spear', hammer: 'Hammer', mace: 'Mace and club', battleaxe: 'Battle axe', bow: 'Bow and sling', crossbow: 'Crossbow', staff: 'Staff', wand: 'Wand',
   greatsword: 'Greatsword', katana: 'Katana', rapier: 'Rapier', halberd: 'Halberd', trident: 'Trident', scythe: 'Scythe' };
 // mastery perks (8 Dec 2026, the plan: a perk at 10, 25 and 50; names and numbers are starting values, the developer's to rename and tune)
-const MAST_PERK = { 10: { name: 'Apprentice', crit: 5, t: '+5% critical hits' }, 25: { name: 'Journeyman', charge: .8, t: 'charged blows charge 20% faster' }, 50: { name: 'Master', t: 'every fifth attack is a critical hit' } };
+// a perk every 5 levels (9 Dec 2026, the developer: "We need a perk every 5 levels for the mastery"): 10, 25 and 50 as before, the new ones
+// small and stacking (each adds to the ones before). Fields: dmg % damage, crit % critical chance, cm critical damage, pen % armour ignored,
+// cut % less damage taken while that kind is in your hand, heavy % on charged blows, charge = charge time ×. New names and numbers are starting values.
+const MAST_PERK = { 5: { name: 'Novice', dmg: 3, t: '+3% damage' }, 10: { name: 'Apprentice', crit: 5, t: '+5% critical hits' },
+  15: { name: 'Adept', cm: .15, t: 'critical hits do 15% more' }, 20: { name: 'Veteran', pen: 10, t: 'ignore 10% of a foe\'s armour' },
+  25: { name: 'Journeyman', charge: .8, t: 'charged blows charge 20% faster' }, 30: { name: 'Expert', crit: 5, t: '+5% more critical hits' },
+  35: { name: 'Stalwart', cut: 5, t: 'take 5% less damage while you hold it' }, 40: { name: 'Elite', heavy: 15, t: 'charged blows do 15% more' },
+  45: { name: 'Virtuoso', dmg: 5, t: '+5% more damage' }, 50: { name: 'Master', t: 'every fifth attack is a critical hit' } };
+const MAST_STEPS = Object.keys(MAST_PERK).map(Number);
+const mastFx = (k, f) => { const L = mastLv(k); return MAST_STEPS.reduce((a, l) => a + (l <= L ? MAST_PERK[l][f] || 0 : 0), 0); };
 const MAST_LEARN = { sword: [[10, 'greatsword'], [25, 'katana']], dagger: [[10, 'rapier']], spear: [[10, 'trident'], [25, 'halberd']], battleaxe: [[10, 'scythe']] };
 // family mastery (balance check 8 Dec 2026, the developer's yes): a kind that mastery teaches shares the mastery of the kind that taught it, so
 // switching to it costs nothing. S.mast keeps counting by family; hits saved under a taught kind's own name still count towards its family.
@@ -1832,6 +1863,7 @@ function learnKind(k, how) { if (learned(k)) return false; (S.learn = S.learn ||
 function mastHit(id) { const k = mastFam(wKind(id)); if (!k) return; S.mast = S.mast || {}; const was = mastLv(k); S.mast[k] = (S.mast[k] || 0) + 1; const now = mastLv(k); if (now === was) return;
   if (now === 1) hint('mastery');
   toast(`${MAST_NAME[k] || k} mastery ${now}: +${now}% damage${MAST_PERK[now] ? ` · ${MAST_PERK[now].name}: ${MAST_PERK[now].t}` : ''}`, MAST_PERK[now] ? 3400 : 2200);
+  if (MAST_PERK[now]) sfx('level');
   for (const [L, nk] of MAST_LEARN[k] || []) if (now >= L) learnKind(nk, `${MAST_NAME[k]} mastery ${L}`);
   if (now >= 25 && GEAR_EL.Ember.w[k]) learnKind('el_' + k, `${MAST_NAME[k]} mastery 25`); }
 // drops: what a chest, an elite, a cursed shrine or a guardian gives (region -> its metal; deeper rooms reach the next one)
@@ -2067,7 +2099,7 @@ function skBoss(id) { const K = skS(); if (K.bosses[id]) return; K.bosses[id] = 
 // better ones (balance audit, 5 Dec 2026: the Dagger was matching the Golden Sword)
 // the 7 Dec 2026 audit (the developer's yes): your attribute counts STAT_PT a point and weapons hit harder, so a better weapon is a real step up
 const STAT_PT = .6, STAT_SPEED = Wp => Math.max(.6, Math.min(2, (Wp.cd || .5) / .5));
-function heroHit(Wp) { const k = Wp.kind; return { atk: (Wp.atk * gupMul(Wp) + heroStat(k === 'melee' ? 'str' : k === 'ranged' ? 'dex' : 'int') * STAT_PT * STAT_SPEED(Wp)) * (1 + sk(k + '_dmg') / 100) * (1 + mastLv(wKind(Wp.id)) / 100), crit: Math.min(75, sk(k + '_crit') + (mastLv(wKind(Wp.id)) >= 10 ? MAST_PERK[10].crit : 0)) / 100, mul: 1.5 + (k === 'ranged' ? sk('ranged_critmul') / 100 : 0), pen: Math.min(60, sk(k + '_pen')) / 100 }; }
+function heroHit(Wp) { const k = Wp.kind; return { atk: (Wp.atk * gupMul(Wp) + heroStat(k === 'melee' ? 'str' : k === 'ranged' ? 'dex' : 'int') * STAT_PT * STAT_SPEED(Wp)) * (1 + sk(k + '_dmg') / 100) * (1 + (mastLv(wKind(Wp.id)) + mastFx(wKind(Wp.id), 'dmg')) / 100), crit: Math.min(75, sk(k + '_crit') + mastFx(wKind(Wp.id), 'crit')) / 100, mul: 1.5 + (k === 'ranged' ? sk('ranged_critmul') / 100 : 0) + mastFx(wKind(Wp.id), 'cm'), pen: Math.min(60, sk(k + '_pen') + mastFx(wKind(Wp.id), 'pen')) / 100 }; }
 // the skill trees' timed effects (8 Dec 2026, every node finished): skBuf starts one, skHas asks whether it's running, skOnce keeps a once-every-N-seconds rule
 const skBuf = (k, ms) => { const s = window.scene; if (s && s.time) (s.skb = s.skb || {})[k] = s.time.now + ms; };
 const skHas = k => { const s = window.scene; return !!(s && s.time && s.skb && s.skb[k] > s.time.now); };
@@ -2075,7 +2107,7 @@ const skOnce = (k, ms) => { const s = window.scene; if (!s || !s.time) return fa
 const perfMs = () => PERFECT_MS + sk('perfect_ms');
 const chargeSecs = () => { const h = held(), W = h && WEAPONS[h.id]; return HEAVY.charge * (1 - Math.min(50, W ? sk(W.kind + '_charge') : 0) / 100) * (W && mastLv(wKind(h.id)) >= 25 ? MAST_PERK[25].charge : 1); };
 function heroTaken(dmg) { const cut = sk('dmg_taken') + (S.hero.hp < heroMax() * .25 ? sk('last_stand') : 0) + (S.equip && S.equip.hand && ARMOUR[S.equip.hand] ? sk('guard') : 0)
-    + (skHas('braced') ? sk('braced') : 0) + (skHas('bark') ? 15 : 0) + (skHas('pack') ? 10 : 0);
+    + (skHas('braced') ? sk('braced') : 0) + (skHas('bark') ? 15 : 0) + (skHas('pack') ? 10 : 0) + (held() && WEAPONS[held().id] ? mastFx(wKind(held().id), 'cut') : 0);   /* Stalwart */
   if (sk('braced')) skBuf('braced', 2000);   /* Shield Discipline: the next 2 seconds after a hit */
   return Math.max(1, Math.round(dmg * (1 - Math.min(60, cut) / 100))); }
 // a perfect dodge: Riposte, Unbroken Resolve, Barkskin and Second Wind
@@ -5109,7 +5141,7 @@ Object.assign(Farm.prototype, {
     if (!heavy && (this.heroCd || 0) > now) { if (this.heroCd - now < BUFFER_MS) this.atkBuf = now; return; }   /* a tap just early is kept for when you're ready */
     const slam0 = (Wp.style || 'sweep') === 'slam';
     if (Wp.kind === 'melee' && !heavy && !slam0) { this.comboN = now - (this.comboT || 0) < Wp.cd * 1000 + COMBO_GAP ? (this.comboN || 0) % 3 + 1 : 1; this.comboT = now; } else this.comboN = 0;
-    const big = heavy ? HEAVY.mul : this.comboN === 3 ? COMBO_MUL : 1;   /* the third swing of a chain, or a charged blow */
+    const big = heavy ? HEAVY.mul * (1 + mastFx(wKind(Wp.id), 'heavy') / 100) : this.comboN === 3 ? COMBO_MUL : 1;   /* the third swing of a chain, or a charged blow */
     if (heavy) { sfx('crit'); this.cam.shake(110, .005); }
     this.weaponFx(); questEv('swing'); sfx(Wp.kind === 'magic' ? 'magic' : Wp.kind === 'ranged' ? 'shot' : 'swing'); const H = heroHit(Wp), quick = Wp.kind === 'melee' ? 0 : Math.min(40, sk(Wp.kind + '_interval')) / 100;
     this.heroCd = now + Wp.cd * 1000 * Math.max(.5, 1 - heroStat('dex') * .02) * (1 - quick) / stMul(p, 'aspd');
@@ -7333,6 +7365,25 @@ for (const [k, n] of [['x', 'close'], ['back', 'back'], ['chev', 'next'], ['up',
 const buIcon = (n, cls = '') => ASSETS['bu_icon_' + n] ? `<img class="bui ${cls}" src="${ASSETS['bu_icon_' + n]}" alt="">` : '';   // the pack's 32 px pictures, drawn 1:1
 const jMeter = (label, val, max, cls, text) => `<div class="jm ${cls}"><span class="l">${label}</span><div class="t"><i style="width:${max ? jClamp(val / max * 100, 0, 100) : 0}%"></i></div><span class="v">${text != null ? text : `${val}/${max}`}</span></div>`;
 const jTog = (a, on, extra = '') => `<button class="jtog${on ? ' on' : ''}" data-a="${a}" ${extra} role="switch" aria-checked="${!!on}"><i></i></button>`;
+// weapon mastery (9 Dec 2026, the developer: a perk every 5 levels, "displayed better than this"): a card per family with its level, the
+// damage it adds, a bar to the next level and a track of the ten perks; tapping it opens every perk and what it teaches.
+const mastIcon = k => { const id = Object.keys(WEAPONS).find(i => !FOUND[i] && wKind(i) === k); return id && ASSETS[itemIcon(id)] ? `<img src="${ASSETS[itemIcon(id)]}" alt="">` : jIcon('act_attack'); };
+const mastNext = L => MAST_STEPS.find(l => l > L);
+function mastCard(k) { const M = mastInfo(k), L = M.lv, nx = mastNext(L), P = nx && MAST_PERK[nx], got = MAST_STEPS.filter(l => l <= L).length;
+  const taught = mastFamOf(k).filter(learned).map(m => MAST_NAME[m].toLowerCase());
+  return `<button class="jmast" data-a="mperks" data-k="${k}" aria-label="${MAST_NAME[k]} mastery, level ${L}"><span class="mi">${mastIcon(k)}</span><span class="mb">
+    <span class="mh"><b>${MAST_NAME[k]}</b><span class="mlv">Lv ${L}</span><span class="mdm">+${L + mastFx(k, 'dmg')}% damage</span></span>
+    ${taught.length ? `<small class="mfam">Also counts for ${taught.join(', ')}</small>` : ''}
+    <span class="mbar"><i style="width:${M.need ? Math.round(M.xp / M.need * 100) : 100}%"></i></span><small>${M.need ? `${M.xp}/${M.need} hits to level ${L + 1}` : 'Mastered'}</small>
+    <span class="mtrack" aria-hidden="true">${MAST_STEPS.map(l => `<i class="${l <= L ? 'on' : l === nx ? 'nx' : ''}">${l}</i>`).join('')}</span>
+    <small class="mnext">${P ? `Next at ${nx}: <b>${P.name}</b>, ${P.t}` : 'Every perk earned'} · ${got}/${MAST_STEPS.length} perks</small></span></button>`; }
+function mastSheet(k) { const M = mastInfo(k), L = M.lv, nx = mastNext(L);
+  const teach = {}; for (const [l, nk] of MAST_LEARN[k] || []) (teach[l] = teach[l] || []).push(KIND_NAME(nk)); if (GEAR_EL.Ember.w[k]) (teach[25] = teach[25] || []).push(KIND_NAME('el_' + k));
+  const rows = MAST_STEPS.map(l => { const P = MAST_PERK[l], on = l <= L;
+    return `<div class="jperk${on ? ' on' : l === nx ? ' nx' : ''}"><span class="pl">${l}</span><span class="pt"><b>${P.name}</b><small>${P.t[0].toUpperCase() + P.t.slice(1)}${teach[l] ? ` · teaches Bram ${teach[l].join(' and ')}` : ''}</small></span>${on ? '<span class="jtick">✓</span>' : l === nx ? `<small class="pn">${MAST_NEED_TO(k, l)} hits to go</small>` : ''}</div>`; }).join('');
+  jSheet(`${MAST_NAME[k]} mastery`, `<div class="jinfo"><span class="ji big jmi">${mastIcon(k)}</span><div><p class="jp"><b>Level ${L}</b> of ${MAST_MAX} · +${L + mastFx(k, 'dmg')}% damage with this kind of weapon${mastFamOf(k).some(learned) ? ' and the ones it taught' : ''}.</p>
+    <p class="jp dim">${M.need ? `${M.xp}/${M.need} hits to level ${L + 1}.` : 'Fully mastered.'} Each level adds 1% damage; every 5 levels brings a perk, and perks stack.</p></div></div><div class="jperks">${rows}</div>`, '', { re: () => mastSheet(k) }); }
+const MAST_NEED_TO = (k, l) => { const M = mastInfo(k); let n = M.need - M.xp; for (let i = M.lv + 1; i < l; i++) n += MAST_NEED(i); return n; };
 const jRow = (ic, title, sub, ctl, extra = '') => `<div class="jrow" ${extra}>${ic ? `<span class="ji">${ic}</span>` : ''}<span class="jt"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span>${ctl || ''}</div>`;
 const jIcon = (n, unit) => bl(n, unit || (/^(ic_|leaf|flower)/.test(n) ? '3px' : /^nav_/.test(n) ? '2px' : '1px'));
 const elBadge = t => BL['el_' + String(t).toLowerCase()] ? 'el_' + String(t).toLowerCase() : 'el_wild';
@@ -7611,8 +7662,9 @@ JP.you = {
     if (st.t === 'attr') { const p = st.pend, left = H.pts - pendSum(p);
       main = `<div class="jpts">${H.pts ? `<b>${left}</b> attribute point${left === 1 ? '' : 's'} to spend` : 'No attribute points to spend. You get 3 each level.'}</div>`
         + Object.keys(HERO_STATS).map(k => jStatRow(jIcon(HSK[k]), HERO_STATS[k][0], heroStat(k), p[k] || 0, H.pts ? left > 0 : null, k, 'a')).join('');
-      { const ks = Object.keys(MAST_NAME).filter(k => !MAST_FAM[k] && mastInfo(k).lv + mastInfo(k).xp > 0), fl = k => [MAST_NAME[k], ...mastFamOf(k).filter(learned).map(m => MAST_NAME[m].toLowerCase())].join(', ');   /* by family (8 Dec 2026) */   /* weapon mastery (8 Dec 2026): every kind you've landed a blow with */
-        main += `<h3 class="jh3">Weapon mastery</h3>` + (ks.length ? ks.map(k => { const M = mastInfo(k); return jMeter(`${fl(k)} ${M.lv}`, M.need ? M.xp : 1, M.need || 1, 'xp'); }).join('') + `<p style="font-size:12px;opacity:.75;margin:6px 0">Each level adds 1% damage with that kind of weapon and the ones it teaches. Level 10 is Apprentice (+5% critical hits), 25 Journeyman (charged blows charge 20% faster), 50 Master (every fifth attack is a critical hit). Some levels teach Bram new weapons.</p>` : `<p style="font-size:12px;opacity:.75;margin:6px 0">Land blows with a weapon to master its kind: each level adds 1% damage, and some teach Bram new weapons.</p>`); }
+      { const ks = Object.keys(MAST_NAME).filter(k => !MAST_FAM[k] && mastInfo(k).lv + mastInfo(k).xp > 0);   /* weapon mastery: one card per family (9 Dec 2026) */
+        main += `<h3 class="jh3">Weapon mastery</h3>` + (ks.length ? `<div class="jmasts">${ks.map(mastCard).join('')}</div><p class="jp dim" style="font-size:12px">Tap a weapon to see every perk. A perk comes every 5 levels and they all stack.</p>`
+          : `<p class="jp dim" style="font-size:12px">Land blows with a weapon to master its kind: each level adds 1% damage, every 5 levels brings a perk, and some teach Bram new weapons.</p>`); }
       if (pendSum(p)) foot = `<button class="jbtn" data-a="aundo">Undo</button><button class="jbtn go" data-a="aok">Confirm +${pendSum(p)}</button>`; }
     if (st.t === 'eq') { const hw = heldWeapon();
       main = `<div class="jdoll">${EQ9.map(e => { if (!e) return `<div class="jme">${heroPic(3)}</div>`; const [sl, nm, sil] = e, id = sl === 'weapon' ? hw : S.equip[sl], r = id ? rarity(id) : '';
@@ -7636,6 +7688,7 @@ JP.you = {
     if (a === 'adec' && p[k]) { p[k]--; if (!p[k]) delete p[k]; return J.draw(); }
     if (a === 'aundo') { st.pend = {}; return J.draw(); }
     if (a === 'mastery') { st.t = 'attr'; return J.draw(); }
+    if (a === 'mperks') return mastSheet(k);
     if (a === 'aok') { const n = Math.min(H.pts, pendSum(p)); if (!n) return; for (const [s, v] of Object.entries(p)) { H.st[s] = (H.st[s] || 0) + v; if (s === 'vit') H.hp += 8 * v; } H.pts -= n; st.pend = {}; save(); ui(); toast(`+${n} attribute point${n > 1 ? 's' : ''} spent`, 1200); return J.draw(); }
     if (a === 'sinfo') return jSheet(HERO_STATS[k][0], `<div class="jinfo"><span class="ji big">${jIcon(HSK[k], HSK[k].startsWith('ic_') ? '4px' : '2px')}</span><div><p class="jp">${HERO_STATS[k][1]}</p><p class="jp dim">${ATTR_MORE[k] || ''}</p><p class="jp">Now <b>${heroStat(k)}</b>${eqBonus(k === 'dex' ? 'agi' : k) ? ` (gear adds ${eqBonus(k === 'dex' ? 'agi' : k)})` : ''}.</p></div></div>`);
     if (a === 'eq') return eqSheet(el.dataset.s);
