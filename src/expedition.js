@@ -162,6 +162,8 @@ function rwStart() {
   S.run = { seed: Math.floor(Math.random() * 1e9), depth: 1, flav: {}, rooms: {}, got: {}, gold0: S.gold, xp0: S.hero.xp, lv0: S.hero.lv, kills: 0, shrines: {}, time0: S.time };   /* time0 (new field): the clock when you left */
   // the first trip (new opening, 4 Dec 2026): three gentle rooms straight to Bram, no side paths, home as soon as he's free
   if (S.intro === 'gate' && !(S.villagers && S.villagers.bram)) S.run.tut = 1;
+  if (S.fed && FED[S.fed] && !S.run.tut && S.day - (S.fedDay || 0) <= 1) { const f = S.run.fed = S.fed; setTimeout(() => toast(`Well Fed (${ITEMS[f].name}): ${fedSay(f)}.`, 2600), 1400); }   /* a meal at home before you go (FED, 10 Dec 2026) */
+  if (!S.run.tut) S.fed = null;
   S.run.cage = rwCaged(); S.run.graph = rwGraph(S.run.seed, { tut: S.run.tut, rescue: RW_CAGED_IN_WORKSHOP.includes(rwCage(S.run)) }); S.run.node = S.run.graph.start; S.run.path = [S.run.node]; S.run.from = {};   // new fields: the planned web of rooms, where you are, the rooms you've found, and which room you entered each one from
   save(); fadeThen(() => { window._rwArrive = 'start'; rwScene(); });
 }
@@ -189,7 +191,7 @@ function rwEnd(kind) {
   // a run takes your day (7 Dec 2026 audit, the developer's yes): the valley's clock still stands still while you're away, but you come home
   // at 6 pm, or RUN_HOURS later than you left if that's later (never past 1:30 am). Not on the first trip, which is part of the opening.
   if (!R.tut && kind !== 'lost') S.time = Math.min(25 * 60 + 30, Math.max(RUN_HOME, (R.time0 != null ? R.time0 : S.time) + RUN_HOURS * 60));
-  const html = kind === 'lost' ? null : rwSummary(kind); S.run = null; save();
+  const html = kind === 'lost' ? null : rwSummary(kind); S.run = null; S.hero.hp = Math.min(S.hero.hp, heroMax()); save();   /* a Well Fed health bonus ends with the run */
   return html;
 }
 function rwShowSummary(html) { if (html) modal(html + closeBtn, () => { $('mClose').onclick = closeModal; }); }
@@ -367,9 +369,9 @@ function rwBuild(R, depth, alcove, tpl, salt) {
   const socks = L => rwShuffle((L || []).map(([x, y]) => [mx(x), y]), rand), nodeS = socks(T0.nodes), foeS = socks(T0.spawns);
   const sock = (L, r) => { while (L.length) { const q = L.pop(); if (free(q[0], q[1], r)) return q; } return null; };
   for (let i = 0; i < N0 + extra; i++) { const s = sock(nodeS, 0) || spot(1); if (!s) continue; let k = kinds[i % kinds.length]; if ((k === 'tree') && hides(s[0], s[1])) k = 'stump';
-    if (i >= N0) k = room.flav === 'ore' ? pick(['copper', 'copper', 'iron', 'rock']) : room.flav === 'wood' ? (hides(s[0], s[1]) ? 'stump' : pick(['tree', 'tree', 'stump'])) : pick(['forage', 'forage', 'berry', 'forage']);
+    if (i >= N0) k = room.flav === 'ore' ? pick(['copper', 'copper', 'iron', 'rock']) : room.flav === 'wood' ? (hides(s[0], s[1]) ? 'stump' : pick(['tree', 'tree', 'stump'])) : pick(['forage', 'forage', 'forage', 'forage']);   /* no extra berry bushes (10 Dec 2026: runs shouldn't feed themselves) */
     if ((k === 'iron' || k === 'crystal') && !oreOk(k, depth)) k = 'copper';   /* iron and crystal only deep in the Rootwood (ORE_DEEP) */
-    if (k === 'forage' && rand() < .35) k = 'berry';
+    if (k === 'forage' && rand() < .18) k = 'berry';   /* .18 (was .35): about half as many berry bushes, 10 Dec 2026 */
     if (k === 'forage' && !R.tut && ((N.seed >>> 3) + s[0] * 31 + s[1] * 17) % RW_SEED.wild === 0) k = 'glowroot';   /* decided from where it is, not by another roll, so rooms of a run already under way keep their layout */
     room.nodes.push({ k, x: s[0], y: s[1] }); if (k !== 'forage' && k !== 'glowroot') G[s[1]][s[0]] = 3; }
   // foes: a budget that grows with depth, spread round the room away from the way in
@@ -814,12 +816,12 @@ const BOSS_POISE = .35, BOSS_DAZE = 1.8, BOSS_POISE_FADE = .02, BOSS_POISE_MON =
 const rwStumpOf = nd => { const k = nd.tex || (nd.spr && nd.spr.texture.key) || ''; return k === 'ironbark' || (RW_NODE[nd.k] && RW_NODE[nd.k].need) ? 'stump_ironbark' : k.includes('pine') ? 'stump_pine' : 'stump_oak'; };
 // Rootwood's expedition-only tree and crop (project doc farm-tie-in): the chance of a seed from one tree or one wild plant, and how many
 // forage spots in nine are a wild Glowroot. Balance: change only with the developer's say.
-const RW_SEED = { ironbark: .06, glowroot: .08, wild: 9 };
+const RW_SEED = { ironbark: .12, glowroot: .3, herb: .2, wild: 9 };   /* the economy check, 10 Dec 2026: ironbark .12 (was .06), glowroot .3 (was .08), herb seeds new */
 const RW_NODE = {
   // the developer, 6 Dec 2026: the farm has plenty of wood and stone, so Rootwood's trees are Ironbark (logs, and they need the copper axe),
   // its stumps are lilac herb grass (Medicinal Herb, for healers), and its rocks give more copper and less stone
   tree: { tex: ['ironbark'], anim: 'chop', hp: 4, tree: 1, need: 'copper_axe', chip: 0xB5754D, drop: () => ({ ironbark_log: 2 + Math.floor(Math.random() * 2), ...(Math.random() < RW_SEED.ironbark * (1 + sk('rare_find') / 100) ? { ironbark_seed: 1 } : {}) }) },   /* now and then an Ironbark seed falls */
-  stump: { tex: ['rw_herb_b', 'rw_herb_d', 'rw_herb_c'], anim: 'pick', hp: 1, chip: 0xB58AD6, drop: () => ({ herb: 1 + (Math.random() < .35 ? 1 : 0), ...(Math.random() < .3 ? { fiber: 1 } : {}) }) },
+  stump: { tex: ['rw_herb_b', 'rw_herb_d', 'rw_herb_c'], anim: 'pick', hp: 1, chip: 0xB58AD6, drop: () => ({ herb: 2 + (Math.random() < .35 ? 1 : 0), ...(Math.random() < .3 ? { fiber: 1 } : {}), ...(Math.random() < RW_SEED.herb * (1 + sk('rare_find') / 100) ? { seed_herb: 1 } : {}) }) },   /* 2-3 herbs (was 1-2) and now and then a seed, 10 Dec 2026 */
   rock: { tex: ['rw_rock_a', 'rw_rock_b', 'rw_rock_c', 'rw_rock_d'], anim: 'mine', hp: 2, chip: 0x978072, drop: () => ({ stone: 1 + Math.floor(Math.random() * 2), ...(Math.random() < .5 ? { copper_ore: 1 + (Math.random() < .3 ? 1 : 0) } : {}) }) },
   copper: { tex: ['o_copper_rock'], anim: 'mine', hp: 3, chip: 0xCA8854, drop: f => ({ copper_ore: 2 + Math.floor(Math.random() * 2) + (f === 'ore' ? 1 : 0), stone: 1 }) },
   iron: { tex: ['o_iron_rock'], anim: 'mine', hp: 4, chip: 0x9DA3B7, drop: () => ({ iron_ore: 2 + Math.floor(Math.random() * 2), stone: 1 }) },

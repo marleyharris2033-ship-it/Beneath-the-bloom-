@@ -130,3 +130,33 @@ def treat_icons(A, uri):
         if k in A: continue   # a drawn icon wins
         if src in out or src in A: out[k] = uri(_tint(_img({**A, **out}, src), ramp, wood, *ym))
     return out
+
+# Farm herbs and the new dishes (10 Dec 2026, the developer's yes to the economy check): stand-ins until drawn ones come.
+# crops_herb is Glowroot's row turned lilac, its ripe stage the Rootwood herb sprig; i_s_herb the Glowroot seed bag tinted lilac;
+# Cabbage Rolls are the honey-carrot pan with the carrots turned cabbage green, the Strawberry Tart the pumpkin pie with a red filling,
+# and Herb Broth the chowder pot with its soup turned sage and two lilac leaves.
+CABBAGE = { (171, 74, 54): (73, 169, 47), (148, 60, 63): (38, 139, 73), (168, 95, 70): (100, 182, 59), (242, 178, 43): (155, 194, 70), (232, 187, 91): (190, 214, 120), (230, 174, 85): (155, 194, 70) }
+TART = { (242, 178, 43): (203, 42, 42), (232, 187, 91): (232, 96, 96), (224, 184, 112): (240, 140, 140), (230, 174, 85): (171, 40, 50) }
+def _swap(im, m):
+    im = im.copy(); px = im.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            c = px[x, y]
+            if c[3] and c[:3] in m: px[x, y] = (*m[c[:3]], c[3])
+    return im
+def herb_art(A, uri):
+    out = {}
+    if 'crops_rw' in A and 'rw_herb_a' in A:
+        src = _img(A, 'crops_rw'); sheet = Image.new('RGBA', (64, 32))
+        sheet.alpha_composite(src.crop((0, 0, 16, 32)), (0, 0))
+        for i in (1, 2): sheet.alpha_composite(_recolour(src.crop((i * 16, 0, i * 16 + 16, 32)), lambda r, g, b: g > r + 6 or (r > 180 and g > 150 and b < 120), HERB_HUE, sat=.7, lit=1.1), (i * 16, 0))
+        ripe = _img(A, 'rw_herb_a'); sheet.alpha_composite(ripe, (48 + (16 - ripe.width) // 2, 32 - ripe.height - 1))
+        out['crops_herb'] = uri(sheet)
+    if 'i_s_glowroot' in A: out['i_s_herb'] = uri(_recolour(_img(A, 'i_s_glowroot'), lambda r, g, b: r + g + b > 300, HERB_HUE, sat=.35, lit=1.0))
+    if 'i_glazed_carrots' in A: out['i_cabbage_rolls'] = uri(_swap(_img(A, 'i_glazed_carrots'), CABBAGE))
+    if 'i_pumpkin_pie' in A: out['i_berry_tart'] = uri(_swap(_img(A, 'i_pumpkin_pie'), TART))
+    if 'i_corn_chowder' in A:
+        im = _recolour(_img(A, 'i_corn_chowder'), lambda r, g, b: r > 150 and g > 110 and b < 140, .25, sat=.45, lit=1.05)
+        for xy in ((6, 6), (9, 5)): im.putpixel(xy, (178, 138, 214, 255))   # two lilac leaves floating in it
+        out['i_herb_broth'] = uri(im)
+    return out

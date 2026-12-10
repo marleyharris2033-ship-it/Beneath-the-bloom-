@@ -291,6 +291,7 @@ JP.gate = {
       chk(H.hp >= heroMax() * .5, `Health ${Math.round(H.hp)} / ${heroMax()}${H.hp < heroMax() * .5 ? ': eat or rest first' : ''}`, true),
       chk(S.named && !S.mon.job && !S.mon.down, !S.named ? 'No partner yet' : S.mon.job ? `${S.mon.name} is working on the farm and stays home` : S.mon.down ? `${S.mon.name} has fainted: rest first` : `${S.mon.name} beside you · ${Math.round(S.mon.hp)} / ${monMax()} health`, true),
       chk(true, `Party: ${1 + team.length} of ${TEAM_MAX}${team.length ? ` (${team.map(t => t.name).join(', ')})` : ''}`),
+      chk(!!(S.fed && FED[S.fed] && S.day - (S.fedDay || 0) <= 1), S.fed && FED[S.fed] && S.day - (S.fedDay || 0) <= 1 ? `Well Fed (${ITEMS[S.fed].name}): ${fedSay(S.fed)}` : 'Not Well Fed: eat a cooked meal before you go for a bonus on the run', true),
       chk(you > 0, you ? `${plural(you, 'meal')} for you${beast ? ` · ${beast} for your Bloombeast` : ''}` : 'No food: cook something to heal with', true),
       chk(!!axe && toolOk(axe.id, 'copper_axe'), axe && toolOk(axe.id, 'copper_axe') ? `${itemName(axe.id)}: cuts Ironbark` : 'Ironbark needs a copper axe or better', true),
       chk(free >= 4, `${plural(free, 'free inventory slot')}`, true)].join('');
