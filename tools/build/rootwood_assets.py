@@ -278,6 +278,11 @@ VILLAGERS = {
     # run surprises (7 Dec 2026): Bloombeast trainers met in the Rootwood (three looks, all in peaked caps) and the wandering trader (maroon hat, beard)
     'trainer_a': (84, 97, 300, 200, 19), 'trainer_b': (85, 95, 330, 140, 27), 'trainer_c': (87, 93, 360, 170, 31),
     'trader': (85, 96, 385, 150, 50, 46),
+    # the Sunken Hollows villagers (10 Dec 2026, the developer: "make them in the creator"; their chat faces are to match these)
+    'fern': (90, 97, 392, 212),          # Fern Mossley, the gardener: curly ginger hair, a moss-green checked smock (Iris has the green and white top)
+    'arthur': (89, 95, 388, 104, 52, 47), # Arthur Deepwell, the fisherman: grey hair, a white beard, a teal fisherman's cap, a navy jumper
+    'pip': (90, 96, 389, 114, 66),       # Pip Thistledown, the shopkeeper: messy golden hair, round glasses, a checked brown waistcoat
+    'hazel': (87, 94, 371, 174),         # Hazel Copperpot, the tavern keeper: a grey bun, a brown and copper work dress
 }
 def villager(LN, layers):
     top_l = Image.new('RGBA', (896, 640))
