@@ -35,6 +35,8 @@ Elites get the same twists as in the Rootwood: burning, shielding and splitting.
 
 From half health, the water in the lair rises, so there is less dry ground to stand on. The Bog Mother uses the same stagger bar as the Chief.
 
+**Foe art on hand (10 Dec 2026, the developer):** Ranitaya Studio's Swamp Monsters pack, kept in `art_private/swamp_monsters/` (git-ignored; never commit it). Four top-down monsters, each with front, back and side sheets (idle or fly, walk, attack, hit, death) and Aseprite sources: a **Fly** (48 px cells; fits the Marsh Wisp's ranged role), a **Spiky Turtle** (48 px, with going-inside and coming-out frames; a tank like the Snapping Gator), a **Three Eyed Ball** (about 32 px; a magic or ranged lobber like the Bog Toad) and a **Plant Monster** (three heads, front, left and right attacks, no walk: a rooted foe, like a Reed Lurker that stays put). The pack has no licence file; the creator's only word on the itch.io page is a comment saying "you can do whatever you want with it", so credit Ranitaya Studio in the README and the game's credits and keep the files out of the public repo. When the Hollows are built: recolour to the palette and slate outline, cut into the game's foe sheets, and check each beside the farmer (Art Bible section 7).
+
 ## 3. Bloombeasts to rescue (8 lines, base forms first)
 
 | Name | Element | Role | Look |
