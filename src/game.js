@@ -4081,7 +4081,8 @@ Object.assign(Farm.prototype, {
   drawObj(k) {
     const o = S.objs[k], [x, y] = k.split(',').map(Number); if (this.objSpr[k]) { this.objSpr[k].destroy(); delete this.objSpr[k]; } if (!o || o.part) return;
     const w = objW(o.t), tex = o.t === 'trough' && !o.food ? 'trough_e' : o.t === 'cheese_press' && o.out ? 'cheese_mf' : OBJ_TEX[o.t];
-    const im = this.add.image(x * T + w * 8, (y + 1) * T, tex).setOrigin(.5, 1).setDepth((y + 1) * T - 2);
+    const im = this.add.image(x * T + w * 8, (y + 1) * T, isChest(o.t) ? chestTex(this, tex, o.col) : tex).setOrigin(.5, 1).setDepth((y + 1) * T - 2);
+    if (isChest(o.t)) chestLabel(this, o, im, x * T + w * 8); if (DISP[o.t]) dispDraw(this, o, im, o.t);   /* chest labels and colours, displays (src/displays.js) */
     if (ITEMS[o.t].light) { const g = this.add.ellipse(x * T + 8, y * T - (o.t === 'lamp' ? 22 : 10), 44, 32, 0xFFD27A, .3).setBlendMode(Phaser.BlendModes.ADD).setDepth(9002); g.setVisible(this.nightA > .05); im.on('destroy', () => g.destroy()); (this.glows = this.glows || []).push(g); }
     const ready = machReady(o) || (o.t === 'compost' && o.n && S.day >= o.done) || (o.t === 'beehive' && o.honey) || (o.t === 'fishing_hut' && Object.values(o.fish || {}).some(Boolean));
     if (ready) { const b = this.add.text(x * T + 8, y * T - im.height + 14, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '11px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9970);
@@ -4183,6 +4184,7 @@ Object.assign(Farm.prototype, {
       if ((tool === 'axe' || tool === 'pickaxe') && MACH[o.t] && o.out) { toast(machReady(o) ? 'Take out what it made first.' : `It's busy. ${machOutName(o)} in about ${machLeft(o)}.`); return true; }
       if (tool === 'axe' || (tool === 'pickaxe' && o.t !== 'mine')) {
         if (isChest(o.t) && Object.keys(o.items || {}).length) { toast('Empty the chest first'); return true; }
+        if (DISP[o.t] && dispN(o)) { toast('Take everything off it first'); return true; }
         if (o.t === 'farmstand' && standN(o)) { toast('Take everything off the stand first'); return true; }
         if (o.t === 'trough' && o.food) { toast('Empty the trough first'); return true; }
         this.act(tool === 'axe' ? 'chop' : 'mine', 0, () => { const [ax, ay] = k.split(',').map(Number); for (let i = 0; i < objW(o.t); i++) { const q = (ax + i) + ',' + ay; if (!i || (S.objs[q] && S.objs[q].part === k)) delete S.objs[q]; } addItem(o.t, 1); this.drawObj(k); this.pop(fx, fy, { [o.t]: 1 }); toast('Picked up the ' + itemName(o.t).toLowerCase()); ui(); save(); }); return true; }
@@ -4192,6 +4194,7 @@ Object.assign(Farm.prototype, {
       if (o.t === 'den') { openDen(); return true; }
       if (MACH[o.t]) { this.useMachine(k, o, fx, fy); return true; }
       if (isChest(o.t)) { openChest(k); return true; }
+      if (DISP[o.t]) { openDisp(o); return true; }
       if (o.t === 'pot') { openCooking(); return true; }
       if (o.t === 'trough') { openTrough(k); return true; }
       if (o.t === 'mine') { toast('A little quarry. Hit it with your pickaxe for stone.'); return true; }
@@ -4422,7 +4425,7 @@ function openChest(k, sel = null) {
   const pick = sel && (sel.c != null ? stacks[sel.c] : S.inv[sel.i]); if (sel && !pick) sel = null;
   const wide = innerWidth > innerHeight * 1.15, cols = 6;
   const sl = Math.max(28, Math.min(46, Math.floor((wide ? Math.min(innerWidth * .94 - 70, 760) / 2 : Math.min(innerWidth * .92, 420) - 40) / cols) - 2,
-    Math.floor(wide ? (innerHeight * .9 - 190) / 4.3 : (innerHeight * .9 - 300) / 8.6)));   /* both grids and the buttons fit the screen */
+    Math.floor(wide ? (innerHeight * .9 - 190) / 4.3 : (innerHeight * .9 - 340) / 8.6)));   /* both grids and the buttons fit the screen */
   const bg = (s, on, hot) => cssUrl(on ? 'ui_slot_sel' : hot ? 'ui_slot_hot' : s && rarity(s.id) ? 'ui_slot_' + rarity(s.id) : 'ui_slot');
   const cell = (s, attr, on, hot) => `<div class="islot" ${attr} style="--slot:${bg(s, on, hot)}">${s ? `<img class="px" src="${ASSETS[itemIcon(s.id)]}">${s.n > 1 ? `<b>${s.n}</b>` : ''}` : ''}</div>`;
   let cg = stacks.map((s, i) => cell(s, `data-c="${i}"`, sel && sel.c === i)).join('');
@@ -4433,15 +4436,16 @@ function openChest(k, sel = null) {
   if (pick) { const fromC = sel.c != null, it = ITEMS[pick.id], max = fromC ? Math.min(pick.n, roomFor(pick.id)) : Math.min(pick.n, roomIn(pick.id));
     const can = n => Math.min(n, max), btn = (n, w) => `<button class="mbtn${n === pick.n ? ' go' : ''}" data-mv="${n}"${can(n) ? '' : ' disabled'}>${w}</button>`;
     info = `<span class="ch-name"><b>${it.name}</b> ×${pick.n}<br><small>${fromC ? 'In the chest' : 'In your inventory'}${!max ? (fromC ? ' · your inventory is full' : ' · the chest is full') : ''}</small></span>
-      <span class="ch-mv">${btn(pick.n, `${fromC ? 'Take' : 'Store'} ${pick.n}`)}${pick.n > 1 ? btn(Math.ceil(pick.n / 2), 'Half') + btn(1, 'One') : ''}</span>`; }
+      <span class="ch-mv">${btn(pick.n, `${fromC ? 'Take' : 'Store'} ${pick.n}`)}${pick.n > 1 ? btn(Math.ceil(pick.n / 2), 'Half') + btn(1, 'One') : ''}<button class="mbtn" data-lab="1"${o.label === pick.id ? ' disabled' : ''}>Label</button></span>`; }
   modal(`<div class="chestui${wide ? ' wide' : ''}" style="--sl:${sl}px;--cols:${cols};--ch-tray:${cssUrl('ui_tray')}">
-    <h2>${title}</h2>
+    ${wide ? `<div class="ch-head"><h2>${title}</h2>${chestStrip(o)}</div>` : `<h2>${title}</h2>${chestStrip(o)}`}
     <div class="ch-cols"><div class="ch-side"><p class="ch-lab"><b>In the chest</b><span>${used}/${cap} slots${used > cap ? ' (full)' : ''}</span></p><div class="ch-tray"><div class="ch-grid">${cg}</div></div><div class="ch-btns"><button class="mbtn" id="mTakeAll"${stacks.length && free ? '' : ' disabled'}>Take all</button></div></div>
       <div class="ch-side"><p class="ch-lab"><b>Your inventory</b><span>${free} free</span></p><div class="ch-tray"><div class="ch-grid">${ig}</div></div><div class="ch-btns"><button class="mbtn" id="mQuick" title="Put in everything the chest already holds"${S.inv.some(q => q && !ITEMS[q.id].tool && o.items[q.id] > 0) ? '' : ' disabled'}>Quick stack</button><button class="mbtn" id="mStoreAll" title="Everything below the hotbar (not tools)">Store all</button></div></div></div>
     <div class="ch-info">${info}</div>
     ${typeof k === 'string' ? `<p class="ch-cook"><label><input type="checkbox" id="mCook" ${o.noCook ? '' : 'checked'}> Your Bloombeast may cook from this chest</label></p>` : ''}</div>${closeBtn}`, () => {
     $('mClose').onclick = closeModal; if ($('mCook')) $('mCook').onchange = e => { o.noCook = !e.target.checked; save(); };
     const again = s2 => { save(); ui(); openChest(k, s2); };
+    chestStripBind(o, () => openChest(k, sel)); for (const b of document.querySelectorAll('[data-lab]')) b.onclick = () => { if (!pick) return; o.label = pick.id; sfx('click'); chestRedraw(); save(); openChest(k, sel); };
     const take = (id, n) => { n = Math.min(n, o.items[id] || 0, roomFor(id)); if (n <= 0) return 0; invAdd(id, n); o.items[id] -= n; if (!o.items[id]) delete o.items[id]; return n; };
     const put = (i, n) => { const s = S.inv[i]; if (!s) return 0; n = Math.min(n, s.n, roomIn(s.id)); if (n <= 0) return 0; o.items[s.id] = (o.items[s.id] || 0) + n; s.n -= n; if (!s.n) S.inv[i] = null; return n; };
     const move = n => { if (!pick) return; const got = sel.c != null ? take(pick.id, n) : put(sel.i, n);
@@ -4911,8 +4915,11 @@ const FURN = {
   f_scratcher: { name: 'Mushroom Scratching Post', w: 1, h: 1, c: 0xB04A3C, desc: 'A scratching post with a toadstool top.' },
   f_terrarium: { name: 'Moss Terrarium', w: 1, h: 1, c: 0x8FC2A0, desc: 'A glass case of moss, ferns and tiny stones.' },
   f_windowseat: { name: 'Cushioned Window Seat', w: 2, h: 1, c: 0x7A9A86, desc: 'A seat under a curtained window, full of cushions.' },
+  // displays (10 Dec 2026, the developer's ask; src/displays.js): on the farm or in the farmhouse
+  f_weapon_rack: { name: 'Weapon Rack', w: 2, h: 1, use: 'disp', c: 0xA85F46, desc: 'Hangs up to three weapons to show them off.' },
+  f_armour_stand: { name: 'Armour Stand', w: 1, h: 1, use: 'disp', c: 0xC18452, desc: 'A wooden figure that wears a helm, body piece, leggings, boots and a shield.' },
 };
-const FURN_RECIPES = { f_bed: { wood: 18, fiber: 12 }, f_bedside: { wood: 8, stone: 3 }, f_armchair: { wood: 12, fiber: 13 }, f_rug: { fiber: 16 }, f_chest: { wood: 16, stone: 6 },
+const FURN_RECIPES = { f_weapon_rack: { wood: 30, copper_bar: 1 }, f_armour_stand: { wood: 25, fiber: 10 }, f_bed: { wood: 18, fiber: 12 }, f_bedside: { wood: 8, stone: 3 }, f_armchair: { wood: 12, fiber: 13 }, f_rug: { fiber: 16 }, f_chest: { wood: 16, stone: 6 },
   f_stool: { wood: 4, fiber: 2 }, f_table: { wood: 16 }, f_chair: { wood: 6, fiber: 2 }, f_stove: { stone: 40 }, f_sink: { wood: 10, stone: 12 }, f_dresser: { wood: 22, stone: 6 },
   f_bench: { wood: 10 }, f_workbench: { wood: 20, stone: 12 }, f_bookcase: { wood: 18, fiber: 3 }, f_desk: { wood: 14, stone: 6, fiber: 2 }, f_fern: { stone: 3, fiber: 4 },
   f_basket: { fiber: 12 }, f_lamp: { stone: 12, wood: 2 },
@@ -4921,6 +4928,7 @@ const FURN_RECIPES = { f_bed: { wood: 18, fiber: 12 }, f_bedside: { wood: 8, sto
   f_loom: { wood: 14, fiber: 8 }, f_potwheel: { wood: 8, stone: 6 }, f_sewing: { wood: 12, stone: 22 }, f_spinning: { wood: 12, fiber: 4 }, f_herbrack: { wood: 6, fiber: 3 }, f_potting: { wood: 15, stone: 3 },
   f_cattree: { wood: 12, fiber: 14 }, f_kennel: { wood: 12, fiber: 4 }, f_bowls: { stone: 4, wood: 3 }, f_scratcher: { wood: 4, fiber: 10 }, f_terrarium: { stone: 16, fiber: 2 }, f_windowseat: { wood: 18, fiber: 10 } };
 for (const [id, F] of Object.entries(FURN)) { ITEMS[id] = { name: F.name, icon: 'fu_' + id, furn: true, stack: 99, sell: 1, desc: F.desc + ' Place it in your farmhouse.' }; RECIPES.push({ out: id, n: 1, need: FURN_RECIPES[id] }); }
+for (const id of ['f_weapon_rack', 'f_armour_stand']) Object.assign(ITEMS[id], { place: 'obj', w: FURN[id].w, desc: FURN[id].desc + ' Place it on your farm or in your farmhouse. Hit it with the axe to pick it up (empty it first).' });
 CRAFT_TABS.push(['Bedroom & living', ['f_bed', 'f_bedside', 'f_armchair', 'f_rug', 'f_chest', 'f_stool']],
   ['Kitchen & dining', ['f_table', 'f_chair', 'f_stove', 'f_sink', 'f_dresser', 'f_bench']],
   ['Workshop & touches', ['f_workbench', 'f_bookcase', 'f_desk', 'f_fern', 'f_basket', 'f_lamp']],
@@ -4941,7 +4949,7 @@ const CRAFT_GROUPS = ['Gear', 'Farm', 'Outdoors', 'Home'];
     ['Lights & signs', ['lantern', 'lamp', 'swamp_lantern', 'signpost', 'mailbox', 'noticeboard', 'bunting'], 'Outdoors'],
     ['Village', ['barrel', 'crate', 'well_bucket', 'market_umbrella', 'produce_crates', 'shop_counter', 'anvil', 'training_dummy', 'archery_target', 'willow_chair', 'willow_bench', 'reed_thatch', 'reed_screen'], 'Outdoors'],
     ['Bedroom', ['f_bed', 'f_bedside', 'f_wardrobe', 'f_mirror', 'f_chest', 'f_rug'], 'Home'],
-    ['Living room', ['f_sofa', 'f_armchair', 'f_coffeetable', 'f_rocker', 'f_fireplace', 'f_bookcase', 'f_stool', 'f_lamp', 'f_runner'], 'Home'],
+    ['Living room', ['f_weapon_rack', 'f_armour_stand', 'f_sofa', 'f_armchair', 'f_coffeetable', 'f_rocker', 'f_fireplace', 'f_bookcase', 'f_stool', 'f_lamp', 'f_runner'], 'Home'],
     ['Kitchen', ['f_table', 'f_chair', 'f_bench', 'f_stove', 'f_sink', 'f_dresser', 'f_trolley', 'f_icebox', 'f_island', 'f_bakersrack', 'f_churn'], 'Home'],
     ['Workshop', ['f_workbench', 'f_desk', 'f_loom', 'f_potwheel', 'f_sewing', 'f_spinning', 'f_herbrack', 'f_potting'], 'Home'],
     ['Pets & plants', ['f_basket', 'f_cattree', 'f_kennel', 'f_bowls', 'f_scratcher', 'f_fern', 'f_terrarium', 'f_windowseat'], 'Home']];
@@ -5218,7 +5226,8 @@ class House extends Farm {
     for (const o of this.furnSpr) o.destroy(); this.furnSpr = []; this.block = new Set(); this.glows = [];
     for (const f of S.furn) { const F = FURN[f.id], cx = (f.x + F.w / 2) * T, by = (f.y + F.h) * T;
       if (F.flat) { this.furnSpr.push(this.add.image(cx, (f.y + F.h / 2) * T, 'fu_' + f.id).setDepth(-4)); continue; }
-      this.furnSpr.push(this.add.image(cx, by, 'fu_' + f.id).setOrigin(.5, 1).setDepth(by - 1));
+      const fim = this.add.image(cx, by, F.use === 'chest' ? chestTex(this, 'fu_' + f.id, f.col) : 'fu_' + f.id).setOrigin(.5, 1).setDepth(by - 1); this.furnSpr.push(fim);
+      if (F.use === 'chest') { const lb = chestLabel(this, f, fim, cx); if (lb) this.furnSpr.push(lb); } if (F.use === 'disp') dispDraw(this, f, fim, f.id);
       for (const [a, b] of furnTiles(f)) this.block.add(a + ',' + b);
       if (F.glow) { const g = this.add.circle(cx, by - F.h * 16, F.warm ? 26 : 16, F.warm ? 0xff9a4a : 0xffd27a, .2).setBlendMode(Phaser.BlendModes.ADD).setDepth(9001); this.glows.push(g); this.furnSpr.push(g); } }
   }
@@ -5243,11 +5252,12 @@ class House extends Farm {
     const F = FURN[f.id];
     if (h && (toolKind(h.id) === 'axe' || toolKind(h.id) === 'pickaxe')) {
       if (f.id === 'f_bed' && S.furn.filter(g => g.id === 'f_bed').length < 2) return toast("Keep a bed: you'll need somewhere to sleep.");
-      if (f.items && Object.keys(f.items).length) return toast('Empty it first');
+      if ((f.items && Object.keys(f.items).length) || dispN(f)) return toast('Empty it first');
       if (!invRoom(f.id)) return toast('Your inventory is full!');
       return this.act('chop', 0, () => { S.furn.splice(S.furn.indexOf(f), 1); addItem(f.id, 1); this.drawFurn(); ui(); save(); toast('Picked up the ' + F.name.toLowerCase()); }); }
     if (F.use === 'sleep') return sleepAsk();
     if (F.use === 'chest') return openFurnChest(f);
+    if (F.use === 'disp') return openDisp(f);
     if (F.use === 'cook') return openCooking();
     if (F.use === 'craft') return openCraft();
     if (F.use === 'weather') return toast(forecastText());

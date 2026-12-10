@@ -44,6 +44,7 @@ A['h_room2'] = uri(_I.open(os.path.join(ROOT, 'art', 'house', 'room.png')).conve
 for _k in [k for k in A if k.startswith('fxs_') and not os.path.exists(os.path.join(ROOT, 'art', 'combat', k + '.png'))]: A.pop(_k)   # an attack-effect sheet that was tried and not chosen
 for _f in sorted(os.listdir(os.path.join(ROOT, 'art', 'combat'))):   # combat icons (tools/art/cut_combat_icons.py): st_<status>, gem_<element>, rar_<rarity>
     if _f.endswith('.png'): A[_f[:-4]] = uri(_I.open(os.path.join(ROOT, 'art', 'combat', _f)).convert('RGBA'))
+for _n in ('weapon_rack', 'armour_stand'): A['fu_f_' + _n] = uri(_I.open(os.path.join(ROOT, 'art', 'props', _n + '.png')).convert('RGBA'))   # displays (tools/art/draw_displays.py, 10 Dec 2026)
 A['chest_s'] = uri(_I.open(os.path.join(ROOT, 'art', 'props', 'chest_small.png')).convert('RGBA'))   # the one-tile Chest (tools/art/draw_chest.py, 9 Dec 2026); the Big Chest keeps 'chest2'
 for _n in ('journal', 'map', 'bag', 'craft'): A['hud_' + _n] = uri(_I.open(os.path.join(ROOT, 'art', 'ui_hud', _n + '.png')).convert('RGBA'))   # the top-right buttons (tools/art/cut_hud_icons.py)
 for _n in ('health', 'energy', 'fablemon'): A['ui_hb_' + _n] = uri(_I.open(os.path.join(ROOT, 'art', 'ui_hud', 'bar_' + _n + '.png')).convert('RGBA'))   # the bars by the clock (tools/art/cut_hud_bars.py): frame and icon with a window for the fill
@@ -122,7 +123,7 @@ for _k in [k for k in A if k.startswith('mon_')]:
     if _im.size == _I.open(_io.BytesIO(_b64.b64decode(A[_k].split(',', 1)[1]))).size: A[_k] = uri(_soften(_im))
 html = open(os.path.join(ROOT, 'src', 'template.html'), encoding='utf-8').read()
 html = html.replace('__PHASER__', open(os.path.join(ROOT, 'src', 'vendor', 'phaser.min.js'), encoding='utf-8').read())
-html = html.replace('__ASSETS__', json.dumps(A)).replace('__GAME__', open(os.path.join(ROOT, 'src', 'game.js'), encoding='utf-8').read() + '\n' + open(os.path.join(ROOT, 'src', 'valley.js'), encoding='utf-8').read() + '\n' + open(os.path.join(ROOT, 'src', 'rooms.js'), encoding='utf-8').read() + '\n' + open(os.path.join(ROOT, 'src', 'expedition.js'), encoding='utf-8').read() + '\n' + open(os.path.join(ROOT, 'src', 'journal.js'), encoding='utf-8').read() + '\n' + open(os.path.join(ROOT, 'src', 'hollows.js'), encoding='utf-8').read())   # hollows.js: the Sunken Hollows story (10 Dec 2026)
+html = html.replace('__ASSETS__', json.dumps(A)).replace('__GAME__', open(os.path.join(ROOT, 'src', 'game.js'), encoding='utf-8').read() + '\n' + open(os.path.join(ROOT, 'src', 'valley.js'), encoding='utf-8').read() + '\n' + open(os.path.join(ROOT, 'src', 'rooms.js'), encoding='utf-8').read() + '\n' + open(os.path.join(ROOT, 'src', 'expedition.js'), encoding='utf-8').read() + '\n' + open(os.path.join(ROOT, 'src', 'journal.js'), encoding='utf-8').read() + '\n' + open(os.path.join(ROOT, 'src', 'hollows.js'), encoding='utf-8').read() + '\n' + open(os.path.join(ROOT, 'src', 'displays.js'), encoding='utf-8').read())   # hollows.js: the Sunken Hollows story (10 Dec 2026)
 html = html.replace('__F5__', 'data:font/woff;base64,' + b64(os.path.join(ROOT, 'src', 'ui', 'lora500.woff')))
 html = html.replace('__F7__', 'data:font/woff;base64,' + b64(os.path.join(ROOT, 'src', 'ui', 'lora700.woff')))
 import datetime
