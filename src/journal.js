@@ -465,9 +465,9 @@ function monTeamTab(sel) { const home = !S.run, team = S.team || [], ranch = S.r
 function herdJobCard(c, Q, inTeam) { const J0 = JOBS[Q.type], n = herdWork(), on = herdJobs().includes(c);
   if (!J0) return `<div class="jcard off"><b>Farm worker</b><small>${Q.type} Bloombeasts have no farm job yet.</small></div>`;
   const what = `<b>Farm worker: ${J0.name}</b><small>${J0.desc}</small>`;
-  if (!n) return `<div class="jcard off">${what}<small>Once Rowan's ranch stands, a Bloombeast from your herd can work the farm while your partner fights beside you. Until then only the one beside you can take a job.</small></div>`;
+  if (!n) return `<div class="jcard off">${what}<small>Once Rowan's ranch stands, a Bloombeast from your herd can work the farm while your partner fights beside you, and Rowan's Bloombeast Den lets more of them work. Until then only the one beside you can take a job.</small></div>`;
   if (inTeam) return `<div class="jcard off">${what}<small>It's travelling in your party. Send it home to give it a farm job.</small></div>`;
-  return `<div class="jcard ${on ? 'on' : ''}">${what}<small>${on ? `Working a ${jobSize(c)}×${jobSize(c)} patch. Skill ${kStars(jobLv(c), 5)}` : `The ranch lets ${n} of your herd work at a time (${herdJobs().length} working now)${n < 2 ? '; Abel can build it up to let two' : ''}.`}</small></div>`; }
+  return `<div class="jcard ${on ? 'on' : ''}">${what}<small>${on ? `Working a ${jobSize(c)}×${jobSize(c)} patch. Skill ${kStars(jobLv(c), 5)}` : `${n} of your herd can work at a time (${herdJobs().length} working now)${denLv() ? '' : '. Rowan\'s Bloombeast Den lets more work'}.`}</small></div>`; }
 function monOther(st, c, side) { const f = formAt(c.sp, c.lv), Q = SPECIES[f], team = S.team || [], inTeam = team.includes(c), nx = Math.round(xpNext(c.lv) * .9);
   const head = `<div class="jport sm">${monPic(f, 60)}</div><div class="jsd"><b>${c.name}${c.fabled ? ' ★' : ''} · Lv ${c.lv}</b><span class="badges row">${jIcon(elBadge(Q.type))}<small>${Q.type}</small>${jIcon('role_' + Q.role)}<small>${ROLES[Q.role].name}</small></span>${jMeter('XP', c.xp || 0, nx, 'xp')}<small>${inTeam ? 'Travelling in your party' : 'Resting at home'} · Special: <b>${Q.move}</b></small><span style="display:flex;gap:6px;margin-top:6px"><button class="jbtn" data-a="elguide" data-k="${Q.type}" style="font-size:13px">Elemental Guide</button><button class="jbtn" data-a="dex" style="font-size:13px">Collection ${dexFound().length}/${RW_CREATURES.length}</button></span></div>`;
   const t = ['grow', 'abil', 'job', 'team'].includes(st.t) ? st.t : 'grow'; let main = '', foot = '';
@@ -550,7 +550,7 @@ JP.mon = {
 // ================= Crafting =================
 const craftHave = id => matHave(id);   /* your inventory, and your chests whenever you're at home (storeOn) */
 const craftCan = (r, n = 1) => (!r.gold || S.gold >= r.gold * n) && Object.entries(r.need).every(([id, k]) => craftHave(id) >= k * n);   /* a coop or barn recipe also wants its gold (10 Dec 2026) */
-const craftMax = r => r.site ? 1 : Math.min(99, ...Object.entries(r.need).map(([id, k]) => Math.floor(craftHave(id) / k)));
+const craftMax = r => r.site ? 1 : Math.min(99, r.gold ? Math.floor(S.gold / r.gold) : 99, ...Object.entries(r.need).map(([id, k]) => Math.floor(craftHave(id) / k)));
 const craftState = r => craftCan(r) ? 'ready' : Object.entries(r.need).some(([id, k]) => craftHave(id) >= k) ? 'part' : 'miss';
 const craftShort = () => { const seen = new Set(); return CRAFT_TABS.map(([nm]) => { const [a, b] = nm.split(' & '); let l = a; if (seen.has(l) && b) l = b[0].toUpperCase() + b.slice(1); if (seen.has(l)) l = nm; seen.add(l); return l; }); };
 // Bram's anvil in three tabs, each copper first, then iron, then gold (7 Dec 2026, once every tool, weapon and armour came in every tier)
@@ -598,7 +598,7 @@ JP.craft = {
     if (a === 'qty') { const r = RECIPES[st.pick], m = Math.max(1, craftMax(r)); st.n = el.dataset.d === 'max' ? m : jClamp(st.n + +el.dataset.d, 1, Math.max(1, m)); return recSheet(st); }
     if (a === 'make') { const r = RECIPES[st.pick], n = st.n; if (!craftCan(r, n)) return toast('Not enough materials'); if (r.site) return J.close(() => buildAsk(r.site));   /* a coop or barn: choose its spot on the farm */ const old = toolKind(r.out) && Object.keys(r.need).find(id => toolKind(id) === toolKind(r.out)), slot = old ? S.inv.findIndex(q => q && q.id === old) : -1;   /* a better tool takes the old one's place in your hotbar */
       if (!invRoom(r.out, r.n * n) && slot < 0) return toast('Your inventory is full!');
-      for (let k = 0; k < n; k++) { for (const [id, c] of Object.entries(r.need)) matTake(id, c); addItem(r.out, r.n); questEv('craft', r.out); } gainXP(2 * n);
+      for (let k = 0; k < n; k++) { for (const [id, c] of Object.entries(r.need)) matTake(id, c); if (r.gold) S.gold -= r.gold; addItem(r.out, r.n); questEv('craft', r.out); } gainXP(2 * n);   /* a recipe with gold (a second forge) costs it too */
       if (slot >= 0 && !S.inv[slot]) { const j = S.inv.findIndex(q => q && q.id === r.out); if (j >= 0) { S.inv[slot] = S.inv[j]; S.inv[j] = null; } }
       else if (ITEMS[r.out] && (ITEMS[r.out].weapon || ITEMS[r.out].tool || ITEMS[r.out].place || MACH[r.out])) toHotbar(r.out);   /* what you make to use or place goes where you can tap it */
       save(); ui(); toast(`Made ${itemName(r.out)}${r.n * n > 1 ? ' ×' + r.n * n : ''}`, 1400); st.n = 1;

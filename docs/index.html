@@ -1077,7 +1077,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '10 Dec 07:20';
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '10 Dec 07:31';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -1259,7 +1259,7 @@ const JOB_N = 2, SPARK_CHARGE = .75, sparkCharge = (x, y) => workers().some(w =>
 // herd at home (S.ranch, each with its own .job and .jobXP: a ranch record's new fields), RANCH_WORK by the ranch's tier. EMBER_WARM is how much a day the Cook's
 // warmth adds to a crop's growth (.35, was .5); LEAF_BUMPER the chance the Gardener's patch gives an extra crop at harvest; a Waterer's patch is a tile bigger.
 const RANCH_WORK = [0, 1, 1, 2], EMBER_WARM = .35, LEAF_BUMPER = .25;
-const herdWork = () => RANCH_WORK[Math.min(3, typeof bTier === 'function' ? bTier('rowan') : 0)] || 0;
+const herdWork = () => (RANCH_WORK[Math.min(3, typeof bTier === 'function' ? bTier('rowan') : 0)] || 0) + (typeof denLv === 'function' ? DEN_WORK[denLv()] || 0 : 0);   /* the ranch's own plus the Den's (10 Dec 2026) */
 const herdJobs = () => (S.ranch || []).filter(c => c && c.job).slice(0, herdWork());
 const workers = () => [...(S.mon && S.mon.job ? [S.mon] : []), ...herdJobs()];
 const wSp = w => w === S.mon ? monSp() : formAt(w.sp || 'emberkin', w.lv || 1), wType = w => (SPECIES[wSp(w)] || {}).type;
@@ -1962,7 +1962,17 @@ for (const r of COOKING) { const it = ITEMS[r.out]; if (!it) continue; const v =
   it.sell = Math.max(it.sell || 0, Math.round(v * COOK_MUL / 5) * 5); if (it.eat) it.meal = 1; }
 MACH.forge = { name: 'Forge', tex: 'o_forge', fire: 1, need: { stone: 40, copper_ore: 10, coal: 5 }, verb: 'Smelt', ins: { copper_ore: ['copper_bar', 1, 60, 3], iron_ore: ['iron_bar', 1, 90, 3, { coal: 1 }], gold_ore: ['gold_bar', 1, 120, 3, { coal: 2 }] }, desc: 'Smelts 3 ore into a bar: copper takes 1 hour and burns no coal; iron takes an hour and a half and 1 coal, gold 2 hours and 2 coal.' };
 // a machine input's fifth entry is what else each batch burns (9 Dec 2026, the developer: "copper you can smelt freely but the higher the ore the more coal you need"; the amounts are starting values)   /* halved, 8 Dec 2026 (the developer: "it's too long") */
-ITEMS.forge = { name: 'Forge', icon: 'o_forge', place: 'obj', mach: 1, w: 2, stack: 99, desc: MACH.forge.desc }; RECIPES.push({ out: 'forge', n: 1, need: MACH.forge.need });
+ITEMS.forge = { name: 'Forge', icon: 'o_forge', place: 'obj', mach: 1, w: 2, stack: 99, desc: MACH.forge.desc + ' More forges smelt side by side.' };
+// Bram gives the first forge; more cost FORGE_COST (10 Dec 2026, the developer: "make them quite expensive but achievable"; starting values, the developer's to tune)
+const FORGE_COST = { need: { stone: 80, copper_bar: 8, coal: 10, ironbark_log: 10 }, gold: 1500 };
+RECIPES.push({ out: 'forge', n: 1, need: FORGE_COST.need, gold: FORGE_COST.gold });
+// the Bloombeast Den (10 Dec 2026, the developer: "more bloombeasts working at our farm and have a building we can manage all of this"): Rowan gives it
+// once his ranch stands, like Bram's forge. Placed on the farm, it lets DEN_WORK more of your herd work (on top of the ranch's RANCH_WORK) and is where
+// you manage every worker (openDen). Its level is S.denLv (new field; kept when it's picked up), raised there for DEN_UP; at level 3 herd workers learn
+// their job half again as fast. The picture is the den from Hollis's camp until a drawn building comes. Starting values, the developer's to tune.
+const DEN_WORK = [0, 3, 5, 8], DEN_UP = { 2: { gold: 1500, wood: 80, stone: 40, ironbark_log: 15, copper_bar: 4 }, 3: { gold: 3500, wood: 120, stone: 60, ironbark_log: 30, iron_bar: 4 } };
+ITEMS.den = { name: 'Bloombeast Den', icon: 'camp_den', place: 'obj', w: 2, stack: 1, desc: 'Rowan\'s gift: a home base for the Bloombeasts who work your farm. Place it on the farm, then use it to give your herd jobs, move their patches and build it up so more can work.' };
+const denAt = () => Object.keys(S.objs).find(k => S.objs[k] && S.objs[k].t === 'den'), denLv = () => denAt() ? Math.max(1, S.denLv || 1) : 0;
 // the farm items check (10 Dec 2026, the developer: "make sure they all have a purpose and they're all usable and viable"). Starting values, the developer's to tune.
 const APPLE_DROP = .5, SCARE_R = 4, STAND_N = 10, STAND_PAY = 1.25, DRILL_CAP = 30, MINE_HITS = 2, MINE_COAL = .2;
 const scared = (x, y) => Object.entries(S.objs).some(([k, o]) => o.t === 'scarecrow' && (([a, b]) => Math.abs(a - x) <= SCARE_R && Math.abs(b - y) <= SCARE_R)(k.split(',').map(Number)));
@@ -3111,7 +3121,7 @@ class Farm extends Phaser.Scene {
             if (c) { const id = Object.keys(c.items).find(id => ITEMS[id] && ITEMS[id].seed && c.items[id] > 0); c.items[id]--; if (!c.items[id]) delete c.items[id]; s.c = { t: ITEMS[id].seed, g: 0 }; n++; } }
           const di = occ[j] && occ[j][i]; if (di >= 0 && !DEB[di].gone && DEB[di].k === 'weeds') { DEB[di].gone = true; if (DEB[di].spr) { DEB[di].spr.destroy(); DEB[di].spr = null; } if (DEB[di].extra) S.extra = S.extra.filter(([a, b]) => a !== i || b !== j); else S.cleared[i + ',' + j] = 'gone'; n++; } } }
       if (['Wild', 'Stone', 'Gale', 'Shade'].includes(ty)) n += this.jobMorning(ty, w);
-      w.jobXP = (w.jobXP || 0) + Math.min(n, 10); }
+      w.jobXP = (w.jobXP || 0) + Math.min(n, 10) * (w !== S.mon && denLv() >= 3 ? 1.5 : 1); }
     farmNight();
     // windfalls (10 Dec 2026): each grown apple tree may drop an apple on open ground beside it, one waiting at a time
     { const near = (x, y) => [[1, 0], [-1, 0], [0, 1], [1, 1], [-1, 1]].map(([a, b]) => [x + a, y + b]);
@@ -3784,6 +3794,25 @@ function itemRows(src, sell) { const ids = Object.keys(src).filter(id => src[id]
 // the farm stand (10 Dec 2026, the farm items check: it was decoration): up to STAND_N crops, dishes or farm goods sit on it (o.items) and sell the next
 // morning for STAND_PAY times the shipping bin's price (newDay). Only things that sell and count as food in your inventory's tabs.
 const standOk = id => itemSell(id) > 0 && itemTab(id) === 'food' && !sockOf(id), standN = o => Object.values(o.items || {}).reduce((a, n) => a + n, 0);
+// Rowan's gift once his ranch stands (S.denGot, new field): the Bloombeast Den, given once like Bram's forge
+function denGift(sc) { if (S.denGot || resState('rowan') !== 'resident') return false;
+  if (!invRoom('den', 1)) { toast('Rowan has something for you: make room in your inventory first.', 2600); return false; }
+  sc.guideTalk([["{happy}Now the herd's got a proper roof, I've been thinking about your farm.", "{idea}Here: a den for the ones who'd rather work than wander. Set it up on your farm and they'll take turns in your fields.", "{wink}Use it to give them jobs, and build it up if you want more of them working."]],
+    () => { if (S.denGot) return; S.denGot = 1; addItem('den', 1); toHotbar('den'); sfx('quest'); toast('+ Bloombeast Den: place it on your farm', 2800); save(); ui(); }, 'Rowan'); return true; }
+// the Den's window: every worker, who could work, and building it up
+function openDen() { monIds(); const sc = window.scene, cap = herdWork(), on = herdJobs(), idle = (S.ranch || []).filter(c => c && !on.includes(c) && JOBS[wType(c)]), lv = denLv(), up = DEN_UP[lv + 1];
+  const row = (c, btns, sub) => `<div class="row shop"><span><b>${c.name}</b> · ${JOBS[wType(c)] ? JOBS[wType(c)].name : 'no farm job'}<br><small>${sub}</small></span>${btns}</div>`;
+  const partner = S.mon.job ? row(S.mon, '', `Your partner · a ${jobSize()}×${jobSize()} patch · skill ${jobLv()} of 5`) : '';
+  const working = on.map(c => row(c, `<button class="mbtn" data-dm="${c.id}">Move</button><button class="mbtn" data-ds="${c.id}">Stop</button>`, `Lv ${c.lv} · a ${jobSize(c)}×${jobSize(c)} patch · skill ${jobLv(c)} of 5`)).join('');
+  const resting = idle.map(c => row(c, `<button class="mbtn go" data-dw="${c.id}"${on.length >= cap ? ' disabled' : ''}>Give a job</button>`, `Lv ${c.lv} · resting at the ranch`)).join('');
+  const lack = up ? costLack(up) : [];
+  modal(`<h2>Bloombeast Den${lv > 1 ? ` · level ${lv}` : ''}</h2><p style="font-size:13px">${on.length} of ${cap} from your herd at work${denLv() >= 3 ? ' · they learn their jobs half again as fast' : ''}. Your partner can work too, from its journal page.</p>
+    ${partner || working ? `<h3 style="margin:8px 0 2px">Working</h3>${partner}${working}` : ''}<h3 style="margin:8px 0 2px">Resting</h3>${resting || '<p style="font-size:13px;opacity:.8">Nobody else at the ranch can take a job. Free Bloombeasts in the Rootwood and they join your herd.</p>'}
+    ${up ? `<h3 style="margin:10px 0 2px">Build it up</h3><p style="font-size:13px">Level ${lv + 1}: room for ${DEN_WORK[lv + 1]} workers from the herd${lv + 1 === 3 ? ', and they learn their jobs faster' : ''}. Costs ${costText(up)}.${lack.length ? ` <b>You still need ${lack.join(', ')}.</b>` : ''}</p><button class="mbtn go" id="dUp" style="width:100%"${lack.length ? ' disabled' : ''}>Build to level ${lv + 1}</button>` : '<p style="font-size:13px;opacity:.8">Built up as far as it goes.</p>'}${closeBtn}`, () => { $('mClose').onclick = closeModal;
+    for (const b of document.querySelectorAll('[data-dw],[data-dm]')) b.onclick = () => { const c = monById(+(b.dataset.dw || b.dataset.dm)); if (!c) return; if (b.dataset.dw && herdJobs().length >= herdWork()) return toast('The den is full: build it up or stop someone first.', 2400); closeModal(); chooseWorkArea(c); };
+    for (const b of document.querySelectorAll('[data-ds]')) b.onclick = () => { const c = monById(+b.dataset.ds); if (!c) return; c.job = null; save(); if (sc && sc.herdMons) sc.herdMons(); toast(`${c.name} goes back to resting at the ranch`, 1600); openDen(); };
+    if ($('dUp')) $('dUp').onclick = () => { if (costLack(up).length) return; costPay(up); S.denLv = lv + 1; sfx('quest'); toast(`The den is now level ${lv + 1}: room for ${DEN_WORK[lv + 1]} workers`, 2600); save(); ui(); openDen(); }; });
+}
 function openStand(k, tab = 'put') { const o = S.objs[k]; if (!o) return; o.items = o.items || {}; const room = STAND_N - standN(o), pay = id => Math.round(itemSell(id) * STAND_PAY);
   const rows = tab === 'put' ? Object.keys(S.bag).filter(id => S.bag[id] > 0 && standOk(id)).map(id => ({ k: id, icon: itemIcon(id), name: itemName(id), sub: `${pay(id)}g each on the stand (${itemSell(id)}g in the bin) · you have ${S.bag[id]}`, max: Math.min(S.bag[id], room), why: 'The stand is full', verb: 'Put out', cost: n => `${(n * pay(id)).toLocaleString()}g tomorrow morning`,
       act: n => { n = Math.min(n, invCount(id), STAND_N - standN(o)); if (!n) return false; invRemove(id, n); o.items[id] = (o.items[id] || 0) + n; sfx('coin'); save(); return true; } }))
@@ -4541,7 +4570,7 @@ function resFollowTick(sc, dt) { const id = sc.resFollow; if (!id) return; const
   else if (sc.anims.exists(R.anim + 'idle_' + (v.rdir || 'down'))) v.play(R.anim + 'idle_' + (v.rdir || 'down'), true);
   if (!sc.resTold && inTownXY(sc.p.tx, sc.p.ty)) { sc.resTold = 1; toast(`This is the town ground. Talk to ${R.first} when you've found the spot.`, 3400); } }
 // talking to a villager who has a trade: the offer, the choice of spot, the wait while it's built, and their shop
-function resTalk(sc, id) { if (sc.resFollow !== id && keepsake(sc, id)) return true; const R = RESIDENTS[id], B = TOWN_B[R.b], st = sc.resFollow === id ? 'following' : resState(id);
+function resTalk(sc, id) { if (sc.resFollow !== id && keepsake(sc, id)) return true; if (sc.resFollow !== id && id === 'rowan' && denGift(sc)) return true; const R = RESIDENTS[id], B = TOWN_B[R.b], st = sc.resFollow === id ? 'following' : resState(id);
   const say = (p, btns, wire) => modal(`<h2>${R.name}</h2><p>${p}</p><div class="row" style="flex-direction:column;align-items:stretch;gap:6px">${btns}</div>`, wire), tell = () => { closeModal(); sc.guideTalk(R.tell, null, R.first); };
   if (st === 'ready') { const ask = () => say(R.offer, `<button class="mbtn go" id="rGo">Find a place for your ${R.place || R.what}</button><button class="mbtn" id="rTell">Tell me about ${R.service[0].toLowerCase()}</button><button class="mbtn" id="rNo">Not just yet</button>`, () => {
       $('rGo').onclick = () => { closeModal(); sc.resFollow = id; sc.resTold = 0; questUi(); toast(`${R.first} is following you. Find a spot on the town ground, then talk to ${R.first}.`, 3600);
@@ -4874,7 +4903,7 @@ function info() {
 
 
 // ---------- the wider farm: placed things, fences, coop and barn, animals, crafting (rules from the original game) ----------
-const OBJ_TEX = { chest: 'chest_s', big_chest: 'chest2', sprinkler: 'sprinkler', scarecrow: 'scarecrow', crate: 'crate', compost: 'compost', beehive: 'beehive', fishing_hut: 'fishhut', oak_sapling: 'sap_oak', pine_sapling: 'sap_pine', apple_sapling: 'sap_apple', ironbark_seed: 'sap_ironbark', well: 'well_stone', trough: 'trough_f' };
+const OBJ_TEX = { den: 'camp_den', chest: 'chest_s', big_chest: 'chest2', sprinkler: 'sprinkler', scarecrow: 'scarecrow', crate: 'crate', compost: 'compost', beehive: 'beehive', fishing_hut: 'fishhut', oak_sapling: 'sap_oak', pine_sapling: 'sap_pine', apple_sapling: 'sap_apple', ironbark_seed: 'sap_ironbark', well: 'well_stone', trough: 'trough_f' };
 for (const [id, it] of Object.entries(ITEMS)) if (it.place === 'obj' && !OBJ_TEX[id]) OBJ_TEX[id] = it.icon;
 const objW = t => ITEMS[t].w || 1;
 const objAt = k => { const o = S.objs[k]; return o && o.part ? [o.part, S.objs[o.part]] : [k, o]; };
@@ -4994,6 +5023,7 @@ Object.assign(Farm.prototype, {
         this.act(tool === 'axe' ? 'chop' : 'mine', 0, () => { const [ax, ay] = k.split(',').map(Number); for (let i = 0; i < objW(o.t); i++) delete S.objs[(ax + i) + ',' + ay]; addItem(o.t, 1); this.drawObj(k); this.pop(fx, fy, { [o.t]: 1 }); toast('Picked up the ' + itemName(o.t).toLowerCase()); ui(); save(); }); return true; }
       if ((o.t === 'training_dummy' || o.t === 'archery_target') && held() && WEAPONS[held().id]) { this.drill(o, fx, fy); return true; }
       if (o.t === 'farmstand') { openStand(k); return true; }
+      if (o.t === 'den') { openDen(); return true; }
       if (MACH[o.t]) { this.useMachine(k, o, fx, fy); return true; }
       if (isChest(o.t)) { openChest(k); return true; }
       if (o.t === 'pot') { openCooking(); return true; }
@@ -8043,9 +8073,9 @@ function monTeamTab(sel) { const home = !S.run, team = S.team || [], ranch = S.r
 function herdJobCard(c, Q, inTeam) { const J0 = JOBS[Q.type], n = herdWork(), on = herdJobs().includes(c);
   if (!J0) return `<div class="jcard off"><b>Farm worker</b><small>${Q.type} Bloombeasts have no farm job yet.</small></div>`;
   const what = `<b>Farm worker: ${J0.name}</b><small>${J0.desc}</small>`;
-  if (!n) return `<div class="jcard off">${what}<small>Once Rowan's ranch stands, a Bloombeast from your herd can work the farm while your partner fights beside you. Until then only the one beside you can take a job.</small></div>`;
+  if (!n) return `<div class="jcard off">${what}<small>Once Rowan's ranch stands, a Bloombeast from your herd can work the farm while your partner fights beside you, and Rowan's Bloombeast Den lets more of them work. Until then only the one beside you can take a job.</small></div>`;
   if (inTeam) return `<div class="jcard off">${what}<small>It's travelling in your party. Send it home to give it a farm job.</small></div>`;
-  return `<div class="jcard ${on ? 'on' : ''}">${what}<small>${on ? `Working a ${jobSize(c)}×${jobSize(c)} patch. Skill ${kStars(jobLv(c), 5)}` : `The ranch lets ${n} of your herd work at a time (${herdJobs().length} working now)${n < 2 ? '; Abel can build it up to let two' : ''}.`}</small></div>`; }
+  return `<div class="jcard ${on ? 'on' : ''}">${what}<small>${on ? `Working a ${jobSize(c)}×${jobSize(c)} patch. Skill ${kStars(jobLv(c), 5)}` : `${n} of your herd can work at a time (${herdJobs().length} working now)${denLv() ? '' : '. Rowan\'s Bloombeast Den lets more work'}.`}</small></div>`; }
 function monOther(st, c, side) { const f = formAt(c.sp, c.lv), Q = SPECIES[f], team = S.team || [], inTeam = team.includes(c), nx = Math.round(xpNext(c.lv) * .9);
   const head = `<div class="jport sm">${monPic(f, 60)}</div><div class="jsd"><b>${c.name}${c.fabled ? ' ★' : ''} · Lv ${c.lv}</b><span class="badges row">${jIcon(elBadge(Q.type))}<small>${Q.type}</small>${jIcon('role_' + Q.role)}<small>${ROLES[Q.role].name}</small></span>${jMeter('XP', c.xp || 0, nx, 'xp')}<small>${inTeam ? 'Travelling in your party' : 'Resting at home'} · Special: <b>${Q.move}</b></small><span style="display:flex;gap:6px;margin-top:6px"><button class="jbtn" data-a="elguide" data-k="${Q.type}" style="font-size:13px">Elemental Guide</button><button class="jbtn" data-a="dex" style="font-size:13px">Collection ${dexFound().length}/${RW_CREATURES.length}</button></span></div>`;
   const t = ['grow', 'abil', 'job', 'team'].includes(st.t) ? st.t : 'grow'; let main = '', foot = '';
@@ -8128,7 +8158,7 @@ JP.mon = {
 // ================= Crafting =================
 const craftHave = id => matHave(id);   /* your inventory, and your chests whenever you're at home (storeOn) */
 const craftCan = (r, n = 1) => (!r.gold || S.gold >= r.gold * n) && Object.entries(r.need).every(([id, k]) => craftHave(id) >= k * n);   /* a coop or barn recipe also wants its gold (10 Dec 2026) */
-const craftMax = r => r.site ? 1 : Math.min(99, ...Object.entries(r.need).map(([id, k]) => Math.floor(craftHave(id) / k)));
+const craftMax = r => r.site ? 1 : Math.min(99, r.gold ? Math.floor(S.gold / r.gold) : 99, ...Object.entries(r.need).map(([id, k]) => Math.floor(craftHave(id) / k)));
 const craftState = r => craftCan(r) ? 'ready' : Object.entries(r.need).some(([id, k]) => craftHave(id) >= k) ? 'part' : 'miss';
 const craftShort = () => { const seen = new Set(); return CRAFT_TABS.map(([nm]) => { const [a, b] = nm.split(' & '); let l = a; if (seen.has(l) && b) l = b[0].toUpperCase() + b.slice(1); if (seen.has(l)) l = nm; seen.add(l); return l; }); };
 // Bram's anvil in three tabs, each copper first, then iron, then gold (7 Dec 2026, once every tool, weapon and armour came in every tier)
@@ -8176,7 +8206,7 @@ JP.craft = {
     if (a === 'qty') { const r = RECIPES[st.pick], m = Math.max(1, craftMax(r)); st.n = el.dataset.d === 'max' ? m : jClamp(st.n + +el.dataset.d, 1, Math.max(1, m)); return recSheet(st); }
     if (a === 'make') { const r = RECIPES[st.pick], n = st.n; if (!craftCan(r, n)) return toast('Not enough materials'); if (r.site) return J.close(() => buildAsk(r.site));   /* a coop or barn: choose its spot on the farm */ const old = toolKind(r.out) && Object.keys(r.need).find(id => toolKind(id) === toolKind(r.out)), slot = old ? S.inv.findIndex(q => q && q.id === old) : -1;   /* a better tool takes the old one's place in your hotbar */
       if (!invRoom(r.out, r.n * n) && slot < 0) return toast('Your inventory is full!');
-      for (let k = 0; k < n; k++) { for (const [id, c] of Object.entries(r.need)) matTake(id, c); addItem(r.out, r.n); questEv('craft', r.out); } gainXP(2 * n);
+      for (let k = 0; k < n; k++) { for (const [id, c] of Object.entries(r.need)) matTake(id, c); if (r.gold) S.gold -= r.gold; addItem(r.out, r.n); questEv('craft', r.out); } gainXP(2 * n);   /* a recipe with gold (a second forge) costs it too */
       if (slot >= 0 && !S.inv[slot]) { const j = S.inv.findIndex(q => q && q.id === r.out); if (j >= 0) { S.inv[slot] = S.inv[j]; S.inv[j] = null; } }
       else if (ITEMS[r.out] && (ITEMS[r.out].weapon || ITEMS[r.out].tool || ITEMS[r.out].place || MACH[r.out])) toHotbar(r.out);   /* what you make to use or place goes where you can tap it */
       save(); ui(); toast(`Made ${itemName(r.out)}${r.n * n > 1 ? ' ×' + r.n * n : ''}`, 1400); st.n = 1;
