@@ -657,9 +657,10 @@ for (const r of RECIPES) if ((WEAPONS[r.out] || ARMOUR[r.out]) && !SMITH_FREE.in
 const FOUND_KINDS = ['sword', 'dagger', 'spear', 'hammer', 'battleaxe', 'bow', 'greatsword', 'katana', 'rapier', 'halberd', 'trident', 'scythe'];
 const FOUND_D = { 2: ['Keen', ['keen'], 'uncommon'], 3: ['Heavy', ['heavy'], 'uncommon'], 4: ['Swift', ['swift'], 'rare'], 5: ['Long', ['long'], 'rare'],
   6: ['Brutal', ['keen', 'heavy'], 'rare'], 7: ["Duellist's", ['swift', 'keen'], 'rare'], 8: ['Runed', ['el'], 'epic'], 9: ["Warlord's", ['heavy', 'long'], 'epic'], 10: ['Heirloom', ['keen', 'el'], 'legend'] };
-const FOUND_MUL = { uncommon: 1.04, rare: 1.07, epic: 1.13, legend: 1.2 },   /* trimmed 9 Dec 2026 (the developer: "they need nerfing a little bit not much"; were 1.08, 1.12, 1.2, 1.3) */
+const FOUND_MUL = { uncommon: 1, rare: 1.02, epic: 1.05, legend: 1.1 },   /* loot check 10 Dec 2026 (the developer's yes: found iron gear "completely invalidated" crafted gear); were 1.04, 1.07, 1.13, 1.2, and before 9 Dec 1.08, 1.12, 1.2, 1.3 */
   TIER_EL = { copper: 'Ember', iron: 'Frost', gold: 'Glow', steel: 'Spark', mithril: 'Gale', adamantite: 'Shade', rootsteel: 'Leaf' };
-const FOUND_B = { keen: Wp => ({ crit: (Wp.crit || 0) + .1 }), heavy: Wp => ({ kb: (Wp.kb || 0) + 2, atk: Wp.atk * 1.05 }), swift: Wp => ({ cd: +(Wp.cd * .85).toFixed(3) }),
+// Keen +6% critical hits (was +10%) and Swift 8% faster (was 15%): loot check 10 Dec 2026, so the best found copper weapon stays under crafted iron
+const FOUND_B = { keen: Wp => ({ crit: (Wp.crit || 0) + .06 }), heavy: Wp => ({ kb: (Wp.kb || 0) + 2, atk: Wp.atk * 1.05 }), swift: Wp => ({ cd: +(Wp.cd * .92).toFixed(3) }),
   long: Wp => Wp.kind === 'melee' ? { reach: Math.round(Wp.reach * 1.15) } : { range: (Wp.range || 1) * 1.2, pspd: (Wp.pspd || 200) * 1.1 }, el: (Wp, t) => ({ el: TIER_EL[t], elp: .35, ech: .15 }) };
 const FOUND_T = { keen: 'Keen: more critical hits.', heavy: 'Heavy: hits harder and knocks foes back further.', swift: 'Swift: swings faster.', long: 'Long: reaches further.' };
 const FOUND = {};
@@ -808,7 +809,7 @@ function mastHit(id) { const k = mastFam(wKind(id)); if (!k) return; S.mast = S.
   for (const [L, nk] of MAST_LEARN[k] || []) if (now >= L) learnKind(nk, `${MAST_NAME[k]} mastery ${L}`);
   if (now >= 25 && GEAR_EL.Ember.w[k]) learnKind('el_' + k, `${MAST_NAME[k]} mastery 25`); }
 // drops: what a chest, an elite, a cursed shrine or a guardian gives (region -> its metal; deeper rooms reach the next one)
-const FOUND_ODDS = { chest: .3, elite: .25, curse: .5, guard: .4, d10: .25, bp: .5 };
+const FOUND_ODDS = { chest: .2, elite: .15, curse: .5, guard: .4, d10: .25, bp: .5 };   /* chest .3 -> .2, elite .25 -> .15 (loot check 10 Dec 2026): about one found weapon every two runs */
 const REGION_FOUND = { rootwood: { tier: 'copper', next: 'iron', lean: ['sword', 'dagger', 'spear', 'bow'], kind: 'greatsword', bp: 'greatsword' } };
 function foundPick(src, depth = 1, o = {}) { const R = REGION_FOUND.rootwood, deep = depth >= 6;
   const tier = src === 'curse' ? R.next : (src === 'elite' ? depth >= 5 && Math.random() < .5 : deep && Math.random() < .35) ? R.next : R.tier;
