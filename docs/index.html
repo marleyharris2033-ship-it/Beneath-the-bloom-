@@ -1173,7 +1173,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '10 Dec 18:46';
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '10 Dec 21:30';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -1653,8 +1653,8 @@ const TEAM_MAX = 3;
 const monAll = () => [S.mon, ...(S.team || []), ...(S.ranch || [])];
 function monNew(sp, lv, fabled) { S.monSeq = (S.monSeq || 1) + 1; const P = SPECIES[sp]; return { id: S.monSeq, sp, name: P.name, lv, xp: 0, hp: 20 + (MON_BASE.vit + lv - 1) * 6, st: {}, pts: (lv - 1) * 3, bond: 0, ...(fabled ? { fabled: true } : {}) }; }
 // a rescued Fablemon joins the team if there's room; otherwise you choose who goes home (called once per rescue)
-function monGrant(c, done) { S.team = S.team || []; S.ranch = S.ranch || []; const newRW = !(S.seen || {})[c.sp] && RW_CREATURES.some(q => q.sp === c.sp); (S.seen = S.seen || {})[c.sp] = 1;
-  if (newRW) setTimeout(() => toast(`New in your collection: ${dexFound().length} of ${RW_CREATURES.length} Rootwood Bloombeasts${dexDue() ? '. A reward is waiting in your journal' : ''}.`, 3200), 2600);
+function monGrant(c, done) { S.team = S.team || []; S.ranch = S.ranch || []; const newRW = !(S.seen || {})[c.sp] && [...RW_CREATURES, ...SH_CREATURES].some(q => q.sp === c.sp); (S.seen = S.seen || {})[c.sp] = 1;
+  if (newRW) setTimeout(() => toast(`New in your collection: ${dexAll()[0]} of ${dexAll()[1]} Bloombeasts${dexDue() ? '. A reward is waiting in your journal' : ''}.`, 3200), 2600);
   if (1 + S.team.length < TEAM_MAX) { S.team.push(c); save(); toast(`${c.name} joins your team!`, 2400); return done && done(); }
   modal(`<h2>${c.name} wants to come along</h2><p>Your team is full. Who goes back to the valley? They'll be waiting at home, and you can change your team from the journal.</p>
     <div class="row" style="flex-direction:column;align-items:stretch;gap:6px"><button class="mbtn go" data-w="-1">Send ${c.name} home</button>${S.team.map((t, i) => `<button class="mbtn" data-w="${i}">Keep ${c.name}; send ${t.name} home</button>`).join('')}</div>`, () => {
@@ -4094,7 +4094,7 @@ function openParty() { monIds(); const keep = modalOpen() && $('mbox').querySele
       <div class="pibtn"><button class="mbtn" data-pa="prof">Levelling${sel.pts ? ' •' : ''}</button>${sAt[0] === 'slot' && !run ? '<button class="mbtn" data-pa="home">Send home</button>' : ''}</div></div>` : '';
   const chips = `<div class="pchips"><button class="pchip${partyF === 'all' ? ' on' : ''}" data-pf="all">All ${box.length}</button>${els.map(e => `<button class="pchip${partyF === e ? ' on' : ''}" data-pf="${e}" style="--ec:#${(EL.col[e] || 0).toString(16).padStart(6, '0')}">${ASSETS['gem_' + e.toLowerCase()] ? `<img src="${ASSETS['gem_' + e.toLowerCase()]}" alt="">` : ''}${e}</button>`).join('')}</div>
     <div class="psort">Sort: ${[['lv', 'Level'], ['name', 'Name'], ['el', 'Element']].map(([k, n]) => `<button class="${partySort === k ? 'on' : ''}" data-ps="${k}">${n}</button>`).join('')}</div>`;
-  modal(`<div class="party${sel ? (sAt[0] === 'box' ? ' pickbox' : ' pickslot') : ''}"><div class="pleft"><h2>Your party</h2><div class="ptools"><button class="ptool" data-pa="lvl">${ASSETS.bl_st_power ? `<img src="${ASSETS.bl_st_power}" alt="">` : ''}Levelling${monAll().some(m => m.pts) ? '<i class="pdot"></i>' : ''}</button><button class="ptool" data-pa="types">${gem(S.mon)}Type chart</button><button class="ptool" data-pa="dex">${ASSETS.bu_icon_paw ? `<img src="${ASSETS.bu_icon_paw}" alt="">` : ''}Collection ${dexFound().length}/${RW_CREATURES.length}${dexDue() ? '<i class="pdot"></i>' : ''}</button></div>
+  modal(`<div class="party${sel ? (sAt[0] === 'box' ? ' pickbox' : ' pickslot') : ''}"><div class="pleft"><h2>Your party</h2><div class="ptools"><button class="ptool" data-pa="lvl">${ASSETS.bl_st_power ? `<img src="${ASSETS.bl_st_power}" alt="">` : ''}Levelling${monAll().some(m => m.pts) ? '<i class="pdot"></i>' : ''}</button><button class="ptool" data-pa="types">${gem(S.mon)}Type chart</button><button class="ptool" data-pa="dex">${ASSETS.bu_icon_paw ? `<img src="${ASSETS.bu_icon_paw}" alt="">` : ''}Collection ${dexLabel()}${dexDue() ? '<i class="pdot"></i>' : ''}</button></div>
     <p class="pintro">Drag from the box onto a slot, or tap one then tap where it goes.</p>
     <div class="pslots">${[0, 1, 2].map(slotH).join('')}</div>${info}</div>
     <div class="pright"><div class="pboxh"><h3>At home · ${box.length}</h3>${run ? '<small>Back in the valley to swap with home</small>' : ''}</div>${box.length ? chips : ''}
@@ -8555,12 +8555,30 @@ const DEX_ROOM = { rocky: 'rocky', logs: 'fallen-log', clearing: 'clearing', pon
 function dexFound() { const have = new Set(Object.keys(S.seen || {})); for (const c of monAll()) if (c && SPECIES[c.sp]) have.add(SPECIES[c.sp].line || c.sp); return RW_CREATURES.filter(q => have.has(q.sp)).map(q => q.sp); }
 function dexDue() { const n = dexFound().length, cl = S.dexClaim || {}; return Object.keys(DEX_REWARD).some(k => n >= +k && !cl[k]); }
 const dexGift = n => Object.entries(DEX_REWARD[n]).map(([k, v]) => k === 'gold' ? [k, v] : k === 'rune' ? [runeId(SPECIES[monSp()].type, v), 1] : [k, v]);
-function dexSheet() { const got = new Set(dexFound()), n = got.size, cl = S.dexClaim || {};
-  const cells = RW_CREATURES.map(q => { const P = SPECIES[q.sp], on = got.has(q.sp);
-    return `<div style="background:#5a46280f;border:1px solid #c9b48a;border-radius:10px;padding:6px;text-align:center;line-height:1.25"><div style="height:58px;display:flex;align-items:center;justify-content:center;${on ? '' : 'filter:brightness(0) opacity(.28)'}">${ASSETS['pt_' + q.sp] ? monPortrait(q.sp, 52) : monPic(q.sp, 52)}</div><b style="display:block">${on ? P.name : '???'}</b><small style="display:block">${q.rarity}${on ? ' · ' + P.type : ''}</small><small style="display:block;opacity:.75;font-size:12px">${on ? 'Rescued' : `Caged in ${q.kinds.map(k => DEX_ROOM[k] || k).join(' or ')} rooms, depth ${q.d0}-${q.d1}`}</small></div>`; }).join('');
+// The whole collection (10 Dec 2026, the developer: "as many bloombeasts as the game has"): every Bloombeast line in the game, by where it's
+// found: the three first partners, the Rootwood's ten, the Sunken Hollows' eight. dexFound() still means the Rootwood's (its rewards and
+// awards count those); dexHave()/dexAll() count everything. A line's grown forms show as pips once you've had that form.
+const DEX_REGS = () => [
+  { k: 'starter', name: 'First partners', list: STARTERS.map(sp => ({ sp })), where: q => q.sp === starterOf() ? 'Your first partner' : "At Hollis's camp" },
+  { k: 'rootwood', name: 'The Rootwood', list: RW_CREATURES },
+  { k: 'hollows', name: 'The Sunken Hollows', list: SH_CREATURES.filter(q => SPECIES[q.sp]), lock: () => typeof shOpen === 'function' && !shOpen() ? 'Opens once the Rootwood is restored' : '' } ];
+function dexHave() { const have = new Set(Object.keys(S.seen || {})), forms = new Set(Object.keys(S.seen || {}));
+  for (const c of monAll()) if (c && SPECIES[c.sp]) { have.add(SPECIES[c.sp].line || c.sp); forms.add(c.sp); }
+  for (const sp of STARTERS) have.add(sp);   /* you've met all three at Hollis's camp */
+  return { have, forms }; }
+const dexAll = () => { const { have } = dexHave(); let n = 0, t = 0; for (const R of DEX_REGS()) for (const q of R.list) { t++; if (have.has(q.sp)) n++; } return [n, t]; };
+const dexLabel = () => { const [n, t] = dexAll(); return `${n}/${t}`; };
+function dexSheet() { const { have, forms } = dexHave(), cl = S.dexClaim || {}, n = dexFound().length;
+  const card = (q, R) => { const P = SPECIES[q.sp], on = have.has(q.sp), mine = monAll().some(c => c && (SPECIES[c.sp].line || c.sp) === q.sp);
+    const ch = chainOf(q.sp).slice(1), pips = ch.length ? `<small style="display:block;font-size:12px">${ch.map(([sp, lv]) => forms.has(sp) ? `→ ${SPECIES[sp].name}` : `→ ? (Lv ${lv})`).join(' ')}</small>` : '';
+    const where = R.where ? R.where(q) : on ? (mine ? 'Rescued' : 'Rescued once') : `Caged in ${q.kinds.map(k => DEX_ROOM[k] || k).join(' or ')} rooms, depth ${q.d0}-${q.d1}`;
+    return `<div style="background:#5a46280f;border:1px solid #c9b48a;border-radius:10px;padding:6px;text-align:center;line-height:1.25"><div style="height:58px;display:flex;align-items:center;justify-content:center;${on ? '' : 'filter:brightness(0) opacity(.28)'}">${ASSETS['pt_' + q.sp] ? monPortrait(q.sp, 52) : monPic(q.sp, 52)}</div><b style="display:block">${on ? P.name : '???'}</b><small style="display:block">${q.rarity ? q.rarity + (on ? ' · ' : '') : ''}${on ? P.type : ''}</small><small style="display:block;opacity:.75;font-size:12px">${where}</small>${on ? pips : ''}</div>`; };
+  const secs = DEX_REGS().map(R => { const got = R.list.filter(q => have.has(q.sp)).length, lock = R.lock && R.lock();
+    return `<h3 class="jh3">${R.name} · ${got} of ${R.list.length}</h3>${lock ? `<p class="jp" style="opacity:.75">${lock}</p>` : ''}<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px">${R.list.map(q => card(q, R)).join('')}</div>`; }).join('');
   const rew = Object.keys(DEX_REWARD).map(Number).map(k => { const txt = dexGift(k).map(([id, v]) => id === 'gold' ? v + 'g' : `${v > 1 ? v + ' ' : 'a '}${itemName(id)}`).join(', ');
-    return `<div class="jcard" style="display:flex;gap:8px;align-items:center;padding:6px 8px"><div style="flex:1"><b style="display:block">${k} of ${RW_CREATURES.length} found</b><small>${txt}</small></div>${cl[k] ? '<small class="ok">✓ Claimed</small>' : `<button class="jbtn go sm" data-a="dexclaim" data-k="${k}"${n >= k ? '' : ' disabled'}>${n >= k ? 'Claim' : `${n}/${k}`}</button>`}</div>`; }).join('');
-  return jSheet(`Rootwood Bloombeasts · ${n} of ${RW_CREATURES.length}`, `<p class="jp">Every Bloombeast caged in the Rootwood that you set free is written in here.</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px">${cells}</div><h3 class="jh3">Rewards</h3>${rew}`); }
+    return `<div class="jcard" style="display:flex;gap:8px;align-items:center;padding:6px 8px"><div style="flex:1"><b style="display:block">${k} of the Rootwood's ${RW_CREATURES.length}</b><small>${txt}</small></div>${cl[k] ? '<small class="ok">✓ Claimed</small>' : `<button class="jbtn go sm" data-a="dexclaim" data-k="${k}"${n >= k ? '' : ' disabled'}>${n >= k ? 'Claim' : `${n}/${k}`}</button>`}</div>`; }).join('');
+  const [all, tot] = dexAll();
+  return jSheet(`Bloombeast collection · ${all} of ${tot}`, `<p class="jp">Every Bloombeast you've met or set free is written in here, by where it lives.</p>${secs}<h3 class="jh3">Rewards</h3>${rew}`); }
 function dexClaim(k) { const cl = S.dexClaim = S.dexClaim || {}; if (cl[k] || dexFound().length < k || !DEX_REWARD[k]) return;
   const g = dexGift(k); if (g.some(([id, v]) => id !== 'gold' && !invRoom(id, v))) return toast('Your inventory is full!');
   for (const [id, v] of g) { if (id === 'gold') S.gold += v; else addItem(id, v); } cl[k] = 1; save(); ui(); sfx('quest'); toast('Collection reward: ' + g.map(([id, v]) => id === 'gold' ? `+${v}g` : `+${v} ${itemName(id)}`).join(', '), 3000); dexSheet(); }
@@ -8582,7 +8600,7 @@ function herdJobCard(c, Q, inTeam) { const J0 = JOBS[Q.type], n = herdWork(), on
   if (inTeam) return `<div class="jcard off">${what}<small>It's travelling in your party. Send it home to give it a farm job.</small></div>`;
   return `<div class="jcard ${on ? 'on' : ''}">${what}<small>${on ? `Working a ${jobSize(c)}×${jobSize(c)} patch. Skill ${kStars(jobLv(c), 5)}` : `${n} of your herd can work at a time (${herdJobs().length} working now)${denLv() ? '' : '. Rowan\'s Bloombeast Den lets more work'}.`}</small></div>`; }
 function monOther(st, c, side) { const f = formAt(c.sp, c.lv), Q = SPECIES[f], team = S.team || [], inTeam = team.includes(c), nx = Math.round(xpNext(c.lv) * .9);
-  const head = `<div class="jport sm">${monPic(f, 60)}</div><div class="jsd"><b>${c.name}${c.fabled ? ' ★' : ''} · Lv ${c.lv}</b><span class="badges row">${jIcon(elBadge(Q.type))}<small>${Q.type}</small>${jIcon('role_' + Q.role)}<small>${ROLES[Q.role].name}</small></span>${jMeter('XP', c.xp || 0, nx, 'xp')}<small>${inTeam ? 'Travelling in your party' : 'Resting at home'} · Special: <b>${Q.move}</b></small><span style="display:flex;gap:6px;margin-top:6px"><button class="jbtn" data-a="elguide" data-k="${Q.type}" style="font-size:13px">Elemental Guide</button><button class="jbtn" data-a="dex" style="font-size:13px">Collection ${dexFound().length}/${RW_CREATURES.length}</button></span></div>`;
+  const head = `<div class="jport sm">${monPic(f, 60)}</div><div class="jsd"><b>${c.name}${c.fabled ? ' ★' : ''} · Lv ${c.lv}</b><span class="badges row">${jIcon(elBadge(Q.type))}<small>${Q.type}</small>${jIcon('role_' + Q.role)}<small>${ROLES[Q.role].name}</small></span>${jMeter('XP', c.xp || 0, nx, 'xp')}<small>${inTeam ? 'Travelling in your party' : 'Resting at home'} · Special: <b>${Q.move}</b></small><span style="display:flex;gap:6px;margin-top:6px"><button class="jbtn" data-a="elguide" data-k="${Q.type}" style="font-size:13px">Elemental Guide</button><button class="jbtn" data-a="dex" style="font-size:13px">Collection ${dexLabel()}</button></span></div>`;
   const t = ['grow', 'abil', 'job', 'team'].includes(st.t) ? st.t : 'grow'; let main = '', foot = '';
   if (t === 'grow') { const evo = Q.evo; main = `<div class="jpts">${c.pts ? `<b>${c.pts}</b> point${c.pts === 1 ? '' : 's'} saved: spend them once ${c.name} is beside you.` : 'No points saved. It gets 3 each level.'}</div>`
     + `<h3 class="jh3">Evolution</h3>${evo ? `<p class="jp">Stage ${Q.stage || 1}. Evolves into <b>${SPECIES[evo[0]].name}</b> at level ${evo[1]}.</p>${jMeter('Lv', c.lv, evo[1], 'xp', `${c.lv}/${evo[1]}`)}` : `<p class="jp">Stage ${Q.stage || 1}: its final form.</p>`}`; }
@@ -8603,7 +8621,7 @@ JP.mon = {
       return `<button class="jmon${me ? ' me' : ''}" data-a="prof" data-k="${c.id}"><span class="mp">${monPic(f, 56)}</span><b>${c.name}${c.fabled ? ' ★' : ''}</b><small>Lv ${c.lv} · ${Q.name}</small>
         <span class="badges"><span title="${Q.type}">${jIcon(elBadge(Q.type))}</span><span title="${ROLES[role].name}">${jIcon('role_' + role)}</span></span>
         <small class="job">${where}</small>${me ? (S.mon.down ? '<small class="lack">Fainted</small>' : jMeter('', S.mon.hp, monMax(), 'hp', '')) : ''}</button>`; };
-    const guide = `<button class="jbtn go jparty" data-a="party" style="width:100%;margin-bottom:6px">Party &amp; box: swap who travels with you</button><div class="row" style="display:flex;gap:6px;margin-bottom:8px"><button class="jbtn" data-a="elguide" style="flex:1">Elemental Guide</button><button class="jbtn" data-a="dex" style="flex:1">Collection ${dexFound().length}/${RW_CREATURES.length}${dexDue() ? ' •' : ''}</button></div>`;
+    const guide = `<button class="jbtn go jparty" data-a="party" style="width:100%;margin-bottom:6px">Party &amp; box: swap who travels with you</button><div class="row" style="display:flex;gap:6px;margin-bottom:8px"><button class="jbtn" data-a="elguide" style="flex:1">Elemental Guide</button><button class="jbtn" data-a="dex" style="flex:1">Collection ${dexLabel()}${dexDue() ? ' •' : ''}</button></div>`;
     const party = `<h3 class="jh3">Your party · ${1 + team.length} of ${TEAM_MAX}</h3><div class="jgrid2 mons">${[S.mon, ...team].map(card).join('')}</div>
       ${job === 'farm' ? `<p class="jhint">${S.mon.name} is working on the farm, so it stays home on expeditions${team.length ? ` and ${team[0].name} goes first` : ''}. Bring it back from its Job page.</p>` : ''}
       <h3 class="jh3">At home · ${ranch.length}</h3>${ranch.length ? `<div class="jgrid2 mons">${ranch.map(card).join('')}</div>` : '<p class="jhint">Nobody yet. Free trapped Bloombeasts deep in the Rootwood and they join you; the rest wait here.</p>'}`;
@@ -8614,7 +8632,7 @@ JP.mon = {
     if (sel !== S.mon) return monOther(st, sel, side);
     // a monster's profile (and, in landscape, the profile is shown straight away beside the journal's left column)
     const sum = `<div class="jport sm">${monPic(sp, 60)}</div><div class="jsd"><b>${S.mon.name} · Lv ${S.mon.lv}</b><span class="badges row">${jIcon(elBadge(P.type))}<small>${P.type}</small>${jIcon('role_' + monRole())}<small>${R.name}</small></span>
-      ${S.mon.down ? '<small class="lack">Fainted: back on its feet soon</small>' : jMeter('HP', S.mon.hp, monMax(), 'hp')}${jMeter('XP', S.mon.xp, monNext(), 'xp')}<small>Special: <b>${P.move}</b></small><span style="display:flex;gap:6px;margin-top:6px"><button class="jbtn" data-a="elguide" data-k="${P.type}" style="font-size:13px">Elemental Guide</button><button class="jbtn" data-a="dex" style="font-size:13px">Collection ${dexFound().length}/${RW_CREATURES.length}${dexDue() ? ' •' : ''}</button></span></div>`;
+      ${S.mon.down ? '<small class="lack">Fainted: back on its feet soon</small>' : jMeter('HP', S.mon.hp, monMax(), 'hp')}${jMeter('XP', S.mon.xp, monNext(), 'xp')}<small>Special: <b>${P.move}</b></small><span style="display:flex;gap:6px;margin-top:6px"><button class="jbtn" data-a="elguide" data-k="${P.type}" style="font-size:13px">Elemental Guide</button><button class="jbtn" data-a="dex" style="font-size:13px">Collection ${dexLabel()}${dexDue() ? ' •' : ''}</button></span></div>`;
     let main = '', foot = '';
     if (st.t === 'grow') { const pts = S.mon.pts || 0, p = st.pend, left = pts - pendSum(p);
       main = `<div class="jpts">${pts ? `<b>${left}</b> point${left === 1 ? '' : 's'} to spend` : 'No points to spend. It gets 3 each level.'}</div>${Object.keys(MON_STATS).map(k => jStatRow(jIcon('st_' + MSK[k]), MON_STATS[k][0], monStat(k), p[k] || 0, pts ? left > 0 : null, k, 'm')).join('')}`;
