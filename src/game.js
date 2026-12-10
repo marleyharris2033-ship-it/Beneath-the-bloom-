@@ -193,11 +193,18 @@ const JOBS = {
   Ember: { name: 'Cook', desc: "Each day it warms the growing crops in its area so they grow about a third faster, and it keeps any forge in its area hot, so smelting there takes a third less time. With a Cooking Pot and a chest in its area, it also cooks the best meal it can from the chest's ingredients (1 wood each) and puts the dish back in the chest." },
   Gale: { name: 'Harvester', desc: 'Each morning it picks the ripe crops in its area and empties any finished machines there, into a chest in its area.' },
   Spark: { name: 'Charger', desc: 'Keeps the machines in its area charged, so a batch loaded there takes a quarter less time.' },
-  Glow: { name: 'Lamplighter', desc: 'No farm work yet: what a Glow Bloombeast does on the farm is still to be decided. For now it rests in its patch.' },   // 10 Dec 2026: Glimmerfly is the first Glow Bloombeast; its job waits on the developer
+  Glow: { name: 'Lamplighter', desc: 'Keeps watch over its patch by night. Animals whose coop or barn is in its area gain friendship faster and sometimes give twice as much; rare crops there (Glowroot, Marshlily) ripen a day sooner and give their seed back more often.' },   // 10 Dec 2026, the developer's pick of both ideas
   Shade: { name: 'Night Forager', desc: 'Works through the night, leaving berries (and now and then a mushroom) in a chest in its area each morning; more as its skill grows.' },
 };
 // the five jobs that were described but never ran (10 Dec 2026, the developer: "look at the bloombeasts jobs"). Starting values, the developer's to tune:
 // JOB_N is how many trees, rocks or handfuls of berries a morning at skill 0 (plus one a skill level); SPARK_CHARGE the time a charged batch takes.
+// the Lamplighter (Glow, 10 Dec 2026; starting values, the developer's to tune): GLOW_MORE the chance an animal in its patch gives two, plus GLOW_MORE_LV a
+// job skill level; GLOW_LOVE extra friendship a night; GLOW_BACK added to a rare crop's chance of its seed back; a rare crop there ripens GLOW_DAYS sooner
+const GLOW_MORE = .25, GLOW_MORE_LV = .02, GLOW_LOVE = 3, GLOW_BACK = .25, GLOW_DAYS = 1;
+const glowWorker = (x, y) => workers().find(w => wType(w) === 'Glow' && inJob(w.job, x, y, w));
+const glowSite = id => { const st = SITES[id]; if (!st) return null; for (let j = st.y; j < st.y + st.h; j++) for (let i = st.x; i < st.x + st.w; i++) { const w = glowWorker(i, j); if (w) return w; }
+  for (let j = st.pen.y0; j <= st.pen.y1; j++) for (let i = st.pen.x0; i <= st.pen.x1; i++) { const w = glowWorker(i, j); if (w) return w; } return null; };
+const seedBack = (C, x, y) => C.back ? C.back + (C.rare && glowWorker(x, y) ? GLOW_BACK : 0) : 0;
 const JOB_N = 2, SPARK_CHARGE = .75, sparkCharge = (x, y) => workers().some(w => wType(w) === 'Spark' && [0, 1].some(i => inJob(w.job, x + i, y, w)));
 // who works the farm (10 Dec 2026, the developer's yes to the job check): your partner if you've given it a job, and once Rowan's ranch stands, Bloombeasts from the
 // herd at home (S.ranch, each with its own .job and .jobXP: a ranch record's new fields), RANCH_WORK by the ranch's tier. EMBER_WARM is how much a day the Cook's
@@ -451,8 +458,9 @@ const SH_LINES = [
   ['Murkheron', 'Shade', 'ranged', 'Shadow Feather', 'shadow_puff', 'gloamfox', 'a sulky violet heron that flicks feathers of shadow from afar.'],
   ['Bogwhisk', 'Leaf', 'magic', 'Leaf Swirl', 'leaf_whirl', 'whirlsprig', 'a cheerful newt with a leafy frill that whirls leaves round its foes.'],
 ];
+const SH_GLOW = { glimmerfly: { color: 0xFFC840, r: 9, at: { down: [0, -9], left: [6, -9], right: [-6, -9], up: [0, -11] } } };   /* Glimmerfly's lantern belly glows (monGlow) */
 for (const [name, type, role, move, fx, art, blurb] of SH_LINES) { const id = name.toLowerCase(), mine = !!ASSETS['mon_' + id], A = SPECIES[art];
-  SPECIES[id] = { name, type, role, move, fx, ...(mine ? { cell: 40, base: 37, idle: 10 } : { cell: A.cell, ...(A.base ? { base: A.base } : {}), art, standin: true }), stage: 1, line: id, reg: 'hollows', blurb }; }
+  SPECIES[id] = { name, type, role, move, fx, ...(SH_GLOW[id] ? { glow: SH_GLOW[id] } : {}), ...(mine ? { cell: 40, base: 37, idle: 10 } : { cell: A.cell, ...(A.base ? { base: A.base } : {}), art, standin: true }), stage: 1, line: id, reg: 'hollows', blurb }; }
 // where each can be rescued: rarity, weight (out of 100 across the whole pool), depths, and the kinds of room it likes
 const RW_CREATURES = [
   { sp: 'cragbadger', rarity: 'Common', w: 15, d0: 2, d1: 7, kinds: ['rocky'] }, { sp: 'acorrel', rarity: 'Common', w: 15, d0: 2, d1: 7, kinds: ['logs', 'clearing'] },
@@ -2052,7 +2060,7 @@ class Farm extends Phaser.Scene {
       return askHollis(this); }
     if (this.useFarm(fx, fy, tool)) return;
     if (S.mon.job && Math.hypot(this.mon.x - (fx * T + 8), this.mon.y - (fy * T + 10)) < 12) return monMenu();
-    if (s && s.c && cropRipe(s.c)) { if (!invRoom(s.c.t)) return toast('Your inventory is full!'); return this.act('pick', 0, () => { addItem(s.c.t, 1); stat('harvest'); if (s.c.t === 'marshlily') stat('marshlily'); gainXP(2); this.pop(fx, fy, { [s.c.t]: 1 }); { const C = CROPS[s.c.t], back = C.back && Math.random() < C.back && invRoom('seed_' + s.c.t), more = bumper(fx, fy) && invRoom(s.c.t); if (more) addItem(s.c.t, 1); if (back) addItem('seed_' + s.c.t, 1); toast('+' + (more ? 2 : 1) + ' ' + C.name + (more ? ' (a bumper crop!)' : '') + (back ? '   +1 ' + C.name + ' Seeds' : '')); } s.c = null; s.heat = 0; this.drawSoil(k); ui(); save(); }); }
+    if (s && s.c && cropRipe(s.c)) { if (!invRoom(s.c.t)) return toast('Your inventory is full!'); return this.act('pick', 0, () => { addItem(s.c.t, 1); stat('harvest'); if (s.c.t === 'marshlily') stat('marshlily'); gainXP(2); this.pop(fx, fy, { [s.c.t]: 1 }); { const C = CROPS[s.c.t], back = C.back && Math.random() < seedBack(C, fx, fy) && invRoom('seed_' + s.c.t), more = bumper(fx, fy) && invRoom(s.c.t); if (more) addItem(s.c.t, 1); if (back) addItem('seed_' + s.c.t, 1); toast('+' + (more ? 2 : 1) + ' ' + C.name + (more ? ' (a bumper crop!)' : '') + (back ? '   +1 ' + C.name + ' Seeds' : '')); } s.c = null; s.heat = 0; this.drawSoil(k); ui(); save(); }); }
     const d = debAt(fx, fy);
     const atWater = (ter[fy] && ter[fy][fx] === 2) || (fy === WELL.y + 1 && fx >= WELL.x && fx <= WELL.x + 2);
     if (tool === 'can' && atWater) {
@@ -2142,6 +2150,9 @@ class Farm extends Phaser.Scene {
           if (s && !s.c) { const c = chests.find(o => Object.keys(o.items || {}).some(id => ITEMS[id] && ITEMS[id].seed && o.items[id] > 0));
             if (c) { const id = Object.keys(c.items).find(id => ITEMS[id] && ITEMS[id].seed && c.items[id] > 0); c.items[id]--; if (!c.items[id]) delete c.items[id]; s.c = { t: ITEMS[id].seed, g: 0 }; n++; } }
           const di = occ[j] && occ[j][i]; if (di >= 0 && !DEB[di].gone && DEB[di].k === 'weeds') { DEB[di].gone = true; if (DEB[di].spr) { DEB[di].spr.destroy(); DEB[di].spr = null; } if (DEB[di].extra) S.extra = S.extra.filter(([a, b]) => a !== i || b !== j); else S.cleared[i + ',' + j] = 'gone'; n++; } } }
+      if (ty === 'Glow') { for (let j = y + lo; j <= y + hi; j++) for (let i = x + lo; i <= x + hi; i++) { const s = S.soil[i + ',' + j];   /* the Lamplighter: rare crops in its patch ripen GLOW_DAYS sooner (once a crop) */
+          if (s && s.c && CROPS[s.c.t] && CROPS[s.c.t].rare && !cropRipe(s.c)) { if (!s.c.lit) { s.c.lit = 1; s.c.g += GLOW_DAYS; } n++; } }
+        for (const id of Object.keys(SITES)) if (S[id] && S[id].built && glowSite(id) === w) n += (S.animals || []).filter(a => LV[a.kind].home === id).length; }
       if (['Wild', 'Stone', 'Gale', 'Shade'].includes(ty)) n += this.jobMorning(ty, w);
       w.jobXP = (w.jobXP || 0) + Math.min(n, 10) * (w !== S.mon && denLv() >= 3 ? 1.5 : 1) * (w !== S.mon && S.denBed && denLv() ? 1.25 : 1); }   /* Reed Bedding (S.denBed, new field) */
     farmNight();
@@ -2296,7 +2307,7 @@ class Farm extends Phaser.Scene {
       if (ty === 'Stone') for (const k of Object.keys(S.objs)) if (S.objs[k].t === 'mine' && inA(k)) n += put('stone', 3) ? 1 : 0; }
     else if (ty === 'Gale') {
       for (let y = j.y + lo; y <= j.y + hi; y++) for (let x = j.x + lo; x <= j.x + hi; x++) { const s = S.soil[x + ',' + y]; if (!(s && s.c && cropRipe(s.c))) continue;
-        if (!put(s.c.t, bumper(x, y) ? 2 : 1)) continue; stat('harvest'); const C = CROPS[s.c.t]; if (C && C.back && Math.random() < C.back) put('seed_' + s.c.t, 1); s.c = null; s.heat = 0; n++; }
+        if (!put(s.c.t, bumper(x, y) ? 2 : 1)) continue; stat('harvest'); const C = CROPS[s.c.t]; if (C && C.back && Math.random() < seedBack(C, x, y)) put('seed_' + s.c.t, 1); s.c = null; s.heat = 0; n++; }
       for (const [k, o] of Object.entries(S.objs)) { if (!MACH[o.t] || !o.out || o.out.id[0] === '@' || !inA(k)) continue; const f = machDone(o); if (!f) continue;
         const got = put(o.out.id, o.out.n * f); if (got < o.out.n * f) continue; const left = (o.q || 1) - f; if (left) { o.t0 = o.done + (f - 1) * o.per; o.done = o.t0 + o.per; o.q = left; } else o.out = null; n++; } }
     else if (ty === 'Shade') { for (let i = 0; i < lim; i++) { const r = Math.random(), id = r < .55 ? 'hearthberry' : r < .85 ? 'blackberry' : 'wild_mushroom'; if (put(id, id === 'wild_mushroom' ? 1 : 2)) n++; } }
@@ -4266,7 +4277,7 @@ Object.assign(Farm.prototype, {
     const a = b.d, K = LV[a.kind], h = held(), id = h && h.id, hearts = () => '♥'.repeat(Math.floor((a.love || 0) / 200)) + '♡'.repeat(5 - Math.floor((a.love || 0) / 200));
     const heartsFx = n => { for (let i = 0; i < n; i++) { const t = this.add.text(b.x + (i - 1) * 5, b.y - b.h - 4, '♥', { fontFamily: 'Fable, Georgia, serif', fontSize: '10px', color: '#ff6a8a', stroke: '#5a1a2a', strokeThickness: 2 }).setOrigin(.5).setDepth(9999).setResolution(4);
       this.tweens.add({ targets: t, y: t.y - 12 - i * 3, alpha: 0, duration: 900 + i * 150, delay: i * 120, onComplete: () => t.destroy() }); } };
-    const collect = () => { const out = a.ready; if (!invRoom(out)) return toast('Your inventory is full!'); this.act('pick', 0, () => { addItem(out, 1); a.ready = null; love(a, 5); this.animalBubble(b); this.pop(Math.floor(b.x / T), Math.floor(b.y / T) - 1, { [out]: 1 }); toast('+1 ' + itemName(out)); ui(); save(); }); };
+    const collect = () => { const out = a.ready; if (!invRoom(out)) return toast('Your inventory is full!'); this.act('pick', 0, () => { const n = a.more && invRoom(out) ? 2 : 1; addItem(out, n); a.ready = null; a.more = 0; love(a, 5); this.animalBubble(b); this.pop(Math.floor(b.x / T), Math.floor(b.y / T) - 1, { [out]: n }); toast(`+${n} ${itemName(out)}${n > 1 ? ' (the Lamplighter kept watch)' : ''}`); ui(); save(); }); };
     if (id === 'milk_pail' || id === 'shears') {
       if (a.baby) return toast(`${a.name} is still a little ${K.bname.toLowerCase()}.`);
       if (K.tool !== id) return toast(id === 'shears' ? 'Shears are for sheep.' : 'Milk pails are for cows and goats.');
@@ -4298,20 +4309,21 @@ function farmNight() {
   }
   const wx0 = S.weather, wasWinter = false;
   for (const id of Object.keys(SITES)) { const h = S[id]; if (!h || !h.built) continue;
-    const grazed = h.open && !isWet(wx0) && wx0 !== 'snow' && !wasWinter;
+    const grazed = h.open && !isWet(wx0) && wx0 !== 'snow' && !wasWinter, lamp = glowSite(id);   /* a Lamplighter (Glow) watching over this home */
     for (const a of myAnimals(id)) {
       const K = LV[a.kind];
       let fed = grazed; if (fed) love(a, 8); else if (h.hay > 0) { h.hay--; fed = true; }
       if (fed) { a.fed = yday; love(a, 5); } else love(a, -30);
       if (a.petted !== yday) love(a, -5);
       if (!fed) continue;
+      if (lamp) love(a, GLOW_LOVE);
       if (a.baby) { a.age = (a.age || 0) + 1; if (a.age >= K.grow) { a.baby = false; a.days = 0; } continue; }
       a.days = (a.days || 0) + 1; if (a.days < K.every || a.ready) continue; a.days = 0;
       let out = K.out;
       if (a.kind === 'hen') out = (a.love || 0) >= 800 && Math.random() < .04 ? 'golden_egg' : Math.random() < .35 ? 'brown_egg' : 'egg';
       if (K.big && (a.love || 0) >= 600 && Math.random() < (a.love - 400) / 800) out = K.big;
       if (a.kind === 'duck' && (a.love || 0) >= 600 && Math.random() < .3) out = 'feather';
-      a.ready = out;
+      a.ready = out; a.more = lamp && Math.random() < GLOW_MORE + GLOW_MORE_LV * jobLv(lamp) ? 1 : 0;   /* a.more (new field): it gives two */
     } }
 }
 function fillManger(id) {

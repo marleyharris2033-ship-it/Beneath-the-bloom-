@@ -41,11 +41,10 @@ SWAP = { **{ n: { (r, 2): (r, 1, False) for r in (1, 3, 5, 7) } for n in ('otter
          'joltpick': { (5, 2): (3, 2, True) },
          'sootander': { (1, 3): (1, 1, False), (3, 3): (3, 1, False), (5, 3): (5, 1, False) },
          'brookdart': { **{ (3, c): (3, c, True) for c in range(4) }, **{ (7, c): (6, 4 + c, False) for c in range(4) } },
-         # the Sunken Hollows eight (10 Dec 2026): left attack rows drawn facing right are mirrored (the pack's notes say so for Murkheron);
-         # Bogwhisk's two side attack rows came the wrong way round, so each takes the other's
-         'murkheron': { (3, c): (3, c, True) for c in range(4) }, 'snapjaw': { (3, c): (3, c, True) for c in range(4) },
+         # the Sunken Hollows eight (10 Dec 2026): Murkheron's left attack row was drawn facing right, so it is mirrored (the pack's notes say so)
+         'murkheron': { (3, c): (3, c, True) for c in range(4) },
          'lilyshell': { (r, 2): (r, 1, False) for r in (1, 3, 5) }, 'eelspark': { (1, 2): (1, 1, False), (7, 2): (7, 1, False) },   # a wave or bolt stuck to the body
-         'bogwhisk': { **{ (3, c): (5, c, False) for c in range(4) }, **{ (5, c): (3, c, False) for c in range(4) } } }
+         }
 DARK = { 'sootander': 60, 'cindermander': 60 }    # how dark a colour must be to become the slate outline (85 as a rule; lower for a creature whose body is itself very dark)
 LOOSE = { 'otterg': (1200, 4), 'treantg': (1200, 4), 'foxg': (1200, 4), 'flintburrow': (1200, 4), 'oakwhisk': (1200, 4), 'riverlance': (1200, 4), 'briarhart': (1200, 4), 'cindermander': (1200, 4), 'voltdrum': (1200, 4), 'barkboar': (1200, 4), 'gloamwing': (1200, 4), 'mistpounce': (1200, 4), 'geodestag': (1200, 4), 'sootander': (1200, 5), 'joltpick': (1200, 3), 'timberusk': (1200, 4), 'duskowl': (1200, 4), 'whisperlynx': (1200, 4), 'quartzstag': (1200, 4), 'skimble': (1200, 4), **{ n: (1200, 4) for n in ('lilyshell', 'croakle', 'snapjaw', 'eelspark', 'glimmerfly', 'skimwing', 'murkheron', 'bogwhisk') } }  # (size, grow): drop loose bits smaller than this many source pixels before reducing (breath, sparks: effects the game draws itself); a smaller grow also trims thin bolts stuck to the body
 # Bolts and bursts stuck to the creature in a frame: in these source frames (row, column) bright yellow in the lowest part of the frame's art is rubbed out before reducing.
@@ -116,9 +115,12 @@ EYE_SRC.update({
 CROAK_O = (236, 140, 40)
 EYE_SRC['croakle'] = (9, { 0: [(74, 60), (128, 60)], 1: [(72, 60)], 2: [(105, 55)] }, ('mini', 12, { k: { (0, 0): CROAK_O, (0, 1): CROAK_O, (0, 2): CROAK_O, (1, 0): CROAK_O, (1, 1): 'K', (1, 2): CROAK_O, (2, 0): CROAK_O, (2, 1): CROAK_O, (2, 2): CROAK_O, w: 'W' }
     for k, w in (((0, 0), (0, 1)), ((0, 1), (0, 1)), ((1, 0), (0, 1)), ((2, 0), (0, 1))) }))   # Croakle's big orange eyes on top of its head (the finder took a spot on its side for the eye)
-STEADY_NEW += ['skimwing', 'murkheron', 'croakle']
+SNAP_Y = (236, 196, 44)
+def _yeye(gl): e = { (j, i): SNAP_Y for j in range(3) for i in range(3) }; e[1, 1] = 'K'; e[gl] = 'W'; return e
+EYE_SRC['snapjaw'] = (8, { 0: [(60, 72), (107, 72)], 1: [(64, 60)], 2: [(100, 55)] }, ('mini', 10, { (0, 0): _yeye((0, 2)), (0, 1): _yeye((0, 0)), (1, 0): _yeye((0, 0)), (2, 0): _yeye((0, 2)) }), { (1, 0): [(50, 65), (97, 65)] })   # Snapjaw's yellow eyes (the finder lost one in some attack frames)
+STEADY_NEW += ['skimwing', 'murkheron', 'croakle', 'snapjaw']
 STEADY = set(STEADY_NEW) | {'duskowl', 'joltpick', 'timberusk', 'whisperlynx'}   # 10 Dec 2026, the developer: "a few of their eyes aren't in the right places": these lost an eye in some frames
-STEADY_SKIP = { 'duskowl': {(0, 2), (0, 3)}, 'croakle': {(0, 2), (2, 2), (4, 2)} }   # source cells drawn as a blink: no eye is added there   # these hold their eyes in place (steady(), below)
+STEADY_SKIP = { 'duskowl': {(0, 2), (0, 3)}, 'croakle': {(0, 2), (2, 2), (4, 2)}, 'snapjaw': {(0, 2), (2, 2), (4, 2)} }   # source cells drawn as a blink: no eye is added there   # these hold their eyes in place (steady(), below)
 def follow(name):
     import cv2
     R, E, shape = EYE_SRC[name][:3]; more = EYE_SRC[name][3] if len(EYE_SRC[name]) > 3 else {}; im = Image.open(os.path.join(SRC, name + '.png')).convert('RGBA'); bg = Image.new('RGBA', im.size, (83, 166, 93, 255)); bg.alpha_composite(im)
@@ -148,6 +150,7 @@ def follow(name):
 # was a mistake (an ear, a glint on the forehead) and goes back to the usual place; a frame where an eye wasn't found gets it there too.
 # Attack frames keep only finds near the usual place, and fainting frames have none (eyes shut).
 STEADY_TOL = 9
+ATK_TOL = { 'snapjaw': 24, 'skimwing': 24, 'murkheron': 24, 'croakle': 24 }   # a creature that lunges low in its attack: its eyes there are further from where they sit when it stands (they are matched against the attack's own eyes, EYE_SRC's fourth item)
 def steady(name, out, im, g):
     a = np.asarray(im)[..., 3] >= 128; cw = im.width / N; box = {}
     def bb(r, c):
@@ -177,7 +180,8 @@ def steady(name, out, im, g):
                 res.append((b[0] + x, b[1] + y, d, uf, uo, k))
             for c in range(4):   # attack: only a find near the usual place
                 q = found.get((2 * d + 1, c)); b = bb(2 * d + 1, c)
-                if q and b and abs(q[1] - ux) <= STEADY_TOL and abs(q[2] - uy) <= STEADY_TOL: res.append((b[0] + q[1], b[1] + q[2], d, q[3], q[4], k))
+                tol = ATK_TOL.get(name, STEADY_TOL)
+                if q and b and abs(q[1] - ux) <= tol and abs(q[2] - uy) <= tol: res.append((b[0] + q[1], b[1] + q[2], d, q[3], q[4], k))
     return res
 def mini(g, X, Y, n, f, glint=None):
     h = n * f / 2; P = g[int(round(Y - h)):int(round(Y + h)), int(round(X - h)):int(round(X + h))]; q = Image.fromarray(P).quantize(4, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
