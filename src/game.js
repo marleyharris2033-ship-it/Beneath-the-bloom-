@@ -2889,10 +2889,11 @@ function openParty() { monIds(); const keep = modalOpen() && $('mbox').querySele
   const tile = c => `<div class="ptile${partySel === c.id ? ' sel' : ''}${c.job ? ' busy' : ''}" data-pid="${c.id}" style="--ec:${col(c)}">${denSpr(c, 1)}<b>${c.name}</b><small>${gem(c)}Lv ${c.lv}</small>${c.job ? '<em>working</em>' : ''}</div>`;
   const sel = partySel != null && monById(partySel), sQ = sel && SPECIES[wSp(sel)], sAt = sel && partyAt(sel.id);
   const info = sel ? `<div class="pinfo" style="--ec:${col(sel)}"><div><b>${sel.name}</b> · Lv ${sel.lv} ${sQ.name !== sel.name ? `· ${sQ.name}` : ''}<br><small>${gem(sel)}${sQ.type} · ${ROLES[sQ.role].name} · ${sQ.move}</small></div>
-      <div class="pibtn"><button class="mbtn" data-pa="prof">Profile</button>${sAt[0] === 'slot' && !run ? '<button class="mbtn" data-pa="home">Send home</button>' : ''}</div></div>` : '';
+      <div class="pibtn"><button class="mbtn" data-pa="prof">Levelling${sel.pts ? ' •' : ''}</button>${sAt[0] === 'slot' && !run ? '<button class="mbtn" data-pa="home">Send home</button>' : ''}</div></div>` : '';
   const chips = `<div class="pchips"><button class="pchip${partyF === 'all' ? ' on' : ''}" data-pf="all">All ${box.length}</button>${els.map(e => `<button class="pchip${partyF === e ? ' on' : ''}" data-pf="${e}" style="--ec:#${(EL.col[e] || 0).toString(16).padStart(6, '0')}">${ASSETS['gem_' + e.toLowerCase()] ? `<img src="${ASSETS['gem_' + e.toLowerCase()]}" alt="">` : ''}${e}</button>`).join('')}</div>
     <div class="psort">Sort: ${[['lv', 'Level'], ['name', 'Name'], ['el', 'Element']].map(([k, n]) => `<button class="${partySort === k ? 'on' : ''}" data-ps="${k}">${n}</button>`).join('')}</div>`;
-  modal(`<div class="party${sel ? (sAt[0] === 'box' ? ' pickbox' : ' pickslot') : ''}"><div class="pleft"><h2>Your party</h2><p class="pintro">Drag from the box onto a slot, or tap one then tap where it goes.</p>
+  modal(`<div class="party${sel ? (sAt[0] === 'box' ? ' pickbox' : ' pickslot') : ''}"><div class="pleft"><h2>Your party</h2><div class="ptools"><button class="ptool" data-pa="lvl">${ASSETS.bl_st_power ? `<img src="${ASSETS.bl_st_power}" alt="">` : ''}Levelling${monAll().some(m => m.pts) ? '<i class="pdot"></i>' : ''}</button><button class="ptool" data-pa="types">${gem(S.mon)}Type chart</button><button class="ptool" data-pa="dex">${ASSETS.bu_icon_paw ? `<img src="${ASSETS.bu_icon_paw}" alt="">` : ''}Collection ${dexFound().length}/${RW_CREATURES.length}${dexDue() ? '<i class="pdot"></i>' : ''}</button></div>
+    <p class="pintro">Drag from the box onto a slot, or tap one then tap where it goes.</p>
     <div class="pslots">${[0, 1, 2].map(slotH).join('')}</div>${info}</div>
     <div class="pright"><div class="pboxh"><h3>At home · ${box.length}</h3>${run ? '<small>Back in the valley to swap with home</small>' : ''}</div>${box.length ? chips : ''}
     <div class="pbox${run ? ' locked' : ''}" data-box="1">${shown.map(tile).join('') || `<p class="ptip">${box.length ? 'None of that element at home.' : 'Nobody at home yet. Free Bloombeasts in the Rootwood and they join you here.'}</p>`}</div></div></div>${closeBtn}`, () => {
@@ -2909,7 +2910,10 @@ function partyWire() { const root = $('mbox').querySelector('.party'); if (!root
   const act = (id, to) => { const m = partyMove(id, to); if (!m) { sfx('click'); partySel = null; } redraw(m, id); };
   root.onclick = e => { if (d && d.done) return; const pa = e.target.closest('[data-pa]'), pf = e.target.closest('[data-pf]'), ps = e.target.closest('[data-ps]');
     if (pf) { partyF = pf.dataset.pf; sfx('click'); return openParty(); } if (ps) { partySort = ps.dataset.ps; sfx('click'); return openParty(); }
-    if (pa) { const c = monById(partySel); if (!c) return; if (pa.dataset.pa === 'prof') { closeModal(); partySel = null; return openJournal('mon', { id: c.id }); } if (pa.dataset.pa === 'home') return act(c.id, ['box']); }
+    if (pa) { const k = pa.dataset.pa, back = () => openParty(); sfx('click');
+      if (k === 'lvl' || k === 'types' || k === 'dex') { const c0 = monById(partySel) || S.mon; closeModal(); partySel = null;
+        if (k === 'lvl') return openJournal('mon', { id: c0.id, back }); if (k === 'types') return openJournal('types', { back }); openJournal('mon', { back }); return setTimeout(() => J && dexSheet(), 60); }
+      const c = monById(partySel); if (!c) return; if (k === 'prof') { closeModal(); partySel = null; return openJournal('mon', { id: c.id, back }); } if (pa.dataset.pa === 'home') return act(c.id, ['box']); }
     const pid = e.target.closest('[data-pid]'), slot = e.target.closest('[data-slot]'), boxEl = e.target.closest('[data-box]');
     if (partySel != null) { const at = partyAt(partySel);
       if (slot && !(pid && +pid.dataset.pid === partySel)) return act(partySel, ['slot', +slot.dataset.slot]);
@@ -3448,7 +3452,7 @@ const RESIDENTS = {
     lead: "{happy}Right behind you! The town ground's east of your farm. Give me a shout when you find a spot.",
     here: "{think}Here, you reckon? Let's see.", away: "{laugh}This isn't the town ground! It's further east, past Hollis's camp.",
     building: "{happy}She'll be up by morning. I'll keep the herd out from under the builders' feet.", open: () => Math.random() < .5 ? `{happy}${S.hero.name || 'Hey'}! Come to see the herd?` : RESIDENTS.rowan.chat[Math.floor(Math.random() * RESIDENTS.rowan.chat.length)],
-    service: ['The herd', () => openJournal('mon')] },
+    service: ['The herd', () => openParty()] },
   abel: { name: 'Abel Ashgrove', first: 'Abel', b: 'workshop', spr: 'v_abel', anim: 'v_abel_', what: 'carpenter', place: 'workshop', ready: () => (S.vq || {}).abel === 'done',
     offerSeq: [['Abel', ["{think}I've been looking over the plans. Houses, a hall, a proper bridge over the stream.", "{idea}None of it gets built without a workshop. Benches, a saw pit, somewhere dry for the timber.", "{happy}Help me find the ground for it, and I'll start putting this valley back together."]]],
     offer: "{happy}Find me some flat ground on the town ground, and I'll build a workshop. Ready when you are.",

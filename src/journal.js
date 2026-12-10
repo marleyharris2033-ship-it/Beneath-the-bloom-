@@ -65,8 +65,8 @@ function openJournal(tab = 'idx', o = {}) {
   if (jrOpen()) return J && J.go(tab, o);
   if (modalOpen() && !o.fromBag) return; sfx('open'); monIds();
   const jr = $('jr'); jr.innerHTML = '<div id="jb"></div>'; const bk = $('jb');
-  J = { tab, hist: [], btn: o.btn || (tab === 'map' ? 'bMap' : tab === 'craft' ? 'bCraft' : 'bJournal'), st: { idx: {}, you: { t: 'eq', pend: {} }, mon: { t: 'grow', f: 'all', pend: {}, view: null }, town: { sel: null }, craft: { cat: craftTab || 0, q: '', only: false, pick: -1, n: 1 }, quest: { sel: null }, gate: {}, map: { z: null }, set: { t: 'game' } } };
-  jSet(tab, o);
+  J = { tab, hist: [], btn: o.btn || (tab === 'map' ? 'bMap' : tab === 'craft' ? 'bCraft' : 'bJournal'), st: { idx: {}, types: {}, you: { t: 'eq', pend: {} }, mon: { t: 'grow', f: 'all', pend: {}, view: null }, town: { sel: null }, craft: { cat: craftTab || 0, q: '', only: false, pick: -1, n: 1 }, quest: { sel: null }, gate: {}, map: { z: null }, set: { t: 'game' } } };
+  jSet(tab, o); if (o.back) J.after = o.back;
   const lay = () => { J.tall = innerWidth < innerHeight * 1.05; bk.classList.toggle('tall', J.tall); bk.classList.toggle('wide', !J.tall); };
   J.draw = (how, keepTop) => {   // how: 'tab' (fade the content), 'sec' / 'back' (page turn), 'content' (just the content), or nothing; keepTop: a scroll position to restore
     const s = J.st[J.tab], P = JP[J.tab].render(s), old = bk.querySelector('.jcontent');
@@ -103,7 +103,7 @@ function openJournal(tab = 'idx', o = {}) {
   J.close = (then, force) => { if (J.closing) return;
     if (!force && J.locked()) return;
     J.closing = true; sfx('close'); removeEventListener('resize', J.rs); removeEventListener('keydown', J.key, true); const d = J.delta(); jr.classList.remove('dim');
-    const done = () => { jr.classList.remove('show'); jr.innerHTML = ''; J = null; ui(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); if (typeof then === 'function') then(); };
+    const after = J.after; const done = () => { jr.classList.remove('show'); jr.innerHTML = ''; J = null; ui(); if (typeof then !== 'function' && typeof after === 'function') setTimeout(after, 0); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); if (typeof then === 'function') then(); };
     if (!jMotion()) return done();
     const an = bk.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${d[0]}px),calc(-50% + ${d[1]}px)) scale(.08)`, opacity: 0 }], { duration: 220, easing: 'ease-in', fill: 'forwards' });
     let once = 0; const fin = () => { if (!once++) done(); }; an.onfinish = fin; setTimeout(fin, 400); };   /* the animation's own end; the timer only in case it never comes */
@@ -116,7 +116,7 @@ function openJournal(tab = 'idx', o = {}) {
   addEventListener('keydown', J.key, true);
   bk.onclick = e => { if (!J || J.closing) return; if (J.moved) { J.moved = false; return; } const el = e.target.closest('[data-a]'); if (!el || !bk.contains(el) || el.disabled) return; const a = el.dataset.a, s = J.st[J.tab];
     if (JONCE.test(a)) { const k = a + '|' + (el.dataset.k || el.dataset.i || ''), now = performance.now(); if (J.last && J.last[0] === k && now - J.last[1] < 450) return; J.last = [k, now]; }   /* a double tap never pays twice */
-    if (a === 'close') return J.close(); if (a === 'sec') return J.go(el.dataset.s, el.dataset.o ? JSON.parse(el.dataset.o) : {}); if (a === 'sheetx') return jSheetClose();
+    if (a === 'close') return J.close(); if (a === 'sec') { if (el.dataset.s === 'mon') return J.close(openParty); if (el.dataset.s === 'lvl') return J.go('mon', { id: S.mon.id }); return J.go(el.dataset.s, el.dataset.o ? JSON.parse(el.dataset.o) : {}); } if (a === 'sheetx') return jSheetClose();
     if (a === 'back') return J.back();
     if (a === 'tab') { JP[J.tab].tab(s, el.dataset.t); return J.draw('tab'); }
     if (JP[J.tab].act) JP[J.tab].act(a, el, s); };
@@ -210,6 +210,8 @@ JP.idx = {
     const rows = [
       ent('you', 'Character', jIcon('nav_character', '2px'), pts ? `${pts} to spend` : `Level ${H.lv} · equipment, attributes, skills, awards`, !!pts),
       ent('mon', 'Bloombeasts', buIcon('paw') || jIcon('nav_monsters', '2px'), !S.named ? 'Not met yet' : `${plural(1 + team.length + ranch.length, 'Bloombeast')} · ${S.mon.name} ${S.mon.job ? 'working on the farm' : 'beside you'}${S.mon.pts ? ` · ${S.mon.pts} points` : ''}`, (S.mon.pts || 0) > 0 || dexDue()),
+      ent('lvl', 'Levelling', jIcon('st_power', '2px') || buIcon('paw'), !S.named ? 'Not met yet' : monAll().some(m => m.pts) ? 'Points to spend' : 'Stats, abilities, evolution and bond', monAll().some(m => m.pts)),
+      ent('types', 'Type chart', jIcon(elBadge(SPECIES[monSp()] ? SPECIES[monSp()].type : 'Ember')), 'What beats what, statuses and reactions'),
       ent('town', 'Town', buIcon('farm') || jIcon('nav_settlement', '2px'), homes ? `${homes} of ${RESTORE_WHO.length} open${building ? ` · ${building} being built` : ''}` : building ? `${building} being built overnight` : saved ? `${plural(saved, 'villager')} rescued` : 'Nobody has moved in yet'),
       ent('craft', 'Recipes', buIcon('craft') || jIcon('nav_crafting', '2px'), ready ? `${ready} ready to make` : 'Search, filter and make things'),
       ent('quest', 'Quests', buIcon('pin') || glyphImg('board'), list.length ? `${list.length} under way${t ? ` · pinned: ${qText(t.html).title}` : ' · none pinned'}` : 'Nothing right now'),
@@ -413,7 +415,7 @@ const monJob = () => S.mon.job ? 'farm' : 'party';
 const MON_MORE = { pow: 'Each point makes its attacks and spells hit harder.', vit: 'Each point adds 6 to its maximum health.', def: 'Each point makes hits on it do less damage.', spd: 'Each point makes it attack a little more often.' };
 // The Elemental Guide (design/Combat_Expansion_v2.0.docx): all ten elements and the whole chart, open from the start. Everything it shows
 // is read from EL and STATUS in src/game.js, the same table the fight uses; nothing is written down twice.
-function elGuide(pick, chart) { J.elg = { el: pick || (J.elg && J.elg.el) || SPECIES[monSp()].type || 'Ember', chart: chart == null ? !!(J.elg && J.elg.chart) : chart }; const E = J.elg.el, hex = c => '#' + c.toString(16).padStart(6, '0');
+function elGuideBody(pick, chart) { J.elg = { el: pick || (J.elg && J.elg.el) || SPECIES[monSp()].type || 'Ember', chart: chart == null ? !!(J.elg && J.elg.chart) : chart }; const E = J.elg.el, hex = c => '#' + c.toString(16).padStart(6, '0');
   const chip = (t, x) => `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px 2px 4px;border-radius:7px;background:#E4D4B0;font-weight:700;font-size:13px;white-space:nowrap">${jIcon(elBadge(t))}${t}${x ? ` <small style="opacity:.75">${x}</small>` : ''}</span>`;
   const list = (ts, x) => ts.length ? `<span style="display:flex;flex-wrap:wrap;gap:6px">${ts.map(t => chip(t, x)).join('')}</span>` : '<small>None</small>';
   const picker = `<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:10px">${EL.order.map(t => `<button class="jopt${t === E ? ' on' : ''}" data-a="elpick" data-k="${t}" style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;min-height:48px">${jIcon(elBadge(t))}<small style="font-size:11.5px">${t}</small></button>`).join('')}</div>`;
@@ -432,7 +434,10 @@ function elGuide(pick, chart) { J.elg = { el: pick || (J.elg && J.elg.el) || SPE
     body = `<p class="jhint" style="margin-top:0">Rows attack, columns defend. ▲ ${EL.STRONG} strong · ▼ ${EL.RESIST} resisted · 1 even.</p><div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;min-width:300px;table-layout:fixed"><tr><th></th>${EL.order.map(t => `<th style="padding:2px 0">${hd(t)}</th>`).join('')}</tr>
       ${EL.order.map(a => `<tr><th style="padding:2px 0">${hd(a)}</th>${EL.order.map(d => cell(elMult(a, d))).join('')}</tr>`).join('')}</table></div>
       <p class="jhint">${EL.order.map(t => `${t}`).join(' · ')}: in that order, across and down.</p>`; }
-  jSheet('Elemental Guide', body, `<button class="jbtn" data-a="elchart">${J.elg.chart ? 'One element at a time' : 'Full chart'}</button>`); }
+  return [body, `<button class="jbtn" data-a="elchart">${J.elg.chart ? 'One element at a time' : 'Full chart'}</button>`]; }
+function elGuide(pick, chart) { if (J.tab === 'types') { elGuideBody(pick, chart); return J.draw(); } const [b, f] = elGuideBody(pick, chart); jSheet('Elemental Guide', b, f); }
+// the type chart as its own page (10 Dec 2026, the developer: "the type chart being its own menu"); opened from the index and from Party & box
+JP.types = { render() { const [b, f] = elGuideBody(J.elg ? J.elg.el : null, J.elg ? J.elg.chart : false); return { title: 'Type chart', sub: 'Elements, statuses and reactions', main: b, foot: f }; }, act(a, el) { elGuideAct(a, el); } };
 const elGuideAct = (a, el) => { if (a === 'elguide') return elGuide(el.dataset.k || null, false), true; if (a === 'elpick') return elGuide(el.dataset.k, false), true; if (a === 'elchart') return elGuide(null, !(J.elg && J.elg.chart)), true; return false; };
 // the Bloombeast collection (7 Dec 2026, the developer's ask, no friendships): the ten Rootwood Bloombeasts you can rescue, each a silhouette
 // until one is yours, with a reward at 5 and at 10 (DEX_REWARD, starting values for the developer to tune; S.dexClaim, new field).
@@ -495,7 +500,7 @@ JP.mon = {
       ${job === 'farm' ? `<p class="jhint">${S.mon.name} is working on the farm, so it stays home on expeditions${team.length ? ` and ${team[0].name} goes first` : ''}. Bring it back from its Job page.</p>` : ''}
       <h3 class="jh3">At home · ${ranch.length}</h3>${ranch.length ? `<div class="jgrid2 mons">${ranch.map(card).join('')}</div>` : '<p class="jhint">Nobody yet. Free trapped Bloombeasts deep in the Rootwood and they join you; the rest wait here.</p>'}`;
     const c = st.view === 'prof' && monById(st.id) || null, sel = c || S.mon;
-    if (!c && J.tall) return { title: 'Bloombeasts', sub: total === 1 ? '1 partner' : `${total} Bloombeasts`, main: guide + party };
+    if (!c && J.tall) return { title: 'Levelling', sub: total === 1 ? '1 partner' : `${total} Bloombeasts`, main: guide + party };
     // landscape: the list down the left, the one you picked on the right
     const side = !J.tall ? `<div class="jmlist" role="list"><button class="jbtn go" data-a="party" style="width:100%;margin-bottom:4px;font-size:13px">Party &amp; box</button>${monAll().map(m => { const f = m === S.mon ? sp : formAt(m.sp, m.lv); return `<button class="jmrow${m === sel ? ' on' : ''}" data-a="pick" data-k="${m.id}" role="listitem"><span class="mp">${monPic(f, 32)}</span><b>${m.name}${m.fabled ? ' ★' : ''}</b><small>Lv ${m.lv}${m === S.mon ? (job === 'farm' ? ' · working' : ' · beside you') : team.includes(m) ? ' · party' : ' · home'}</small></button>`; }).join('')}</div>` : '';
     if (sel !== S.mon) return monOther(st, sel, side);
@@ -791,7 +796,7 @@ JP.set = {
 // the controls' opacity setting
 document.body.style.setProperty('--ctlop', opts.ctlOp || 1);
 function heroMenu() { openJournal('you'); }
-function monMenu() { openJournal('mon'); }
+function monMenu() { openParty(); }
 function openCraft() { openJournal('craft'); }
 function openMap() { openJournal('map'); }
 function openSettings() { openJournal('set'); }

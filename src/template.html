@@ -1083,6 +1083,8 @@ body.bagopen #hotbar{z-index:24}
 @media (prefers-reduced-motion:reduce){.den *{animation:none!important}}
 
 /* party and box (10 Dec 2026) */
+.party .ptools{display:flex;gap:6px;margin:6px 46px 2px 0;flex-wrap:wrap}.party .ptool{position:relative;display:inline-flex;align-items:center;gap:4px;font:inherit;font-size:13px;font-weight:bold;padding:4px 10px;border:2px solid #3A3A50;border-radius:8px;background:#FBF3DF;color:inherit;cursor:pointer;box-shadow:0 2px 0 #3A3A50}
+.party .ptool:active{transform:translateY(2px);box-shadow:none}.party .ptool img{width:18px;height:18px;image-rendering:pixelated}.party .pdot{position:absolute;top:-5px;right:-5px;width:10px;height:10px;border-radius:50%;background:#F2B22B;border:2px solid #3A3A50}
 #mbox:has(.party){position:relative;overflow:hidden}#mbox:has(.party) > .mx{position:absolute;float:none;top:10px;right:10px;margin:0}
 .party h2{margin:0}.party .pintro{font-size:12px;margin:2px 44px 4px 0;opacity:.85}.party h3{margin:0;font-size:16px}
 .party{display:flex;flex-direction:column;width:100%;box-sizing:border-box;height:calc(100dvh - 96px);max-height:900px}
