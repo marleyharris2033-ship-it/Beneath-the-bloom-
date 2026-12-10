@@ -20,7 +20,7 @@ from scipy.cluster.vq import kmeans2
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC = os.path.join(ROOT, 'art', 'extras', 'source', 'bloom_extras_detail.png'); OUT = os.path.join(ROOT, 'art', 'extras')
 SLATE = np.array([58, 58, 80])
-DEN_W, IC, WX = 128, 32, 24   # the Den 8 tiles wide; inventory icons and weather glyphs at twice the pixel detail (10 Dec 2026, the developer)
+DEN_W, IC, WX = 96, 32, 24   # the Den 6 tiles wide (8 looked too big on the farm, the developer 10 Dec 2026); inventory icons and weather glyphs at twice the pixel detail (10 Dec 2026, the developer)
 SMALL = {'i_apple': ('w_apple', 142 / 16, 12), 'legs_slot': ('legs_slot', 112 / 16, 10)}   # also wanted at 16 px: the apple lies on the ground, the slot shape sits in a 20 px frame
 # rows: source y range, source pixels per game pixel, colours per drawing, names left to right
 ROWS = [((60, 440), 454 / DEN_W, 32, ['den']),

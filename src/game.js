@@ -838,7 +838,7 @@ const HINTS = {
   wellfed: ['Well Fed', ['Eat a cooked meal at home before you step through the Rootgate and you go Well Fed: each dish gives its own bonus for the whole run, like more damage, more health or more gold.', 'Cooked meals also heal twice as much in a fight as they do at home. The Rootgate page in your journal shows which bonus you have.']],
   animals: ['Time for animals?', ['You have gold to spare. Build a coop or a barn from your journal (<b>Recipes › Farm › Storage & buildings</b>), then buy animals from Hollis (<b>Animals and feed</b>): hens, cows and sheep make something every day or two.', 'Run it through a machine (mayonnaise, butter, cloth) and it sells for far more. A barn of cows soon pays for itself.']] };
 function hint(id) { const H = S && (S.hints = S.hints || {}); if (!H || H[id] || !HINTS[id]) return; H[id] = 'due'; save(); }
-function hintTick() { const H = S && S.hints; if (!H || modalOpen() || document.body.classList.contains('cine') || document.body.classList.contains('talking')) return;
+function hintTick() { const H = S && S.hints; if (!H || modalOpen() || document.body.classList.contains('picking') || document.body.classList.contains('cine') || document.body.classList.contains('talking')) return;
   const sc = window.scene; if (sc && (sc.wasFighting || sc.sealed || sc.sleeping)) return; const id = Object.keys(H).find(k => H[k] === 'due'); if (!id) return;
   H[id] = 1; save(); const [t, ls] = HINTS[id]; modal(`<h2>${t}</h2>${ls.map(x => `<p>${x}</p>`).join('')}<div class="row" style="justify-content:flex-end"><button class="mbtn go" id="mNext">OK</button></div>`, () => { $('modal').classList.add('tbm'); $('mNext').onclick = closeModal; }); }
 setInterval(() => { try { if (typeof S !== 'undefined' && S && S.named && typeof game !== 'undefined' && game) { if (S.gold >= 3000 && !(S.animals || []).length && !S.run && S.intro === 'done') hint('animals'); hintTick(); } } catch (e) {} }, 1500);
@@ -952,7 +952,7 @@ RECIPES.push({ out: 'forge', n: 1, need: FORGE_COST.need, gold: FORGE_COST.gold 
 // you manage every worker (openDen). Its level is S.denLv (new field; kept when it's picked up), raised there for DEN_UP; at level 3 herd workers learn
 // their job half again as fast. Its picture is the developer's drawn den (farm_den, 8 tiles wide since 10 Dec 2026 (was 4), cut by tools/art/cut_extras_detail.py; art/extras, 10 Dec 2026). Starting values, the developer's to tune.
 const DEN_WORK = [0, 3, 5, 8], DEN_UP = { 2: { gold: 1500, wood: 80, stone: 40, ironbark_log: 15, copper_bar: 4 }, 3: { gold: 3500, wood: 120, stone: 60, ironbark_log: 30, iron_bar: 4 } };
-ITEMS.den = { name: 'Bloombeast Den', icon: ASSETS.farm_den ? 'farm_den' : 'camp_den', place: 'obj', w: ASSETS.farm_den ? 8 : 2, stack: 1, desc: 'Rowan\'s gift: a home base for the Bloombeasts who work your farm. Place it on the farm, then use it to give your herd jobs, move their patches and build it up so more can work.' };
+ITEMS.den = { name: 'Bloombeast Den', icon: ASSETS.farm_den ? 'farm_den' : 'camp_den', place: 'obj', w: ASSETS.farm_den ? 6 : 2, stack: 1, desc: 'Rowan\'s gift: a home base for the Bloombeasts who work your farm. Place it on the farm, then use it to give your herd jobs, move their patches and build it up so more can work.' };
 const denAt = () => Object.keys(S.objs).find(k => S.objs[k] && S.objs[k].t === 'den'), denLv = () => denAt() ? Math.max(1, S.denLv || 1) : 0;
 // the farm items check (10 Dec 2026, the developer: "make sure they all have a purpose and they're all usable and viable"). Starting values, the developer's to tune.
 const APPLE_DROP = .5, SCARE_R = 4, STAND_N = 10, STAND_PAY = 1.25, DRILL_CAP = 30, MINE_HITS = 2, MINE_COAL = .2;
@@ -1958,8 +1958,9 @@ class Farm extends Phaser.Scene {
     this.ghostImg = this.add.image(0, 0, 'crate').setOrigin(.5, 1).setAlpha(.55).setDepth(9401).setVisible(false);
     this.sprinkRect = this.add.rectangle(0, 0, 3 * T, 3 * T).setOrigin(0).setStrokeStyle(1, 0x7ac6f2, .8).setFillStyle(0x7ac6f2, .12).setDepth(9399).setVisible(false);
   }
-  denFit() {   // a Den placed while it was 4 tiles wide takes the rest of its 8 if they're free, else it goes back to your inventory (10 Dec 2026)
+  denFit() {   // a Den placed at another width (4, then 8 tiles) takes the rest of its 6 if they're free, else it goes back to your inventory; parts past its width are let go (10 Dec 2026)
     const k = denAt(); if (!k) return; const [x, y] = k.split(',').map(Number), w = objW('den'); let ok = true, miss = [];
+    for (const q of Object.keys(S.objs)) if (S.objs[q].part === k && +q.split(',')[0] >= x + w) delete S.objs[q];
     for (let i = 1; i < w; i++) { const q = (x + i) + ',' + y, o = S.objs[q]; if (o && o.part === k) continue; miss.push(q); if (o || !this.canPlace(x + i, y, { w: 1 })) ok = false; }
     if (!miss.length) return;
     if (ok) { for (const q of miss) S.objs[q] = { part: k }; return; }
@@ -3242,17 +3243,19 @@ Object.assign(Farm.prototype, {
         const x0 = nx + dx - Math.floor(o.w / 2), y0 = ny + dy - Math.floor(o.h / 2); if (fits(x0, y0)) { best = [x0, y0]; break; } }
       if (best) { o.x = best[0]; o.y = best[1]; } }
     o.draw(); lookAt(o.x, o.y, 350);
-    const onCanvas = ptr => !(ptr.event && ptr.event.target && ptr.event.target.tagName !== 'CANVAS');
-    o.down = ptr => { if (!onCanvas(ptr)) return; if (o.tw) o.tw.stop(); o.d = { x: ptr.x, y: ptr.y, sx: cam.scrollX, sy: cam.scrollY, moved: false }; };
-    o.mv = ptr => { const d = o.d; if (!d || !ptr.isDown) return; const dx = ptr.x - d.x, dy = ptr.y - d.y; if (!d.moved && Math.hypot(dx, dy) < 10 * DPR()) return; d.moved = true;
+    // dragging the map (10 Dec 2026, the developer: on an iPhone it "won't let me" drag): read the browser's own pointer events, not Phaser's,
+    // which only see the latest move each frame and none at the touch's end, so a quick swipe barely moved; one finger at a time
+    const gp = e => [e.clientX * DPR(), e.clientY * DPR()];
+    o.down = e => { if (o.d || !e.target || e.target.tagName !== 'CANVAS' || modalOpen()) return; if (o.tw) o.tw.stop(); const [x, y] = gp(e); o.d = { id: e.pointerId, x, y, sx: cam.scrollX, sy: cam.scrollY, moved: false }; };
+    o.mv = e => { const d = o.d; if (!d || e.pointerId !== d.id) return; const [x, y] = gp(e), dx = x - d.x, dy = y - d.y; if (!d.moved && Math.hypot(dx, dy) < 10 * DPR()) return; d.moved = true;
       cam.setScroll(d.sx - dx / cam.zoom, d.sy - dy / cam.zoom); fromCam(); };
-    o.up = ptr => { const d = o.d; o.d = null; if (!d || d.moved || !onCanvas(ptr)) return; const wp = cam.getWorldPoint(ptr.x, ptr.y);   /* a tap: bring that spot to the middle */
+    o.up = e => { const d = o.d; if (!d || e.pointerId !== d.id) return; if (e.type !== 'pointercancel') o.mv(e); o.d = null; if (d.moved || e.type === 'pointercancel') return; const [x, y] = gp(e), wp = cam.getWorldPoint(x, y);   /* a tap: bring that spot to the middle */
       lookAt(Math.floor(wp.x / T) - Math.floor(o.w / 2), Math.floor(wp.y / T) - Math.floor(o.h / 2), 260); };
-    this.input.on('pointerdown', o.down); this.input.on('pointermove', o.mv); this.input.on('pointerup', o.up);
+    addEventListener('pointerdown', o.down, true); addEventListener('pointermove', o.mv, true); addEventListener('pointerup', o.up, true); addEventListener('pointercancel', o.up, true);
     $('pickGo').onclick = () => { if (!o.ok) return toast(o.why || 'Something is in the way (the red squares)'); this.endPick(); o.done(o.x, o.y); };
     $('pickNo').onclick = () => { this.endPick(); toast('Cancelled', 900); };
   },
-  endPick() { const o = this.picking; if (!o) return; if (o.tw) o.tw.stop(); o.g.destroy(); if (o.ghost) o.ghost.destroy(); this.input.off('pointerdown', o.down); this.input.off('pointermove', o.mv); this.input.off('pointerup', o.up);
+  endPick() { const o = this.picking; if (!o) return; if (o.tw) o.tw.stop(); o.g.destroy(); if (o.ghost) o.ghost.destroy(); removeEventListener('pointerdown', o.down, true); removeEventListener('pointermove', o.mv, true); removeEventListener('pointerup', o.up, true); removeEventListener('pointercancel', o.up, true);
     this.picking = null; $('pick').style.display = 'none'; document.body.classList.remove('picking'); this.cam.startFollow(this.pspr, true, .2, .2); },
 });
 function chooseWorkArea(w = S.mon) {   /* w: your partner, or a Bloombeast from the herd at home (10 Dec 2026) */
