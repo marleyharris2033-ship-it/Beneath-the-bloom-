@@ -158,13 +158,14 @@ const TRADER = [['veg_biscuit', 240, 2], ['jacket_potato', 220, 2], ['kibble', 7
 const aOrAn = w => (/^[AEIOU]/i.test(w) ? 'an ' : 'a ') + w;
 function rwSay(kind, sc, f, prev) { const L = RW_TRAINER_SAY[kind]; if (!L) return ''; const t = L[Math.floor(Math.random() * L.length)], nm = w => w && SPECIES[w.sp] ? SPECIES[w.sp].name : 'Bloombeast';
   return t.replace('{mon}', S.mon.name || 'Bloombeast').replace('{foe}', f ? nm(f) : (sc.trainer && SPECIES[sc.trainer.team[0]] ? SPECIES[sc.trainer.team[0]].name : 'Bloombeast')).replace('{prev}', nm(prev)); }
-function rwStart() {
+function rwStart(reg) {
   S.run = { seed: Math.floor(Math.random() * 1e9), depth: 1, flav: {}, rooms: {}, got: {}, gold0: S.gold, xp0: S.hero.xp, lv0: S.hero.lv, kills: 0, shrines: {}, time0: S.time };   /* time0 (new field): the clock when you left */
   // the first trip (new opening, 4 Dec 2026): three gentle rooms straight to Bram, no side paths, home as soon as he's free
-  if (S.intro === 'gate' && !(S.villagers && S.villagers.bram)) S.run.tut = 1;
+  if (S.intro === 'gate' && !(S.villagers && S.villagers.bram) && reg !== 'hollows') S.run.tut = 1;
   if (S.fed && FED[S.fed] && !S.run.tut && S.day - (S.fedDay || 0) <= 1) { const f = S.run.fed = S.fed; setTimeout(() => toast(`Well Fed (${ITEMS[f].name}): ${fedSay(f)}.`, 2600), 1400); }   /* a meal at home before you go (FED, 10 Dec 2026) */
   if (!S.run.tut) S.fed = null;
-  S.run.cage = rwCaged(); S.run.graph = rwGraph(S.run.seed, { tut: S.run.tut, rescue: RW_CAGED_IN_WORKSHOP.includes(rwCage(S.run)) }); S.run.node = S.run.graph.start; S.run.path = [S.run.node]; S.run.from = {};   // new fields: the planned web of rooms, where you are, the rooms you've found, and which room you entered each one from
+  if (reg === 'hollows') S.run.reg = 'hollows';   /* the region (new field, 10 Dec 2026): only the swamp preview sets it; its rooms are the Rootwood's, dressed as the swamp */
+  S.run.cage = reg === 'hollows' ? null : rwCaged(); S.run.graph = rwGraph(S.run.seed, { tut: S.run.tut, rescue: RW_CAGED_IN_WORKSHOP.includes(rwCage(S.run)) }); S.run.node = S.run.graph.start; S.run.path = [S.run.node]; S.run.from = {};   // new fields: the planned web of rooms, where you are, the rooms you've found, and which room you entered each one from
   save(); fadeThen(() => { window._rwArrive = 'start'; rwScene(); });
 }
 function rwScene() { if (!game.scene.getScene('rootwood')) game.scene.add('rootwood', Expedition); scene.scene.start('rootwood'); }
@@ -206,9 +207,9 @@ function rwHud(on, sc) {
   if (!on) { $('boss').style.display = 'none'; if (q.dataset.rw) { q.dataset.rw = ''; q.style.display = 'none'; } if (window.scene) scene.facing = false; useBtn(); return; }
   const R = S.run, room = sc.room, left = sc.wilds.filter(w => w.hp > 0 && w.en && !w.en.ambient).length;
   const cb = sc.bram, caged = cb && !cb.free && cb.who !== 'bram' ? VILLAGER[cb.who].split(' ')[0] : '';
-  const goal = caged && (sc.cleared || sc.won) ? (cb.met ? `Free ${caged}` : 'Someone is in the cage') : room.kind === 'alcove' ? ({ trader: 'A wandering trader', cursed: 'A cursed shrine' }[room.alc] || 'A quiet shrine') : sc.trainer && !sc.cleared ? (sc.sealed ? `Beat ${sc.trainer.name}'s Bloombeast` : `${sc.trainer.name} wants to battle`) : sc.chest && sc.cleared && !sc.chest.open ? 'Open the treasure chest' : room.kind === 'guardian' ? (sc.won ? 'Step into the light to go home' : `Defeat ${EN.en_orc_chief.name}`) : sc.cleared ? (sc.crit && !sc.crit.free ? 'Free the trapped Bloombeast' : room.dead ? 'A dead end: head back' : 'Find the way on') : room.creature && !room.creature.done ? 'Beat the captors' : sc.sealed ? 'Defeat every foe' : 'Explore the forest';
+  const goal = caged && (sc.cleared || sc.won) ? (cb.met ? `Free ${caged}` : 'Someone is in the cage') : room.kind === 'alcove' ? ({ trader: 'A wandering trader', cursed: 'A cursed shrine' }[room.alc] || 'A quiet shrine') : sc.trainer && !sc.cleared ? (sc.sealed ? `Beat ${sc.trainer.name}'s Bloombeast` : `${sc.trainer.name} wants to battle`) : sc.chest && sc.cleared && !sc.chest.open ? 'Open the treasure chest' : room.kind === 'guardian' ? (sc.won ? 'Step into the light to go home' : `Defeat ${EN.en_orc_chief.name}`) : sc.cleared ? (sc.crit && !sc.crit.free ? 'Free the trapped Bloombeast' : room.dead ? 'A dead end: head back' : 'Find the way on') : room.creature && !room.creature.done ? 'Beat the captors' : sc.sealed ? 'Defeat every foe' : rwSwamp() ? 'Explore the swamp' : 'Explore the forest';
   q.dataset.rw = 1; q.style.display = 'block';
-  { const tot = R.tut ? 3 : RW_DEPTHS; $('rwR').textContent = 'ROOTWOOD'; $('rwD').textContent = `Room ${R.depth} / ${tot}`;   /* the clock's place on a run: region, room, a pip per room */
+  { const tot = R.tut ? 3 : RW_DEPTHS; $('rwR').textContent = rwSwamp() ? 'SUNKEN HOLLOWS' : 'ROOTWOOD'; $('rwD').textContent = `Room ${R.depth} / ${tot}`;   /* the clock's place on a run: region, room, a pip per room */
     $('rwP').innerHTML = Array.from({ length: tot }, (_, i) => `<i class="${i + 1 < R.depth ? 'on' : i + 1 === R.depth ? 'here' : ''}"></i>`).join(''); }
   if (R.tut) { const b = sc.bram, tip = sc.cleared ? (room.rescue ? (b && b.free ? 'Bram is free!' : b && b.met ? 'Face the cage and press the button to open it' : 'Face the cage and press the button') : 'Go on through the gap to the north')
       : ['Hold attack to swing as you run', 'Tap dodge to roll clear', "Someone's shouting from a cage!"][Math.min(2, R.depth - 1)];
@@ -278,7 +279,7 @@ function rwBuild(R, depth, alcove, tpl, salt) {
   const path = (x0, y0, x1, y1, pw = 1) => { const steps = Math.abs(y1 - y0) + Math.abs(x1 - x0) + 8, amp = tpl ? Math.min(10, (Math.min(w, h) - 10) * .7) : 10;
     for (let i = 0; i <= steps; i++) { const t = i / steps, wob = Math.sin(t * Math.PI) * (VG.fbm(depth * 3 + t * 2.3 + nz, 5) - .5) * amp;
       const x = Math.round(x0 + (x1 - x0) * t + (y0 !== y1 ? wob : 0)), y = Math.round(y0 + (y1 - y0) * t + (y0 === y1 ? wob : 0));
-      if (tpl) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) { const a = x + k, b = y + j; if (inb(a, b) && Math.min(a, b, w - 1 - a, h - 1 - b) >= 3 && G[b][a]) { if (G[b][a] === 2) room.ter[b][a] = 1; G[b][a] = 0; } }
+      if (tpl) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) { const a = x + k, b = y + j; if (inb(a, b) && Math.min(a, b, w - 1 - a, h - 1 - b) >= 3 && G[b][a]) { if (G[b][a] === 2) { room.ter[b][a] = 1; (room.cause = room.cause || {})[a + ',' + b] = 1; } G[b][a] = 0; } }
       for (let j = -1; j < pw; j++) for (let k = -1; k < pw; k++) if (inb(x + k, y + j) && G[y + j][x + k] !== 2) room.ter[y + j][x + k] = 1; } };
   const mid = tpl && tpl.hub ? [mx(tpl.hub[0]), tpl.hub[1]] : [c - 1, h / 2 - 1], vias = (T0.via || []).map(([x, y]) => [mx(x), y]);
   for (const g of room.gaps) { const [gx, gy] = g.dir === 'n' ? [g.at + 1, 0] : g.dir === 's' ? [g.at + 1, h - 1] : g.dir === 'e' ? [w - 1, g.at + 1] : [0, g.at + 1];
@@ -833,6 +834,7 @@ const RW_NODE = {
 
 // ---------- drawing a room ----------
 function rwGround(sc, room) {
+  sc.wat = null; if (rwSwamp()) return shGround(sc, room);
   const w = room.w, h = room.h, key = 'rwg', tt = sc.textures; if (tt.exists(key)) tt.remove(key);
   const cv = tt.createCanvas(key, w * T, h * T), g = cv.context; g.imageSmoothingEnabled = false;
   const img = tt.get('terrain').getSourceImage(), SETS = { 1: [0, 0], 2: [16, 0] };
@@ -868,22 +870,104 @@ function rwGround(sc, room) {
   // the dark beyond the trees
   const out = sc.add.graphics().setDepth(-11); out.fillStyle(0x0e2a22, 1).fillRect(-200, -200, w * T + 400, h * T + 400);
 }
+
+// ---------- the Sunken Hollows' look (10 Dec 2026, the developer's swamp art, cut by tools/art/cut_swamp.py) ----------
+// A swamp room is planned and built exactly like a Rootwood one (same templates, same seed); only how it is drawn changes:
+// marsh grass, mud paths with ragged edges, animated water with drawn banks, boardwalks where a path crosses water, willows
+// and dead trees for the wall, reeds and lilies, and a heavier, greener air. Only the preview sets S.run.reg (rwStart('hollows')).
+const rwSwamp = () => !!(S.run && S.run.reg === 'hollows' && ASSETS.sh_t_marsh_0 && ASSETS.sh_e_deep_0);
+const SH_PREVIEW = () => { try { if (/hollows/.test(location.hash)) localStorage.setItem('btbHollows', '1'); return localStorage.getItem('btbHollows') === '1'; } catch (e) { return false; } };
+// the water pieces sit on the corners between four tiles: which corners are water (top-left 8, top-right 4, bottom-left 2, bottom-right 1) -> [piece, mirrored]
+const SH_EDGE = { 3: [0, 0], 12: [1, 0], 5: [2, 0], 10: [3, 0], 7: [4, 0], 11: [4, 1], 13: [5, 0], 14: [6, 0], 8: [7, 0], 4: [7, 1], 1: [9, 0], 2: [9, 1], 6: [6, 0], 9: [4, 0] };
+const shWater = room => room.kind === 'guardian' || room.kind === 'roots' ? 'poison' : room.kind === 'ruins' || (room.kind === 'pond' && room.depth % 2) ? 'deep' : 'shallow';
+function shGround(sc, room) {
+  const w = room.w, h = room.h, tt = sc.textures, { hash, fbm } = VG, src = k => tt.get(k).getSourceImage();
+  for (const k of ['rwg', 'rwbank', 'rww0', 'rww1', 'rww2', 'rww3']) if (tt.exists(k)) tt.remove(k);
+  const wt = room.wtype = shWater(room), cause = room.cause || {};
+  const wet = (x, y) => x >= 0 && y >= 0 && x < w && y < h && (room.ter[y][x] === 2 || !!cause[x + ',' + y]);
+  const path = (x, y) => x >= 0 && y >= 0 && x < w && y < h && room.ter[y][x] === 1 && !cause[x + ',' + y];
+  // 1. the ground: marsh grass (the plainer tiles more often), mud along the paths
+  const cv = tt.createCanvas('rwg', w * T, h * T), g = cv.context; g.imageSmoothingEnabled = false;
+  const MARSH = ['sh_t_marsh_1', 'sh_t_marsh_3', 'sh_t_marsh_5', 'sh_t_marsh_1', 'sh_t_marsh_3', 'sh_t_grass_1', 'sh_t_grass_5', 'sh_t_marsh_0', 'sh_t_marsh_2', 'sh_t_marsh_4', 'sh_t_marsh_6', 'sh_t_grass_3'].filter(k => tt.exists(k));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const r = hash(x * 7 + room.depth, y * 13), k = MARSH[Math.floor(r * r * MARSH.length)]; g.drawImage(src(k), x * T, y * T); }
+  const W2 = w * T, H2 = h * T, id = g.getImageData(0, 0, W2, H2), d = id.data;
+  const mud = Array.from({ length: 8 }, (_, i) => { const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d'); x.drawImage(src('sh_t_mud_' + i), 0, 0); return x.getImageData(0, 0, 16, 16).data; });
+  // how far each tile is from the wall of trees: shade under the canopy
+  const shadeT = []; for (let y = 0; y < h; y++) { shadeT.push([]); for (let x = 0; x < w; x++) { let m = 9; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const a = x + i, b = y + j; if (a < 0 || b < 0 || a >= w || b >= h || room.grid[b][a] === 1) m = Math.min(m, Math.hypot(i, j)); } shadeT[y].push(m); } }
+  const sT = (x, y) => shadeT[Math.max(0, Math.min(h - 1, y))][Math.max(0, Math.min(w - 1, x))];
+  const shAt = (px, py) => { const fx = px / T - .5, fy = py / T - .5, x0 = Math.floor(fx), y0 = Math.floor(fy), ax = fx - x0, ay = fy - y0; return sT(x0, y0) * (1 - ax) * (1 - ay) + sT(x0 + 1, y0) * ax * (1 - ay) + sT(x0, y0 + 1) * (1 - ax) * ay + sT(x0 + 1, y0 + 1) * ax * ay; };
+  const pv = (x, y) => path(x, y) ? 1 : 0, tone = room.kind === 'guardian' ? .82 : 1;
+  const mudAt = (px, py) => { const fx = px / T - .5, fy = py / T - .5, x0 = Math.floor(fx), y0 = Math.floor(fy), ax = fx - x0, ay = fy - y0;
+    const v = pv(x0, y0) * (1 - ax) * (1 - ay) + pv(x0 + 1, y0) * ax * (1 - ay) + pv(x0, y0 + 1) * (1 - ax) * ay + pv(x0 + 1, y0 + 1) * ax * ay; return v + (fbm(px / 5, py / 5) - .5) * .45; };
+  const isMud = new Uint8Array(W2 * H2);
+  for (let py = 0; py < H2; py++) for (let px = 0; px < W2; px++) if (mudAt(px, py) > .56) isMud[py * W2 + px] = 1;
+  for (let py = 0; py < H2; py++) for (let px = 0; px < W2; px++) {
+    const i = (py * W2 + px) * 4, tx = px >> 4, ty = py >> 4;
+    if (isMud[py * W2 + px]) { const m = mud[Math.floor(hash(tx * 3, ty * 5 + 1) * 8)], j = ((py & 15) * 16 + (px & 15)) * 4; d[i] = m[j]; d[i + 1] = m[j + 1]; d[i + 2] = m[j + 2];
+      const rim = !isMud[py * W2 + Math.max(0, px - 1)] || !isMud[py * W2 + Math.min(W2 - 1, px + 1)] || !isMud[Math.max(0, py - 1) * W2 + px] || !isMud[Math.min(H2 - 1, py + 1) * W2 + px];
+      if (rim) { d[i] = d[i] * .72; d[i + 1] = d[i + 1] * .7; d[i + 2] = d[i + 2] * .75; } }
+    const sh = shAt(px, py) + (hash(px, py) - .5) * .35, f = Math.max(.6, Math.min(1, .5 + sh * .17)) * tone;   /* smooth shade under the canopy (whole steps showed the tiles) */
+    if (f < 1) { d[i] = d[i] * f; d[i + 1] = d[i + 1] * (f + .03); d[i + 2] = d[i + 2] * (f + .05); } }
+  g.putImageData(id, 0, 0); cv.refresh(); sc.add.image(0, 0, 'rwg').setOrigin(0).setDepth(-10);
+  // 2. the water: four frames of the water drawn on every corner that touches it, then the banks over them, then boardwalks
+  const corner = (vx, vy) => (wet(vx - 1, vy - 1) ? 8 : 0) | (wet(vx, vy - 1) ? 4 : 0) | (wet(vx - 1, vy) ? 2 : 0) | (wet(vx, vy) ? 1 : 0);
+  let any = false; for (let y = 0; y < h && !any; y++) for (let x = 0; x < w; x++) if (wet(x, y)) { any = true; break; }
+  sc.wat = null; sc.watF = -1;
+  if (any) {
+    for (let f = 0; f < 4; f++) { const c = tt.createCanvas('rww' + f, w * T, h * T), x2 = c.context, im = src(`sh_w_${wt}_${f}`);
+      for (let vy = 0; vy <= h; vy++) for (let vx = 0; vx <= w; vx++) if (corner(vx, vy)) x2.drawImage(im, vx * T - 8, vy * T - 8); c.refresh(); }
+    sc.wat = sc.add.image(0, 0, 'rww0').setOrigin(0).setDepth(-9.6); sc.watF = 0;
+    const b = tt.createCanvas('rwbank', w * T, h * T), bx = b.context; bx.imageSmoothingEnabled = false;
+    for (let vy = 0; vy <= h; vy++) for (let vx = 0; vx <= w; vx++) { const m = corner(vx, vy); if (!m || m === 15) continue; let [n, flip] = SH_EDGE[m];
+      if (n === 0 && hash(vx * 5, vy * 3) < .35) n = 8;
+      const im = src(`sh_e_${wt}_${n}`), X = vx * T - 8, Y = vy * T - 8;
+      if (flip) { bx.save(); bx.translate(X + 16, Y); bx.scale(-1, 1); bx.drawImage(im, 0, 0); bx.restore(); } else bx.drawImage(im, X, Y); }
+    for (const k of Object.keys(cause)) { const [x, y] = k.split(',').map(Number), ns = cause[x + ',' + (y - 1)] || cause[x + ',' + (y + 1)] || path(x, y - 1) || path(x, y + 1), ew = cause[(x - 1) + ',' + y] || cause[(x + 1) + ',' + y] || path(x - 1, y) || path(x + 1, y);
+      bx.drawImage(src(ns && !ew ? 'sh_t_board_1' : hash(x * 9, y * 5) < .08 ? 'sh_t_board_6' : 'sh_t_board_0'), x * T, y * T); }
+    // the deck's edges: a dark rim where it meets water, its front face and a shadow on the water below, posts at the corners
+    const pool = (x, y) => x >= 0 && y >= 0 && x < w && y < h && room.ter[y][x] === 2 && !cause[x + ',' + y];
+    for (const k of Object.keys(cause)) { const [x, y] = k.split(',').map(Number), X = x * T, Y = y * T;
+      bx.fillStyle = '#3A3A50'; if (pool(x, y - 1)) bx.fillRect(X, Y, 16, 1); if (pool(x - 1, y)) bx.fillRect(X, Y, 1, 16); if (pool(x + 1, y)) bx.fillRect(X + 15, Y, 1, 16);
+      if (pool(x, y + 1)) { bx.fillStyle = '#5C4A44'; bx.fillRect(X, Y + 14, 16, 2); bx.fillStyle = '#3A3A50'; bx.fillRect(X, Y + 16, 16, 1); bx.fillStyle = 'rgba(12,33,27,.35)'; bx.fillRect(X, Y + 17, 16, 2);
+        for (const px of [X + 1, X + 12]) if ((px === X + 1 && !cause[(x - 1) + ',' + y]) || (px === X + 12 && !cause[(x + 1) + ',' + y]) || hash(px, Y) < .3) { bx.fillStyle = '#6B5052'; bx.fillRect(px, Y + 16, 3, 3); bx.fillStyle = '#3A3A50'; bx.fillRect(px, Y + 19, 3, 1); } } }
+    b.refresh(); sc.add.image(0, 0, 'rwbank').setOrigin(0).setDepth(-9.4); }
+  const out = sc.add.graphics().setDepth(-11); out.fillStyle(0x0c211b, 1).fillRect(-200, -200, w * T + 400, h * T + 400);
+}
+// what the Rootwood's pieces become in the swamp: a key -> a list to pick from (by place, so a room always looks the same), or null to leave it out
+const SH_BUSH = ['sh_reeds', 'sh_fern', 'sh_cattails', 'sh_fern_curl', 'sh_reeds', 'sh_moss_branch'];
+const SH_SKIN = { rw_log0: ['sh_log'], rw_log1: ['sh_log'], rw_log2: ['sh_log_hollow'], dc_mush_big: ['sh_mush_orange'], dc_mush_red: ['sh_mush_purple'], dc_mush_blue: ['sh_mush_purple'],
+  rw_boulder_a: ['sh_boulder'], rw_boulder_b: ['sh_rocks'], rw_boulder_g: ['sh_boulder'], rw_boulder_h: ['sh_rocks'], rw_rock_e: ['sh_boulder'], rw_rock_f: ['sh_rocks'],
+  site_wall_l: ['sh_arch', 'sh_hut_broken', 'sh_arch'], site_wall_r: null, site_vine: null, site_vine_flower: null, site_lantern_l: ['sh_lantern_lit'], site_lantern_r: ['sh_lantern_lit'],
+  site_runestone_big: ['sh_shrine_lit'], rw_oak_g_s: ['sh_willow_s'], rw_pine_s: ['sh_deadtree'], rw_oak_y_s: ['sh_willow_s'],
+  dc_foxglove: ['sh_cattails'], dc_reeds: ['sh_reeds'], dc_cattail: ['sh_cattails'], dc_cattail_s: ['sh_cattails'], dc_fern_b: ['sh_fern_curl'], dc_fern_d: ['sh_fern'],
+  rw_leaves_a: null, rw_leaves_b: null, rw_leaves_c: null, rw_leaves_d: null };
+for (const k of ['rw_bush_g0', 'rw_bush_g1', 'rw_bush_g2', 'rw_bush_g3', 'rw_bush_g4', 'rw_bush_g5', 'rw_bush_l0', 'rw_bush_l1', 'rw_bush_l2', 'rw_bush_l3', 'rw_bush_o0', 'rw_bush_o1', 'rw_bush_r0']) SH_SKIN[k] = SH_BUSH;
+const shSkin = (k, x, y) => { if (!rwSwamp() || !(k in SH_SKIN)) return k; const L = SH_SKIN[k]; if (!L) return null; const c = L[Math.floor(VG.hash(Math.round(x) * 3 + 1, Math.round(y) * 7) * L.length)]; return ASSETS[c] ? c : k; };
+// lily pads, and the odd flower, on open water
+function shLilies(sc, room) { const R = room.rand, n = room.w, nh = room.h; if (room.wtype === 'poison') return;
+  for (let y = 1; y < nh - 1; y++) for (let x = 1; x < n - 1; x++) { if (room.ter[y][x] !== 2 || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => room.ter[y + j][x + i] !== 2) || R() > .22) continue;
+    const k = R() < .25 ? (R() < .5 ? 'sh_lily_flower' : 'sh_lily_white') : null, cx = x * T + 3 + R() * 10, cy = (y + 1) * T - 2 - R() * 6;
+    if (k) { const im = sc.add.image(Math.round(cx), Math.round(cy), k).setOrigin(.5, 1).setDepth(-4); if (R() < .5) im.setFlipX(true); sc.lilies.push({ im, by: im.y, ph: R() * 6 }); }
+    else { const f = sc.add.graphics().setDepth(-4.2), px = Math.round(cx), py = Math.round(cy) - 3; f.fillStyle(0x17704B, 1).fillEllipse(px, py + 1, 9, 5); f.fillStyle(0x49A92F, 1).fillEllipse(px, py, 8, 4); f.fillStyle(0x64B63B, 1).fillRect(px - 2, py - 1, 3, 1); f.fillStyle(0x34555D, 1).fillRect(px, py, 3, 1); sc.lilies.push({ im: f, by: 0, ph: R() * 6 }); } } }
 function rwDress(sc, room) {
   const n = room.w, nh = room.h, R = room.rand; sc.crit = null; sc.bram = null; sc.stone = null; sc.portal = null; sc.plans = null; sc.plansTag = null; sc.tallProps = []; sc.trainer = null; sc.trader = null; sc.chest = null; sc.patches = []; sc.cursedRoom = false;   /* the scene object is reused room to room: nothing from the last room may linger (a leftover stone crashed USE, 6 Dec 2026) */ sc.lights = []; sc.nodes = []; sc.rwdeco = [];
-  const flats = sc.add.graphics().setDepth(-4);
-  if (room.pond) for (let y = 1; y < nh - 1; y++) for (let x = 1; x < n - 1; x++) { if (room.ter[y][x] !== 2 || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => room.ter[y + j][x + i] !== 2) || R() > .18) continue;
+  const flats = sc.add.graphics().setDepth(-4), swamp = rwSwamp(); sc.lilies = [];
+  if (swamp) shLilies(sc, room);
+  else if (room.pond) for (let y = 1; y < nh - 1; y++) for (let x = 1; x < n - 1; x++) { if (room.ter[y][x] !== 2 || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => room.ter[y + j][x + i] !== 2) || R() > .18) continue;
     const cx = x * T + 4 + R() * 8, cy = y * T + 4 + R() * 8; flats.fillStyle(0x17704B, 1).fillEllipse(cx, cy + 1, 11, 6); flats.fillStyle(0x49A92F, 1).fillEllipse(cx, cy, 10, 5); flats.fillStyle(0x3A93B0, 1).fillRect(cx, cy - 1, 4, 1);
     if (R() < .4) { flats.fillStyle(0xEBE4F2, 1).fillRect(cx - 2, cy - 2, 3, 2); flats.fillStyle(0xF2B22B, 1).fillRect(cx - 1, cy - 2, 1, 1); } }
-  for (const [k, x, y, sway] of room.deco) { if (!sc.textures.exists(k)) continue; const flat = k.startsWith('rw_leaves') || k.startsWith('tuft') || k.startsWith('dc_pebble') || k.startsWith('rw_branch');
+  for (const [k0, x, y, sway] of room.deco) { const k = shSkin(k0, x * T, y * T); if (!k || !sc.textures.exists(k)) continue; const flat = k.startsWith('rw_leaves') || k.startsWith('tuft') || k.startsWith('dc_pebble') || k.startsWith('rw_branch');
     const im = sc.add.image(x * T + 8 + (R() - .5) * 8, (y + 1) * T - 2 + (R() - .5) * 4, k).setOrigin(.5, 1).setDepth(flat ? -5 : (y + 1) * T - 3); if (R() < .5) im.setFlipX(true);
     if (sway) sc.rwdeco.push({ im, bx: im.x, ph: R() * 6, a: .5 + R() * .8 }); }
-  for (const pr of room.props) { if (!sc.textures.exists(pr.k)) continue; const im = sc.add.image(pr.x, pr.y, pr.k).setOrigin(pr.ox ?? .5, 1).setDepth(pr.flat ? -4.5 : pr.y - 1 + (pr.d || 0)); if (pr.flip) im.setFlipX(true); if (pr.tint) im.setTint(pr.tint);
+  for (const pr0 of room.props) { const k = shSkin(pr0.k, pr0.x, pr0.y); if (!k || !sc.textures.exists(k)) continue; const pr = k === pr0.k ? pr0 : { ...pr0, k, glow: pr0.glow && k === 'sh_lantern_lit' ? [0xFFC060, 24, -15] : pr0.glow, bush: pr0.bush || SH_BUSH.includes(k) };
+    const im = sc.add.image(pr.x, pr.y, pr.k).setOrigin(pr.ox ?? .5, 1).setDepth(pr.flat ? -4.5 : pr.y - 1 + (pr.d || 0)); if (pr.flip) im.setFlipX(true); if (pr.tint) im.setTint(pr.tint);
     if (pr.glow) sc.lights.push([pr.x, pr.y + pr.glow[2], pr.glow[1], pr.glow[0], 1]); if (pr.tall || im.height > 40) sc.tallProps.push(im); if (pr.bush) sc.rwdeco.push({ im, bx: im.x, ph: R() * 6, a: .25 }); }
   // trees on the forest tiles: the biggest that fits without its crown hiding more than a sliver of the clearing; undergrowth right at the edge
   const open = (x, y) => x >= 0 && y >= 0 && x < n && y < nh && room.grid[y][x] !== 1;
   const covers = (k, x, y) => { const f = sc.textures.get(k).getSourceImage(), hw = f.width / 2 / T, ht = f.height / T; let c = 0;
     for (let j = Math.floor(y - ht + 1.5); j <= y; j++) for (let i = Math.ceil(x - hw + .8); i <= Math.floor(x + hw - .8); i++) if (open(i, j)) c++; return c; };
-  const kinds = room.treeKinds.filter(k => sc.textures.exists(k)), small = ['rw_bush_g2', 'rw_bush_g5', 'rw_bush_l2', 'rw_bush_l3', 'rw_bush_g1', 'rw_bush_g4', 'rw_pine_dark_s'].filter(k => sc.textures.exists(k));
+  const kinds = (swamp ? (room.kind === 'guardian' ? ['sh_deadtree', 'sh_deadtree', 'sh_willow_s'] : ['sh_willow', 'sh_willow_s', 'sh_deadtree', 'sh_willow', 'sh_willow_s']) : room.treeKinds).filter(k => sc.textures.exists(k)),
+    small = (swamp ? ['sh_reeds', 'sh_fern', 'sh_cattails', 'sh_boulder', 'sh_fern_curl', 'sh_stump_water', 'sh_rocks'] : ['rw_bush_g2', 'rw_bush_g5', 'rw_bush_l2', 'rw_bush_l3', 'rw_bush_g1', 'rw_bush_g4', 'rw_pine_dark_s']).filter(k => sc.textures.exists(k));
   const used = [];
   for (const [x, y, dIn] of room.wallSpots) {
     const gapT = room.gaps.some(g => g.tiles.some(([a, b]) => Math.abs(a - x) <= 1 && Math.abs(b - y) <= 1)); if (gapT && dIn <= 1) continue;
@@ -891,6 +975,7 @@ function rwDress(sc, room) {
     const cands = dIn <= 1 ? small : [...kinds].sort(() => R() - .5).concat(small);
     const k = cands.find(q => covers(q, x + .5, y) <= (dIn <= 1 ? 1 : 2)); if (!k) continue;
     const px = (x + .5) * T + (R() - .5) * 6, py = (y + 1) * T + (R() - .5) * 4, im = sc.add.image(Math.round(px), Math.round(py), k).setOrigin(.5, 1).setDepth(py - 1); if (R() < .5) im.setFlipX(true);
+    if (swamp && k.startsWith('sh_willow')) { const t = R(); if (t < .3) im.setTint(0xD8E8C0); else if (t < .5) im.setTint(0xB8C8A8); }   /* willows a shade apart, so the wall isn't one tree repeated */
     const wT = sc.textures.get(k).getSourceImage().width / T; used.push([x, y, Math.max(1.6, wT * .45)]); if (im.height > 40) sc.tallProps.push(im); else sc.rwdeco.push({ im, bx: im.x, ph: R() * 6, a: .2 }); }
   // resources
   const taken = new Set((S.run.rooms[sc.roomKey] || { taken: [] }).taken);
@@ -931,11 +1016,12 @@ function rwDress(sc, room) {
   // the forest's light: shafts, drifting shade, motes, mist, fireflies, wildlife
   sc.rwfx = sc.add.graphics().setDepth(8990); sc.rwglow = sc.add.graphics().setDepth(9002).setBlendMode(Phaser.BlendModes.ADD);
   sc.rwhud = sc.add.graphics().setScrollFactor(0).setDepth(9700);
-  sc.grade = sc.add.rectangle(0, 0, 10, 10, room.kind === 'guardian' ? 0xB8A8D8 : room.kind === 'alcove' ? 0xC8E0E8 : 0xCFE3C8).setOrigin(0).setScrollFactor(0).setDepth(8999).setBlendMode(Phaser.BlendModes.MULTIPLY).setAlpha(room.kind === 'guardian' ? .9 : .7);
-  sc.shafts = Array.from({ length: room.kind === 'guardian' ? 2 : 5 }, () => ({ x: (2 + R() * (n - 4)) * T, w: 14 + R() * 26, ph: R() * 6, a: .5 + R() * .5 }));
+  sc.grade = sc.add.rectangle(0, 0, 10, 10, swamp ? (room.kind === 'guardian' ? 0xA8B8A0 : room.wtype === 'poison' ? 0xD0DCB0 : 0xC4DCCC) : room.kind === 'guardian' ? 0xB8A8D8 : room.kind === 'alcove' ? 0xC8E0E8 : 0xCFE3C8).setOrigin(0).setScrollFactor(0).setDepth(8999).setBlendMode(Phaser.BlendModes.MULTIPLY).setAlpha(room.kind === 'guardian' ? .9 : .7);
+  sc.shafts = Array.from({ length: room.kind === 'guardian' ? 2 : swamp ? 3 : 5 }, () => ({ x: (2 + R() * (n - 4)) * T, w: 14 + R() * 26, ph: R() * 6, a: .5 + R() * .5 }));
   sc.shade = Array.from({ length: 10 }, () => ({ x: R() * n * T, y: R() * nh * T, r: 26 + R() * 44, v: 3 + R() * 5 }));
-  sc.mist = Array.from({ length: 8 }, () => ({ x: R() * n * T, y: (R() < .5 ? 2 + R() * 3 : nh - 5 + R() * 3) * T, r: 40 + R() * 50, v: 2 + R() * 4 }));
-  sc.rwp = []; sc.flies = Array.from({ length: room.kind === 'alcove' || room.kind === 'guardian' || room.kind === 'ruins' ? 22 : 8 }, () => ({ x: (3 + R() * (n - 6)) * T, y: (3 + R() * (nh - 6)) * T, vx: 0, vy: 0, ph: R() * 6, sp: .6 + R() * .8 }));
+  sc.mist = swamp ? Array.from({ length: 18 }, () => ({ x: R() * n * T, y: (1 + R() * (nh - 2)) * T, r: 40 + R() * 60, v: 2 + R() * 5 })) : Array.from({ length: 8 }, () => ({ x: R() * n * T, y: (R() < .5 ? 2 + R() * 3 : nh - 5 + R() * 3) * T, r: 40 + R() * 50, v: 2 + R() * 4 }));
+  sc.drag = swamp && room.kind !== 'guardian' ? Array.from({ length: 3 }, () => ({ x: (4 + R() * (n - 8)) * T, y: (4 + R() * (nh - 8)) * T, tx: 0, ty: 0, t: R() * 5, next: 0, c: [0x3CA3B2, 0x5BC9D2, 0x941366][Math.floor(R() * 3)] })) : [];   /* dragonflies over the swamp */
+  sc.rwp = []; sc.flies = Array.from({ length: room.kind === 'alcove' || room.kind === 'guardian' || room.kind === 'ruins' ? 22 : swamp ? 16 : 8 }, () => ({ x: (3 + R() * (n - 6)) * T, y: (3 + R() * (nh - 6)) * T, vx: 0, vy: 0, ph: R() * 6, sp: .6 + R() * .8 }));
   sc.bugs = room.kind === 'guardian' ? [] : Array.from({ length: 3 }, () => ({ x: (4 + R() * (n - 8)) * T, y: (4 + R() * (nh - 8)) * T, tx: 0, ty: 0, t: R() * 5, next: 0, c: [0xF2B22B, 0xEBE4F2, 0x5BC9D2][Math.floor(R() * 3)] }));
   sc.rwT = 0; sc.wl = [];
 }
@@ -964,14 +1050,18 @@ function rwTick(sc, dt) {
   const L = cam.x - 40, Rt = cam.right + 40, Tp = cam.y - 60, B = cam.bottom + 60, inView = (x, y) => x > L && x < Rt && y > Tp && y < B;
   const emit = p => { if (P.length < 400) P.push(p); };
   sc.grade.setSize(sc.scale.width, sc.scale.height);
+  const swamp = !!sc.wat || rwSwamp(), poison = sc.room.wtype === 'poison';
+  if (sc.wat) { const f = Math.floor(T0 * 3) % 4; if (f !== sc.watF) { sc.watF = f; sc.wat.setTexture('rww' + f); } }   /* the swamp's water ripples */
+  for (const l of sc.lilies || []) if (l.by) l.im.y = l.by + Math.round(Math.sin(T0 * 1.2 + l.ph) * .6);
   for (const o of sc.rwdeco) if (inView(o.im.x, o.im.y)) o.im.x = o.bx + Math.round(Math.sin(T0 * 1.6 + o.ph) * wind * o.a);
   // falling leaves from the canopy, pollen, motes drifting in the light shafts, dust at your feet
   if (Math.random() < dt * 5) { const tr = sc.tallProps[Math.floor(Math.random() * sc.tallProps.length)]; if (tr && inView(tr.x, tr.y)) emit({ k: 1, x: tr.x + rnd(-20, 20), y: tr.y - rnd(0, 10), z: rnd(30, 80), vx: rnd(3, 10), vy: rnd(8, 14), life: rnd(4, 7), t: 0, ph: rnd(0, 6),
-    c: sc.room.kind === 'guardian' ? [0x6B5052, 0x978072, 0x5C4A44][Math.floor(Math.random() * 3)] : [0x64B63B, 0x9BC246, 0x479757, 0xE8BB5B, 0xCA8854][Math.floor(Math.random() * 5)] }); }
+    c: sc.room.kind === 'guardian' ? [0x6B5052, 0x978072, 0x5C4A44][Math.floor(Math.random() * 3)] : swamp ? [0x9BC246, 0x64B63B, 0xC8D070, 0x479757][Math.floor(Math.random() * 4)] : [0x64B63B, 0x9BC246, 0x479757, 0xE8BB5B, 0xCA8854][Math.floor(Math.random() * 5)] }); }
   if (Math.random() < dt * 4) emit({ k: 2, x: rnd(cam.x, cam.right), y: rnd(cam.y, cam.bottom), vx: rnd(2, 6), vy: rnd(-3, 1), life: rnd(3, 6), t: 0, ph: rnd(0, 6) });
   for (const s of sc.shafts) if (Math.random() < dt * 1.5) emit({ k: 5, x: s.x + rnd(0, s.w) + 20, y: rnd(3 * T, (nh - 3) * T), vx: rnd(-2, 2), vy: rnd(-4, 4), life: rnd(2, 4), t: 0, c: 0xFCE7A8 });
   if (sc.p.step && Math.random() < dt * 8) emit({ k: 3, x: sc.p.x + rnd(-3, 3), y: sc.p.y - 2, vx: rnd(-5, 5), vy: rnd(-6, -2), life: .5, t: 0 });
-  if (sc.room.pond && Math.random() < dt * 6) { const x = rnd(cam.x, cam.right), y = rnd(cam.y, cam.bottom), tx = Math.floor(x / T), ty = Math.floor(y / T); if (sc.room.ter[ty] && sc.room.ter[ty][tx] === 2) emit({ k: Math.random() < .2 ? 6 : 4, x, y, life: Math.random() < .2 ? 1.6 : rnd(.3, .7), t: 0 }); }
+  if (swamp && Math.random() < dt * 14) { const x = rnd(cam.x, cam.right), y = rnd(cam.y, cam.bottom), tx = Math.floor(x / T), ty = Math.floor(y / T); if (sc.room.ter[ty] && sc.room.ter[ty][tx] === 2) emit(poison ? { k: 7, x, y, life: rnd(.9, 1.8), t: 0, r: Math.random() < .3 ? 2 : 1 } : { k: Math.random() < .25 ? 6 : 4, x, y, life: Math.random() < .25 ? 1.6 : rnd(.3, .7), t: 0 }); }   /* glints and rings on the water; on poison, bubbles that swell and pop */
+  else if (sc.room.pond && Math.random() < dt * 6) { const x = rnd(cam.x, cam.right), y = rnd(cam.y, cam.bottom), tx = Math.floor(x / T), ty = Math.floor(y / T); if (sc.room.ter[ty] && sc.room.ter[ty][tx] === 2) emit({ k: Math.random() < .2 ? 6 : 4, x, y, life: Math.random() < .2 ? 1.6 : rnd(.3, .7), t: 0 }); }
   for (const nd of sc.nodes) { if (nd.gone || !nd.mark) continue; const on = !nd.lock, y = nd.markY + (on ? Math.round(Math.sin(T0 * 4 + nd.x) * 2) : 0); nd.mark.setAlpha(on ? 1 : .85).setY(y); nd.pin.setAlpha(on ? 1 : .85).setY(y).setStrokeStyle(1.5, on ? 0xF8D239 : 0x3A3A50); nd.ring.setAlpha(on ? .55 + Math.sin(T0 * 4 + nd.x) * .35 : .45); }
   for (const nd of sc.nodes) if (!nd.gone && !nd.lock && Math.random() < dt * .8) emit({ k: 5, x: nd.x * T + 8 + rnd(-6, 6), y: nd.y * T + 8, vx: 0, vy: rnd(-12, -6), life: rnd(.8, 1.4), t: 0, c: 0xF8D239 });
   for (const gp of sc.room.gaps) if (gp.open && gp.role !== 'in' && gp.role !== 'back' && Math.random() < dt * 10) { const [x, y] = gp.tiles[Math.floor(Math.random() * gp.tiles.length)]; emit({ k: 5, x: x * T + rnd(0, 16), y: y * T + rnd(0, 16), vx: 0, vy: rnd(-14, -8), life: rnd(.8, 1.6), t: 0, c: 0x9BE8E0 }); }
@@ -983,6 +1073,8 @@ function rwTick(sc, dt) {
   for (const f of sc.flies) { f.vx = (f.vx + rnd(-30, 30) * dt) * .96; f.vy = (f.vy + rnd(-30, 30) * dt) * .96; f.x = Math.max(2 * T, Math.min((n - 2) * T, f.x + f.vx * dt)); f.y = Math.max(2 * T, Math.min((nh - 2) * T, f.y + f.vy * dt)); f.ph += dt * f.sp * 3; }
   for (const b of sc.bugs) { b.t += dt; if (b.t > b.next) { b.tx = Math.max(3 * T, Math.min((n - 3) * T, b.x + rnd(-60, 60))); b.ty = Math.max(3 * T, Math.min((nh - 3) * T, b.y + rnd(-40, 40))); b.next = b.t + rnd(1.5, 4); }
     b.x += (b.tx - b.x) * dt * .8 + Math.sin(b.t * 7) * .3; b.y += (b.ty - b.y) * dt * .8 + Math.cos(b.t * 9) * .3; }
+  for (const b of sc.drag || []) { b.t += dt; if (b.t > b.next) { b.tx = Math.max(3 * T, Math.min((n - 3) * T, b.x + rnd(-90, 90))); b.ty = Math.max(3 * T, Math.min((nh - 3) * T, b.y + rnd(-60, 60))); b.next = b.t + (Math.random() < .4 ? rnd(.2, .5) : rnd(1.2, 3)); }   /* a dragonfly hovers, then darts */
+    b.x += (b.tx - b.x) * Math.min(1, dt * 4); b.y += (b.ty - b.y) * Math.min(1, dt * 4); }
   for (const s of sc.shade) { s.x += s.v * dt * (.6 + wind * .4); if (s.x - s.r > n * T) s.x = -s.r; }
   for (const m of sc.mist) { m.x += m.v * dt; if (m.x - m.r > n * T + 40) m.x = -m.r - 40; }
   // wildlife: wander, and bolt away from you
@@ -996,14 +1088,19 @@ function rwTick(sc, dt) {
   // draw: shade drifting over the floor, mist at the forest's edge, particles
   g.clear(); gl.clear();
   for (const s of sc.shade) { if (s.x + s.r < L || s.x - s.r > Rt) continue; g.fillStyle(0x0E2A22, .08); g.fillEllipse(s.x, s.y, s.r * 2, s.r * 1.1); g.fillEllipse(s.x + s.r * .6, s.y + 6, s.r * 1.2, s.r * .7); }
-  for (const m of sc.mist) { if (!inView(m.x, m.y)) continue; for (let k = 3; k >= 1; k--) { g.fillStyle(0xD8E4E0, .025); g.fillEllipse(m.x, m.y, m.r * 2 * k / 3, m.r * .6 * k / 3); } }
+  for (const m of sc.mist) { if (!inView(m.x, m.y)) continue; for (let k = 3; k >= 1; k--) { g.fillStyle(swamp ? (poison ? 0xD8E8A0 : 0xD4E4D8) : 0xD8E4E0, swamp ? .035 : .025); g.fillEllipse(m.x, m.y, m.r * 2 * k / 3, m.r * .6 * k / 3); } }
   for (const p of P) { const x = Math.round(p.x), y = Math.round(p.y);
     if (p.k === 1) { const yy = Math.round(p.y - p.z), fl = Math.sin(p.ph * 2) > 0; g.fillStyle(p.c, Math.min(1, (p.life - p.t) / 1.5)); g.fillRect(x, yy, fl ? 2 : 1, 1); g.fillRect(x + 1, yy + 1, 1, 1); }
     else if (p.k === 2) { g.fillStyle(0xF8D239, .65 * Math.sin(p.t / p.life * Math.PI)); g.fillRect(x, y, 1, 1); }
     else if (p.k === 3) { g.fillStyle(0xC3AC90, .6 * (1 - p.t / p.life)); g.fillRect(x, y, 2, 1); }
     else if (p.k === 4) { const a = Math.sin(p.t / p.life * Math.PI); g.fillStyle(0xF8F8F8, a); g.fillRect(x, y, 2, 1); g.fillRect(x + 1, y - 1, 1, 3); }
     else if (p.k === 6) { const q = p.t / p.life; g.lineStyle(1, 0xEBE4F2, .55 * (1 - q)); g.strokeEllipse(x, y, 4 + q * 18, 2 + q * 6); }
+    else if (p.k === 7) { const q = p.t / p.life; if (q < .85) { const r = p.r + Math.round(q * 1.5); g.fillStyle(0xC8E050, .9); g.fillRect(x - r, y - r, r * 2 + 1, r * 2 + 1); g.fillStyle(0xF0F8B0, 1); g.fillRect(x - r + 1, y - r, 1, 1); g.fillStyle(0x6B8A2A, .9); g.fillRect(x - r, y + r, r * 2 + 1, 1); }
+      else { g.lineStyle(1, 0xE0F090, (1 - q) * 4); g.strokeEllipse(x, y, 6 + (q - .85) * 40, 3 + (q - .85) * 14); } }
     else if (p.k === 5) { const a = Math.sin(p.t / p.life * Math.PI); gl.fillStyle(p.c, a); gl.fillRect(x, y, 1, 1); gl.fillStyle(p.c, .3 * a); gl.fillRect(x - 1, y, 3, 1); gl.fillRect(x, y - 1, 1, 3); } }
+  for (const b of sc.drag || []) { if (!inView(b.x, b.y)) continue; const x = Math.round(b.x), y = Math.round(b.y - 14 - Math.sin(b.t * 2) * 2), fl = Math.sin(b.t * 40) > 0, dx = b.tx < b.x ? -1 : 1;
+    g.fillStyle(0xEBE4F2, .75); if (fl) { g.fillRect(x - 3, y - 1, 3, 1); g.fillRect(x + 1, y - 1, 3, 1); } else { g.fillRect(x - 2, y - 2, 2, 1); g.fillRect(x + 1, y - 2, 2, 1); }
+    g.fillStyle(b.c, 1); g.fillRect(x - 2 * dx, y, 5, 1); g.fillRect(x + 2 * dx, y - 1, 1, 1); g.fillStyle(0x3A3A50, 1).fillRect(x + 3 * dx, y, 1, 1); }
   for (const b of sc.bugs) { const open = Math.sin(b.t * 18) > 0, x = Math.round(b.x), y = Math.round(b.y - 10 - Math.sin(b.t * 3) * 3);
     g.fillStyle(b.c, 1); if (open) { g.fillRect(x - 2, y, 2, 2); g.fillRect(x + 1, y, 2, 2); } else { g.fillRect(x - 1, y - 1, 1, 2); g.fillRect(x + 1, y - 1, 1, 2); } g.fillStyle(0x3A3A50, 1).fillRect(x, y, 1, 2); }
   // light: sun shafts through the canopy, pools where they land, lanterns, crystals, the shrine, fireflies

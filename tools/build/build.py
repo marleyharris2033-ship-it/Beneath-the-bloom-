@@ -95,6 +95,10 @@ for _f in sorted(os.listdir(_EX)) if os.path.isdir(_EX) else []:
         _s = _I.open(io.BytesIO(base64.b64decode(A['ui_slot'].split(',')[1]))).convert('RGBA'); _sh = _im.copy(); _sh.putalpha(_im.getchannel('A').point(lambda v: v * 150 // 255))
         _s.alpha_composite(_sh, ((_s.width - 16) // 2, (_s.height - 16) // 2)); A['ui_eq_legs'] = uri(_s)
     else: A[_n] = uri(_im)
+# Sunken Hollows (10 Dec 2026): the developer's swamp tiles and props, cut by tools/art/cut_swamp.py (sh_t_ tiles, sh_e_ water edges, sh_w_ water frames, sh_ props)
+_SH = os.path.join(ROOT, 'art', 'sunken_hollows')
+for _f in sorted(os.listdir(_SH)) if os.path.isdir(_SH) else []:
+    if _f.startswith('sh_') and _f.endswith('.png'): A[_f[:-4]] = uri(_I.open(os.path.join(_SH, _f)).convert('RGBA'))
 pdir = os.path.join(ROOT, 'art', 'fablemon', 'portraits')   # 96px menu portraits (tools/art/cut_portraits.py)
 for f in sorted(os.listdir(pdir)) if os.path.isdir(pdir) else []:
     if f.endswith('.png'): A['pt_' + f[:-4]] = uri(_I.open(os.path.join(pdir, f)).convert('RGBA'))

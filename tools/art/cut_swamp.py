@@ -53,6 +53,45 @@ def tiles():
             t[..., :3] = pal[d.argmin(-1)].clip(0, 255); t[..., 3] = 255; out['sh_t_%s_%d' % (name, c)] = t
     return out
 
+# The edges sheet (10 Dec 2026, the second ChatGPT tile sheet): three rows of 10 water-to-grass pieces (shallow, deep,
+# poison), then 4 animation frames of each water (cells drawn 164 wide by about 115 tall) and 7 marsh grass tiles.
+# The pieces are laid out for a dual grid: each sits on a corner where four tiles meet (see SH_EDGE in src/expedition.js):
+#   0 grass above / water below, 1 water above, 2 grass left, 3 grass right, 4 grass only top-left, 5 grass only
+#   bottom-left, 6 grass only bottom-right, 7 water only top-left, 8 another grass-above, 9 water only bottom-right.
+# Each piece is saved with its water see-through (sh_e_<water>_<n>), so the animated water drawn under it shows.
+ECELL = 164.2; WATERS = ['shallow', 'deep', 'poison']
+AROWS = {'shallow': (494, 609), 'deep': (611, 721), 'poison': (723, 835)}; GROW = (837, 958)
+
+def edges():
+    a = np.asarray(Image.open(os.path.join(SRC, 'swamp_edges.png')).convert('RGB')).astype(float); out = {}
+    def cut(y0, y1, x0, x1, pal):
+        sm = np.asarray(Image.fromarray(a[y0:y1, x0:x1].astype(np.uint8)).resize((16, 16), Image.BOX)).astype(float)
+        d = ((sm[..., None, :] - pal[None, None]) ** 2).sum(-1); t = np.zeros((16, 16, 4), np.uint8)
+        t[..., :3] = pal[d.argmin(-1)].clip(0, 255); t[..., 3] = 255; return t
+    gy0, gy1 = GROW; grass = a[gy0 + 3:gy1 - 3, 3:1150].reshape(-1, 3)[::23]
+    np.random.seed(1); gpal, _ = kmeans2(grass, TCOL, minit='++', seed=1)
+    for c in range(7): out['sh_t_marsh_%d' % c] = cut(gy0 + 3, gy1 - 3, round(c * ECELL) + 3, round((c + 1) * ECELL) - 3, gpal)
+    for r, wn in enumerate(WATERS):
+        y0, y1 = AROWS[wn]; water = a[y0 + 3:y1 - 3, 3:650].reshape(-1, 3)[::11]
+        np.random.seed(1); wpal, _ = kmeans2(water, 10, minit='++', seed=1)
+        for f in range(4): out['sh_w_%s_%d' % (wn, f)] = cut(y0 + 3, y1 - 3, round(f * ECELL) + 3, round((f + 1) * ECELL) - 3, wpal)
+        ey0, ey1 = round(r * ECELL) + 3, round((r + 1) * ECELL) - 3; band = a[ey0:ey1]
+        np.random.seed(1); epal, _ = kmeans2(band.reshape(-1, 3)[::29], 16, minit='++', seed=1)
+        # a source pixel is water when it is nearer the water's own colours than the grass's
+        near = lambda px, pal: ((px[..., None, :] - pal[None, None]) ** 2).sum(-1).min(-1)
+        for c in range(10):
+            x0, x1 = round(c * ECELL) + 3, round((c + 1) * ECELL) - 3; src = band[:, x0:x1]
+            wet = (near(src, wpal) < near(src, gpal) * .8).astype(float) * 255
+            wm = np.asarray(Image.fromarray(wet.astype(np.uint8)).resize((16, 16), Image.BOX)) > 140
+            wm = ndimage.binary_opening(wm, np.ones((2, 2))) | (ndimage.binary_erosion(wm, np.ones((3, 3))))
+            dry, n = ndimage.label(~wm)   # bits of 'grass' afloat in the water (lily pads, specks) go: the game draws its own lilies
+            sizes = ndimage.sum(np.ones_like(dry), dry, range(1, n + 1)) if n else []
+            for i in range(1, n + 1):
+                part = dry == i; touch = part[0].any() or part[-1].any() or part[:, 0].any() or part[:, -1].any()
+                if part.sum() < 8 or not touch or (part.sum() < 30 and part.sum() < max(sizes)): wm |= part
+            t = cut(ey0, ey1, x0, x1, epal); t[wm, 3] = 0; out['sh_e_%s_%d' % (wn, c)] = t
+    return out
+
 def props(file, rows):
     a = np.asarray(Image.open(os.path.join(SRC, file)).convert('RGBA')).astype(int); out = {}
     solid = a[..., 3] > 128
@@ -73,7 +112,7 @@ def props(file, rows):
 
 def main():
     os.makedirs(OUT, exist_ok=True); made = {}
-    made.update(tiles()); made.update(props('swamp_nature.png', NATURE)); made.update(props('swamp_props.png', PROPS))
+    made.update(tiles()); made.update(edges()); made.update(props('swamp_nature.png', NATURE)); made.update(props('swamp_props.png', PROPS))
     for k, im in made.items(): Image.fromarray(im).save(os.path.join(OUT, k + '.png'))
     print('made', len(made), 'pieces:', ', '.join('%s %dx%d' % (k, v.shape[1], v.shape[0]) for k, v in made.items() if not k.startswith('sh_t_')))
 
