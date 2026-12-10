@@ -1116,7 +1116,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '10 Dec 11:18';
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '10 Dec 11:23';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -6415,13 +6415,18 @@ function titleScreen() { setTimeout(() => SND.music('title'), 0);
   const play = () => { removeEventListener('resize', lay); el.classList.add('out'); document.body.classList.remove('titling'); bootGame(); setTimeout(() => { el.style.display = 'none'; }, 700); };
   window._titlePlay = play;
 }
-// A test save for trying the Rootwood Fablemon: opening the game with #testmons on the end of the address puts a save holding all ten
+// A test save for trying the Bloombeasts: opening the game with #testmons on the end of the address puts a save holding every one drawn
 // into the first empty slot (or refreshes the test save if there already is one) and starts it. It never touches a real save.
 const testMons = () => { if (!(location.hash + location.search).includes('testmons')) return;   /* ?testmons as well: a new address makes the phone fetch a fresh copy of the game */
   try {
-    const mk = (sp, i) => ({ id: i + 2, sp, name: SPECIES[sp].name, lv: 5, xp: 0, hp: 20 + (MON_BASE.vit + 4) * 6, st: {}, pts: 12, bond: 0 });
-    const all = RW_LINES.map(L => L[0][0].toLowerCase()).map(mk), seen = {}; all.forEach(c => { seen[c.sp] = 1; });
-    const o = { v: 2, mapV: 2, intro: 'done', named: true, day: 3, time: 600, testMons: true, freeMats: true, gold: 999999, monSeq: 20, mon: Object.assign(all[0], { job: null }), team: all.slice(1, TEAM_MAX), ranch: all.slice(TEAM_MAX), seen };
+    /* every Bloombeast drawn so far (10 Dec 2026, the developer: "a save with every bloombeast available to use so I can test their animations"): the
+       three starters and the ten Rootwood ones at level 5, and the ten level 20 forms (a creature's form follows its level, formAt). Level 40 forms
+       borrow the level 20 sheets until drawn, so they aren't added twice. The party is three; the rest wait at home, ready to swap in from the journal. */
+    const mk = (sp, i, lv = 5) => ({ id: i + 2, sp, name: SPECIES[formAt(sp, lv)].name, lv, xp: 0, hp: 20 + (MON_BASE.vit + lv - 1) * 6, st: {}, pts: (lv - 1) * 3, bond: 0 });
+    const base = RW_LINES.map(L => L[0][0].toLowerCase()), grown = base.filter(sp => ASSETS['mon_' + SPECIES[sp].evo[0]]);
+    const all = [...['flickit', 'knellum', 'skimble'].filter(sp => SPECIES[sp]), ...base].map((sp, i) => mk(sp, i)), seen = {};
+    grown.forEach((sp, i) => all.push(mk(sp, all.length + i, 20))); all.forEach(c => { seen[c.sp] = 1; });
+    const o = { v: 2, mapV: 2, intro: 'done', prologue: 'done', dreamt: true, starter: all[0].sp, named: true, day: 3, time: 600, testMons: true, freeMats: true, gold: 999999, monSeq: 60, mon: Object.assign(all[0], { job: null }), team: all.slice(1, TEAM_MAX), ranch: all.slice(TEAM_MAX), seen };
     const info = SLOT_KEYS.map(k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } });
     let i = info.findIndex(q => q && q.testMons); if (i < 0) i = info.findIndex(q => !q);
     history.replaceState(null, '', location.pathname);
