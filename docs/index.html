@@ -1081,6 +1081,61 @@ body.bagopen #hotbar{z-index:24}
 @keyframes dGlow{0%{box-shadow:0 0 0 0 rgba(242,178,43,.9)}100%{box-shadow:0 0 0 10px rgba(242,178,43,0)}}
 @keyframes dPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
 @media (prefers-reduced-motion:reduce){.den *{animation:none!important}}
+
+/* party and box (10 Dec 2026) */
+#mbox:has(.party){position:relative;overflow:hidden}#mbox:has(.party) > .mx{position:absolute;float:none;top:10px;right:10px;margin:0}
+.party h2{margin:0}.party .pintro{font-size:12px;margin:2px 44px 4px 0;opacity:.85}.party h3{margin:0;font-size:16px}
+.party{display:flex;flex-direction:column;width:100%;box-sizing:border-box;height:calc(100dvh - 96px);max-height:900px}
+.party.pickbox .pslot{animation:pPulse 1.1s ease-in-out infinite}.party.pickslot .pbox,.party.pickslot .pslot:not(.sel){animation:pPulse 1.1s ease-in-out infinite}
+@keyframes pPulse{0%,100%{box-shadow:0 0 0 0 rgba(242,178,43,0)}50%{box-shadow:0 0 0 4px rgba(242,178,43,.75)}}.party .pleft{flex:0 1 auto;min-height:0;overflow-y:auto;min-width:0}.party .pright{flex:1 0 36%;min-height:0;min-width:0;display:flex;flex-direction:column}
+.party .pslots{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px;padding:12px 0 4px}
+.party .pslot{position:relative;display:flex;flex-direction:column;align-items:center;padding:12px 4px 6px;background:#FBF3DF;border:2px solid #3A3A50;border-bottom:5px solid var(--ec,#C9B48A);border-radius:8px;min-width:0;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;transition:transform .15s,box-shadow .15s;animation:dIn .35s ease-out both}
+.party .pslot.lead{background:#FFF6D8;box-shadow:0 0 0 2px #F2B22B inset}
+.party .pslot.empty{text-align:center;border-style:dashed;border-bottom-width:2px;background:transparent;cursor:default;opacity:.8}
+.party .plbl{position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:#3A3A50;color:#F2E6C9;font-size:10px;padding:1px 7px;border-radius:9px;white-space:nowrap}.party .lead .plbl{background:#B8860B}
+.party .pped{width:60px;height:60px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 50% 72%,#B7D77A 0 44%,#86B04D 45% 60%,transparent 61%)}
+.party .lead .pped{width:70px;height:70px}.party .pped b{font-size:30px;opacity:.5}
+.party .pped canvas,.party .ptile canvas,.pghost canvas{image-rendering:pixelated;animation:dBob 1.6s ease-in-out infinite}
+.party .pped canvas{max-width:60px;max-height:60px}.party .lead .pped canvas{max-width:70px;max-height:70px}
+.party .pname{font-size:14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.party .pmeta{font-size:11px;display:flex;align-items:center;gap:2px}
+.party .pmeta img,.party .ptile small img,.party .pchip img,.party .pinfo img{width:14px;height:14px;image-rendering:pixelated}
+.party .php{display:block;width:80%;height:6px;border:2px solid #3A3A50;border-radius:3px;background:#E3D3AE;overflow:hidden;margin-top:3px}.party .php b{display:block;height:100%;background:#7FB443}
+.party .pwork{font-size:10px;color:#B03A2E}.party .ptx{display:none}.party .pname2{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.party .pmeta2{font-size:11px;display:flex;align-items:center;gap:2px}.party .pmeta2 img{width:14px;height:14px;image-rendering:pixelated}
+.party .pslot.sel,.party .ptile.sel{transform:translateY(-3px);box-shadow:0 0 0 3px #F2B22B}
+.party .pinfo{display:flex;flex-wrap:nowrap;gap:6px;align-items:center;justify-content:space-between;margin-top:8px;padding:6px 8px;border:2px solid #3A3A50;border-left:6px solid var(--ec);border-radius:6px;background:#FFF8E0;font-size:14px;animation:dIn .25s ease-out both}
+.party .pinfo small{font-size:12px;display:inline-flex;align-items:center;gap:3px}.party .phint{opacity:.8}.party .pinfo>div:first-child{min-width:0;line-height:1.25}.party .pibtn{display:flex;gap:4px;flex:none}.party .pibtn .mbtn{font-size:13px;white-space:nowrap}
+.party .pboxh{display:flex;align-items:baseline;justify-content:space-between;margin:10px 50px 4px 0}.party .pboxh small{font-size:11px;opacity:.75}
+.party .pchips{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:4px;margin-bottom:4px;flex:none}.party .pchips::-webkit-scrollbar{display:none}.party .pchip{flex:none}
+.party .pchip{display:inline-flex;align-items:center;gap:3px;font:inherit;font-size:12px;padding:2px 8px;border:2px solid #3A3A50;border-radius:12px;background:#FBF3DF;color:inherit;cursor:pointer}
+.party .pchip.on{background:var(--ec,#9BC246);color:#2B2B3A;font-weight:bold}
+.party .psort{font-size:12px;margin-bottom:6px}.party .psort button{font:inherit;font-size:12px;border:none;background:none;color:inherit;text-decoration:underline;opacity:.6;cursor:pointer;padding:2px 4px}.party .psort button.on{opacity:1;font-weight:bold;text-decoration:none}
+.party .pbox{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px;padding:8px;border:2px solid #3A3A50;border-radius:8px;background:repeating-linear-gradient(45deg,#E9DCBC 0 10px,#E3D3AE 10px 20px);min-height:90px;flex:1;overflow-y:auto;align-content:start;transition:box-shadow .15s}
+.party .pbox.locked{opacity:.7}
+.party .ptile{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 2px;background:#FBF3DF;border:2px solid #3A3A50;border-bottom:4px solid var(--ec);border-radius:6px;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;transition:transform .15s,box-shadow .15s;animation:dIn .3s ease-out both}
+.party .ptile canvas{width:48px!important;height:48px!important}.party .ptile b{font-size:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.party .ptile small{font-size:10px;display:flex;align-items:center;gap:2px}
+.party .ptile em{position:absolute;top:2px;right:2px;font-size:9px;font-style:normal;background:#F2B22B;border-radius:3px;padding:0 3px}
+.party .ptip{grid-column:1/-1;font-size:13px;text-align:center;opacity:.8}
+.party.pdragging .pslot,.party.pdragging .pbox{box-shadow:0 0 0 2px rgba(242,178,43,.5)}
+.party .phov{box-shadow:0 0 0 4px #F2B22B!important;transform:scale(1.04)}
+.party .plift{opacity:.35}.party .pdrop{animation:pDrop .45s ease-out}
+.pghost{position:fixed;z-index:9999;pointer-events:none;transform:translate(-50%,-60%) scale(1.15);filter:drop-shadow(0 6px 4px rgba(0,0,0,.35));padding:4px;border-radius:50%;background:radial-gradient(circle at 50% 72%,rgba(183,215,122,.9) 0 44%,transparent 62%)}
+.pghost canvas{width:64px;height:64px}
+@keyframes pDrop{0%{transform:scale(.8)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.party *,.pghost *{animation:none!important}}
+@media (orientation:landscape) and (max-height:560px){
+.party h2{margin-top:-4px}.party .pinfo .pibtn .mbtn{padding:0 8px}
+#mbox:has(.party){width:min(calc(100vw - 24px),820px)!important}
+.party{flex-direction:row;gap:12px;height:calc(100dvh - 56px)}.party .pleft{flex:0 0 42%;overflow-y:auto}.party .pright{flex:1 1 0}
+.party .pintro{display:none}.party h2{font-size:20px}
+.party .pslots{grid-template-columns:1fr;gap:10px;padding-top:10px}
+.party .pslot{flex-direction:row;gap:8px;padding:4px 8px 2px;text-align:left}.party .pslot>.pname,.party .pslot>.pmeta,.party .pslot>.php,.party .pslot>small{display:none}
+.party .pslot .pped,.party .lead .pped{width:44px;height:44px;flex:none}.party .pped canvas,.party .lead .pped canvas{max-width:44px;max-height:44px}
+.party .pslot .ptx{display:flex;flex-direction:column;min-width:0}.party .pslot.empty{justify-content:flex-start}
+.party .pchips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.party .pchips::-webkit-scrollbar{display:none}.party .pchip{flex:none}
+.party .pboxh{margin-top:2px}.party .pbox{grid-template-columns:repeat(auto-fill,minmax(70px,1fr))}
+.party .pinfo{margin-top:8px;padding:4px 8px}
+}
+
 </style>
 </head>
 <body>
@@ -1116,7 +1171,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '10 Dec 11:23';
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '10 Dec 11:45';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -3962,6 +4017,85 @@ function openDen(flash) { monIds(); const sc = window.scene, cap = herdWork(), o
       if (t.id === 'dUp') { if (costLack(up).length) return; costPay(up); S.denLv = lv + 1; sfx('quest'); toast(`The den is now level ${lv + 1}: room for ${DEN_WORK[lv + 1]} workers`, 2600); save(); ui(); openDen(); } };
     denAnim(); });
 }
+// Party and box (10 Dec 2026, the developer: swapping "is not intuitive at all ... dragging them from a box onto one of our 3 slots works best,
+// make this look good though and be a full interactive menu"). Three slots at the top (the first is the one beside you), the herd at home as a
+// box below. Drag a Bloombeast from the box onto a slot (or a slot onto a slot to swap, or a slot onto the box to send it home); tapping works
+// too: tap one, then tap where it goes. The box can be filtered by element and sorted. Box changes wait until you're back in the valley.
+let partySel = null, partyF = 'all', partySort = 'lv';
+const partyAt = id => { if (S.mon.id === id) return ['slot', 0]; const t = (S.team || []).findIndex(c => c.id === id); if (t >= 0) return ['slot', t + 1]; const r = (S.ranch || []).findIndex(c => c.id === id); return r >= 0 ? ['box', r] : null; };
+function partyMove(id, to) {   // to: ['slot', i] or ['box']; returns a message when it can't
+  const from = partyAt(id); if (!from) return 'Not found';
+  if (window.scene && scene.wasFighting) return 'Not in the middle of a fight!';
+  const boxy = from[0] === 'box' || to[0] === 'box'; if (boxy && S.run) return 'You can change who is at home once you are back in the valley.';
+  S.team = S.team || []; S.ranch = S.ranch || [];
+  const slots = [S.mon, ...S.team]; while (slots.length < TEAM_MAX) slots.push(null);
+  const c = from[0] === 'slot' ? slots[from[1]] : S.ranch[from[1]];
+  if ((from[0] === 'slot' && from[1] === 0 || to[0] === 'slot' && to[1] === 0) && S.mon.job) return `${S.mon.name} is working on the farm. Bring it back from its Job page first.`;
+  if (to[0] === 'box') { if (from[0] === 'box') return null; if (slots.filter(Boolean).length < 2) return 'Someone has to stay beside you.'; slots[from[1]] = null; S.ranch.push(c); }
+  else if (from[0] === 'box') { const old = slots[to[1]]; S.ranch.splice(from[1], 1); c.job = null; if (old) S.ranch.splice(from[1], 0, old); slots[to[1]] = c; }
+  else { if (from[1] === to[1]) return null; const t = slots[to[1]]; slots[to[1]] = c; slots[from[1]] = t; }
+  const filled = slots.filter(Boolean), lead = slots[0] || filled[0], rest = filled.filter(x => x !== lead);
+  if (lead !== S.mon) { const { job, ...out } = S.mon; if (!out.id) { S.monSeq = (S.monSeq || 1) + 1; out.id = S.monSeq; }
+    const swapRef = x => x === S.mon ? out : x; for (let i = 0; i < rest.length; i++) rest[i] = swapRef(rest[i]); for (let i = 0; i < S.ranch.length; i++) S.ranch[i] = swapRef(S.ranch[i]);
+    S.mon = { ...lead, job: null }; S.mon.st = S.mon.st || {}; S.mon.hp = Math.min(S.mon.hp == null ? monMax() : S.mon.hp, monMax());
+    const sc = window.scene; if (sc && sc.mspr) { const sp = monSp(); sc.mspr.setTexture(monTex(sp), 1).setOrigin(.5, spOY(sp)); sc.mspr.sp = sp; sc.mspr.setAlpha(S.mon.down ? .4 : 1); sc.mon.act = null; sc.fx && sc.fx(sc.mon.x, sc.mon.y - 14, 'leaf_whirl'); } }
+  S.team = rest.slice(0, TEAM_MAX - 1); if (window.scene && scene.herdMons) scene.herdMons(); save(); ui(); return null; }
+function openParty() { monIds(); const keep = modalOpen() && $('mbox').querySelector('.party') ? [($('mbox').querySelector('.pleft') || {}).scrollTop || 0, ($('mbox').querySelector('.pbox') || {}).scrollTop || 0] : null; const run = !!S.run, slots = [S.mon, ...(S.team || [])], box = (S.ranch || []).slice();
+  const col = w => '#' + ((EL.col[wType(w)] || 0x9BC246).toString(16).padStart(6, '0')), gem = w => ASSETS['gem_' + String(wType(w) || '').toLowerCase()] ? `<img src="${ASSETS['gem_' + String(wType(w)).toLowerCase()]}" alt="">` : '';
+  const els = [...new Set(box.map(wType))].filter(Boolean).sort((a, b) => EL.order.indexOf(a) - EL.order.indexOf(b));
+  if (partyF !== 'all' && !els.includes(partyF)) partyF = 'all';
+  const shown = box.filter(c => partyF === 'all' || wType(c) === partyF).sort((a, b) => partySort === 'lv' ? b.lv - a.lv || a.name.localeCompare(b.name) : partySort === 'name' ? a.name.localeCompare(b.name) : EL.order.indexOf(wType(a)) - EL.order.indexOf(wType(b)) || b.lv - a.lv);
+  const label = ['Beside you', 'Second', 'Third'];
+  const slotH = i => { const c = slots[i]; if (!c) return `<div class="pslot empty" data-slot="${i}"><span class="plbl">${label[i]}</span><div class="pped"><b>+</b></div><small>Drag one here</small></div>`;
+    const Q = SPECIES[wSp(c)], hp = c === S.mon ? monMax() : 0;
+    return `<div class="pslot${i === 0 ? ' lead' : ''}${partySel === c.id ? ' sel' : ''}" data-slot="${i}" data-pid="${c.id}" style="--ec:${col(c)}"><span class="plbl">${label[i]}</span><div class="pped">${denSpr(c, 2)}</div>
+      <b class="pname">${c.name}${c.fabled ? ' ★' : ''}</b><small class="pmeta">${gem(c)}Lv ${c.lv}</small>${c === S.mon ? `<i class="php"><b style="width:${S.mon.down ? 0 : Math.round((S.mon.hp || 0) / hp * 100)}%"></b></i>` : ''}<span class="ptx"><b class="pname2">${c.name}</b><small class="pmeta2">${gem(c)}Lv ${c.lv}</small></span>${c === S.mon && S.mon.job ? '<small class="pwork">working on the farm</small>' : ''}</div>`; };
+  const tile = c => `<div class="ptile${partySel === c.id ? ' sel' : ''}${c.job ? ' busy' : ''}" data-pid="${c.id}" style="--ec:${col(c)}">${denSpr(c, 1)}<b>${c.name}</b><small>${gem(c)}Lv ${c.lv}</small>${c.job ? '<em>working</em>' : ''}</div>`;
+  const sel = partySel != null && monById(partySel), sQ = sel && SPECIES[wSp(sel)], sAt = sel && partyAt(sel.id);
+  const info = sel ? `<div class="pinfo" style="--ec:${col(sel)}"><div><b>${sel.name}</b> · Lv ${sel.lv} ${sQ.name !== sel.name ? `· ${sQ.name}` : ''}<br><small>${gem(sel)}${sQ.type} · ${ROLES[sQ.role].name} · ${sQ.move}</small></div>
+      <div class="pibtn"><button class="mbtn" data-pa="prof">Profile</button>${sAt[0] === 'slot' && !run ? '<button class="mbtn" data-pa="home">Send home</button>' : ''}</div></div>` : '';
+  const chips = `<div class="pchips"><button class="pchip${partyF === 'all' ? ' on' : ''}" data-pf="all">All ${box.length}</button>${els.map(e => `<button class="pchip${partyF === e ? ' on' : ''}" data-pf="${e}" style="--ec:#${(EL.col[e] || 0).toString(16).padStart(6, '0')}">${ASSETS['gem_' + e.toLowerCase()] ? `<img src="${ASSETS['gem_' + e.toLowerCase()]}" alt="">` : ''}${e}</button>`).join('')}</div>
+    <div class="psort">Sort: ${[['lv', 'Level'], ['name', 'Name'], ['el', 'Element']].map(([k, n]) => `<button class="${partySort === k ? 'on' : ''}" data-ps="${k}">${n}</button>`).join('')}</div>`;
+  modal(`<div class="party${sel ? (sAt[0] === 'box' ? ' pickbox' : ' pickslot') : ''}"><div class="pleft"><h2>Your party</h2><p class="pintro">Drag from the box onto a slot, or tap one then tap where it goes.</p>
+    <div class="pslots">${[0, 1, 2].map(slotH).join('')}</div>${info}</div>
+    <div class="pright"><div class="pboxh"><h3>At home · ${box.length}</h3>${run ? '<small>Back in the valley to swap with home</small>' : ''}</div>${box.length ? chips : ''}
+    <div class="pbox${run ? ' locked' : ''}" data-box="1">${shown.map(tile).join('') || `<p class="ptip">${box.length ? 'None of that element at home.' : 'Nobody at home yet. Free Bloombeasts in the Rootwood and they join you here.'}</p>`}</div></div></div>${closeBtn}`, () => {
+    $('mClose').onclick = () => { partySel = null; closeModal(); }; denAnim(); partyWire(); partyFit();
+    if (keep) { const l = $('mbox').querySelector('.pleft'); if (l) l.scrollTop = keep[0]; const b = $('mbox').querySelector('.pbox'); if (b) b.scrollTop = keep[1]; } });
+}
+function partyFit() {   // the window fills the screen's height, so the slots and the box are both always in view
+  const m = $('mbox'), p = m && m.querySelector('.party'); if (!p) return; const cs = getComputedStyle(m), mh = parseFloat(cs.maxHeight) || innerHeight - 16;
+  p.style.height = Math.max(260, Math.min(900, mh, innerHeight - 16) - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 4) + 'px'; }
+addEventListener('resize', () => setTimeout(partyFit, 80));
+function partyWire() { const root = $('mbox').querySelector('.party'); if (!root) return; let d = null;
+  const redraw = (msg, id) => { if (msg) { toast(msg, 2200); sfx('no'); } openParty(); if (id != null && !msg) { const e = $('mbox').querySelector(`[data-pid="${id}"]`); if (e) { e.classList.add('pdrop'); } } };
+  const dropAt = (x, y) => { const e = document.elementFromPoint(x, y); if (!e) return null; const s = e.closest('[data-slot]'); if (s) return ['slot', +s.dataset.slot]; if (e.closest('[data-box]') || e.closest('.pboxh') || e.closest('.pchips')) return ['box']; return null; };
+  const act = (id, to) => { const m = partyMove(id, to); if (!m) { sfx('click'); partySel = null; } redraw(m, id); };
+  root.onclick = e => { if (d && d.done) return; const pa = e.target.closest('[data-pa]'), pf = e.target.closest('[data-pf]'), ps = e.target.closest('[data-ps]');
+    if (pf) { partyF = pf.dataset.pf; sfx('click'); return openParty(); } if (ps) { partySort = ps.dataset.ps; sfx('click'); return openParty(); }
+    if (pa) { const c = monById(partySel); if (!c) return; if (pa.dataset.pa === 'prof') { closeModal(); partySel = null; return openJournal('mon', { id: c.id }); } if (pa.dataset.pa === 'home') return act(c.id, ['box']); }
+    const pid = e.target.closest('[data-pid]'), slot = e.target.closest('[data-slot]'), boxEl = e.target.closest('[data-box]');
+    if (partySel != null) { const at = partyAt(partySel);
+      if (slot && !(pid && +pid.dataset.pid === partySel)) return act(partySel, ['slot', +slot.dataset.slot]);
+      if (boxEl && !pid && at && at[0] === 'slot') return act(partySel, ['box']);
+      if (pid && +pid.dataset.pid !== partySel && at) { const tAt = partyAt(+pid.dataset.pid); if (tAt && tAt[0] === 'box' && at[0] === 'slot') return act(+pid.dataset.pid, at); } }
+    if (pid) { const id = +pid.dataset.pid; partySel = partySel === id ? null : id; sfx('click'); return openParty(); } };
+  // dragging: lift a slot at once, a box tile after a short hold or a sideways move (so the box can still scroll up and down)
+  root.onpointerdown = e => { const el = e.target.closest('[data-pid]'); if (!el || e.button > 0) return; d = { id: +el.dataset.pid, el, x: e.clientX, y: e.clientY, pid: e.pointerId, slot: !!el.closest('[data-slot]'), on: false, done: false, t: setTimeout(() => d && !d.on && lift(), 230) }; };
+  const lift = () => { if (!d || (S.run && !d.slot)) return; d.on = true; sfx('click'); const cv = d.el.querySelector('canvas'), g = document.createElement('div'); g.className = 'pghost'; g.style.setProperty('--ec', getComputedStyle(d.el).getPropertyValue('--ec'));
+    if (cv) { const c2 = document.createElement('canvas'); c2.width = cv.width; c2.height = cv.height; c2.getContext('2d').drawImage(cv, 0, 0); g.appendChild(c2); } document.body.appendChild(g); d.g = g; d.el.classList.add('plift'); root.classList.add('pdragging'); move(d.x, d.y); };
+  const move = (x, y) => { if (!d || !d.g) return; d.g.style.left = x + 'px'; d.g.style.top = y + 'px'; root.querySelectorAll('.phov').forEach(h => h.classList.remove('phov')); const t = dropAt(x, y);
+    if (t) { const h = t[0] === 'slot' ? root.querySelector(`[data-slot="${t[1]}"]`) : root.querySelector('[data-box]'); if (h) h.classList.add('phov'); } };
+  const mv = e => { if (!d || e.pointerId !== d.pid) return; const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!d.on) { if (Math.hypot(dx, dy) < 8) return; if (d.slot || Math.abs(dx) > Math.abs(dy)) { clearTimeout(d.t); lift(); } else { clearTimeout(d.t); d = null; return; } }
+    e.preventDefault(); move(e.clientX, e.clientY); };
+  const up = e => { if (!d || e.pointerId !== d.pid) return; clearTimeout(d.t); const was = d; if (!was.on) { d = null; return; }
+    was.done = true; if (was.g) was.g.remove(); root.classList.remove('pdragging'); const t = e.type === 'pointercancel' ? null : dropAt(e.clientX, e.clientY); setTimeout(() => { d = null; }, 0);
+    if (!t) return openParty(); act(was.id, t); };
+  const tm = e => { if (d && d.on) e.preventDefault(); };
+  root.addEventListener('pointermove', mv); addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up); root.addEventListener('touchmove', tm, { passive: false });
+  const stop = () => { if (document.body.contains(root)) return; removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); clearInterval(t0); const g = document.querySelector('.pghost'); if (g) g.remove(); };
+  const t0 = setInterval(stop, 500); }
 function openStand(k, tab = 'put') { const o = S.objs[k]; if (!o) return; o.items = o.items || {}; const room = STAND_N - standN(o), pay = id => Math.round(itemSell(id) * STAND_PAY);
   const rows = tab === 'put' ? Object.keys(S.bag).filter(id => S.bag[id] > 0 && standOk(id)).map(id => ({ k: id, icon: itemIcon(id), name: itemName(id), sub: `${pay(id)}g each on the stand (${itemSell(id)}g in the bin) · you have ${S.bag[id]}`, max: Math.min(S.bag[id], room), why: 'The stand is full', verb: 'Put out', cost: n => `${(n * pay(id)).toLocaleString()}g tomorrow morning`,
       act: n => { n = Math.min(n, invCount(id), STAND_N - standN(o)); if (!n) return false; invRemove(id, n); o.items[id] = (o.items[id] || 0) + n; sfx('coin'); save(); return true; } }))
@@ -8414,14 +8548,14 @@ JP.mon = {
       return `<button class="jmon${me ? ' me' : ''}" data-a="prof" data-k="${c.id}"><span class="mp">${monPic(f, 56)}</span><b>${c.name}${c.fabled ? ' ★' : ''}</b><small>Lv ${c.lv} · ${Q.name}</small>
         <span class="badges"><span title="${Q.type}">${jIcon(elBadge(Q.type))}</span><span title="${ROLES[role].name}">${jIcon('role_' + role)}</span></span>
         <small class="job">${where}</small>${me ? (S.mon.down ? '<small class="lack">Fainted</small>' : jMeter('', S.mon.hp, monMax(), 'hp', '')) : ''}</button>`; };
-    const guide = `<div class="row" style="display:flex;gap:6px;margin-bottom:8px"><button class="jbtn" data-a="elguide" style="flex:1">Elemental Guide</button><button class="jbtn" data-a="dex" style="flex:1">Collection ${dexFound().length}/${RW_CREATURES.length}${dexDue() ? ' •' : ''}</button></div>`;
+    const guide = `<button class="jbtn go jparty" data-a="party" style="width:100%;margin-bottom:6px">Party &amp; box: swap who travels with you</button><div class="row" style="display:flex;gap:6px;margin-bottom:8px"><button class="jbtn" data-a="elguide" style="flex:1">Elemental Guide</button><button class="jbtn" data-a="dex" style="flex:1">Collection ${dexFound().length}/${RW_CREATURES.length}${dexDue() ? ' •' : ''}</button></div>`;
     const party = `<h3 class="jh3">Your party · ${1 + team.length} of ${TEAM_MAX}</h3><div class="jgrid2 mons">${[S.mon, ...team].map(card).join('')}</div>
       ${job === 'farm' ? `<p class="jhint">${S.mon.name} is working on the farm, so it stays home on expeditions${team.length ? ` and ${team[0].name} goes first` : ''}. Bring it back from its Job page.</p>` : ''}
       <h3 class="jh3">At home · ${ranch.length}</h3>${ranch.length ? `<div class="jgrid2 mons">${ranch.map(card).join('')}</div>` : '<p class="jhint">Nobody yet. Free trapped Bloombeasts deep in the Rootwood and they join you; the rest wait here.</p>'}`;
     const c = st.view === 'prof' && monById(st.id) || null, sel = c || S.mon;
     if (!c && J.tall) return { title: 'Bloombeasts', sub: total === 1 ? '1 partner' : `${total} Bloombeasts`, main: guide + party };
     // landscape: the list down the left, the one you picked on the right
-    const side = !J.tall ? `<div class="jmlist" role="list">${monAll().map(m => { const f = m === S.mon ? sp : formAt(m.sp, m.lv); return `<button class="jmrow${m === sel ? ' on' : ''}" data-a="pick" data-k="${m.id}" role="listitem"><span class="mp">${monPic(f, 32)}</span><b>${m.name}${m.fabled ? ' ★' : ''}</b><small>Lv ${m.lv}${m === S.mon ? (job === 'farm' ? ' · working' : ' · beside you') : team.includes(m) ? ' · party' : ' · home'}</small></button>`; }).join('')}</div>` : '';
+    const side = !J.tall ? `<div class="jmlist" role="list"><button class="jbtn go" data-a="party" style="width:100%;margin-bottom:4px;font-size:13px">Party &amp; box</button>${monAll().map(m => { const f = m === S.mon ? sp : formAt(m.sp, m.lv); return `<button class="jmrow${m === sel ? ' on' : ''}" data-a="pick" data-k="${m.id}" role="listitem"><span class="mp">${monPic(f, 32)}</span><b>${m.name}${m.fabled ? ' ★' : ''}</b><small>Lv ${m.lv}${m === S.mon ? (job === 'farm' ? ' · working' : ' · beside you') : team.includes(m) ? ' · party' : ' · home'}</small></button>`; }).join('')}</div>` : '';
     if (sel !== S.mon) return monOther(st, sel, side);
     // a monster's profile (and, in landscape, the profile is shown straight away beside the journal's left column)
     const sum = `<div class="jport sm">${monPic(sp, 60)}</div><div class="jsd"><b>${S.mon.name} · Lv ${S.mon.lv}</b><span class="badges row">${jIcon(elBadge(P.type))}<small>${P.type}</small>${jIcon('role_' + monRole())}<small>${R.name}</small></span>
@@ -8450,6 +8584,7 @@ JP.mon = {
   act(a, el, st) { const p = st.pend, k = el.dataset.k, pts = S.mon.pts || 0;
     if (elGuideAct(a, el)) return;
     if (a === 'dex') return dexSheet();
+    if (a === 'party') return J.close(openParty);
     if (a === 'dexclaim') return dexClaim(+el.dataset.k);
     if (a === 'prof') { const id = +k; if (!monById(id)) return; return J.into(s => { s.view = 'prof'; s.id = id; s.pend = {}; }); }
     if (a === 'pick') { const id = +k; if (!monById(id) || id === st.id) return; st.view = 'prof'; st.id = id; st.pend = {}; return J.draw('tab'); }   /* landscape: the list stays, the right side changes */

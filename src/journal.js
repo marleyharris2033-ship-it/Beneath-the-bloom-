@@ -490,14 +490,14 @@ JP.mon = {
       return `<button class="jmon${me ? ' me' : ''}" data-a="prof" data-k="${c.id}"><span class="mp">${monPic(f, 56)}</span><b>${c.name}${c.fabled ? ' ★' : ''}</b><small>Lv ${c.lv} · ${Q.name}</small>
         <span class="badges"><span title="${Q.type}">${jIcon(elBadge(Q.type))}</span><span title="${ROLES[role].name}">${jIcon('role_' + role)}</span></span>
         <small class="job">${where}</small>${me ? (S.mon.down ? '<small class="lack">Fainted</small>' : jMeter('', S.mon.hp, monMax(), 'hp', '')) : ''}</button>`; };
-    const guide = `<div class="row" style="display:flex;gap:6px;margin-bottom:8px"><button class="jbtn" data-a="elguide" style="flex:1">Elemental Guide</button><button class="jbtn" data-a="dex" style="flex:1">Collection ${dexFound().length}/${RW_CREATURES.length}${dexDue() ? ' •' : ''}</button></div>`;
+    const guide = `<button class="jbtn go jparty" data-a="party" style="width:100%;margin-bottom:6px">Party &amp; box: swap who travels with you</button><div class="row" style="display:flex;gap:6px;margin-bottom:8px"><button class="jbtn" data-a="elguide" style="flex:1">Elemental Guide</button><button class="jbtn" data-a="dex" style="flex:1">Collection ${dexFound().length}/${RW_CREATURES.length}${dexDue() ? ' •' : ''}</button></div>`;
     const party = `<h3 class="jh3">Your party · ${1 + team.length} of ${TEAM_MAX}</h3><div class="jgrid2 mons">${[S.mon, ...team].map(card).join('')}</div>
       ${job === 'farm' ? `<p class="jhint">${S.mon.name} is working on the farm, so it stays home on expeditions${team.length ? ` and ${team[0].name} goes first` : ''}. Bring it back from its Job page.</p>` : ''}
       <h3 class="jh3">At home · ${ranch.length}</h3>${ranch.length ? `<div class="jgrid2 mons">${ranch.map(card).join('')}</div>` : '<p class="jhint">Nobody yet. Free trapped Bloombeasts deep in the Rootwood and they join you; the rest wait here.</p>'}`;
     const c = st.view === 'prof' && monById(st.id) || null, sel = c || S.mon;
     if (!c && J.tall) return { title: 'Bloombeasts', sub: total === 1 ? '1 partner' : `${total} Bloombeasts`, main: guide + party };
     // landscape: the list down the left, the one you picked on the right
-    const side = !J.tall ? `<div class="jmlist" role="list">${monAll().map(m => { const f = m === S.mon ? sp : formAt(m.sp, m.lv); return `<button class="jmrow${m === sel ? ' on' : ''}" data-a="pick" data-k="${m.id}" role="listitem"><span class="mp">${monPic(f, 32)}</span><b>${m.name}${m.fabled ? ' ★' : ''}</b><small>Lv ${m.lv}${m === S.mon ? (job === 'farm' ? ' · working' : ' · beside you') : team.includes(m) ? ' · party' : ' · home'}</small></button>`; }).join('')}</div>` : '';
+    const side = !J.tall ? `<div class="jmlist" role="list"><button class="jbtn go" data-a="party" style="width:100%;margin-bottom:4px;font-size:13px">Party &amp; box</button>${monAll().map(m => { const f = m === S.mon ? sp : formAt(m.sp, m.lv); return `<button class="jmrow${m === sel ? ' on' : ''}" data-a="pick" data-k="${m.id}" role="listitem"><span class="mp">${monPic(f, 32)}</span><b>${m.name}${m.fabled ? ' ★' : ''}</b><small>Lv ${m.lv}${m === S.mon ? (job === 'farm' ? ' · working' : ' · beside you') : team.includes(m) ? ' · party' : ' · home'}</small></button>`; }).join('')}</div>` : '';
     if (sel !== S.mon) return monOther(st, sel, side);
     // a monster's profile (and, in landscape, the profile is shown straight away beside the journal's left column)
     const sum = `<div class="jport sm">${monPic(sp, 60)}</div><div class="jsd"><b>${S.mon.name} · Lv ${S.mon.lv}</b><span class="badges row">${jIcon(elBadge(P.type))}<small>${P.type}</small>${jIcon('role_' + monRole())}<small>${R.name}</small></span>
@@ -526,6 +526,7 @@ JP.mon = {
   act(a, el, st) { const p = st.pend, k = el.dataset.k, pts = S.mon.pts || 0;
     if (elGuideAct(a, el)) return;
     if (a === 'dex') return dexSheet();
+    if (a === 'party') return J.close(openParty);
     if (a === 'dexclaim') return dexClaim(+el.dataset.k);
     if (a === 'prof') { const id = +k; if (!monById(id)) return; return J.into(s => { s.view = 'prof'; s.id = id; s.pend = {}; }); }
     if (a === 'pick') { const id = +k; if (!monById(id) || id === st.id) return; st.view = 'prof'; st.id = id; st.pend = {}; return J.draw('tab'); }   /* landscape: the list stays, the right side changes */

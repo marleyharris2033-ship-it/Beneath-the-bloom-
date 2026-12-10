@@ -2853,6 +2853,85 @@ function openDen(flash) { monIds(); const sc = window.scene, cap = herdWork(), o
       if (t.id === 'dUp') { if (costLack(up).length) return; costPay(up); S.denLv = lv + 1; sfx('quest'); toast(`The den is now level ${lv + 1}: room for ${DEN_WORK[lv + 1]} workers`, 2600); save(); ui(); openDen(); } };
     denAnim(); });
 }
+// Party and box (10 Dec 2026, the developer: swapping "is not intuitive at all ... dragging them from a box onto one of our 3 slots works best,
+// make this look good though and be a full interactive menu"). Three slots at the top (the first is the one beside you), the herd at home as a
+// box below. Drag a Bloombeast from the box onto a slot (or a slot onto a slot to swap, or a slot onto the box to send it home); tapping works
+// too: tap one, then tap where it goes. The box can be filtered by element and sorted. Box changes wait until you're back in the valley.
+let partySel = null, partyF = 'all', partySort = 'lv';
+const partyAt = id => { if (S.mon.id === id) return ['slot', 0]; const t = (S.team || []).findIndex(c => c.id === id); if (t >= 0) return ['slot', t + 1]; const r = (S.ranch || []).findIndex(c => c.id === id); return r >= 0 ? ['box', r] : null; };
+function partyMove(id, to) {   // to: ['slot', i] or ['box']; returns a message when it can't
+  const from = partyAt(id); if (!from) return 'Not found';
+  if (window.scene && scene.wasFighting) return 'Not in the middle of a fight!';
+  const boxy = from[0] === 'box' || to[0] === 'box'; if (boxy && S.run) return 'You can change who is at home once you are back in the valley.';
+  S.team = S.team || []; S.ranch = S.ranch || [];
+  const slots = [S.mon, ...S.team]; while (slots.length < TEAM_MAX) slots.push(null);
+  const c = from[0] === 'slot' ? slots[from[1]] : S.ranch[from[1]];
+  if ((from[0] === 'slot' && from[1] === 0 || to[0] === 'slot' && to[1] === 0) && S.mon.job) return `${S.mon.name} is working on the farm. Bring it back from its Job page first.`;
+  if (to[0] === 'box') { if (from[0] === 'box') return null; if (slots.filter(Boolean).length < 2) return 'Someone has to stay beside you.'; slots[from[1]] = null; S.ranch.push(c); }
+  else if (from[0] === 'box') { const old = slots[to[1]]; S.ranch.splice(from[1], 1); c.job = null; if (old) S.ranch.splice(from[1], 0, old); slots[to[1]] = c; }
+  else { if (from[1] === to[1]) return null; const t = slots[to[1]]; slots[to[1]] = c; slots[from[1]] = t; }
+  const filled = slots.filter(Boolean), lead = slots[0] || filled[0], rest = filled.filter(x => x !== lead);
+  if (lead !== S.mon) { const { job, ...out } = S.mon; if (!out.id) { S.monSeq = (S.monSeq || 1) + 1; out.id = S.monSeq; }
+    const swapRef = x => x === S.mon ? out : x; for (let i = 0; i < rest.length; i++) rest[i] = swapRef(rest[i]); for (let i = 0; i < S.ranch.length; i++) S.ranch[i] = swapRef(S.ranch[i]);
+    S.mon = { ...lead, job: null }; S.mon.st = S.mon.st || {}; S.mon.hp = Math.min(S.mon.hp == null ? monMax() : S.mon.hp, monMax());
+    const sc = window.scene; if (sc && sc.mspr) { const sp = monSp(); sc.mspr.setTexture(monTex(sp), 1).setOrigin(.5, spOY(sp)); sc.mspr.sp = sp; sc.mspr.setAlpha(S.mon.down ? .4 : 1); sc.mon.act = null; sc.fx && sc.fx(sc.mon.x, sc.mon.y - 14, 'leaf_whirl'); } }
+  S.team = rest.slice(0, TEAM_MAX - 1); if (window.scene && scene.herdMons) scene.herdMons(); save(); ui(); return null; }
+function openParty() { monIds(); const keep = modalOpen() && $('mbox').querySelector('.party') ? [($('mbox').querySelector('.pleft') || {}).scrollTop || 0, ($('mbox').querySelector('.pbox') || {}).scrollTop || 0] : null; const run = !!S.run, slots = [S.mon, ...(S.team || [])], box = (S.ranch || []).slice();
+  const col = w => '#' + ((EL.col[wType(w)] || 0x9BC246).toString(16).padStart(6, '0')), gem = w => ASSETS['gem_' + String(wType(w) || '').toLowerCase()] ? `<img src="${ASSETS['gem_' + String(wType(w)).toLowerCase()]}" alt="">` : '';
+  const els = [...new Set(box.map(wType))].filter(Boolean).sort((a, b) => EL.order.indexOf(a) - EL.order.indexOf(b));
+  if (partyF !== 'all' && !els.includes(partyF)) partyF = 'all';
+  const shown = box.filter(c => partyF === 'all' || wType(c) === partyF).sort((a, b) => partySort === 'lv' ? b.lv - a.lv || a.name.localeCompare(b.name) : partySort === 'name' ? a.name.localeCompare(b.name) : EL.order.indexOf(wType(a)) - EL.order.indexOf(wType(b)) || b.lv - a.lv);
+  const label = ['Beside you', 'Second', 'Third'];
+  const slotH = i => { const c = slots[i]; if (!c) return `<div class="pslot empty" data-slot="${i}"><span class="plbl">${label[i]}</span><div class="pped"><b>+</b></div><small>Drag one here</small></div>`;
+    const Q = SPECIES[wSp(c)], hp = c === S.mon ? monMax() : 0;
+    return `<div class="pslot${i === 0 ? ' lead' : ''}${partySel === c.id ? ' sel' : ''}" data-slot="${i}" data-pid="${c.id}" style="--ec:${col(c)}"><span class="plbl">${label[i]}</span><div class="pped">${denSpr(c, 2)}</div>
+      <b class="pname">${c.name}${c.fabled ? ' ★' : ''}</b><small class="pmeta">${gem(c)}Lv ${c.lv}</small>${c === S.mon ? `<i class="php"><b style="width:${S.mon.down ? 0 : Math.round((S.mon.hp || 0) / hp * 100)}%"></b></i>` : ''}<span class="ptx"><b class="pname2">${c.name}</b><small class="pmeta2">${gem(c)}Lv ${c.lv}</small></span>${c === S.mon && S.mon.job ? '<small class="pwork">working on the farm</small>' : ''}</div>`; };
+  const tile = c => `<div class="ptile${partySel === c.id ? ' sel' : ''}${c.job ? ' busy' : ''}" data-pid="${c.id}" style="--ec:${col(c)}">${denSpr(c, 1)}<b>${c.name}</b><small>${gem(c)}Lv ${c.lv}</small>${c.job ? '<em>working</em>' : ''}</div>`;
+  const sel = partySel != null && monById(partySel), sQ = sel && SPECIES[wSp(sel)], sAt = sel && partyAt(sel.id);
+  const info = sel ? `<div class="pinfo" style="--ec:${col(sel)}"><div><b>${sel.name}</b> · Lv ${sel.lv} ${sQ.name !== sel.name ? `· ${sQ.name}` : ''}<br><small>${gem(sel)}${sQ.type} · ${ROLES[sQ.role].name} · ${sQ.move}</small></div>
+      <div class="pibtn"><button class="mbtn" data-pa="prof">Profile</button>${sAt[0] === 'slot' && !run ? '<button class="mbtn" data-pa="home">Send home</button>' : ''}</div></div>` : '';
+  const chips = `<div class="pchips"><button class="pchip${partyF === 'all' ? ' on' : ''}" data-pf="all">All ${box.length}</button>${els.map(e => `<button class="pchip${partyF === e ? ' on' : ''}" data-pf="${e}" style="--ec:#${(EL.col[e] || 0).toString(16).padStart(6, '0')}">${ASSETS['gem_' + e.toLowerCase()] ? `<img src="${ASSETS['gem_' + e.toLowerCase()]}" alt="">` : ''}${e}</button>`).join('')}</div>
+    <div class="psort">Sort: ${[['lv', 'Level'], ['name', 'Name'], ['el', 'Element']].map(([k, n]) => `<button class="${partySort === k ? 'on' : ''}" data-ps="${k}">${n}</button>`).join('')}</div>`;
+  modal(`<div class="party${sel ? (sAt[0] === 'box' ? ' pickbox' : ' pickslot') : ''}"><div class="pleft"><h2>Your party</h2><p class="pintro">Drag from the box onto a slot, or tap one then tap where it goes.</p>
+    <div class="pslots">${[0, 1, 2].map(slotH).join('')}</div>${info}</div>
+    <div class="pright"><div class="pboxh"><h3>At home · ${box.length}</h3>${run ? '<small>Back in the valley to swap with home</small>' : ''}</div>${box.length ? chips : ''}
+    <div class="pbox${run ? ' locked' : ''}" data-box="1">${shown.map(tile).join('') || `<p class="ptip">${box.length ? 'None of that element at home.' : 'Nobody at home yet. Free Bloombeasts in the Rootwood and they join you here.'}</p>`}</div></div></div>${closeBtn}`, () => {
+    $('mClose').onclick = () => { partySel = null; closeModal(); }; denAnim(); partyWire(); partyFit();
+    if (keep) { const l = $('mbox').querySelector('.pleft'); if (l) l.scrollTop = keep[0]; const b = $('mbox').querySelector('.pbox'); if (b) b.scrollTop = keep[1]; } });
+}
+function partyFit() {   // the window fills the screen's height, so the slots and the box are both always in view
+  const m = $('mbox'), p = m && m.querySelector('.party'); if (!p) return; const cs = getComputedStyle(m), mh = parseFloat(cs.maxHeight) || innerHeight - 16;
+  p.style.height = Math.max(260, Math.min(900, mh, innerHeight - 16) - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 4) + 'px'; }
+addEventListener('resize', () => setTimeout(partyFit, 80));
+function partyWire() { const root = $('mbox').querySelector('.party'); if (!root) return; let d = null;
+  const redraw = (msg, id) => { if (msg) { toast(msg, 2200); sfx('no'); } openParty(); if (id != null && !msg) { const e = $('mbox').querySelector(`[data-pid="${id}"]`); if (e) { e.classList.add('pdrop'); } } };
+  const dropAt = (x, y) => { const e = document.elementFromPoint(x, y); if (!e) return null; const s = e.closest('[data-slot]'); if (s) return ['slot', +s.dataset.slot]; if (e.closest('[data-box]') || e.closest('.pboxh') || e.closest('.pchips')) return ['box']; return null; };
+  const act = (id, to) => { const m = partyMove(id, to); if (!m) { sfx('click'); partySel = null; } redraw(m, id); };
+  root.onclick = e => { if (d && d.done) return; const pa = e.target.closest('[data-pa]'), pf = e.target.closest('[data-pf]'), ps = e.target.closest('[data-ps]');
+    if (pf) { partyF = pf.dataset.pf; sfx('click'); return openParty(); } if (ps) { partySort = ps.dataset.ps; sfx('click'); return openParty(); }
+    if (pa) { const c = monById(partySel); if (!c) return; if (pa.dataset.pa === 'prof') { closeModal(); partySel = null; return openJournal('mon', { id: c.id }); } if (pa.dataset.pa === 'home') return act(c.id, ['box']); }
+    const pid = e.target.closest('[data-pid]'), slot = e.target.closest('[data-slot]'), boxEl = e.target.closest('[data-box]');
+    if (partySel != null) { const at = partyAt(partySel);
+      if (slot && !(pid && +pid.dataset.pid === partySel)) return act(partySel, ['slot', +slot.dataset.slot]);
+      if (boxEl && !pid && at && at[0] === 'slot') return act(partySel, ['box']);
+      if (pid && +pid.dataset.pid !== partySel && at) { const tAt = partyAt(+pid.dataset.pid); if (tAt && tAt[0] === 'box' && at[0] === 'slot') return act(+pid.dataset.pid, at); } }
+    if (pid) { const id = +pid.dataset.pid; partySel = partySel === id ? null : id; sfx('click'); return openParty(); } };
+  // dragging: lift a slot at once, a box tile after a short hold or a sideways move (so the box can still scroll up and down)
+  root.onpointerdown = e => { const el = e.target.closest('[data-pid]'); if (!el || e.button > 0) return; d = { id: +el.dataset.pid, el, x: e.clientX, y: e.clientY, pid: e.pointerId, slot: !!el.closest('[data-slot]'), on: false, done: false, t: setTimeout(() => d && !d.on && lift(), 230) }; };
+  const lift = () => { if (!d || (S.run && !d.slot)) return; d.on = true; sfx('click'); const cv = d.el.querySelector('canvas'), g = document.createElement('div'); g.className = 'pghost'; g.style.setProperty('--ec', getComputedStyle(d.el).getPropertyValue('--ec'));
+    if (cv) { const c2 = document.createElement('canvas'); c2.width = cv.width; c2.height = cv.height; c2.getContext('2d').drawImage(cv, 0, 0); g.appendChild(c2); } document.body.appendChild(g); d.g = g; d.el.classList.add('plift'); root.classList.add('pdragging'); move(d.x, d.y); };
+  const move = (x, y) => { if (!d || !d.g) return; d.g.style.left = x + 'px'; d.g.style.top = y + 'px'; root.querySelectorAll('.phov').forEach(h => h.classList.remove('phov')); const t = dropAt(x, y);
+    if (t) { const h = t[0] === 'slot' ? root.querySelector(`[data-slot="${t[1]}"]`) : root.querySelector('[data-box]'); if (h) h.classList.add('phov'); } };
+  const mv = e => { if (!d || e.pointerId !== d.pid) return; const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!d.on) { if (Math.hypot(dx, dy) < 8) return; if (d.slot || Math.abs(dx) > Math.abs(dy)) { clearTimeout(d.t); lift(); } else { clearTimeout(d.t); d = null; return; } }
+    e.preventDefault(); move(e.clientX, e.clientY); };
+  const up = e => { if (!d || e.pointerId !== d.pid) return; clearTimeout(d.t); const was = d; if (!was.on) { d = null; return; }
+    was.done = true; if (was.g) was.g.remove(); root.classList.remove('pdragging'); const t = e.type === 'pointercancel' ? null : dropAt(e.clientX, e.clientY); setTimeout(() => { d = null; }, 0);
+    if (!t) return openParty(); act(was.id, t); };
+  const tm = e => { if (d && d.on) e.preventDefault(); };
+  root.addEventListener('pointermove', mv); addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up); root.addEventListener('touchmove', tm, { passive: false });
+  const stop = () => { if (document.body.contains(root)) return; removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); clearInterval(t0); const g = document.querySelector('.pghost'); if (g) g.remove(); };
+  const t0 = setInterval(stop, 500); }
 function openStand(k, tab = 'put') { const o = S.objs[k]; if (!o) return; o.items = o.items || {}; const room = STAND_N - standN(o), pay = id => Math.round(itemSell(id) * STAND_PAY);
   const rows = tab === 'put' ? Object.keys(S.bag).filter(id => S.bag[id] > 0 && standOk(id)).map(id => ({ k: id, icon: itemIcon(id), name: itemName(id), sub: `${pay(id)}g each on the stand (${itemSell(id)}g in the bin) · you have ${S.bag[id]}`, max: Math.min(S.bag[id], room), why: 'The stand is full', verb: 'Put out', cost: n => `${(n * pay(id)).toLocaleString()}g tomorrow morning`,
       act: n => { n = Math.min(n, invCount(id), STAND_N - standN(o)); if (!n) return false; invRemove(id, n); o.items[id] = (o.items[id] || 0) + n; sfx('coin'); save(); return true; } }))
