@@ -38,6 +38,8 @@ const CROPS = {
   // Medicinal Herb as a farm crop (10 Dec 2026, the economy check): its seeds fall from herb grass on runs and Iris sells them (shop: never in the seed shop).
   // Not a money crop (it sells for 12): it's for the clinic, Herb Broth, Iris's requests and her quest. Pictures are stand-ins (crops_herb, tools/art/treat_icons.py herb_art).
   herb: { tex: 'crops_herb', row: 0, sf: [0, 1, 2, 3], name: 'Medicinal Herb', days: 4, seed: 10, sell: 12, shop: 'iris' },
+  // the Sunken Hollows' crop (the loot plan, 10 Dec 2026): bulbs from swamp runs; grows only on dug soil within 2 tiles of water (water: 1). Stand-in pictures (crops_marsh).
+  marshlily: { tex: 'crops_marsh', row: 0, sf: [0, 1, 2, 3], name: 'Marshlily', days: 6, seed: 0, sell: 220, rare: 'the Sunken Hollows', back: .5, water: 1 },
 };
 // every item, with the original game's sell prices (placeables have no sell price and can't be shipped)
 const ITEMS = {
@@ -108,6 +110,16 @@ const ITEMS = {
   // Rootwood's tree (expedition-only): the seed sometimes falls when you chop a tree on a run; at home it grows in 10 days, and chopping it gives the logs and sometimes a seed back
   ironbark_seed: { name: 'Ironbark Seed', icon: 'i_ironbark_seed', place: 'obj', grows: 'ironbark', days: 10, desc: 'From the trees of Rootwood. Plant it on grass: it grows into an Ironbark tree in 10 days. Chopping the tree sometimes gives a seed back.' },
   ironbark_log: { name: 'Ironbark Log', sell: 15, icon: 'i_ironbark_log', desc: 'Dark, heavy timber from an Ironbark tree. For stronger gear and bigger buildings.' },
+  // the Sunken Hollows' materials (the loot plan, 10 Dec 2026; numbers starting values, the developer's to tune). Icons are stand-ins (tools/build/hollows_assets.py ITEM_ART)
+  mirewillow_seed: { name: 'Mirewillow Sapling', icon: 'i_mirewillow_seed', place: 'obj', grows: 'mirewillow', days: 12, desc: 'From the swamp trees of the Sunken Hollows. Plant it on grass: it grows into a Mirewillow in 12 days.' },
+  mirewillow_log: { name: 'Mirewillow Log', sell: 30, icon: 'i_mirewillow_log', desc: 'Pale, springy timber from a Mirewillow. It needs an iron axe. For swamp gear, furniture and fishing gear.' },
+  bog_reed: { name: 'Bog Reed', sell: 6, icon: 'i_bog_reed', desc: 'Tough reeds from the swamp\'s reed beds. Baskets, thatch, bait, nets and bedding.' },
+  peat: { name: 'Peat', sell: 10, icon: 'i_peat', desc: 'Dried bog. Two peat burn like one coal in the forge.' },
+  willow_rod: { name: 'Willow Rod', sell: 0, icon: 'i_willow_rod', desc: 'Hold it and press USE on a Fishing Hut to fit it: the hut then catches two fish a night (up to 12).' },
+  reed_bait: { name: 'Reed Bait', sell: 4, icon: 'i_reed_bait', desc: 'Hold it and press USE on a Fishing Hut: each night with bait, the hut keeps the better of two catches.' },
+  reed_bedding: { name: 'Reed Bedding', sell: 0, icon: 'i_reed_bedding', desc: 'Hold it and press USE on your Bloombeast Den: workers there learn their jobs a quarter faster.' },
+  reed_net: { name: 'Reed Net', icon: 'i_reed_net', place: 'obj', water: 1, desc: 'Place it within 2 tiles of water. Catches a small fish each night (up to 4).' },
+  reed_basket: { name: 'Reed Basket', icon: 'o_reed_basket', place: 'obj', desc: 'A small chest of woven reeds: 12 slots.' },
 };
 for (const [k, c] of Object.entries(CROPS)) { ITEMS[k] = { name: c.name, sell: c.sell, icon: 'i_' + k, desc: `Sells for ${c.sell}g.` };
   ITEMS['seed_' + k] = { name: c.name + ' Seeds', icon: 'i_s_' + k, seed: k, desc: `Plant on dug soil. Ready in ${c.days} days.` }; }
@@ -121,6 +133,7 @@ Object.assign(ITEMS, {
 });
 Object.assign(ITEMS.herb, { desc: 'A lilac herb from the Rootwood, and now your own fields. Healers know what to do with it.' }); ITEMS.seed_herb.desc = 'Plant on dug soil. Ready in 4 days. Sold by Iris at her clinic; now and then one falls from herb grass in the Rootwood.';
 for (const [k, c] of Object.entries(CROPS)) if (c.rare) { ITEMS[k].desc = `A rare crop from ${c.rare}. Sells for ${c.sell}g, but it is worth more cooked.`; ITEMS['seed_' + k].desc = `Found on expeditions to ${c.rare}. Plant on dug soil. Ready in ${c.days} days; a harvest sometimes gives a seed back.`; }
+Object.assign(ITEMS.seed_marshlily, { name: 'Marshlily Bulb', sell: 60, desc: 'From the swamps of the Sunken Hollows. Plant it on dug soil within 2 tiles of water: a Marshlily in 6 days.' }); ITEMS.marshlily.desc = 'A rare pale lily from the Sunken Hollows. Sells for 220g.';
 for (const it of Object.values(ITEMS)) it.stack = it.tool ? 1 : it.place === 'obj' ? 99 : 999;
 const itemName = id => ITEMS[id].name + (typeof S !== 'undefined' && S && S.gup && S.gup[id] ? ' +' + S.gup[id] : ''), itemSell = id => ITEMS[id].sell || 0, itemIcon = id => ITEMS[id].icon;
 // the original game's recipes for these items
@@ -283,6 +296,7 @@ const DEBRIS = {
   apple: { tex: ['apple_tree'], hp: 8, tool: 'axe', tree: 'stump_apple', drop: () => ({ wood: 8 }) },
   f_apple: { tex: [ASSETS.w_apple ? 'w_apple' : 'i_apple'], hp: 1, forage: 1, drop: () => ({ apple: 1 }) },   /* a windfall under an apple tree (10 Dec 2026) */
   ironbark: { tex: ['ironbark'], hp: 12, tool: 'axe', need: 'copper_axe', tree: 'stump_ironbark', drop: () => ({ ironbark_log: 4, ...(Math.random() < .25 ? { ironbark_seed: 1 } : {}) }) },
+  mirewillow: { tex: ['sh_willow_s'], hp: 14, tool: 'axe', need: 'iron_axe', tree: 'stump_ironbark', drop: () => ({ mirewillow_log: 4, ...(Math.random() < .25 ? { mirewillow_seed: 1 } : {}) }) },   /* grown from a sapling (the loot plan) */
 };
 const MAX_EN = 270, CAN_MAX = 40;
 // ---------- RPG (1 Dec 2026): you fight with weapons, wear armour, and spend stat points; Fablemon fight on their own by role ----------
@@ -355,7 +369,7 @@ const RX_CD = 3;   // seconds before the same reaction can happen again on the s
 const RUNE_GEM = { Ember: 'Cinderstone', Tide: 'Tidalstone', Leaf: 'Verdantstone', Stone: 'Bedrockstone', Gale: 'Windstone', Spark: 'Stormstone', Frost: 'Rimestone', Shade: 'Hollowstone', Glow: 'Dawnstone', Wild: 'Fangstone' };
 const RUNE_RAR = [{ name: 'Common', pct: .1, ch: .1, fee: 100 }, { name: 'Uncommon', pct: .2, ch: .15, fee: 250 }, { name: 'Rare', pct: .3, ch: .2, fee: 500 },
   { name: 'Epic', pct: .4, ch: .25, fee: 1000 }, { name: 'Legendary', pct: .5, ch: .3, fee: 0 }];
-const RUNE_REGION = { rootwood: 'Leaf' }, RUNE_FIRST_R = 1, RUNE_REPEAT = .5, RUNE_ELITE = .15;   // first guardian win: an Uncommon stone of the region's element; later wins and elites: a chance of a Common
+const RUNE_REGION = { rootwood: 'Leaf', hollows: 'Tide' }, RUNE_FIRST_R = 1, RUNE_REPEAT = .5, RUNE_ELITE = .15;   // first guardian win: an Uncommon stone of the region's element; later wins and elites: a chance of a Common
 const runeId = (el, r) => `rune_${el.toLowerCase()}_${r}`;
 const runeOf = id => { const m = /^rune_([a-z]+)_(\d)$/.exec(id || ''), el = m && EL.order.find(e => e.toLowerCase() === m[1]); return el ? { el, r: +m[2], ...RUNE_RAR[+m[2]] } : null; };
 for (const el of EL.order) for (let r = 0; r < 5; r++) { const R = RUNE_RAR[r]; ITEMS[runeId(el, r)] = { name: `${R.name} ${RUNE_GEM[el]}`, sell: 0, icon: 'i_' + runeId(el, r), rune: 1, stack: 99,
@@ -645,6 +659,11 @@ const armRes = el => !el ? 1 : Math.max(.4, 1 - EL_RES * Object.values(S.equip |
 WEAPONS.ironbark_bow = { ...WEAPONS.copper_bow, name: 'Ironbark Bow', atk: 22, need: { ironbark_log: 8, fiber: 12 }, desc: 'Ironbark bends and never breaks. Fast arrows fly far and go through up to four foes.' };
 WEAPONS.ironbark_staff = { ...WEAPONS.copper_staff, name: 'Ironbark Staff', atk: 19, need: { ironbark_log: 6, glowroot: 2 }, desc: 'Glowroot sap set in Ironbark: a quick shard that jumps from the foe it hits to two more.' };
 for (const id of ['ironbark_bow', 'ironbark_staff']) { delete WEAPONS[id].learn; delete WEAPONS[id].st; }
+// Mirewillow gear (the loot plan, 10 Dec 2026): between iron and gold, as Ironbark's is between copper and iron. Starting values, the developer's to tune.
+WEAPONS.mirewillow_bow = { ...WEAPONS.copper_bow, name: 'Mirewillow Bow', atk: 24, pierce: 4, need: { mirewillow_log: 8, bog_reed: 6, iron_bar: 1 }, desc: 'Springy swamp willow: fast arrows that go through up to four foes.' };
+WEAPONS.mirewillow_staff = { ...WEAPONS.copper_staff, name: 'Mirewillow Staff', atk: 25, proj: 'shard', splash: 0, chain: 3, pspd: 180, need: { mirewillow_log: 6, marshlily: 2 }, desc: 'Marshlily sap set in willow: a quick shard that jumps from the foe it hits to three more.' };
+for (const id of ['mirewillow_bow', 'mirewillow_staff']) { delete WEAPONS[id].learn; delete WEAPONS[id].st; }
+ARMOUR.mirewillow_shield = { name: 'Mirewillow Shield', slot: 'hand', def: 8, need: { mirewillow_log: 12, iron_bar: 2 }, desc: 'Willow staves bent round an iron rim. Carried in your other hand.' };
 for (const [id, Wp] of Object.entries(WEAPONS)) { ITEMS[id] = { name: Wp.name, icon: 'i_' + id, weapon: 1, tool: 1, stack: 1, desc: `${Wp.desc} Attack ${Wp.atk}. Hold it and press USE.` }; RECIPES.push({ out: id, n: 1, need: Wp.need, ...(GEAR_ST[id] ? { st: GEAR_ST[id] } : {}), ...(Wp.learn ? { learn: Wp.learn } : {}) }); }
 for (const [id, Ar] of Object.entries(ARMOUR)) { ITEMS[id] = { name: Ar.name, icon: 'i_' + id, armour: Ar.slot, stack: 1, desc: `${Ar.desc} Defence +${Ar.def}. Wear it from your inventory or your page.` }; RECIPES.push({ out: id, n: 1, need: Ar.need, ...(GEAR_ST[id] ? { st: GEAR_ST[id] } : {}) }); }
 // stand-in icons for the farm's gear until drawn ones come (the nearest piece's own picture)
@@ -704,7 +723,7 @@ for (const T of GEAR_T) for (const k of FOUND_KINDS) { const bid = (GEAR_HAVE[T.
 const FOUND_SELL = { uncommon: 40, rare: 80, epic: 150, legend: 300 };
 for (const [id, F] of Object.entries(FOUND)) ITEMS[id].sell = Math.round(FOUND_SELL[F.r] * 1.5 ** (GEAR_T.findIndex(T => T.id === F.tier)) / 5) * 5;
 // guardian gear: the Bramble Chief's (plan: IvoryRed's forest set, items.zip's crown and Brambleheart); later guardians add theirs here
-const GUARD_GEAR = { rootwood: ['bw_helm', 'bw_chest', 'bw_boots', 'bramble_crown', 'brambleheart'] };
+const GUARD_GEAR = { rootwood: ['bw_helm', 'bw_chest', 'bw_boots', 'bramble_crown', 'brambleheart'], hollows: ['bm_helm', 'bm_boots', 'mire_fang', 'bogvine_trident'] };
 Object.assign(ARMOUR, {
   bw_helm: { name: 'Bramblewarden Helm', slot: 'head', def: 6, str: 2, res: 'Leaf', desc: 'Grown, not forged, from the Chief\'s own thorns. +2 Strength.' },
   bw_chest: { name: 'Bramblewarden Plate', slot: 'body', def: 9, str: 2, res: 'Leaf', desc: 'Bark plates bound with living briar. +2 Strength.' },
@@ -714,6 +733,16 @@ for (const id of ['bw_helm', 'bw_chest', 'bw_boots', 'bramble_crown']) { const A
 WEAPONS.brambleheart = { ...WEAPONS.iron_sword, name: 'Brambleheart', atk: Math.round(WEAPONS.iron_sword.atk * 1.08), crit: .08, el: 'Leaf', elp: .35, ech: .2, desc: 'The Bramble Chief\'s thorned blade. Part of each blow strikes as Leaf, and can root foes.' };   /* attack x1.15 and 35% Leaf (was x1.3 and 50%): balance check 8 Dec 2026, the developer's yes */
 delete WEAPONS.brambleheart.need;
 ITEMS.brambleheart = { name: 'Brambleheart', icon: 'i_brambleheart', weapon: 1, tool: 1, stack: 1, desc: `${WEAPONS.brambleheart.desc} Attack ${WEAPONS.brambleheart.atk}. Hold it and press USE.` };
+// the Bog Mother's set (the loot plan, 10 Dec 2026): crafted iron and a small step, with a swamp trick; like the Chief's, never upgraded. Icons are stand-ins.
+Object.assign(ARMOUR, {
+  bm_helm: { name: "Diver's Helm", slot: 'head', def: 6, vit: 2, res: 'Tide', desc: 'A brass-ringed helm the Bog Mother had swallowed whole. +2 Vitality.' },
+  bm_boots: { name: 'Mirehopper Boots', slot: 'feet', def: 4, agi: 1, dash: .15, desc: 'Webbed and springy. Your dodge goes 15% further. +1 Dexterity.' } });
+for (const id of ['bm_helm', 'bm_boots']) { const Ar = ARMOUR[id]; ITEMS[id] = { name: Ar.name, icon: 'i_' + id, armour: Ar.slot, stack: 1, desc: `${Ar.desc}${Ar.res ? ` Takes ${EL_RES * 100}% less from ${Ar.res} foes.` : ''} Defence +${Ar.def}. Wear it from your inventory or your page.` }; }
+for (const [id, base, extra, desc] of [['mire_fang', 'iron_dagger', { crit: (WEAPONS.iron_dagger.crit || 0) + .08 }, 'A fang from the Bog Mother\'s jaw. Part of each blow strikes as Tide, and more of them are critical.'],
+  ['bogvine_trident', 'iron_trident', { pull: 1.5 }, 'Bog-vine bound to three iron tines. Part of each blow strikes as Tide, and its pull drags foes further.']]) {
+  const B = WEAPONS[base]; if (!B) continue; WEAPONS[id] = { ...B, ...extra, name: { mire_fang: 'Mire Fang', bogvine_trident: 'Bogvine Trident' }[id], atk: Math.round(B.atk * 1.08), el: 'Tide', elp: .35, ech: .2, desc }; delete WEAPONS[id].need; delete WEAPONS[id].learn; delete WEAPONS[id].st;
+  ITEMS[id] = { name: WEAPONS[id].name, icon: 'i_' + id, weapon: 1, tool: 1, stack: 1, desc: `${desc} Attack ${WEAPONS[id].atk}. Hold it and press USE.` }; }
+const eqDash = () => Object.values(S.equip || {}).reduce((a, id) => a + ((ARMOUR[id] || {}).dash || 0), 0);   /* Mirehopper Boots */
 // keepsakes (8 Dec 2026, the plan's rewards map, approved): each early villager gives you something of theirs once their own quest is done,
 // handed over the next time you talk to them (so saves that finished those quests long ago get theirs too). S.keep (new field): id -> 1.
 // Hollis gives his coat once the opening is over. Numbers are starting values, the developer's to tune.
@@ -725,6 +754,14 @@ const KEEP_W = { bram_axe: ['Bram\'s Masterwork Axe', 'copper_battleaxe', 1, { k
   abel_mallet: ['Builder\'s Mallet', 'copper_mace', 1, { daze: 1.2 }, 'Made from the first Ironbark you brought Abel. Its slam dazes for longer.'] };
 for (const [id, [name, base, m, extra, desc]] of Object.entries(KEEP_W)) { const B = WEAPONS[base]; WEAPONS[id] = { ...B, ...extra, name, atk: Math.round(B.atk * m), desc }; delete WEAPONS[id].need; delete WEAPONS[id].learn;
   ITEMS[id] = { name, icon: 'i_' + id, weapon: 1, tool: 1, stack: 1, desc: `${desc} Attack ${WEAPONS[id].atk}. Hold it and press USE.` }; }
+// the Hollows villagers' keepsakes (the loot plan): ready for when Fern, Arthur, Pip and Hazel come home (KEEPSAKE below)
+if (WEAPONS.iron_trident) { WEAPONS.angler_trident = { ...WEAPONS.iron_trident, pull: 1, angler: 1, name: "Angler's Trident", desc: "Arthur's trident. Held while you empty a Fishing Hut or a Reed Net, it brings in one more fish." }; delete WEAPONS.angler_trident.need; delete WEAPONS.angler_trident.learn; delete WEAPONS.angler_trident.st;
+  ITEMS.angler_trident = { name: "Angler's Trident", icon: 'i_angler_trident', weapon: 1, tool: 1, stack: 1, desc: `${WEAPONS.angler_trident.desc} Attack ${WEAPONS.angler_trident.atk}. Hold it and press USE.` }; }
+ARMOUR.chef_hat = { name: "Chef's Hat", slot: 'head', def: 2, chef: .15, desc: "Hazel's spare hat. Food heals you 15% more." };
+ITEMS.chef_hat = { name: "Chef's Hat", icon: 'i_chef_hat', armour: 'head', stack: 1, desc: `${ARMOUR.chef_hat.desc} Defence +2. Wear it from your inventory or your page.` };
+ITEMS.vine_hoe = { name: 'Vine Hoe', icon: 'i_vine_hoe', tool: 1, stack: 1, as: 'hoe', tier: 2, waters: 1, desc: "Fern's hoe: works like an iron hoe, and the soil it turns is watered as well." };
+ITEMS.pips_pack = { name: "Pip's Pack", icon: 'i_pips_pack', stack: 1, desc: "Pip's old satchel, patched and oiled. It will give you 4 more inventory slots once Pip's story is in the game." };
+const eqChef = () => Object.values(S.equip || {}).reduce((a, id) => a + ((ARMOUR[id] || {}).chef || 0), 0);
 ARMOUR.hollis_coat = { name: 'Hollis\'s Field Coat', slot: 'body', def: 4, vit: 2, desc: 'It has kept Hollis dry through worse than rain. +2 Vitality.' };
 ITEMS.hollis_coat = { name: ARMOUR.hollis_coat.name, icon: 'i_hollis_coat', armour: 'body', stack: 1, desc: `${ARMOUR.hollis_coat.desc} Defence +4. Wear it from your inventory or your page.` };
 const KEEPSAKE = {
@@ -732,7 +769,12 @@ const KEEPSAKE = {
   bram: ['bram_axe', () => S.runeQ === 'done', ["{happy}You did that stone work proper. I've been at something every night since.", "{happy}My masterwork. Don't you dare use it on firewood."]],
   iris: ['iris_staff', () => (S.vq || {}).iris === 'done', ["{happy}I made you something. Every blow with this staff sends a little strength back to your Bloombeast.", "{wink}Healer's orders: use it."]],
   rowan: ['rowan_crossbow', () => (S.vq || {}).rowan === 'done', ["{happy}The beasts like you, so I reckon you can be trusted with this.", "{wink}My old crossbow. Look after it and it'll look after you."]],
-  abel: ['abel_mallet', () => (S.vq || {}).abel === 'done', ["{happy}A mallet, made from the first Ironbark you brought me.", "{wink}Builds a house, cracks a skull. Mind which is which."]] };
+  abel: ['abel_mallet', () => (S.vq || {}).abel === 'done', ["{happy}A mallet, made from the first Ironbark you brought me.", "{wink}Builds a house, cracks a skull. Mind which is which."]],
+  // the Hollows villagers (not in the game yet: their sprites, faces and homes wait on art)
+  fern: ['vine_hoe', () => (S.vq || {}).fern === 'done', ["{happy}A hoe that waters as it turns. I grew the handle myself.", "{wink}Mind the vine, it bites if you're rough with it."]],
+  arthur: ['angler_trident', () => (S.vq || {}).arthur === 'done', ["{happy}Forty years of fish on these tines.", "{wink}Hold it when you check your nets. They'll know."]],
+  pip: ['pips_pack', () => (S.vq || {}).pip === 'done', ["{happy}You found all three of my satchels! Have my old pack.", "{wink}It's bigger on the inside. Probably."]],
+  hazel: ['chef_hat', () => (S.vq || {}).hazel === 'done', ["{happy}My recipe book, home at last.", "{wink}Wear the hat. Food tastes better in it. That's science."]] };
 // ---------- achievements (8 Dec 2026, the plan: 100 in the journal, rare ones give a prize; the first set, for the Rootwood) ----------
 // cnt(k) and S.cnt (new field) count things the game didn't count before; ACH holds each achievement's name, what it asks, a test and an
 // optional prize (the rewards map's medals, wreath, horns and boots; the Rootwood Crest for beating the Chief 5 times). achCheck runs from
@@ -775,7 +817,15 @@ const ACH = [
   ['mast25', 'Weapon Master', 'Reach mastery 25 with any weapon.', () => Object.keys(MAST_NAME).some(k => mastLv(k) >= 25)],
   ['rune', 'Power Within the Stone', 'Set a Runestone in a weapon.', () => S.runeQ === 'done' || Object.keys(S.sock || {}).length > 0],
   ['gold10k', 'Well Off', 'Have 10,000 gold at once.', () => S.gold >= 10000],
-  ['restored', 'Rootwood Restored', 'Bring the Rootwood back to life.', () => S.restored === 'done'] ];
+  ['restored', 'Rootwood Restored', 'Bring the Rootwood back to life.', () => S.restored === 'done'],
+  // the Sunken Hollows (the loot plan, 10 Dec 2026): prizes to choose later
+  ['bogmother', 'Out of the Mire', 'Beat the Sunken Hollows\' guardian.', () => cnt('bogmother') >= 1],
+  ['willow50', 'Willow Worker', 'Gather 50 Mirewillow logs.', () => cnt('mirewillow') >= 50],
+  ['lily10', 'Lily Grower', 'Harvest 10 Marshlilies.', () => cnt('marshlily') >= 10],
+  ['bogtr5', 'Bog Champion', 'Beat 5 bog trainers.', () => cnt('bogtrainer') >= 5],
+  ['shdex', 'Swamp Naturalist', 'Find every Bloombeast of the Sunken Hollows.', () => false],
+  ['shhomes', 'Swamp Neighbours', 'Build all four Sunken Hollows homes.', () => false] ];
+const ACH_SH = ['bogmother', 'willow50', 'lily10', 'bogtr5', 'shdex', 'shhomes'];   /* not counted in the demo's "every award" */
 let _achBusy = false;
 // one-time hints for the systems added on 8 Dec 2026 (polish pass): queued, then shown as a tutorial card when no fight, talk or window is on
 const HINTS = {
@@ -843,8 +893,9 @@ function mastHit(id) { const k = mastFam(wKind(id)); if (!k) return; S.mast = S.
   if (now >= 25 && GEAR_EL.Ember.w[k]) learnKind('el_' + k, `${MAST_NAME[k]} mastery 25`); }
 // drops: what a chest, an elite, a cursed shrine or a guardian gives (region -> its metal; deeper rooms reach the next one)
 const FOUND_ODDS = { chest: .2, elite: .15, curse: .5, guard: .4, d10: .25, bp: .5 };   /* chest .3 -> .2, elite .25 -> .15 (loot check 10 Dec 2026): about one found weapon every two runs */
-const REGION_FOUND = { rootwood: { tier: 'copper', next: 'iron', lean: ['sword', 'dagger', 'spear', 'bow'], kind: 'greatsword', bp: 'greatsword' } };
-function foundPick(src, depth = 1, o = {}) { const R = REGION_FOUND.rootwood, deep = depth >= 6;
+const REGION_FOUND = { rootwood: { tier: 'copper', next: 'iron', lean: ['sword', 'dagger', 'spear', 'bow'], kind: 'greatsword', bp: 'greatsword' },
+  hollows: { tier: 'iron', next: 'gold', lean: ['trident', 'spear', 'bow', 'crossbow'], kind: 'trident', bp: 'trident' } };   /* the loot plan, 10 Dec 2026 */
+function foundPick(src, depth = 1, o = {}) { const R = REGION_FOUND[typeof rwRegK === 'function' ? rwRegK() : 'rootwood'] || REGION_FOUND.rootwood, deep = depth >= 6;
   const tier = src === 'curse' ? R.next : (src === 'elite' ? depth >= 5 && Math.random() < .5 : deep && Math.random() < .35) ? R.next : R.tier;
   const pool = FOUND_KINDS.flatMap(k => R.lean.includes(k) ? [k, k, k] : [k]), k = src === 'guard' ? R.kind : pool[Math.floor(Math.random() * pool.length)];
   const d = src === 'guard' ? 10 : src === 'elite' ? (o.el ? 8 : [6, 7, 9][Math.floor(Math.random() * 3)]) : deep ? 3 + Math.floor(Math.random() * 3) : 2 + Math.floor(Math.random() * 3);
@@ -855,7 +906,7 @@ function guardDrop(region, first) { const have = id => S.inv.some(q => q && q.id
   const left = (GUARD_GEAR[region] || []).filter(id => !have(id)), out = [];
   if (left.length && (first || Math.random() < FOUND_ODDS.guard)) { out.push(left[Math.floor(Math.random() * left.length)]); }
   else if (!first && Math.random() < FOUND_ODDS.d10) { const f = foundPick('guard'); if (f) out.push(f); }
-  const bp = (REGION_FOUND[region] || {}).bp; if (!first && bp && !learned(bp) && Math.random() < FOUND_ODDS.bp) learnKind(bp, 'The Chief dropped a blueprint');
+  const bp = (REGION_FOUND[region] || {}).bp; if (!first && bp && !learned(bp) && Math.random() < FOUND_ODDS.bp) learnKind(bp, region === 'hollows' ? 'The guardian dropped a blueprint' : 'The Chief dropped a blueprint');
   return out; }
 const smithOpen = () => !!window._smith;
 // ---------- mining, foraging, fishing and village decor (batch 2 art, 1 Dec 2026) ----------
@@ -913,8 +964,14 @@ ITEMS.site_barn = { name: 'Barn', icon: 'i_milk', noInv: 1, desc: `A home for up
 RECIPES.push({ out: 'site_coop', n: 1, need: { wood: SITES.coop.cost.wood, stone: SITES.coop.cost.stone }, gold: SITES.coop.cost.gold, site: 'coop' }, { out: 'site_barn', n: 1, need: { wood: SITES.barn.cost.wood, stone: SITES.barn.cost.stone }, gold: SITES.barn.cost.gold, site: 'barn' });
 const DECOR = { mailbox: ['Mailbox', 1, { wood: 8, stone: 2 }], signpost: ['Signpost', 1, { wood: 6 }], noticeboard: ['Noticeboard', 2, { wood: 15 }], well_bucket: ['Bucket', 1, { wood: 4 }],
   bunting: ['Bunting', 3, { fiber: 10, wood: 4 }], market_umbrella: ['Market Umbrella', 2, { wood: 10, fiber: 15 }], produce_crates: ['Produce Crates', 2, { wood: 15 }], shop_counter: ['Shop Counter', 3, { wood: 25 }],
-  anvil: ['Anvil', 2, { copper_bar: 2, stone: 10 }], training_dummy: ['Training Dummy', 1, { wood: 10, fiber: 10 }], archery_target: ['Archery Target', 1, { wood: 10, fiber: 6 }] };
+  anvil: ['Anvil', 2, { copper_bar: 2, stone: 10 }], training_dummy: ['Training Dummy', 1, { wood: 10, fiber: 10 }], archery_target: ['Archery Target', 1, { wood: 10, fiber: 6 }],
+  // swamp decor (the loot plan, 10 Dec 2026; pictures are stand-ins from the swamp props and the house furniture)
+  willow_chair: ['Willow Chair', 1, { mirewillow_log: 6 }], willow_bench: ['Willow Bench', 3, { mirewillow_log: 10 }], swamp_lantern: ['Hanging Swamp Lantern', 1, { mirewillow_log: 4, iron_bar: 1 }],
+  reed_thatch: ['Reed Thatch', 1, { bog_reed: 6 }], reed_screen: ['Reed Screen', 3, { bog_reed: 6, mirewillow_log: 2 }] };
 for (const [id, [name, w, need]] of Object.entries(DECOR)) { ITEMS[id] = { name, icon: 'o_' + id, place: 'obj', w, stack: 99, desc: `Decoration, ${w} tile${w > 1 ? 's' : ''} wide. Hit it with the axe to pick it up.` }; RECIPES.push({ out: id, n: 1, need }); }
+ITEMS.swamp_lantern.light = 1; ITEMS.swamp_lantern.desc = 'A lantern on a mossy post. It glows at night. Hit it with the axe to pick it up.';
+RECIPES.push({ out: 'reed_basket', n: 1, need: { bog_reed: 10 } }, { out: 'reed_net', n: 1, need: { bog_reed: 12, mirewillow_log: 2 } }, { out: 'willow_rod', n: 1, need: { mirewillow_log: 8, bog_reed: 4, iron_bar: 1 } },
+  { out: 'reed_bait', n: 5, need: { bog_reed: 4, herb: 1 } }, { out: 'reed_bedding', n: 1, need: { bog_reed: 20 } });   /* the loot plan: Arthur's fishing gear is made here until Arthur comes */
 ITEMS.training_dummy.desc = `Practice: face it with a sword, dagger, spear, axe or hammer and press USE. Each blow counts towards that weapon's mastery, up to ${DRILL_CAP} a day.`;
 ITEMS.archery_target.desc = `Practice: face it with a bow, crossbow, staff or wand and press USE. Each shot counts towards that weapon's mastery, up to ${DRILL_CAP} a day.`;
 CRAFT_TABS.push(['Village', Object.keys(DECOR)]);
@@ -959,7 +1016,7 @@ const storeOn = () => !(S.run && window.scene && window.scene.scene && window.sc
 // chests (9 Dec 2026, the developer: the chest "should be the same size as the cooking pot and take up 1 space", "keep the bigger chest to have
 // double the space"): the Chest is one tile, 24 slots; the Big Chest is the old trunk, 2 tiles, 48. A slot holds one stack (ITEMS[id].stack).
 // Storage is still o.items (id -> count). Older, fuller chests keep everything; they just take nothing new until there is room.
-const CHEST_CAP = { chest: 24, big_chest: 48 }, isChest = t => !!CHEST_CAP[t];
+const CHEST_CAP = { chest: 24, big_chest: 48, reed_basket: 12 }, isChest = t => !!CHEST_CAP[t];
 const chestCap = o => o.t ? CHEST_CAP[o.t] || 24 : (FURN[o.id] && FURN[o.id].w > 1 ? 48 : 24);
 const chestUsed = o => Object.entries(o.items || {}).reduce((a, [id, n]) => a + (n > 0 && ITEMS[id] ? Math.ceil(n / ITEMS[id].stack) : 0), 0);
 const storeBoxes = () => [...Object.values(S.objs || {}).filter(o => o && isChest(o.t)), ...(S.furn || []).filter(f => FURN[f.id] && FURN[f.id].use === 'chest')].filter(o => o.items);
@@ -1194,7 +1251,8 @@ const WEAR_RAMP = {
 Object.assign(WEAR_RAMP, { stalker: WEAR_RAMP.steel, windrunner: WEAR_RAMP.mithril, nightstalker: WEAR_RAMP.adamantite, rootwarden: WEAR_RAMP.rootsteel,
   sage: WEAR_RAMP.steel, starweaver: WEAR_RAMP.mithril, archmage: WEAR_RAMP.adamantite, rootmage: WEAR_RAMP.rootsteel });
 // guardian armour: the shape and colours it's worn in; null = not shown yet (the crown waits for a drawn head piece)
-const WEAR_GUARD = { padded_cap: { shape: 'hood', mat: 'fiber' }, padded_jacket: { shape: 'leather_vest', mat: 'fiber' }, ironbark_shield: { shape: 'wooden_shield', mat: 'bark' }, hollis_coat: { shape: 'wool_cloak', mat: 'navy' }, rootwood_crest: { shape: 'wooden_shield', mat: 'leaf' }, swiftstep_boots: { shape: 'leather_boots', mat: 'iron' }, champion_horns: { shape: 'horns', mat: 'leather' }, laurel_wreath: { shape: 'wreath', mat: 'leaf' }, bw_helm: { shape: 'iron_helm', mat: 'leaf' }, bw_chest: { shape: 'iron_chestplate', mat: 'leaf' }, bw_boots: { shape: 'iron_boots', mat: 'leaf' }, bramble_crown: { shape: 'crown', mat: 'gold' } };
+const WEAR_GUARD = { padded_cap: { shape: 'hood', mat: 'fiber' }, padded_jacket: { shape: 'leather_vest', mat: 'fiber' }, ironbark_shield: { shape: 'wooden_shield', mat: 'bark' }, hollis_coat: { shape: 'wool_cloak', mat: 'navy' }, rootwood_crest: { shape: 'wooden_shield', mat: 'leaf' }, swiftstep_boots: { shape: 'leather_boots', mat: 'iron' }, champion_horns: { shape: 'horns', mat: 'leather' }, laurel_wreath: { shape: 'wreath', mat: 'leaf' }, bw_helm: { shape: 'iron_helm', mat: 'leaf' }, bw_chest: { shape: 'iron_chestplate', mat: 'leaf' }, bw_boots: { shape: 'iron_boots', mat: 'leaf' }, bramble_crown: { shape: 'crown', mat: 'gold' },
+  mirewillow_shield: { shape: 'wooden_shield', mat: 'bark' }, bm_helm: { shape: 'iron_helm', mat: 'frost' }, bm_boots: { shape: 'leather_boots', mat: 'leaf' } };   /* the Hollows' gear (10 Dec 2026) */
 const WEAR_LEGS = { fiber_leggings: 'fiber', leather_leggings: 'leather', bark_greaves: 'bark', iron_greaves: 'iron', padded_trousers: 'fiber' };
 const WEAR_PC = { helm: 'iron_helm', chestplate: 'iron_chestplate', greaves: 'legs', boots: 'iron_boots', shield: 'wooden_shield', hood: 'hood', jerkin: 'leather_vest',
   trousers: 'legs', hat: 'wizard_hat', robe: 'wool_cloak', breeches: 'legs', slippers: 'fiber_boots' };
@@ -1261,7 +1319,7 @@ function armourTidy() { if (typeof game === 'undefined' || !game) return; for (c
 const HELD_ON = true;
 const HAND = JSON.parse(ASSETS.ui_hand || '{}'), HELD = JSON.parse(ASSETS.ui_held || '{}');
 Object.assign(WEAR_RAMP, { wood: [[70, 52, 48], [92, 74, 68], [123, 91, 58], [170, 143, 90], [206, 180, 120]], stone: [[70, 70, 94], [96, 92, 100], [124, 118, 120], [156, 150, 144], [190, 184, 172]] });
-const HELD_ODD = { ironbark_bow: ['bow', 'wood'], ironbark_staff: ['staff', 'wood', 'leaf'], dagger: ['dagger', 'copper'], spear: ['spear', 'copper'], hammer: ['hammer', 'iron'], bow: ['bow', 'wood'], slingshot: ['sling', 'wood'], iron_slingshot: ['sling', 'iron'],
+const HELD_ODD = { mirewillow_bow: ['bow', 'wood'], mirewillow_staff: ['staff', 'wood', 'leaf'], mire_fang: ['dagger', 'iron', 'frost'], bogvine_trident: ['trident', 'iron', 'frost'], angler_trident: ['trident', 'iron'], ironbark_bow: ['bow', 'wood'], ironbark_staff: ['staff', 'wood', 'leaf'], dagger: ['dagger', 'copper'], spear: ['spear', 'copper'], hammer: ['hammer', 'iron'], bow: ['bow', 'wood'], slingshot: ['sling', 'wood'], iron_slingshot: ['sling', 'iron'],
   wooden_club: ['club', 'wood'], wood_sword: ['sword', 'wood'], stone_sword: ['sword', 'stone'], golden_sword: ['sword', 'gold'], oak_staff: ['staff', 'wood', 'leaf'],
   crystal_staff: ['staff', 'iron', 'frost'], ember_staff: ['staff', 'copper', 'ember'], sun_staff: ['staff', 'gold', 'gold'], copper_mace: ['mace', 'copper'], brambleheart: ['sword', 'leaf'],
   bram_axe: ['battleaxe', 'gold'], iris_staff: ['staff', 'copper', 'leaf'], rowan_crossbow: ['crossbow', 'iron'], abel_mallet: ['hammer', 'leaf'] };
@@ -1431,7 +1489,7 @@ class Farm extends Phaser.Scene {
       else if (k.startsWith('pet_')) this.load.spritesheet(k, v, { frameWidth: 32, frameHeight: 32 });
       else if (k.startsWith('tf_')) this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 32 });   // townsfolk for the opening dream: 24 x 2 cells (standing, walking)
       else if (AN_SIZE[k]) this.load.spritesheet(k, v, { frameWidth: AN_SIZE[k], frameHeight: AN_SIZE[k] });
-      else if (k === 'crops' || k === 'crops_rw' || k === 'crops_herb') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 32 });
+      else if (k === 'crops' || k === 'crops_rw' || k === 'crops_herb' || k === 'crops_marsh') this.load.spritesheet(k, v, { frameWidth: 16, frameHeight: 32 });
       else if (k.startsWith('ar_')) { if (armourWorn(k)) this.load.spritesheet(k, v, { frameWidth: 48, frameHeight: 64 }); }   // 7 MB each: only what you're wearing (armourLoad fetches the rest when you put it on)
       else if (k.startsWith('mon_')) { const c = SPECIES[k.slice(4)].cell; this.load.spritesheet(k, v, { frameWidth: c, frameHeight: c }); }
       else if (k === 'fx' || k.startsWith('fxs_')) this.load.spritesheet(k, v, { frameWidth: 32, frameHeight: 32 });   /* fxs_<element>: an element's attack effects, three rows of eight (tools/art/cut_attack_fx.py) */
@@ -1968,7 +2026,7 @@ class Farm extends Phaser.Scene {
       return askHollis(this); }
     if (this.useFarm(fx, fy, tool)) return;
     if (S.mon.job && Math.hypot(this.mon.x - (fx * T + 8), this.mon.y - (fy * T + 10)) < 12) return monMenu();
-    if (s && s.c && cropRipe(s.c)) { if (!invRoom(s.c.t)) return toast('Your inventory is full!'); return this.act('pick', 0, () => { addItem(s.c.t, 1); stat('harvest'); gainXP(2); this.pop(fx, fy, { [s.c.t]: 1 }); { const C = CROPS[s.c.t], back = C.back && Math.random() < C.back && invRoom('seed_' + s.c.t), more = bumper(fx, fy) && invRoom(s.c.t); if (more) addItem(s.c.t, 1); if (back) addItem('seed_' + s.c.t, 1); toast('+' + (more ? 2 : 1) + ' ' + C.name + (more ? ' (a bumper crop!)' : '') + (back ? '   +1 ' + C.name + ' Seeds' : '')); } s.c = null; s.heat = 0; this.drawSoil(k); ui(); save(); }); }
+    if (s && s.c && cropRipe(s.c)) { if (!invRoom(s.c.t)) return toast('Your inventory is full!'); return this.act('pick', 0, () => { addItem(s.c.t, 1); stat('harvest'); if (s.c.t === 'marshlily') stat('marshlily'); gainXP(2); this.pop(fx, fy, { [s.c.t]: 1 }); { const C = CROPS[s.c.t], back = C.back && Math.random() < C.back && invRoom('seed_' + s.c.t), more = bumper(fx, fy) && invRoom(s.c.t); if (more) addItem(s.c.t, 1); if (back) addItem('seed_' + s.c.t, 1); toast('+' + (more ? 2 : 1) + ' ' + C.name + (more ? ' (a bumper crop!)' : '') + (back ? '   +1 ' + C.name + ' Seeds' : '')); } s.c = null; s.heat = 0; this.drawSoil(k); ui(); save(); }); }
     const d = debAt(fx, fy);
     const atWater = (ter[fy] && ter[fy][fx] === 2) || (fy === WELL.y + 1 && fx >= WELL.x && fx <= WELL.x + 2);
     if (tool === 'can' && atWater) {
@@ -1977,7 +2035,7 @@ class Farm extends Phaser.Scene {
     if (d) {
       const D = DEBRIS[d.k];
       if (tool !== D.tool) return toast(tool === 'hand' || tool === 'item' || tool === 'seeds' ? 'Hold the ' + D.tool + ' to clear that' :{ axe: 'Use the axe on that', pickaxe: 'Use the pickaxe on that', scythe: 'Use the scythe on that' }[D.tool]);
-      if (D.need && !toolOk(h.id, D.need)) return toughWood();
+      if (D.need && !toolOk(h.id, D.need)) return toughWood(D.need);
       const tt = toolTier(h.id);
       if (tool === 'scythe') { const more = this.area(fx, fy, tt).map(([x, y]) => debAt(x, y)).filter(e => e && e !== d && DEBRIS[e.k].tool === 'scythe' && !DEBRIS[e.k].forage);
         return this.act('pick', 0, () => { this.hit(d); for (const e of more) if (e.hp > 0) this.hit(e); }); }
@@ -1992,7 +2050,7 @@ class Farm extends Phaser.Scene {
         if (inCamp(fx, fy)) return toast("That's Hollis's camp.");
         return toast("You can't dig there.");
       }
-      return this.act('dig', tiles.length === 1 ? 2 : tiles.length + 1, () => { for (const [x, y] of tiles) { const kk = x + ',' + y; S.soil[kk] = { w: S.rain, c: null }; this.drawSoil(kk); } save(); questEv('dig'); });
+      return this.act('dig', tiles.length === 1 ? 2 : tiles.length + 1, () => { for (const [x, y] of tiles) { const kk = x + ',' + y; S.soil[kk] = { w: S.rain || !!(ITEMS[h.id] || {}).waters, c: null }; this.drawSoil(kk); } save(); questEv('dig'); });
     }
     if (tool === 'pickaxe' && s && !s.c) return this.act('mine', 2, () => { delete S.soil[k]; this.drawSoil(k); save(); });
     if (tool === 'can') {   // a better can waters an area (AREA), a drop a tile; energy is one a tile and one more
@@ -2006,6 +2064,7 @@ class Farm extends Phaser.Scene {
       if (!s) return toast('Dig the soil with your hoe first');
       if (s.c) return toast('Something is already growing here');
       
+      if (CROPS[c].water && !nearWater(fx, fy)) return toast(`${CROPS[c].name} only grows within 2 tiles of water.`, 2200);
       return this.act('pick', 0, () => { invRemove('seed_' + c, 1); s.c = { t: c, g: s.fert ? 1 : 0 }; s.fert = 0; this.drawSoil(k); ui(); save(); questEv('plant'); });
     }
     if (tool === 'hand' || tool === 'item') return h ? toast(ITEMS[h.id].desc || itemName(h.id)) : null;
@@ -2023,7 +2082,7 @@ class Farm extends Phaser.Scene {
     const D = DEBRIS[d.k]; d.hp -= pow;
     this.chips(d.x * T + 8, d.y * T + 6, D.tool === 'pickaxe' ? 0x978072 : D.tool === 'scythe' ? 0x64B63B : 0xB5754D);
     if (d.hp > 0) { const x0 = d.x * T + 8; this.tweens.add({ targets: d.spr, x: x0 + 1.5, duration: 45, yoyo: true, repeat: 1, onComplete: () => d.spr && d.spr.setX(x0) }); return; }
-    const items = D.drop(); for (const [id, n] of Object.entries(items)) addItem(id, n); questEv('clear', D.tool); if (D.need) axeDone();
+    const items = D.drop(); for (const [id, n] of Object.entries(items)) addItem(id, n); questEv('clear', D.tool); if (D.need) axeDone(D.need); if (items.mirewillow_log) stat('mirewillow', items.mirewillow_log);
     this.pop(d.x, d.y, items); toast(Object.entries(items).map(([id, n]) => `+${n} ${itemName(id)}`).join('   '));
     const key = d.x + ',' + d.y;
     if (D.tree) {
@@ -2058,7 +2117,7 @@ class Farm extends Phaser.Scene {
             if (c) { const id = Object.keys(c.items).find(id => ITEMS[id] && ITEMS[id].seed && c.items[id] > 0); c.items[id]--; if (!c.items[id]) delete c.items[id]; s.c = { t: ITEMS[id].seed, g: 0 }; n++; } }
           const di = occ[j] && occ[j][i]; if (di >= 0 && !DEB[di].gone && DEB[di].k === 'weeds') { DEB[di].gone = true; if (DEB[di].spr) { DEB[di].spr.destroy(); DEB[di].spr = null; } if (DEB[di].extra) S.extra = S.extra.filter(([a, b]) => a !== i || b !== j); else S.cleared[i + ',' + j] = 'gone'; n++; } } }
       if (['Wild', 'Stone', 'Gale', 'Shade'].includes(ty)) n += this.jobMorning(ty, w);
-      w.jobXP = (w.jobXP || 0) + Math.min(n, 10) * (w !== S.mon && denLv() >= 3 ? 1.5 : 1); }
+      w.jobXP = (w.jobXP || 0) + Math.min(n, 10) * (w !== S.mon && denLv() >= 3 ? 1.5 : 1) * (w !== S.mon && S.denBed && denLv() ? 1.25 : 1); }   /* Reed Bedding (S.denBed, new field) */
     farmNight();
     // windfalls (10 Dec 2026): each grown apple tree may drop an apple on open ground beside it, one waiting at a time
     { const near = (x, y) => [[1, 0], [-1, 0], [0, 1], [1, 1], [-1, 1]].map(([a, b]) => [x + a, y + b]);
@@ -2996,7 +3055,7 @@ function questList() { const out = [], Q = QUESTS[S.intro], L = Q && S.quest && 
   for (const [id, h] of homeQuests()) add('home_' + id, h);
   if (S.runeQ === 'stone' || S.runeQ === 'socket') { const has = hasRune();
     add('rune', `<b>Power Within the Stone</b><div>Bram's Runestones</div><small class="${has ? 'ok' : ''}">${has ? '✓' : '•'} Find a Runestone (the Rootwood's Chief carries one)</small><small>• ${S.runeQ === 'socket' ? 'Set it in a weapon at Bram\'s smithy' : 'Bring it to Bram at his smithy'}</small>`); }
-  add('axe', axeQuest());
+  add('axe', axeQuest()); add('axe2', S.axeQ2 === 'need' ? `<b>Swamp Timber</b><div>Mirewillow needs an iron axe</div><small class="${hasTool('iron_axe') ? 'ok' : ''}">${hasTool('iron_axe') ? '✓' : '•'} Have Bram make you an iron axe <span style="opacity:.75">(your copper axe, 3 iron bars, 5 wood)</span></small><small>• Chop a Mirewillow</small>` : '');
   return out; }
 const questTracked = (list = questList()) => S.qTrack === '-' ? null : list.find(e => e.id === S.qTrack) || list.find(e => e.main) || list[0] || null;   /* '-' = you unpinned it: the box stays empty until you pin one (journal, Quests) */
 function questUi() {
@@ -3099,9 +3158,9 @@ function rootBloom(sc, now) { const k = sc.textures.exists('site_tree') ? 'site_
 // the store page the demo's last card links to (the developer's to give; the button shows once it's set)
 const WISHLIST_URL = '';
 // after the demo's end: something to aim for in free play
-function afterQuest() { const dx = typeof dexFound === 'function' ? dexFound().length : 0, aw = ACH.filter(a => (S.ach || {})[a[0]]).length;
+function afterQuest() { const dx = typeof dexFound === 'function' ? dexFound().length : 0, aw = ACH.filter(a => !ACH_SH.includes(a[0]) && (S.ach || {})[a[0]]).length, awN = ACH.length - ACH_SH.length;
   return `<b>The Valley Goes On</b><div>Free play</div><small class="${dx >= 10 ? 'ok' : ''}">${dx >= 10 ? '✓' : '•'} Find every Rootwood Bloombeast (${Math.min(dx, 10)}/10)</small>`
-    + `<small class="${aw >= ACH.length ? 'ok' : ''}">${aw >= ACH.length ? '✓' : '•'} Earn every award (${aw}/${ACH.length})</small><small>• The Sunken Hollows open in the full game</small>`; }
+    + `<small class="${aw >= awN ? 'ok' : ''}">${aw >= awN ? '✓' : '•'} Earn every award (${aw}/${awN})</small><small>• The Sunken Hollows open in the full game</small>`; }
 function demoEnd() { modal(`<h2>Thank you for playing</h2><p>You've reached the end of the <b>Beneath the Bloom</b> demo: the Rootwood is restored.</p>
   <p>Your save carries on. Keep farming, finish your Bloombeast collection, earn the rest of your awards and take on the Bramble Chief as often as you like. The Sunken Hollows open in the full game, and this save will carry over to it.</p>
   <div class="row" style="justify-content:flex-end;gap:6px">${WISHLIST_URL ? '<button class="mbtn" id="mWish">Wishlist the full game</button>' : ''}<button class="mbtn go" id="mClose">Keep playing</button></div>`, () => { $('mClose').onclick = closeModal;
@@ -3364,9 +3423,13 @@ const resRec = id => (S.res && S.res[id]) || null;
 // building's cost with what you have, then where to go; while it is being built, that it will be ready in the morning
 // Tougher Than Timber (6 Dec 2026, the developer's ask): the first time Ironbark beats your old axe, a side quest starts: build Bram's
 // smithy, have him make a copper axe, then chop an Ironbark tree. S.axeQ (new field): 'need', then 'done'.
-function toughWood() { toolBack(); const first = !S.axeQ; if (first) { S.axeQ = 'need'; save(); questUi(); }
+function toughWood(need) { toolBack();
+  if (need === 'iron_axe') { const first = !S.axeQ2; if (first) { S.axeQ2 = 'need'; save(); questUi(); }   /* Swamp Timber (the loot plan): Mirewillow wants an iron axe; S.axeQ2 (new field) */
+    toast(first ? 'Mirewillow is too springy for your axe! New quest: Swamp Timber.' : 'Mirewillow needs an iron axe. Bram can make one from your copper axe.', 3000); return true; }
+  const first = !S.axeQ; if (first) { S.axeQ = 'need'; save(); questUi(); }
   toast(first ? 'Ironbark is too tough for your old axe! New quest: Tougher Than Timber.' : `Too tough for your old axe. ${smithBuilt() ? 'Bram can make you a copper axe.' : "Bram could make a copper axe, once his smithy is built."}`, 3000); return true; }
-function axeDone() { if (S.axeQ !== 'need') return; S.axeQ = 'done'; save(); questUi(); setTimeout(() => toast('Quest complete: Tougher Than Timber.', 2600), 600); }
+function axeDone(need) { if (need === 'iron_axe') { if (S.axeQ2 === 'need') { S.axeQ2 = 'done'; save(); questUi(); setTimeout(() => toast('Quest complete: Swamp Timber.', 2600), 600); } return; }
+  if (S.axeQ !== 'need') return; S.axeQ = 'done'; save(); questUi(); setTimeout(() => toast('Quest complete: Tougher Than Timber.', 2600), 600); }
 const smithBuilt = () => resState('bram') === 'resident';
 function axeQuest() { if (S.axeQ !== 'need' || !smithBuilt()) return ''; const has = hasTool('copper_axe');
   return `<b>Tougher Than Timber</b><div>Ironbark needs a sharper axe</div><small class="ok">✓ Bram's smithy is open</small><small class="${has ? 'ok' : ''}">${has ? '✓' : '•'} Have Bram make you a copper axe <span style="opacity:.75">(your axe, 2 copper bars, 5 wood)</span></small><small>• Chop an Ironbark tree</small>`; }
@@ -3840,7 +3903,7 @@ function info() {
 
 
 // ---------- the wider farm: placed things, fences, coop and barn, animals, crafting (rules from the original game) ----------
-const OBJ_TEX = { den: ASSETS.farm_den ? 'farm_den' : 'camp_den', chest: 'chest_s', big_chest: 'chest2', sprinkler: 'sprinkler', scarecrow: 'scarecrow', crate: 'crate', compost: 'compost', beehive: 'beehive', fishing_hut: 'fishhut', oak_sapling: 'sap_oak', pine_sapling: 'sap_pine', apple_sapling: 'sap_apple', ironbark_seed: 'sap_ironbark', well: 'well_stone', trough: 'trough_f' };
+const OBJ_TEX = { den: ASSETS.farm_den ? 'farm_den' : 'camp_den', chest: 'chest_s', big_chest: 'chest2', sprinkler: 'sprinkler', scarecrow: 'scarecrow', crate: 'crate', compost: 'compost', beehive: 'beehive', fishing_hut: 'fishhut', oak_sapling: 'sap_oak', pine_sapling: 'sap_pine', apple_sapling: 'sap_apple', ironbark_seed: 'sap_ironbark', reed_net: 'o_reed_net', well: 'well_stone', trough: 'trough_f' };
 for (const [id, it] of Object.entries(ITEMS)) if (it.place === 'obj' && !OBJ_TEX[id]) OBJ_TEX[id] = it.icon;
 const objW = t => ITEMS[t].w || 1;
 const objAt = k => { const o = S.objs[k]; return o && o.part ? [o.part, S.objs[o.part]] : [k, o]; };
@@ -3960,6 +4023,7 @@ Object.assign(Farm.prototype, {
         this.act(tool === 'axe' ? 'chop' : 'mine', 0, () => { const [ax, ay] = k.split(',').map(Number); for (let i = 0; i < objW(o.t); i++) { const q = (ax + i) + ',' + ay; if (!i || (S.objs[q] && S.objs[q].part === k)) delete S.objs[q]; } addItem(o.t, 1); this.drawObj(k); this.pop(fx, fy, { [o.t]: 1 }); toast('Picked up the ' + itemName(o.t).toLowerCase()); ui(); save(); }); return true; }
       if ((o.t === 'training_dummy' || o.t === 'archery_target') && held() && WEAPONS[held().id]) { this.drill(o, fx, fy); return true; }
       if (o.t === 'farmstand') { openStand(k); return true; }
+      if (o.t === 'den' && held() && held().id === 'reed_bedding') { if (S.denBed) return toast('The Den already has fresh bedding.'), true; S.denBed = 1; invRemove('reed_bedding', 1); toast('Fresh reed bedding: Den workers learn their jobs a quarter faster.', 2600); ui(); save(); return true; }
       if (o.t === 'den') { openDen(); return true; }
       if (MACH[o.t]) { this.useMachine(k, o, fx, fy); return true; }
       if (isChest(o.t)) { openChest(k); return true; }
@@ -3975,8 +4039,11 @@ Object.assign(Farm.prototype, {
         this.drawObj(k); ui(); save(); return true; }
       if (o.t === 'beehive') { if (o.honey) { addItem('honey', o.honey); this.pop(fx, fy, { honey: o.honey }); toast('+' + o.honey + ' Honey'); o.honey = 0; o.last = S.day; this.drawObj(k); ui(); save(); }
         else toast('The bees are busy. Honey every 3 days.'); return true; }
-      if (o.t === 'fishing_hut') { const got = Object.entries(o.fish || {}).filter(([, n]) => n);
-        if (!got.length) { toast('The nets are empty. Come back tomorrow morning.'); return true; }
+      if (o.t === 'fishing_hut' && held() && held().id === 'willow_rod') { if (o.rod) return toast('This hut already has a Willow Rod.'), true; o.rod = 1; invRemove('willow_rod', 1); toast('Willow Rod fitted: two fish a night from now on.', 2400); ui(); save(); return true; }
+      if (o.t === 'fishing_hut' && held() && held().id === 'reed_bait') { const n = invCount('reed_bait'); o.bait = (o.bait || 0) + n; invRemove('reed_bait', n); toast(`${n} Reed Bait in the hut: ${o.bait} nights of better catches.`, 2400); ui(); save(); return true; }
+      if (o.t === 'fishing_hut' || o.t === 'reed_net') { const got = Object.entries(o.fish || {}).filter(([, n]) => n);
+        if (!got.length) { toast(o.t === 'reed_net' ? 'Nothing in the net yet. Come back tomorrow morning.' : 'The nets are empty. Come back tomorrow morning.'); return true; }
+        if (held() && WEAPONS[held().id] && WEAPONS[held().id].angler) got[0][1]++;   /* Arthur's trident: one more fish */
         for (const [id, n] of got) addItem(id, n); this.pop(fx, fy, Object.fromEntries(got)); toast('+' + got.map(([id, n]) => n + ' ' + itemName(id)).join(', ')); o.fish = {}; this.drawObj(k); ui(); save(); return true; }
       if (ITEMS[o.t].grows) { const left = Math.max(1, (ITEMS[o.t].days || 7) - (S.day - o.day)); toast(`${itemName(o.t)}: about ${left} more day${left > 1 ? 's' : ''} until it's a tree.`); return true; }
       toast(ITEMS[o.t].desc); return true;
@@ -4024,17 +4091,18 @@ Object.assign(Farm.prototype, {
     if (o.out) { const pc = Math.round(machFrac(o) * 100), q0 = o.q0 || 1;   // busy: show what it's making and how far along it is
       return modal(`<h2>${M.name}</h2><div class="row shop"><img src="${ASSETS[itemIcon(o.out.id)] || ''}"><span><b>${o.out.id[0] === '@' ? 'Hatching ' + machOutName(o) : itemName(o.out.id)}${q0 > 1 ? ` · ${q0 - (o.q || 1) + 1} of ${q0}` : ''}</b><br><small>This one: ${fmtMins(o.done - nowMin())}${(o.q || 1) > 1 ? ` · all done in ${machLeft(o)}` : ''} · ready at ${clockAt(o.done + ((o.q || 1) - 1) * (o.per || 0))}</small></span></div>
         <div class="mprog"><i style="width:${pc}%"></i><b>${pc}%</b></div>${closeBtn}`, () => { $('mClose').onclick = closeModal; }); }
-    const extra = id => M.ins[id][4] || {}, lackX = (id, q = 1) => Object.entries(extra(id)).filter(([x, n]) => matHave(x) < n * q).map(([x, n]) => `${n * q} ${itemName(x).toLowerCase()}`);
-    const maxOf = id => M.ins[id][0][0] === '@' ? 1 : Math.min(Math.floor(matHave(id) / (M.ins[id][3] || 1)), ...Object.entries(extra(id)).map(([x, n]) => Math.floor(matHave(x) / n)));
+    const fHave = x => matHave(x) + (x === 'coal' ? Math.floor(matHave('peat') / 2) : 0), fTake = (x, n) => { if (x !== 'coal') return matTake(x, n); const c = Math.min(n, matHave('coal')); if (c) matTake('coal', c); if (n > c) matTake('peat', (n - c) * 2); };   /* two peat burn like one coal (the loot plan) */
+    const extra = id => M.ins[id][4] || {}, lackX = (id, q = 1) => Object.entries(extra(id)).filter(([x, n]) => fHave(x) < n * q).map(([x, n]) => `${n * q} ${itemName(x).toLowerCase()}`);
+    const maxOf = id => M.ins[id][0][0] === '@' ? 1 : Math.min(Math.floor(matHave(id) / (M.ins[id][3] || 1)), ...Object.entries(extra(id)).map(([x, n]) => Math.floor(fHave(x) / n)));
     const start = (id, q = 1) => { const r = M.ins[id], need = (r[3] || 1) * q; if (matHave(id) < need) return toast(`That needs ${need} ${itemName(id)}.`);
       const lx = lackX(id, q); if (lx.length) return toast(`That needs ${lx.join(' and ')} as well.`);
       const hot = emberFire(o.t, ...k.split(',').map(Number)), zap = sparkCharge(...k.split(',').map(Number)), per = Math.round(r[2] * (hot ? EMBER_FIRE : 1) * (zap ? SPARK_CHARGE : 1));
-      matTake(id, need); for (const [x, n] of Object.entries(extra(id))) matTake(x, n * q); o.out = { id: r[0], n: r[1] }; o.q = o.q0 = q; o.per = per; o.t0 = nowMin(); o.done = o.t0 + per; this.drawObj(k); ui(); save(); closeModal(); questEv('load', o.t);
+      matTake(id, need); for (const [x, n] of Object.entries(extra(id))) fTake(x, n * q); o.out = { id: r[0], n: r[1] }; o.q = o.q0 = q; o.per = per; o.t0 = nowMin(); o.done = o.t0 + per; this.drawObj(k); ui(); save(); closeModal(); questEv('load', o.t);
       toast(`${M.verb}: ${q > 1 ? q * r[1] + ' ' : ''}${itemName(r[0]).replace(/^a /, '')}${q > 1 ? `, one every ${fmtMins(per)}. All done` : ' ready'} in ${machLeft(o)} (at ${clockAt(o.done + (q - 1) * per)}).${hot ? ` ${S.mon.name}'s fire keeps it hot: a third quicker.` : ''}${zap ? ` ${S.mon.name} keeps it charged: a quarter quicker.` : ''}`, 3600); };
     if (h && M.ins[h.id] && maxOf(h.id) === 1) return start(h.id);
     const have = Object.keys(M.ins).filter(id => matHave(id) >= (M.ins[id][3] || 1)), xText = id => Object.entries(extra(id)).map(([x, n]) => ` + ${n} ${itemName(x).toLowerCase()}`).join('');
     modal(`<h2>${M.name}</h2><p>${M.desc}</p>${have.length ? have.map(id => { const mx = maxOf(id), lx = lackX(id);
-      return `<div class="row shop"><img src="${ASSETS[itemIcon(id)]}"><span>${itemName(id)}${(M.ins[id][3] || 1) > 1 ? ' ×' + M.ins[id][3] : ''}${xText(id)}<br><small>You have ${matHave(id)}${Object.keys(extra(id)).map(x => ` · ${matHave(x)} ${itemName(x).toLowerCase()}`).join('')} · makes ${M.ins[id][1] > 1 ? M.ins[id][1] + ' ' : ''}${M.ins[id][0][0] === '@' ? 'a chick' : itemName(M.ins[id][0])} in ${fmtMins(M.ins[id][2])}${lx.length ? `<br><span style="color:#b04040">Needs ${lx.join(' and ')}</span>` : ''}</small>${mx > 1 ? `<br><span class="mqty"><button class="mbtn" data-q="${id}" data-d="-1">−</button><b data-qn="${id}">1</b><button class="mbtn" data-q="${id}" data-d="1">+</button><button class="mbtn" data-q="${id}" data-d="max">All ${mx}</button></span>` : ''}</span><button class="mbtn go" data-m="${id}"${lx.length ? ' disabled' : ''}>${M.verb}</button></div>`; }).join('')
+      return `<div class="row shop"><img src="${ASSETS[itemIcon(id)]}"><span>${itemName(id)}${(M.ins[id][3] || 1) > 1 ? ' ×' + M.ins[id][3] : ''}${xText(id)}<br><small>You have ${matHave(id)}${Object.keys(extra(id)).map(x => ` · ${matHave(x)} ${itemName(x).toLowerCase()}${x === 'coal' && matHave('peat') ? ` (+${matHave('peat')} peat)` : ''}`).join('')} · makes ${M.ins[id][1] > 1 ? M.ins[id][1] + ' ' : ''}${M.ins[id][0][0] === '@' ? 'a chick' : itemName(M.ins[id][0])} in ${fmtMins(M.ins[id][2])}${lx.length ? `<br><span style="color:#b04040">Needs ${lx.join(' and ')}</span>` : ''}</small>${mx > 1 ? `<br><span class="mqty"><button class="mbtn" data-q="${id}" data-d="-1">−</button><b data-qn="${id}">1</b><button class="mbtn" data-q="${id}" data-d="1">+</button><button class="mbtn" data-q="${id}" data-d="max">All ${mx}</button></span>` : ''}</span><button class="mbtn go" data-m="${id}"${lx.length ? ' disabled' : ''}>${M.verb}</button></div>`; }).join('')
       : `<p style="opacity:.75">It takes: ${[...new Set(Object.keys(M.ins).map(itemName))].join(', ')}.</p>`}${closeBtn}`, () => {
       $('mClose').onclick = closeModal; const Q = {};
       for (const b of document.querySelectorAll('[data-q]')) b.onclick = () => { const id = b.dataset.q, mx = maxOf(id); Q[id] = b.dataset.d === 'max' ? mx : Math.max(1, Math.min(mx, (Q[id] || 1) + +b.dataset.d)); document.querySelector(`[data-qn="${id}"]`).textContent = Q[id]; document.querySelector(`[data-m="${id}"]`).textContent = `${M.verb} ${Q[id] > 1 ? Q[id] + ' · ' + fmtMins(M.ins[id][2] * Q[id]) : ''}`.trim(); };
@@ -4070,7 +4138,9 @@ function farmNight() {
     if (ITEMS[o.t].grows && S.day - o.day >= (ITEMS[o.t].days || 7)) { delete S.objs[k]; S.extra.push([x, y, ITEMS[o.t].grows]); }
     if (o.t === 'beehive' && !o.honey && S.day - (o.last || o.day) >= 3) o.honey = 1 + (Object.entries(S.objs).some(([k2, o2]) => { const [a, b] = k2.split(',').map(Number); return !o2.part && ITEMS[o2.t].flower && Math.abs(a - x) <= 3 && Math.abs(b - y) <= 3; }) ? 1 : 0);
     if (o.t === 'trough' && o.food > 0 && !S.mon.away) { o.food--; S.mon.bond = Math.min(1000, (S.mon.bond || 0) + TROUGH_BOND); }   /* TROUGH_BOND 25 (was 10), 10 Dec 2026 */
-    if (o.t === 'fishing_hut') { o.fish = o.fish || {}; if (Object.values(o.fish).reduce((a, b) => a + b, 0) < 8) { const f = FISH_ROLL(); o.fish[f] = (o.fish[f] || 0) + 1; } }
+    if (o.t === 'fishing_hut') { o.fish = o.fish || {}; for (let i = 0; i < (o.rod ? 2 : 1); i++) if (Object.values(o.fish).reduce((a, b) => a + b, 0) < (o.rod ? 12 : 8)) {   /* a Willow Rod: two a night, up to 12; Reed Bait: the better of two */
+        let f = FISH_ROLL(); if (o.bait > 0) { const g = FISH_ROLL(); if (itemSell(g) > itemSell(f)) f = g; if (!i) o.bait--; } o.fish[f] = (o.fish[f] || 0) + 1; } }
+    if (o.t === 'reed_net') { o.fish = o.fish || {}; if (Object.values(o.fish).reduce((a, b) => a + b, 0) < 4) { const f = Math.random() < .6 ? 'minnow' : 'carp'; o.fish[f] = (o.fish[f] || 0) + 1; } }
   }
   const wx0 = S.weather, wasWinter = false;
   for (const id of Object.keys(SITES)) { const h = S[id]; if (!h || !h.built) continue;
@@ -4282,7 +4352,7 @@ function eatHeld(slot = S.sel) {
   const sc = window.scene, now = performance.now(), fight = !!(sc && sc.wasFighting);
   if (fight && (eatHeld.t || 0) > now) { toast(`Still eating: ready again in ${Math.ceil((eatHeld.t - now) / 1000)}s`, 1200); return true; }   /* in a fight, one meal every few seconds (balance audit, 5 Dec 2026) */
   if (fight) eatHeld.t = now + EAT_FIGHT_CD * 1000;
-  const gain = Math.min(it.eat, MAX_EN - S.energy), hp0 = S.hero.hp; S.energy += gain; S.hero.hp = Math.min(heroMax(), S.hero.hp + Math.round(it.eat / 2 * (fight && it.meal ? 2 : 1) * (1 + sk('heal_food') / 100 + (regular('iris') ? .15 : 0)))); s.n--; if (!s.n) S.inv[slot] = null;   /* a cooked meal heals double in a fight (10 Dec 2026) */
+  const gain = Math.min(it.eat, MAX_EN - S.energy), hp0 = S.hero.hp; S.energy += gain; S.hero.hp = Math.min(heroMax(), S.hero.hp + Math.round(it.eat / 2 * (fight && it.meal ? 2 : 1) * (1 + sk('heal_food') / 100 + (regular('iris') ? .15 : 0) + eqChef()))); s.n--; if (!s.n) S.inv[slot] = null;   /* a cooked meal heals double in a fight (10 Dec 2026) */
   if (fedNow) { S.fed = s.id; S.fedDay = S.day; toast(`Well Fed for your next run: ${fedSay(s.id)}.`, 2600); } save(); ui();
   sfx('eat'); setTimeout(() => sfx('heal'), 180);
   const healed = Math.round(S.hero.hp - hp0);   /* just a + over your head: health in green, and energy in yellow when that's all it gave (the developer, 5 Dec 2026) */
@@ -4336,7 +4406,7 @@ Object.assign(Farm.prototype, {
       const hit = (w, mul = 1) => { const c = (Wp.chainCrit && this.comboN === 3) || Math.random() < H.crit + (Wp.crit || 0); this.hitWild(w, dmgCalc(atk * mul * (c ? H.mul : 1), wDef(w) * (1 - H.pen - (heavy ? sk('heavy_pen') / 100 : 0))), p, c, { gem: gem ? { ...gem, add: gem.add * mul * big } : null, kb: kbx, heavy: !!heavy || big > 1 });
         if (w.hp > 0 && !(w.en && w.en.boss)) { if (Wp.kb) { const kx = w.x - p.x, ky = w.y - p.y, kd = Math.hypot(kx, ky) || 1; for (let i = 0; i < Wp.kb * 3; i++) this.moveBy(w, kx / kd * 3, ky / kd * 3); }
           if (Wp.daze) { w.t = Math.max(w.t || 0, Wp.daze + .4); if (w.act === 'wind') w.act = null; this.dazeMark(w, Wp.daze); }
-          if (Wp.pull) { const kx = p.x - w.x, ky = p.y - w.y, kd = Math.hypot(kx, ky) || 1; if (kd > 14) for (let i = 0; i < 3; i++) this.moveBy(w, kx / kd * 3, ky / kd * 3); } }
+          if (Wp.pull) { const kx = p.x - w.x, ky = p.y - w.y, kd = Math.hypot(kx, ky) || 1; if (kd > 14) for (let i = 0; i < Math.round(3 * Wp.pull); i++) this.moveBy(w, kx / kd * 3, ky / kd * 3); } }
         if (Wp.bleed && w.hp > 0 && Math.random() < Wp.bleed) this.statusOn(w, 'bleeding', atk * mul); };
       if (heavy) {   // a charged blow: a spin that hits everything round you
         const R = reach * 1.45, cx = p.x, cy = p.y - 6; this.ringFx(cx, cy + 6, R);
@@ -4420,7 +4490,7 @@ Object.assign(Farm.prototype, {
     this.dodgeLen = Math.max(500, 1200 - heroStat('dex') * 20) * (1 - Math.min(40, sk('dodge_cd')) / 100); this.dodgeCd = now + this.dodgeLen; this.heroInv = now + 400 + sk('dodge_safe'); this.dodgeAt = now; this.perfDone = false; if (this.charging) this.heavyEnd(false);
     if (p.free) {   // free movement: a dash the way you push (or face), as far as it's clear
       let [ux, uy] = stickVec(this); const n = Math.hypot(ux, uy); if (n > .15) { ux /= n; uy /= n; } else [ux, uy] = DV[p.dir];
-      const L = stHas(p, 'soaked') ? 16 : Math.round(32 * (1 + sk('dodge_far') / 100)); let k = 0; while (k + 2 <= L && this.freeP(p.x + ux * (k + 2), p.y + uy * (k + 2))) k += 2;
+      const L = stHas(p, 'soaked') ? 16 : Math.round(32 * (1 + sk('dodge_far') / 100 + eqDash())); let k = 0; while (k + 2 <= L && this.freeP(p.x + ux * (k + 2), p.y + uy * (k + 2))) k += 2;
       if (k) p.step = { x0: p.x, y0: p.y, x1: p.x + ux * k, y1: p.y + uy * k, t: 0, d: .16 * k / 32 + .04 };
     } else { const d = DV[p.dir], far = stHas(p, 'soaked') ? 1 : 2; let n = 0; while (n < far && this.passable(p.tx + d[0] * (n + 1), p.ty + d[1] * (n + 1))) n++;
     if (n) { p.step = { x0: p.x, y0: p.y, x1: (p.tx + d[0] * n) * T + 8, y1: (p.ty + d[1] * n) * T + 14, t: 0, d: .16 }; p.tx += d[0] * n; p.ty += d[1] * n; } }
@@ -4700,10 +4770,10 @@ const CRAFT_GROUPS = ['Gear', 'Farm', 'Outdoors', 'Home'];
   const NEW = [['Weapons', T('Weapons'), 'Gear'], ['Armour', T('Armour'), 'Gear'],
     ['Farming', ['sprinkler', 'scarecrow', 'compost', 'well', 'beehive', 'trough', 'oak_sapling', 'pine_sapling', 'apple_sapling'], 'Farm'],
     ['Machines', [...new Set(['pot', ...T('Animals & machines')])], 'Farm'],
-    ['Storage & buildings', ['site_coop', 'site_barn', 'chest', 'big_chest', 'mine', 'farmstand', 'fishing_hut'], 'Farm'],
+    ['Storage & buildings', ['site_coop', 'site_barn', 'chest', 'big_chest', 'reed_basket', 'mine', 'farmstand', 'fishing_hut', 'reed_net', 'willow_rod', 'reed_bait', 'reed_bedding'], 'Farm'],
     ['Paths & fences', T('Paths & fences'), 'Outdoors'], ['Garden', T('Garden'), 'Outdoors'],
-    ['Lights & signs', ['lantern', 'lamp', 'signpost', 'mailbox', 'noticeboard', 'bunting'], 'Outdoors'],
-    ['Village', ['barrel', 'crate', 'well_bucket', 'market_umbrella', 'produce_crates', 'shop_counter', 'anvil', 'training_dummy', 'archery_target'], 'Outdoors'],
+    ['Lights & signs', ['lantern', 'lamp', 'swamp_lantern', 'signpost', 'mailbox', 'noticeboard', 'bunting'], 'Outdoors'],
+    ['Village', ['barrel', 'crate', 'well_bucket', 'market_umbrella', 'produce_crates', 'shop_counter', 'anvil', 'training_dummy', 'archery_target', 'willow_chair', 'willow_bench', 'reed_thatch', 'reed_screen'], 'Outdoors'],
     ['Bedroom', ['f_bed', 'f_bedside', 'f_wardrobe', 'f_mirror', 'f_chest', 'f_rug'], 'Home'],
     ['Living room', ['f_sofa', 'f_armchair', 'f_coffeetable', 'f_rocker', 'f_fireplace', 'f_bookcase', 'f_stool', 'f_lamp', 'f_runner'], 'Home'],
     ['Kitchen', ['f_table', 'f_chair', 'f_bench', 'f_stove', 'f_sink', 'f_dresser', 'f_trolley', 'f_icebox', 'f_island', 'f_bakersrack', 'f_churn'], 'Home'],

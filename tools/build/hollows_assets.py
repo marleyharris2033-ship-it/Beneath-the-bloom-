@@ -115,8 +115,44 @@ TRAINERS = {   # hue band (0..1, may wrap) -> new hue, saturation and value mult
     'sh_trainer_c': [(.7, .95, .3, .55, .7), (.18, .45, .12, .8, .9)],       # purple cap and coat -> bog green, green trim -> mud
 }
 
-def hollows_assets(A, uri):
+# stand-in pictures for the Hollows' items (10 Dec 2026, the loot plan): each the nearest existing picture recoloured, until drawn ones come
+def hue_to(h2, sm=1, vm=1, only=None, grey=None):
+    """a recolour: pixels whose hue is in `only` (lo, hi) (all if None) go to hue h2; greys (metal) go to h2 at saturation `grey` if given"""
+    def fn(h, s, v):
+        if grey is not None and s < .16: return h2, grey, v
+        if only and not (only[0] <= h < only[1]): return h, s, v
+        return h2, s * sm, min(1, v * vm)
+    return fn
+WOOD = (.02, .14)
+ITEM_ART = {   # new key: (source key, recolour)
+    'i_mirewillow_log': ('i_ironbark_log', hue_to(.17, .75, 1.15, grey=.35)), 'i_mirewillow_seed': ('i_ironbark_seed', hue_to(.19, .8)),
+    'i_bog_reed': ('sh_reeds', None), 'i_peat': ('i_coal', hue_to(.07, 1, 1.25, grey=.45)),
+    'i_marshlily': ('i_herb', hue_to(.94, .4, 1.15, only=(.6, .99))), 'i_s_marshlily': ('i_s_herb', hue_to(.94, .4, 1.15, only=(.6, .99))),
+    'crops_marsh': ('crops_herb', hue_to(.94, .4, 1.15, only=(.6, .99))),
+    'i_mirewillow_bow': ('i_bow', hue_to(.19, .8, 1, only=WOOD)), 'i_mirewillow_staff': ('i_oak_staff', hue_to(.19, .8, 1, only=WOOD)),
+    'i_mirewillow_shield': ('i_wooden_shield', hue_to(.19, .8, 1, only=WOOD)), 'i_willow_rod': ('i_oak_staff', hue_to(.16, .6, 1.1, only=WOOD)),
+    'i_reed_bait': ('i_s_herb', hue_to(.14, .7)), 'i_reed_net': ('sh_cattails', hue_to(.1, .6, .8)), 'i_reed_bedding': ('sh_reeds', hue_to(.12, .6, 1.1)),
+    'o_reed_basket': ('fu_f_basket', hue_to(.14, .8, 1, only=WOOD)), 'o_willow_chair': ('fu_f_chair', hue_to(.13, .5, .95, only=WOOD)),
+    'o_willow_bench': ('o_bench', hue_to(.13, .5, .95, only=WOOD)), 'o_swamp_lantern': ('sh_lantern_lit', None), 'o_reed_thatch': ('sh_reeds', None),
+    'o_reed_net': ('sh_cattails', hue_to(.12, .7, .9)),
+    'i_mire_fang': ('i_iron_dagger', hue_to(.5, .6, 1, grey=.35)), 'i_bogvine_trident': ('i_iron_trident', hue_to(.42, .6, 1, grey=.35)),
+    'i_bm_helm': ('i_iron_helm', hue_to(.5, .6, 1, grey=.3)), 'i_bm_boots': ('i_leather_boots', hue_to(.33, .7)),
+    'i_vine_hoe': ('i_iron_hoe', hue_to(.3, .6, 1, grey=.35)), 'i_angler_trident': ('i_iron_trident', hue_to(.58, .6, 1, grey=.35)),
+    'i_pips_pack': ('i_bag', None), 'i_chef_hat': ('i_straw_hat', lambda h, s, v: (h, s * .08, min(1, v * 1.3))),
+}
+def hollows_items(A, uri):
     out = {}
+    for k, (src, fn) in ITEM_ART.items():
+        if src not in A: continue
+        im = dec(A[src]); out[k] = uri(recolour(im, fn) if fn else im)
+    if 'sh_cattails' in A:   # a reed screen: three cattail clumps side by side, 3 tiles wide
+        c = dec(A['sh_cattails']); sc = Image.new('RGBA', (48, c.height))
+        for i, x in enumerate((0, 15, 30)): sc.alpha_composite(c if i != 1 else c.transpose(Image.FLIP_LEFT_RIGHT), (x, 0))
+        out['o_reed_screen'] = uri(sc)
+    return out
+
+def hollows_assets(A, uri):
+    out = hollows_items(A, uri)
     M = json.loads(A['ui_rw']) if 'ui_rw' in A else None
     if M is None: return out
     # the swamp pack's four monsters
