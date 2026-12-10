@@ -278,15 +278,19 @@ VILLAGERS = {
     # run surprises (7 Dec 2026): Bloombeast trainers met in the Rootwood (three looks, all in peaked caps) and the wandering trader (maroon hat, beard)
     'trainer_a': (84, 97, 300, 200, 19), 'trainer_b': (85, 95, 330, 140, 27), 'trainer_c': (87, 93, 360, 170, 31),
     'trader': (85, 96, 385, 150, 50, 46),
-    # the Sunken Hollows villagers (10 Dec 2026, the developer: "make them in the creator"; their chat faces are to match these)
-    'fern': (90, 97, 392, 212),          # Fern Mossley, the gardener: curly ginger hair, a moss-green checked smock (Iris has the green and white top)
-    'arthur': (89, 95, 388, 104, 52, 47), # Arthur Deepwell, the fisherman: grey hair, a white beard, a teal fisherman's cap, a navy jumper
-    'pip': (90, 96, 389, 114, 66),       # Pip Thistledown, the shopkeeper: messy golden hair, round glasses, a checked brown waistcoat
-    'hazel': (87, 94, 371, 174),         # Hazel Copperpot, the tavern keeper: a grey bun, a brown and copper work dress
+    # the Sunken Hollows villagers (10 Dec 2026, the developer: "make them in the creator", then "mix and match from both, I preferred the other ones"):
+    # a name is a piece from the Modern Farm Farmer Generator (art_private/limezu_farmer_gen), a number a Character Generator layer as above;
+    # the two generators share the same body and frames, so their pieces line up
+    'fern': ('Body_2', 'Eyes_Green', 'Outfit_Dungarees_Green', 'Hairstyle_Long_Orange'),                  # Fern Mossley, the gardener: long ginger hair, green dungarees
+    'arthur': ('Body_3', 'Eyes_Gray', 'Outfit_Laborer_Blue', 'Hairstyle_Balding_Gray', 52, 'Accessory_Straw_Hat_Black'),   # Arthur Deepwell, the fisherman: a white beard (Character Generator) under a straw hat, a blue work shirt
+    'pip': ('Body_2', 'Eyes_Blue', 'Outfit_Vest_Brown_Light', 'Hairstyle_Unkept_Blonde', 66),             # Pip Thistledown, the shopkeeper: scruffy blond hair, round glasses (Character Generator), a light brown waistcoat
+    'hazel': ('Body_4', 'Eyes_Brown', 'Outfit_Vest_Brown', 175),                                        # Hazel Copperpot, the tavern keeper: a grey-brown bun (Character Generator), a brown waistcoat
 }
 def villager(LN, layers):
     top_l = Image.new('RGBA', (896, 640))
-    for i in layers: top_l.alpha_composite(Image.open(LN.FS[i]).convert('RGBA'))
+    for i in layers:
+        im = Image.open(LN.FS[i] if isinstance(i, int) else os.path.join(ROOT, 'art_private', 'limezu_farmer_gen', i + '.png')).convert('RGBA')
+        top_l.alpha_composite(im.crop((0, 0, 896, min(im.height, 640))), (0, 0))
     big = Image.new('RGBA', (56 * 48, 3 * 64))
     for r in range(3):
         for c in range(56): big.alpha_composite(top_l.crop((c * 16, r * 32, c * 16 + 16, r * 32 + 32)), (c * 48 + 16, r * 64 + 32))
@@ -295,7 +299,8 @@ def villagers():
     try:
         import limezu_npc as LN
         if len(LN.FS) < 432: return {}
-        return {k: villager(LN, v) for k, v in VILLAGERS.items()}
+        fg = os.path.isdir(os.path.join(ROOT, 'art_private', 'limezu_farmer_gen'))
+        return {k: villager(LN, v) for k, v in VILLAGERS.items() if fg or all(isinstance(i, int) for i in v)}
     except Exception:
         return {}
 
