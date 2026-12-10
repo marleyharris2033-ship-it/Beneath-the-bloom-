@@ -899,9 +899,9 @@ RECIPES.push({ out: 'forge', n: 1, need: FORGE_COST.need, gold: FORGE_COST.gold 
 // the Bloombeast Den (10 Dec 2026, the developer: "more bloombeasts working at our farm and have a building we can manage all of this"): Rowan gives it
 // once his ranch stands, like Bram's forge. Placed on the farm, it lets DEN_WORK more of your herd work (on top of the ranch's RANCH_WORK) and is where
 // you manage every worker (openDen). Its level is S.denLv (new field; kept when it's picked up), raised there for DEN_UP; at level 3 herd workers learn
-// their job half again as fast. The picture is the den from Hollis's camp until a drawn building comes. Starting values, the developer's to tune.
+// their job half again as fast. Its picture is the developer's drawn den (farm_den, 3 tiles; art/extras, 10 Dec 2026). Starting values, the developer's to tune.
 const DEN_WORK = [0, 3, 5, 8], DEN_UP = { 2: { gold: 1500, wood: 80, stone: 40, ironbark_log: 15, copper_bar: 4 }, 3: { gold: 3500, wood: 120, stone: 60, ironbark_log: 30, iron_bar: 4 } };
-ITEMS.den = { name: 'Bloombeast Den', icon: 'camp_den', place: 'obj', w: 2, stack: 1, desc: 'Rowan\'s gift: a home base for the Bloombeasts who work your farm. Place it on the farm, then use it to give your herd jobs, move their patches and build it up so more can work.' };
+ITEMS.den = { name: 'Bloombeast Den', icon: ASSETS.farm_den ? 'farm_den' : 'camp_den', place: 'obj', w: ASSETS.farm_den ? 3 : 2, stack: 1, desc: 'Rowan\'s gift: a home base for the Bloombeasts who work your farm. Place it on the farm, then use it to give your herd jobs, move their patches and build it up so more can work.' };
 const denAt = () => Object.keys(S.objs).find(k => S.objs[k] && S.objs[k].t === 'den'), denLv = () => denAt() ? Math.max(1, S.denLv || 1) : 0;
 // the farm items check (10 Dec 2026, the developer: "make sure they all have a purpose and they're all usable and viable"). Starting values, the developer's to tune.
 const APPLE_DROP = .5, SCARE_R = 4, STAND_N = 10, STAND_PAY = 1.25, DRILL_CAP = 30, MINE_HITS = 2, MINE_COAL = .2;
@@ -3833,7 +3833,7 @@ function info() {
 
 
 // ---------- the wider farm: placed things, fences, coop and barn, animals, crafting (rules from the original game) ----------
-const OBJ_TEX = { den: 'camp_den', chest: 'chest_s', big_chest: 'chest2', sprinkler: 'sprinkler', scarecrow: 'scarecrow', crate: 'crate', compost: 'compost', beehive: 'beehive', fishing_hut: 'fishhut', oak_sapling: 'sap_oak', pine_sapling: 'sap_pine', apple_sapling: 'sap_apple', ironbark_seed: 'sap_ironbark', well: 'well_stone', trough: 'trough_f' };
+const OBJ_TEX = { den: ASSETS.farm_den ? 'farm_den' : 'camp_den', chest: 'chest_s', big_chest: 'chest2', sprinkler: 'sprinkler', scarecrow: 'scarecrow', crate: 'crate', compost: 'compost', beehive: 'beehive', fishing_hut: 'fishhut', oak_sapling: 'sap_oak', pine_sapling: 'sap_pine', apple_sapling: 'sap_apple', ironbark_seed: 'sap_ironbark', well: 'well_stone', trough: 'trough_f' };
 for (const [id, it] of Object.entries(ITEMS)) if (it.place === 'obj' && !OBJ_TEX[id]) OBJ_TEX[id] = it.icon;
 const objW = t => ITEMS[t].w || 1;
 const objAt = k => { const o = S.objs[k]; return o && o.part ? [o.part, S.objs[o.part]] : [k, o]; };

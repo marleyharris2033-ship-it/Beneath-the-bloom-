@@ -83,6 +83,18 @@ from worn_gear import worn_gear_assets
 A.update(worn_gear_assets(A, uri))   # the drawn head pieces, how worn pieces are recoloured (ui_wear) and where the hand is (ui_hand)
 from gear_packs import gear_pack_assets
 A.update(gear_pack_assets(uri))   # found gear, the six new kinds, the hidden tiers' weapons and the Chief's set (packs kept in art_private)
+
+# the developer's extras sheet (10 Dec 2026, cut by tools/art/cut_extras.py into art/extras/): drawn over the older stand-ins
+_EX = os.path.join(ROOT, 'art', 'extras')
+for _f in sorted(os.listdir(_EX)) if os.path.isdir(_EX) else []:
+    if not _f.endswith('.png'): continue
+    _n, _im = _f[:-4], _I.open(os.path.join(_EX, _f)).convert('RGBA')
+    if _n == 'den': A['farm_den'] = uri(_im)
+    elif _n.startswith('wx_'): A['ui_hud_' + _n] = uri(_im)
+    elif _n == 'legs_slot' and 'ui_slot' in A:   # the empty Legs slot: the drawn trousers shape, faint, on the plain slot
+        _s = _I.open(io.BytesIO(base64.b64decode(A['ui_slot'].split(',')[1]))).convert('RGBA'); _sh = _im.copy(); _sh.putalpha(_im.getchannel('A').point(lambda v: v * 150 // 255))
+        _s.alpha_composite(_sh, ((_s.width - 16) // 2, (_s.height - 16) // 2)); A['ui_eq_legs'] = uri(_s)
+    else: A[_n] = uri(_im)
 pdir = os.path.join(ROOT, 'art', 'fablemon', 'portraits')   # 96px menu portraits (tools/art/cut_portraits.py)
 for f in sorted(os.listdir(pdir)) if os.path.isdir(pdir) else []:
     if f.endswith('.png'): A['pt_' + f[:-4]] = uri(_I.open(os.path.join(pdir, f)).convert('RGBA'))
