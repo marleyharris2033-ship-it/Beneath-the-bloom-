@@ -85,7 +85,11 @@ def box():
     n = np.asarray(px); n = np.concatenate([n[:, :185], n[:, 235:]], 1); S = Image.fromarray(n, 'RGBA')
     S.crop((0, 0, 300, S.height)).save(os.path.join(D, 'chat_l.png')); S.crop((300, 0, 301, S.height)).save(os.path.join(D, 'chat_m.png')); S.crop((S.width - 70, 0, S.width, S.height)).save(os.path.join(D, 'chat_r.png'))
     return S
-if __name__ == '__main__':
+import sys
+if __name__ == '__main__' and len(sys.argv) > 1:
+    for n in sys.argv[1:]: faces(n)
+elif __name__ == '__main__':
     faces('hollis', B); faces('bram')
     for n in ('iris', 'rowan', 'abel'): faces(n)   # the developer's ChatGPT faces for Rootwood's villagers (6 Dec 2026)
+    for n in ('fern', 'arthur', 'pip', 'hazel'): faces(n)   # and the Sunken Hollows villagers (10 Dec 2026)
     box()

@@ -162,6 +162,11 @@ def hollows_assets(A, uri):
     for k, (src, fn) in RECOLOUR.items():
         if src not in A or src not in M['en']: continue
         out[k] = uri(recolour(dec(A[src]), fn)); M['en'][k] = dict(M['en'][src])
+    # the developer's own drawings of six of them (10 Dec 2026, cut by tools/art/cut_swamp_foes.py) replace the recoloured stand-ins
+    FD = os.path.join(ROOT, 'art', 'sunken_hollows', 'foes')
+    for k in RECOLOUR:
+        f = os.path.join(FD, k + '.png')
+        if os.path.exists(f): out[k] = uri(Image.open(f).convert('RGBA')); M['en'][k] = json.load(open(os.path.join(FD, k + '.json')))
     for k, sc in TRAINERS.items():
         s = 'npc_trainer_' + k[-1]
         if s in A: out['npc_' + k] = uri(trainer_look(dec(A[s]), sc))

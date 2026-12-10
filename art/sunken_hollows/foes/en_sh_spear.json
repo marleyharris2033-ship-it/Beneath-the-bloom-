@@ -1,0 +1,1 @@
+{"cols": 4, "rows": {"idle_d": [0, 4], "idle_s": [1, 4], "idle_u": [2, 4], "walk_d": [3, 4], "walk_s": [4, 4], "walk_u": [5, 4], "atk_d": [6, 4], "atk_s": [7, 4], "atk_u": [8, 4], "hit": [9, 2], "die": [10, 4]}, "side": false}
