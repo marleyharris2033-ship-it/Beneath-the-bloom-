@@ -1198,7 +1198,7 @@ function skBoss(id) { const K = skS(); if (K.bosses[id]) return; K.bosses[id] = 
 // better ones (balance audit, 5 Dec 2026: the Dagger was matching the Golden Sword)
 // the 7 Dec 2026 audit (the developer's yes): your attribute counts STAT_PT a point and weapons hit harder, so a better weapon is a real step up
 const STAT_PT = .6, STAT_SPEED = Wp => Math.max(.6, Math.min(2, (Wp.cd || .5) / .5));
-function heroHit(Wp) { const k = Wp.kind; return { atk: (Wp.atk * gupMul(Wp) + heroStat(k === 'melee' ? 'str' : k === 'ranged' ? 'dex' : 'int') * STAT_PT * STAT_SPEED(Wp)) * (1 + sk(k + '_dmg') / 100) * (1 + (mastLv(wKind(Wp.id)) + mastFx(wKind(Wp.id), 'dmg')) / 100), crit: Math.min(75, sk(k + '_crit') + mastFx(wKind(Wp.id), 'crit')) / 100, mul: 1.5 + (k === 'ranged' ? sk('ranged_critmul') / 100 : 0) + mastFx(wKind(Wp.id), 'cm'), pen: Math.min(60, sk(k + '_pen') + mastFx(wKind(Wp.id), 'pen')) / 100 }; }
+function heroHit(Wp) { const k = Wp.kind; return { atk: (typeof chalTw === 'function' && chalTw('glass') ? 1.5 : 1) * (Wp.atk * gupMul(Wp) + heroStat(k === 'melee' ? 'str' : k === 'ranged' ? 'dex' : 'int') * STAT_PT * STAT_SPEED(Wp)) * (1 + sk(k + '_dmg') / 100) * (1 + (mastLv(wKind(Wp.id)) + mastFx(wKind(Wp.id), 'dmg')) / 100), crit: Math.min(75, sk(k + '_crit') + mastFx(wKind(Wp.id), 'crit')) / 100, mul: 1.5 + (k === 'ranged' ? sk('ranged_critmul') / 100 : 0) + mastFx(wKind(Wp.id), 'cm'), pen: Math.min(60, sk(k + '_pen') + mastFx(wKind(Wp.id), 'pen')) / 100 }; }
 // the skill trees' timed effects (8 Dec 2026, every node finished): skBuf starts one, skHas asks whether it's running, skOnce keeps a once-every-N-seconds rule
 const skBuf = (k, ms) => { const s = window.scene; if (s && s.time) (s.skb = s.skb || {})[k] = s.time.now + ms; };
 const skHas = k => { const s = window.scene; return !!(s && s.time && s.skb && s.skb[k] > s.time.now); };
@@ -1556,7 +1556,7 @@ class Farm extends Phaser.Scene {
           if (!H) put(qx ? 21 : 0, 9, 5, 8, qx ? 21 : 0, ty); }
         cv.refresh(); } }
     this.soilSpr = {}; for (const k of Object.keys(S.soil)) this.drawSoil1(k);
-    this.objSpr = {}; this.glows = []; this.machBars = new Set(); this.forgeLit = []; this.forgeFrames(); this.weaponFx(); this.time.addEvent({ delay: 140, loop: true, callback: () => this.forgeTick() });
+    this.objSpr = {}; this.glows = []; this.machBars = new Set(); this.forgeLit = []; this.forgeFrames(); this.weaponFx(); this.time.addEvent({ delay: 140, loop: true, callback: () => this.forgeTick() }); this.time.addEvent({ delay: 11000, loop: true, callback: () => emoteTick(this) });
     this.denFit(); for (const k of Object.keys(S.objs)) this.drawObj(k);
     this.fenceSpr = []; this.drawFences(); this.drawSites(); this.makeAnimals();
     this.p = { dir: 'down', act: null, step: null, turnT: 0, idleT: 1 }; this.setTile(DOOR.x, DOOR.y + 1);
@@ -2043,11 +2043,14 @@ class Farm extends Phaser.Scene {
     const wp = () => { const hw = held(); return hw && ITEMS[hw.id].weapon ? WEAPONS[hw.id] : null; };
     // ...and out of a fight it cuts, breaks or chops what's in front with the right tool, like anything else you hold (the developer, 6 Dec 2026)
     const work = () => { const [ax, ay] = this.front(this.p), d = debAt(ax, ay); return !this.wasFighting && !!d && !DEBRIS[d.k].forage; };
+    if (this.fish) return fishTap(this);   /* fishing (src/fishing.js): USE strikes and reels */
     if (!this.p.act && !this.battle && !this.sleeping && !this.picking && wp() && !this.facingThing() && !work()) return this.heroAttack(wp());
     if (this.p.act || this.p.step || this.battle || this.sleeping || this.picking) return;
     if (!wp() || work()) { const [ax, ay] = this.front(this.p); autoTool(ax, ay); }
     if (wp() && !this.facingThing()) return this.heroAttack(wp());
     const [fx, fy] = this.front(this.p), k = fx + ',' + fy, s = S.soil[k], h = held(), tool = !h ? 'hand' : ITEMS[h.id].tool ? (ITEMS[h.id].as || h.id) : ITEMS[h.id].seed ? 'seeds' : 'item';
+    if (h && ROD[h.id] && fishWater(this, fx, fy)) return fishCast(this, fx, fy);
+    if (h && h.id === 'toy_ball' && !this.room && partnerHere(this)) return ballThrow(this);
     if (fy === DOOR.y && fx >= DOOR.x - 1 && fx <= DOOR.x) return this.enterHouse();
     if (this.scene.key === 'farm' && boardAt(fx, fy)) return openBoard();
     if (fy === BIN.y && fx >= BIN.x && fx <= BIN.x + 1) return openBin();
@@ -2060,6 +2063,7 @@ class Farm extends Phaser.Scene {
       return askHollis(this); }
     if (this.useFarm(fx, fy, tool)) return;
     if (S.mon.job && Math.hypot(this.mon.x - (fx * T + 8), this.mon.y - (fy * T + 10)) < 12) return monMenu();
+    if (!this.room && partnerHere(this) && Math.hypot(this.mon.x - (fx * T + 8), this.mon.y - (fy * T + 10)) < 14) return monPet(this);   /* small farm moments (src/fun.js) */
     if (s && s.c && cropRipe(s.c)) { if (!invRoom(s.c.t)) return toast('Your inventory is full!'); return this.act('pick', 0, () => { addItem(s.c.t, 1); stat('harvest'); if (s.c.t === 'marshlily') stat('marshlily'); gainXP(2); this.pop(fx, fy, { [s.c.t]: 1 }); { const C = CROPS[s.c.t], back = C.back && Math.random() < seedBack(C, fx, fy) && invRoom('seed_' + s.c.t), more = bumper(fx, fy) && invRoom(s.c.t); if (more) addItem(s.c.t, 1); if (back) addItem('seed_' + s.c.t, 1); toast('+' + (more ? 2 : 1) + ' ' + C.name + (more ? ' (a bumper crop!)' : '') + (back ? '   +1 ' + C.name + ' Seeds' : '')); } s.c = null; s.heat = 0; this.drawSoil(k); ui(); save(); }); }
     const d = debAt(fx, fy);
     const atWater = (ter[fy] && ter[fy][fx] === 2) || (fy === WELL.y + 1 && fx >= WELL.x && fx <= WELL.x + 2);
@@ -2132,7 +2136,7 @@ class Farm extends Phaser.Scene {
     let paid = 0; for (const [id, n] of Object.entries(S.ship)) paid += itemSell(id) * n; S.ship = {};
     for (const o of Object.values(S.objs)) if (o.t === 'farmstand' && o.items) { for (const [id, n] of Object.entries(o.items)) if (ITEMS[id]) paid += Math.round(itemSell(id) * STAND_PAY) * n; o.items = {}; }   /* the farm stand sells overnight (10 Dec 2026) */ S.gold += paid; if (paid) setTimeout(() => sfx('coin'), 900); if (paid) gainXP(Math.min(25, Math.ceil(paid / 50)), true);
     S.day++; S.time = 360; S.energy = passedOut ? Math.round(MAX_EN * .75) : MAX_EN; S.mon.hp = monMax(); S.hero.hp = heroMax(); S.mon.down = false;
-    townMorning(); for (const r of Object.values(S.res || {})) if (r.state === 'construction' && S.day > r.day) { r.state = 'resident'; r.fresh = 1; if (r.b === 'blacksmith' && !S.prologue) S.prologue = 'due'; }   /* S.prologue (new field, 5 Dec 2026): the end of the opening plays at the new smithy */   /* a resident's building is finished overnight */
+    townMorning(); letterMorning(); for (const r of Object.values(S.res || {})) if (r.state === 'construction' && S.day > r.day) { r.state = 'resident'; r.fresh = 1; if (r.b === 'blacksmith' && !S.prologue) S.prologue = 'due'; }   /* S.prologue (new field, 5 Dec 2026): the end of the opening plays at the new smithy */   /* a resident's building is finished overnight */
     const newSeason = false; let died = 0;
     for (const s of Object.values(S.soil)) {
       if (s.c && s.w && !cropRipe(s.c)) { s.c.g++;
@@ -2266,7 +2270,7 @@ class Farm extends Phaser.Scene {
       if (!last || Math.hypot(p.x - last[0], p.y - last[1]) >= 1) { this.trail.push([p.x, p.y]); if (this.trail.length > 120) this.trail.shift(); }
       if (this.tutW) this.tutUpdate(dt);
       if (S.mon.job) this.workMon(dt);
-      else if (!S.named) {} else if (this.tutHold) {} else if (!this.monFight(dt)) this.followMon(dt);
+      else if (!S.named) {} else if (this.tutHold) {} else if (!this.monFight(dt) && !fetchTick(this, dt)) this.followMon(dt);
       if (!this.tutHold) this.combat(dt);
     }
     for (const a of this.animals) this.animalWander(a, dt);
@@ -2696,7 +2700,7 @@ function battleUi(on) { document.body.classList.toggle('fighting', !!on); if (!$
 function btnCool() {}
 // ---------- the heal button (the developer, 5 Dec 2026): one food you choose (yours or your Bloombeast's), eaten or fed with one tap.
 // S.quickHeal (new field): the item's id, '' when you emptied it, unset until the first food you carry is put on it for you.
-function quickHeal() { const id = S.quickHeal, i = id ? S.inv.findIndex(q => q && q.id === id) : -1;
+function quickHeal() { if (typeof chalHungry === 'function' && chalHungry()) return; const id = S.quickHeal, i = id ? S.inv.findIndex(q => q && q.id === id) : -1;
   if (i < 0) return openHealPick();   /* nothing to eat on it: choose another food */
   eatHeld(i); healUi(); }
 // choosing the heal button's food (9 Dec 2026, the developer: "I need to be able to change my food easily, I don't even know how to"):
@@ -3218,7 +3222,7 @@ function questList() { const out = [], Q = QUESTS[S.intro], L = Q && S.quest && 
   for (const [id, h] of homeQuests()) add('home_' + id, h);
   if (S.runeQ === 'stone' || S.runeQ === 'socket') { const has = hasRune();
     add('rune', `<b>Power Within the Stone</b><div>Bram's Runestones</div><small class="${has ? 'ok' : ''}">${has ? '✓' : '•'} Find a Runestone (the Rootwood's Chief carries one)</small><small>• ${S.runeQ === 'socket' ? 'Set it in a weapon at Bram\'s smithy' : 'Bring it to Bram at his smithy'}</small>`); }
-  add('axe', axeQuest()); add('axe2', S.axeQ2 === 'need' ? `<b>Swamp Timber</b><div>Mirewillow needs an iron axe</div><small class="${hasTool('iron_axe') ? 'ok' : ''}">${hasTool('iron_axe') ? '✓' : '•'} Have Bram make you an iron axe <span style="opacity:.75">(your copper axe, 3 iron bars, 5 wood)</span></small><small>• Chop a Mirewillow</small>` : '');
+  add('bounty', bountyQuest()); add('axe', axeQuest()); add('axe2', S.axeQ2 === 'need' ? `<b>Swamp Timber</b><div>Mirewillow needs an iron axe</div><small class="${hasTool('iron_axe') ? 'ok' : ''}">${hasTool('iron_axe') ? '✓' : '•'} Have Bram make you an iron axe <span style="opacity:.75">(your copper axe, 3 iron bars, 5 wood)</span></small><small>• Chop a Mirewillow</small>` : '');
   return out; }
 const questTracked = (list = questList()) => S.qTrack === '-' ? null : list.find(e => e.id === S.qTrack) || list.find(e => e.main) || list[0] || null;   /* '-' = you unpinned it: the box stays empty until you pin one (journal, Quests) */
 function questUi() {
@@ -3715,8 +3719,8 @@ function boardToday() { const B = S.board; if (B && B.day === S.day) return B.li
   S.board = { day: S.day, list }; save(); return list; }
 function openBoard() { if ((S.orderGift || []).length) orderGiftGive(); const list = boardToday();
   const card = (q, i) => { const have = matHave(q.id), ok = !q.done && have >= q.n; return `<div class="row shop"><img src="${ASSETS[itemIcon(q.id)] || ''}" style="width:28px;image-rendering:pixelated"><span><b>${BOARD_WHO(q.who)}</b> needs ${q.n} ${itemName(q.id)}<br><small>${q.done ? '✓ Delivered' : `You have ${have} · pays ${q.gold}g`}</small></span>${q.done ? '' : `<button class="mbtn${ok ? ' go' : ''}" data-q="${i}" ${ok ? '' : 'disabled'}>Deliver</button>`}</div>`; };
-  const draw = () => modal(`<h2>Notice board</h2><p>Requests from the valley. New ones go up every morning.</p>${orderLine()}${list.length ? list.map(card).join('') : '<p><i>Nothing pinned up today.</i></p>'}<div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Close</button></div>`, () => {
-    $('mClose').onclick = closeModal; document.querySelectorAll('#modal [data-q]').forEach(b => b.onclick = () => { const q = list[+b.dataset.q]; if (!q || q.done || matHave(q.id) < q.n) return;
+  const draw = () => modal(`<h2>Notice board</h2><p>Requests from the valley. New ones go up every morning.</p>${orderLine()}${list.length ? list.map(card).join('') : '<p><i>Nothing pinned up today.</i></p>'}${bountyHtml()}<div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Close</button></div>`, () => {
+    $('mClose').onclick = closeModal; bountyBind(draw); document.querySelectorAll('#modal [data-q]').forEach(b => b.onclick = () => { const q = list[+b.dataset.q]; if (!q || q.done || matHave(q.id) < q.n) return;
       matTake(q.id, q.n); q.done = true; stat('board'); const pay = Math.round(q.gold * (regular('hollis') ? 1.25 : 1)); S.gold += pay; sfx('coin'); toast(`${BOARD_WHO(q.who)} paid you ${pay}g.`, 2000);
       { const O = S.orders = S.orders || {}; O[q.who] = (O[q.who] || 0) + 1; orderGift(q.who, O[q.who]); hint('regular'); } ui(); save(); if (list.every(x => x.done)) SND.jingle && SND.jingle('quest'); draw(); }); });
   draw(); }
@@ -4084,7 +4088,7 @@ Object.assign(Farm.prototype, {
     const im = this.add.image(x * T + w * 8, (y + 1) * T, isChest(o.t) ? chestTex(this, tex, o.col) : tex).setOrigin(.5, 1).setDepth((y + 1) * T - 2);
     if (isChest(o.t)) chestLabel(this, o, im, x * T + w * 8); if (DISP[o.t]) dispDraw(this, o, im, o.t);   /* chest labels and colours, displays (src/displays.js) */
     if (ITEMS[o.t].light) { const g = this.add.ellipse(x * T + 8, y * T - (o.t === 'lamp' ? 22 : 10), 44, 32, 0xFFD27A, .3).setBlendMode(Phaser.BlendModes.ADD).setDepth(9002); g.setVisible(this.nightA > .05); im.on('destroy', () => g.destroy()); (this.glows = this.glows || []).push(g); }
-    const ready = machReady(o) || (o.t === 'compost' && o.n && S.day >= o.done) || (o.t === 'beehive' && o.honey) || (o.t === 'fishing_hut' && Object.values(o.fish || {}).some(Boolean));
+    const ready = machReady(o) || (o.t === 'compost' && o.n && S.day >= o.done) || (o.t === 'beehive' && o.honey) || (o.t === 'fishing_hut' && Object.values(o.fish || {}).some(Boolean)) || (o.t === 'mailbox' && o.mail && o.mail.length);
     if (ready) { const b = this.add.text(x * T + 8, y * T - im.height + 14, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '11px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9970);
       im.on('destroy', () => b.destroy()); }
     this.objSpr[k] = im;
@@ -4195,6 +4199,7 @@ Object.assign(Farm.prototype, {
       if (MACH[o.t]) { this.useMachine(k, o, fx, fy); return true; }
       if (isChest(o.t)) { openChest(k); return true; }
       if (DISP[o.t]) { openDisp(o); return true; }
+      if (o.t === 'mailbox') { openMail(o, k); return true; }
       if (o.t === 'pot') { openCooking(); return true; }
       if (o.t === 'trough') { openTrough(k); return true; }
       if (o.t === 'mine') { toast('A little quarry. Hit it with your pickaxe for stone.'); return true; }
@@ -4516,7 +4521,7 @@ function fedFx(fx) { const id = typeof S !== 'undefined' && S && S.run && S.run.
   if (F[fx]) return F[fx]; const m = /^(melee|ranged|magic)_(dmg|crit)$/.exec(fx); return m && F[m[2]] ? F[m[2]] : 0; }
 const EAT_FIGHT_CD = 4;
 function eatHeld(slot = S.sel) {
-  const s = S.inv[slot], it = s && ITEMS[s.id]; if (it && it.mfood) return feedMon(slot); if (!it || !it.eat) return false;
+  const s = S.inv[slot], it = s && ITEMS[s.id]; if (it && it.mfood) return feedMon(slot); if (!it || !it.eat) return false; if (chalHungry()) return true;
   const fedNow = !S.run && FED[s.id];   /* a meal at home sets up your Well Fed bonus for the next run, even on a full stomach */
   if (S.energy >= MAX_EN && S.hero.hp >= heroMax() && !fedNow) { toast("You're not hungry right now."); return true; }
   const sc = window.scene, now = performance.now(), fight = !!(sc && sc.wasFighting);
@@ -4531,7 +4536,7 @@ function eatHeld(slot = S.sel) {
 }
 // Bloombeast food: heals the Bloombeast with you (not one at work or knocked out); in a fight, one every EAT_FIGHT_CD seconds, apart from your own meals
 function feedMon(slot = S.sel) {
-  const s = S.inv[slot], it = s && ITEMS[s.id]; if (!it || !it.mfood) return false;
+  const s = S.inv[slot], it = s && ITEMS[s.id]; if (!it || !it.mfood) return false; if (chalHungry()) return true;
   if (S.mon.job || !S.named) { toast(`${S.mon.name || 'Your Bloombeast'} isn't with you.`); return true; }
   if (S.mon.down) { toast(`${S.mon.name} is knocked out. ${S.run ? 'It gets back up when the room is clear.' : 'It will be back on its feet soon.'}`, 2400); return true; }
   if (S.mon.hp >= monMax()) { toast(`${S.mon.name} isn't hungry right now.`); return true; }
@@ -4750,7 +4755,7 @@ Object.assign(Farm.prototype, {
       if (hurt) ui(); if (live.length !== (o.stN || 0) || live.some(id => o.st[id].t <= 0)) { o.stN = live.length; hudSt(); } } },
   floatNum(x, y, v, col) { popNum(this, x, y, (typeof v === 'number' ? '-' : '') + v, col, 12, 750); },
   defeat(w) {
-    sfx(w.en && w.en.boss ? 'boom' : 'foeDie'); questEv('beat'); if (w.tut && this.tutWon) this.tutWon();
+    sfx(w.en && w.en.boss ? 'boom' : 'foeDie'); questEv('beat'); if (S.run && w.en) { bountyEv('kill'); if (w.en.elite && !w.en.boss && !w.small) bountyEv('elite'); if (w.twist && !w.small) bountyEv('twist', 1, w.twist); } if (w.tut && this.tutWon) this.tutWon();
     w.act = 'faint'; w.spr.play(w.spr.sp + '_faint');
     w.spr.once('animationcomplete', () => this.tweens.add({ targets: w.spr, alpha: 0, duration: 400, onComplete: () => { w.spr.destroy(); this.wilds.splice(this.wilds.indexOf(w), 1); this.time.delayedCall(20000, () => this.spawnWild()); } }));
     const xp = Math.max(1, Math.round(foeXP(w.lv, S.hero.lv) * (S.run ? RUN_XP : 1))), gold = Math.round(w.lv * RUN_GOLD * (S.run ? 1 + sk('gold_pct') / 100 : 1)); S.gold += gold; let msg = `+${xp} XP, +${gold}g`;
@@ -4823,7 +4828,7 @@ Object.assign(Farm.prototype, {
       if (w.act === 'hit' || w.act === 'stagger' || w.act === 'charge' || w.act === 'cast') continue;   /* a guardian busy with one of its moves (src/expedition.js) */
       const tgt = w.target === 'mon' && !S.mon.down && !S.mon.job ? m : p, dx = tgt.x - w.x, dy = tgt.y - w.y, d = Math.hypot(dx, dy) || 1;
       w.t -= dt * stMul(w, 'aspd');
-      const SPw = w.en || SPECIES[w.sp], RL = WILD_ROLE[SPw.role], far = SPw.role === 'ranged' || SPw.role === 'magic', spd = RL.spd * (SPw.spd || 1) * stMul(w, 'move');
+      const SPw = w.en || SPECIES[w.sp], RL = WILD_ROLE[SPw.role], far = SPw.role === 'ranged' || SPw.role === 'magic', spd = RL.spd * (SPw.spd || 1) * stMul(w, 'move') * (w.fast || 1);
       if (w.act === 'wind') { if (w.t <= 0) { w.act = 'strike'; w.spr.play(w.spr.sp + '_atk_' + w.dir);
         if (!far && !(w.en && w.en.boss)) { const L = Math.min(LUNGE, d - 14); if (L > 2) w.lunge = { ux: dx / d, uy: dy / d, left: L }; }   /* a melee foe lunges at where you are */
         if (far) this.time.delayedCall(170, () => { if (w.hp > 0) this.shoot(w.x, w.y - 12, tgt.x - w.x, tgt.y - 8 - (w.y - 12), SPw.role === 'magic' ? { spd: 95, col: 0x3A93B0, r: 3, dmg: wAtk(w), splash: 20, from: 'wild', src: w, fx: SPw.fx } : { spd: 150, col: 0x64B63B, r: 2, dmg: wAtk(w), from: 'wild', src: w, fx: 'pebble_hit' }); });

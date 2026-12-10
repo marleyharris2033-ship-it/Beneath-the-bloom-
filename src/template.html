@@ -1145,6 +1145,11 @@ body.bagopen #hotbar{z-index:24}
 .party .pinfo{margin-top:8px;padding:4px 8px}
 }
 
+#fishUI{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;width:min(340px,86vw);background:#2A2A3AE6;border:2px solid #3A3A50;border-radius:12px;padding:8px 10px;color:#EBE4F2;font:14px Fable,Georgia,serif;text-align:center;touch-action:none;user-select:none}
+#fishUI .fsay{margin-bottom:4px}#fishUI .fbar{position:relative;height:26px;border-radius:8px;background:#34555D;border:2px solid #1d2a30;overflow:hidden}
+#fishUI .fzone{position:absolute;top:0;bottom:0;background:#49A92F;opacity:.75;transition:left .2s,width .2s}#fishUI img{position:absolute;top:1px;width:22px;height:22px;transform:translateX(-50%);filter:brightness(0) opacity(.75)}
+#fishUI .fpips{display:flex;justify-content:space-between;margin-top:5px}#fishUI .fpips i{display:inline-block;width:10px;height:10px;margin:0 2px;border-radius:50%;background:#46465E;border:1px solid #6C6E85}#fishUI .fpips i.on{background:#F2B22B}#fishUI .fpips i.x{background:#CB2A2A}
+#fishUI.hit .fbar{animation:fhit .25s}#fishUI.miss .fbar{animation:fmiss .3s}@keyframes fhit{50%{box-shadow:0 0 0 3px #F2B22B}}@keyframes fmiss{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 </style>
 </head>
 <body>

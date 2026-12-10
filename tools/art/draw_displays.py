@@ -81,4 +81,37 @@ def stand():
         for x, ch in enumerate(row):
             if ch != '.': im.putpixel((x, y), tuple(int(C[ch][i:i + 2], 16) for i in (1, 3, 5)) + (255,))
     return im
-out = os.path.join(ROOT, 'art', 'props'); rack().save(os.path.join(out, 'weapon_rack.png')); stand().save(os.path.join(out, 'armour_stand.png')); print('wrote rack and stand')
+ROD = [   # the Fishing Rod's icon (10 Dec 2026): a bamboo rod with a reel, its line and a red float; 16 px, saved at twice size like the other icons
+    '..............b.',
+    '.............bib',
+    '............bijb',
+    '...........bijb.',
+    '..........bijb.k',
+    '.........bijb..k',
+    '........bijb...k',
+    '.......bijb....k',
+    '..bb..bijb.....k',
+    '.bggbbijb......k',
+    '.bgkgijb......bb',
+    '.bggbjb.....brrb',
+    '..bbjb......brrb',
+    '...bdb.......bb.',
+    '..bdb...........',
+    '..bb............',
+]
+def rod():
+    im = Image.new('RGBA', (16, 16)); C2 = dict(C, r='#CB2A2A')
+    for y, row in enumerate(ROD):
+        for x, ch in enumerate(row):
+            if ch != '.': im.putpixel((x, y), tuple(int(C2[ch][i:i + 2], 16) for i in (1, 3, 5)) + (255,))
+    return im.resize((32, 32), Image.NEAREST)
+BALL = [   # the Toy Ball's icon (10 Dec 2026): a red and cream ball, 16 px saved at twice size
+    '................', '................', '.....bbbbbb.....', '....brrrrrrb....', '...brrrrrrrrb...', '..brre..rrrrrb..', '..brre.rrrrrrb..',
+    '..beeeeeeeeeeb..', '..beeeeeeeeeeb..', '..brrrrrrrrrrb..', '..brrrrrrrrrdb..', '...brrrrrrrdb...', '....brrrrddb....', '.....bbbbbb.....', '................', '................']
+def ball():
+    im = Image.new('RGBA', (16, 16)); C2 = dict(C, r='#CB2A2A', e='#EBE4F2', d='#943C3F')
+    for y, row in enumerate(BALL):
+        for x, ch in enumerate(row):
+            if ch != '.': im.putpixel((x, y), tuple(int(C2[ch][i:i + 2], 16) for i in (1, 3, 5)) + (255,))
+    return im.resize((32, 32), Image.NEAREST)
+out = os.path.join(ROOT, 'art', 'props'); ball().save(os.path.join(out, 'toy_ball.png')); rod().save(os.path.join(out, 'fishing_rod.png')); rack().save(os.path.join(out, 'weapon_rack.png')); stand().save(os.path.join(out, 'armour_stand.png')); print('wrote rack and stand')

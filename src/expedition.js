@@ -192,12 +192,13 @@ const TRADER = [['veg_biscuit', 240, 2], ['jacket_potato', 220, 2], ['kibble', 7
 const aOrAn = w => (/^[AEIOU]/i.test(w) ? 'an ' : 'a ') + w;
 function rwSay(kind, sc, f, prev) { const L = (rwRegK() === 'hollows' ? SH_TRAINER_SAY : RW_TRAINER_SAY)[kind]; if (!L) return ''; const t = L[Math.floor(Math.random() * L.length)], nm = w => w && SPECIES[w.sp] ? SPECIES[w.sp].name : 'Bloombeast';
   return t.replace('{mon}', S.mon.name || 'Bloombeast').replace('{foe}', f ? nm(f) : (sc.trainer && SPECIES[sc.trainer.team[0]] ? SPECIES[sc.trainer.team[0]].name : 'Bloombeast')).replace('{prev}', nm(prev)); }
-function rwStart(reg) {
-  S.run = { seed: Math.floor(Math.random() * 1e9), depth: 1, flav: {}, rooms: {}, got: {}, gold0: S.gold, xp0: S.hero.xp, lv0: S.hero.lv, kills: 0, shrines: {}, time0: S.time };   /* time0 (new field): the clock when you left */
+function rwStart(reg, chal) {   /* chal: today's challenge (src/fun.js): a fixed seed and a twist */
+  S.run = { seed: chal ? chal.seed : Math.floor(Math.random() * 1e9), depth: 1, flav: {}, rooms: {}, got: {}, gold0: S.gold, xp0: S.hero.xp, lv0: S.hero.lv, kills: 0, shrines: {}, time0: S.time };   /* time0 (new field): the clock when you left */
   // the first trip (new opening, 4 Dec 2026): three gentle rooms straight to Bram, no side paths, home as soon as he's free
   if (S.intro === 'gate' && !(S.villagers && S.villagers.bram) && reg !== 'hollows') S.run.tut = 1;
   if (S.fed && FED[S.fed] && !S.run.tut && S.day - (S.fedDay || 0) <= 1) { const f = S.run.fed = S.fed; setTimeout(() => toast(`Well Fed (${ITEMS[f].name}): ${fedSay(f)}.`, 2600), 1400); }   /* a meal at home before you go (FED, 10 Dec 2026) */
   if (!S.run.tut) S.fed = null;
+  if (chal && !S.run.tut) { S.run.chal = { day: chal.day, tw: chal.tw }; setTimeout(() => toast(`Today's challenge: ${chal.name}. ${chal.say}`, 3000), 1600); }
   if (reg === 'hollows') S.run.reg = 'hollows';   /* the region (new field, 10 Dec 2026): only the swamp preview sets it; its rooms are the Rootwood's, dressed as the swamp */
   S.run.cage = reg === 'hollows' ? shCaged() : rwCaged(); S.run.graph = rwGraph(S.run.seed, { tut: S.run.tut, rescue: RW_CAGED_IN_WORKSHOP.includes(rwCage(S.run)) }); S.run.node = S.run.graph.start; S.run.path = [S.run.node]; S.run.from = {}; if (reg === 'hollows') shFindPlan(S.run);   // shFindPlan: where this run hides a story find (src/hollows.js); new fields: the planned web of rooms, where you are, the rooms you've found, and which room you entered each one from
   save(); fadeThen(() => { window._rwArrive = 'start'; rwScene(); });
@@ -469,7 +470,7 @@ class Expedition extends Farm {
     this.input.keyboard.on('keydown', ev => { if (modalOpen()) return; const k = '1234567890-='.indexOf(ev.key); if (k >= 0) select(k);
       if (ev.key === 'k' || ev.key === 'K' || ev.key === 'Shift') this.heroDodge(); if (ev.key === 'j' || ev.key === 'J') this.attack();
       if (ev.key === 'i' || ev.key === 'I') openBag(); if (ev.key === 'Tab') { ev.preventDefault && ev.preventDefault(); openJournal('idx'); } });
-    this.makeTall(); this.sealed = false;
+    this.makeTall(); this.sealed = false; this.roomHit = false;
     // gaps: the way in closes behind you once you're inside; ways on open when the room is clear
     for (const gp of room.gaps) { gp.open = gp.role === 'back' || gp.role === 'in' || this.cleared;   /* the way back is open until the thorns close it for a fight, and again afterwards */ if (!gp.open) this.closeGap(gp, true); }
     if (this.cleared) this.afterClear(true);
@@ -492,7 +493,7 @@ class Expedition extends Farm {
     w.hp = w.max; w.spr = this.add.sprite(w.x, w.y, k, 0).setOrigin(.5, RWM.base / RWM.cell); w.spr.sp = k; w.spr.en = true; w.spr.play(k + '_idle_down');
     if (E.elite && !E.boss) w.twist = RW_TWISTS[Math.floor(Math.random() * RW_TWISTS.length)];   /* an elite's twist (7 Dec 2026): burning ground, a shield for its friends, or splitting in two */
     if (E.boss || E.elite) { w.aura = this.add.ellipse(w.x, w.y, E.boss ? 30 : 22, E.boss ? 10 : 7, E.boss ? 0xB07BE0 : w.twist ? RW_TWIST[w.twist].col : 0xF2B22B, .35).setDepth(-2).setBlendMode(Phaser.BlendModes.ADD); }
-    this.curseFoe(w); this.wilds.push(w); return w;
+    this.curseFoe(w); chalFoe(w); this.wilds.push(w); return w;
   }
   // a cursed shrine's bargain: foes in the next rooms are tougher (not the Chief)
   curseFoe(w) { const C = S.run && S.run.curse; if (!C || !(C.left > 0) || (w.en && w.en.boss)) return; w.max = w.hp = Math.round(w.max * CURSE.hp); w.atk *= CURSE.atk; w.cursed = 1; this.cursedRoom = true;
@@ -548,6 +549,7 @@ class Expedition extends Farm {
     if (this.cursedRoom) this.time.delayedCall(2200, () => toast('The curse is on this room: the foes are stronger.', 2200));
   }
   afterClear(quiet) {
+    if (!quiet && S.run) { bountyEv('deep', S.run.depth); if (!this.roomHit) bountyEv('clean'); }   /* run bounties (src/fun.js) */
     this.cleared = true; this.sealed = false; const R = S.run, st = R.rooms[this.roomKey]; st.cleared = true;
     for (const g of this.room.gaps) if (!g.open) this.openGap(g);
     for (const nd of this.nodes) if (nd.lock) { nd.lock = false; if (!quiet) this.chips(nd.x * T + 8, nd.y * T + 4, 0xF2B22B); }
@@ -630,7 +632,7 @@ class Expedition extends Farm {
     // beaten: the trainer pays up
     const d = S.run.depth, gold = TRAINER_PAY(d), got = {}; S.gold += gold; const gift = Math.random() < .5 ? ['kibble', 2] : ['veg_biscuit', 1]; const k = rwGain(gift[0], gift[1]); if (k) got[gift[0]] = k;
     if (Math.random() < .25) { const id = runeId(EL.order[Math.floor(Math.random() * EL.order.length)], 0), k2 = rwGain(id, 1); if (k2) got[id] = k2; }
-    (S.run.trainers = (S.run.trainers || 0) + 1); S.trainersBeat = (S.trainersBeat || 0) + 1; if (rwRegK() === 'hollows') stat('bogtrainer'); if (S.trainersBeat >= 10) learnKind('katana', 'Ten trainers beaten');
+    (S.run.trainers = (S.run.trainers || 0) + 1); S.trainersBeat = (S.trainersBeat || 0) + 1; bountyEv('trainer'); if (rwRegK() === 'hollows') stat('bogtrainer'); if (S.trainersBeat >= 10) learnKind('katana', 'Ten trainers beaten');
     this.time.delayedCall(900, () => { this.trainerSay(rwSay('lose', this)); if (Object.keys(got).length) this.pop(this.trainer.x, this.trainer.y + 1, got); toast(`${this.trainer.name} gave you ${gold}g.`, 2200); sfx('coin'); ui(); save(); });
     this.time.delayedCall(3000, () => this.trainerRecruit(w)); }
   // the beaten trainer's Bloombeast (the developer, 9 Dec 2026): it was treated as a servant, and it can come with you if you like.
@@ -652,7 +654,7 @@ class Expedition extends Farm {
     for (const dx of [-1, 1]) { const f = this.addFoe(w.sp, tx + dx, ty); f.small = true; f.twist = null; if (f.aura) { f.aura.destroy(); f.aura = null; } f.max = f.hp = Math.max(10, Math.round(w.max * .35)); f.lv = w.lv; f.spr.setScale(.75); f.aggro = true; f.target = 'hero'; f.cool = 0; f.t = .6; this.fx(f.x, f.y - 8, 'leaf_whirl'); }
     toast('It split in two!', 1400); }
   openChest() { const c = this.chest; if (!c || c.open) return toast('Empty now.', 1200); if (!this.cleared) return toast('Deal with the foes first!', 1400);
-    const d = S.run.depth, gold = Math.round(CHEST.gold(d) * (1 + sk('hidden_paths') / 100)), got = {}; c.open = true; stat('chest'); (S.run.rooms[this.roomKey] || {}).chest = 1; S.gold += gold; c.spr.setTint(0x9A8A7A); sfx('coin'); this.cam.flash(200, 255, 230, 160);
+    const d = S.run.depth, gold = Math.round(CHEST.gold(d) * (1 + sk('hidden_paths') / 100)), got = {}; c.open = true; stat('chest'); bountyEv('chest'); (S.run.rooms[this.roomKey] || {}).chest = 1; S.gold += gold; c.spr.setTint(0x9A8A7A); sfx('coin'); this.cam.flash(200, 255, 230, 160);
     const el0 = rwRegK() === 'hollows' && Math.random() < 1 / 11 ? 'Tide' : EL.order[Math.floor(Math.random() * EL.order.length)], id = runeId(el0, Math.random() < CHEST.uncommon ? 1 : 0), k = rwGain(id, 1);   /* in the Hollows Tide comes up twice as often as any other */ if (k) got[id] = k; const a = rwGain('amber', 1); if (a) got.amber = a;
     if (Math.random() < FOUND_ODDS.chest + sk('relic') / 100) { const f = foundPick('chest', d); if (f && rwGain(f, 1)) got[f] = 1; }   /* found gear (8 Dec 2026): a weapon from the region's metal */
     this.pop(this.room.chest[0], this.room.chest[1], got); toast(`Treasure! ${gold}g${k ? ' and ' + aOrAn(itemName(id)) : ''}.`, 2600); ui(); save(); rwHud(true, this); }
@@ -684,6 +686,7 @@ class Expedition extends Farm {
   // free a trapped Fablemon: once its captors are beaten. It's marked in the run's plan straight away, so it can never be given twice,
   // and it's yours whatever happens next (safe home, knocked out, or the game closed).
   freeCreature() { const C = this.room.creature, c = this.crit, N = rwNode(S.run), P = SPECIES[C.sp];
+    bountyEv('free');
     if (!this.cleared) return toast('Deal with its captors first!', 1200); if (!N.creature || N.creature.done) return;
     c.free = true; N.creature.done = true; C.done = true; SND.jingle('befriend'); const lv = Math.max(1, rwLv(S.run.depth) - 2),   /* two levels under the foes at this depth */ mon = monNew(C.sp, lv + sk('free_lv'), C.fabled); (S.run.freed = S.run.freed || []).push({ sp: C.sp, name: mon.name, fabled: !!C.fabled }); stat('freed'); if (S.vq && typeof S.vq.rowan === 'number') { S.vq.rowan++; questUi(); }   /* Find the Missing Companions */
     for (const im of c.cage) this.tweens.add({ targets: im, alpha: 0, y: im.y + 6, duration: 400, onComplete: () => im.destroy() }); this.room.grid[C.y][C.x] = 0; this.tweens.killTweensOf(c.spr);
@@ -722,7 +725,7 @@ class Expedition extends Farm {
   // ---- fighting: the run's own settlement on a knock-out, drops, and the room clearing ----
   hurtHero(dmg, from) {
     if ((this.heroInv || 0) > this.time.now && this.dodgeAt && this.time.now - this.dodgeAt < perfMs()) this.perfectDodge();
-    if ((this.heroInv || 0) > this.time.now || this.sleeping) return; this.heroInv = this.time.now + 500; sfx('hurt'); if (stHas(this.p, 'exposed')) dmg *= STATUS.exposed.inc; dmg = heroTaken(dmg * armRes(wEl(from)));
+    if ((this.heroInv || 0) > this.time.now || this.sleeping) return; this.heroInv = this.time.now + 500; sfx('hurt'); if (stHas(this.p, 'exposed')) dmg *= STATUS.exposed.inc; dmg = heroTaken(dmg * armRes(wEl(from))) * (chalTw('glass') ? 1.5 : 1); this.roomHit = true;
     S.hero.hp = Math.max(0, S.hero.hp - dmg); this.floatNum(this.p.x, this.p.y - 34, dmg, '#ff8a8a'); this.cam.shake(80, .004); this.pspr.setTint(0xff9a9a); this.time.delayedCall(150, () => this.pspr.clearTint()); ui();
     if (S.hero.hp > 0) this.foeStatus('hero', wEl(from), dmg);
     if (S.hero.hp <= 0) { this.sleeping = true; for (const w of this.wilds) { w.aggro = false; w.cool = 1e9; }
@@ -760,7 +763,7 @@ class Expedition extends Farm {
   checkClear() { if (this.sealed && !this.wilds.some(w => w.hp > 0 && w.en)) this.afterClear(); rwHud(true, this); }
   victory() { this.won = true; SND.jingle('victory'); for (const w of this.wilds) if (w.hp > 0) { w.hp = 0; this.defeat(w); } this.afterClear();
     const n = this.room.w; this.portal = [n / 2 * T, 7 * T]; this.cam.flash(500, 230, 255, 240); this.fx(this.portal[0], this.portal[1] - 10, 'level_up');
-    toast(`The Rootgate's light opens where ${rwR().short} fell. Step into it to go home.`, 3200); rwHud(true, this); save(); if (rwRegK() === 'hollows') shVictory(this); }
+    toast(`The Rootgate's light opens where ${rwR().short} fell. Step into it to go home.`, 3200); rwHud(true, this); bountyEv('guardian'); chalWin(); save(); if (rwRegK() === 'hollows') shVictory(this); }
   update(t, ms) {
     if (this.redirect || this._hs) return;
     const dt = Math.min(.05, ms / 1000) * (this._slow || 1), p = this.p, n = this.room.h;
