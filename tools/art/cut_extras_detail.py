@@ -10,7 +10,7 @@ white, not on a pixel grid, so each one is reduced here:
   - a block that is mostly dark line becomes the slate outline (#3A3A50), so thin outlines and dark details survive the reduction,
     and the drawing's outer edge is slate wherever the source had a dark edge there;
   - only the white around a drawing becomes see-through.
-Out, in art/extras/: the same names as cut_extras.py (den, crops_herb, rw_herb_a..d, i_*, legs_slot, wx_*). The Den is 64 px wide (4 tiles).
+Out, in art/extras/: the same names as cut_extras.py (den, crops_herb, rw_herb_a..d, i_*, legs_slot, wx_*). The Den is 128 px wide (8 tiles); inventory icons are 32x32 and weather glyphs 24x24 (twice the game's pixel, shown at slot size, 10 Dec 2026); w_apple (the windfall on the ground), legs_slot, the herb crop and herb grass stay at the world's 16 px pixel.
 
 Run: python3 tools/art/cut_extras_detail.py"""
 import os, numpy as np
@@ -20,16 +20,18 @@ from scipy.cluster.vq import kmeans2
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC = os.path.join(ROOT, 'art', 'extras', 'source', 'bloom_extras_detail.png'); OUT = os.path.join(ROOT, 'art', 'extras')
 SLATE = np.array([58, 58, 80])
+DEN_W, IC, WX = 128, 32, 24   # the Den 8 tiles wide; inventory icons and weather glyphs at twice the pixel detail (10 Dec 2026, the developer)
+SMALL = {'i_apple': ('w_apple', 142 / 16, 12), 'legs_slot': ('legs_slot', 112 / 16, 10)}   # also wanted at 16 px: the apple lies on the ground, the slot shape sits in a 20 px frame
 # rows: source y range, source pixels per game pixel, colours per drawing, names left to right
-ROWS = [((60, 440), 454 / 64, 24, ['den']),
+ROWS = [((60, 440), 454 / DEN_W, 32, ['den']),
         ((560, 735), 10.0, 10, ['herb0', 'herb1', 'herb2', 'herb3', 'rw_herb_a', 'rw_herb_b', 'rw_herb_c', 'rw_herb_d']),
-        ((750, 905), 142 / 16, 12, ['i_glow_stew', 'i_fish_stew', 'i_grilled_trout', 'i_cabbage_rolls', 'i_berry_tart', 'i_herb_broth', 'i_apple_crumble', 'i_apple', 'i_herb', 'i_s_herb']),
-        ((930, 1080), 156 / 16, 12, ['i_kibble', 'i_veg_biscuit', 'i_glow_treat', 'i_fish_bites']),
-        ((1110, 1250), 112 / 16, 10, ['i_copper_axe', 'i_copper_can', 'i_iron_can', 'i_gold_can', 'i_fiber_leggings', 'i_leather_leggings', 'i_bark_greaves', 'i_iron_greaves',
+        ((750, 905), 142 / IC, 16, ['i_glow_stew', 'i_fish_stew', 'i_grilled_trout', 'i_cabbage_rolls', 'i_berry_tart', 'i_herb_broth', 'i_apple_crumble', 'i_apple', 'i_herb', 'i_s_herb']),
+        ((930, 1080), 156 / IC, 16, ['i_kibble', 'i_veg_biscuit', 'i_glow_treat', 'i_fish_bites']),
+        ((1110, 1250), 112 / IC, 14, ['i_copper_axe', 'i_copper_can', 'i_iron_can', 'i_gold_can', 'i_fiber_leggings', 'i_leather_leggings', 'i_bark_greaves', 'i_iron_greaves',
                                       'legs_slot', 'i_padded_cap', 'i_padded_jacket', 'i_padded_trousers', 'i_ironbark_shield', 'i_ironbark_bow', 'i_ironbark_staff']),
-        ((1270, 1410), 101 / 12, 9, ['wx_sun', 'wx_cloud', 'wx_rain', 'wx_storm', 'wx_snow'])]
+        ((1270, 1410), 101 / WX, 12, ['wx_sun', 'wx_cloud', 'wx_rain', 'wx_storm', 'wx_snow'])]
 PAWED = ('i_kibble', 'i_veg_biscuit', 'i_glow_treat', 'i_fish_bites')
-PAW = ['.S.S.S.', 'ScScScS', '.S.S.S.', '.SSSSS.', 'ScccccS', 'ScccccS', '.SSSSS.']; PAW_COL = { 'S': (58, 58, 80, 255), 'c': (248, 224, 176, 255) }
+PAW = ['..S.S.S..', '.ScScScS.', '.ScScScS.', '..S.S.S..', '.SSSSSSS.', 'ScccccccS', 'ScccccccS', 'ScccccccS', '.SSSSSSS.']; PAW_COL = { 'S': (58, 58, 80, 255), 'c': (248, 224, 176, 255) }
 GAP = 18   # columns of white that separate two drawings in a row
 LINE, EDGE = .55, .22   # share of a block that must be dark line for it to stay a line (inside, and on the outer edge)
 
@@ -53,7 +55,7 @@ def reduce(src, inside, k, ncol):
 
 def main():
     a = np.asarray(Image.open(SRC).convert('RGB')).astype(int)
-    ink = a.min(-1) < 236; made = {}
+    ink = a.min(-1) < 236; made = {}; small = {}
     for (y0, y1), k, ncol, names in ROWS:
         band = ink[y0:y1]; cols = band.any(0); xs = np.where(cols)[0]; spans = []; s = xs[0]; p = xs[0]
         for x in xs[1:]:
@@ -64,7 +66,8 @@ def main():
             m = band[:, x0:x1]; ys = np.where(m.any(1))[0]; sub = a[y0 + ys[0]:y0 + ys[-1] + 1, x0:x1]; mm = m[ys[0]:ys[-1] + 1]
             wl, _ = ndimage.label(~mm); edge = set(wl[0]) | set(wl[-1]) | set(wl[:, 0]) | set(wl[:, -1]); edge.discard(0)
             inside = mm | (~np.isin(wl, list(edge)))   # white held inside a drawing is part of it
-            made[name] = reduce(sub, inside, k, ncol)
+            if name in SMALL: n2, k2, c2 = SMALL[name]; small[n2] = reduce(sub, inside, k2, c2)
+            if name != 'legs_slot': made[name] = reduce(sub, inside, k, ncol)
     def cell(img, w, h, bottom=True):
         c = np.zeros((h, w, 4), np.uint8); ih, iw = img.shape[:2]; img = img[max(0, ih - h):, :w]; ih, iw = img.shape[:2]
         ox = (w - iw) // 2; oy = h - ih if bottom else (h - ih) // 2; c[oy:oy + ih, ox:ox + iw] = img; return c
@@ -72,14 +75,15 @@ def main():
     crops = np.zeros((32, 64, 4), np.uint8)
     for i in range(4): crops[:, i * 16:(i + 1) * 16] = cell(made.pop('herb%d' % i), 16, 32)
     Image.fromarray(crops).save(os.path.join(OUT, 'crops_herb.png'))
-    den = made.pop('den'); Image.fromarray(cell(den, 64, den.shape[0])).save(os.path.join(OUT, 'den.png'))
+    den = made.pop('den'); Image.fromarray(cell(den, DEN_W, den.shape[0])).save(os.path.join(OUT, 'den.png'))
     for n, im in made.items():
-        s = 12 if n.startswith('wx_') else 16; c = cell(im, s, s, bottom=n.startswith('rw_herb'))
+        s = WX if n.startswith('wx_') else 16 if n.startswith('rw_herb') else IC; c = cell(im, s, s, bottom=n.startswith('rw_herb'))
         if n in PAWED:   # the source's paw is too small to survive; stamp the game's usual paw in the corner instead
             for y, row in enumerate(PAW):
                 for x, ch in enumerate(row):
-                    if ch in PAW_COL: c[16 - 7 + y, 16 - 7 + x] = PAW_COL[ch]
+                    if ch in PAW_COL: c[s - len(PAW) + y, s - len(PAW[0]) + x] = PAW_COL[ch]
         Image.fromarray(c).save(os.path.join(OUT, n + '.png'))
+    for n, im in small.items(): Image.fromarray(cell(im, 16, 16)).save(os.path.join(OUT, n + '.png'))
     print('made den', den.shape[1], 'x', den.shape[0], ', crops_herb and', len(made), 'more')
 
 if __name__ == '__main__': main()

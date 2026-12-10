@@ -281,7 +281,7 @@ const DEBRIS = {
   pine: { tex: ['pine'], hp: 8, tool: 'axe', tree: 'stump_pine', drop: () => ({ wood: 10 }) },
   birch: { tex: ['birch'], hp: 8, tool: 'axe', tree: 'stump_birch', drop: () => ({ wood: 8 }) },
   apple: { tex: ['apple_tree'], hp: 8, tool: 'axe', tree: 'stump_apple', drop: () => ({ wood: 8 }) },
-  f_apple: { tex: ['i_apple'], hp: 1, forage: 1, drop: () => ({ apple: 1 }) },   /* a windfall under an apple tree (10 Dec 2026) */
+  f_apple: { tex: [ASSETS.w_apple ? 'w_apple' : 'i_apple'], hp: 1, forage: 1, drop: () => ({ apple: 1 }) },   /* a windfall under an apple tree (10 Dec 2026) */
   ironbark: { tex: ['ironbark'], hp: 12, tool: 'axe', need: 'copper_axe', tree: 'stump_ironbark', drop: () => ({ ironbark_log: 4, ...(Math.random() < .25 ? { ironbark_seed: 1 } : {}) }) },
 };
 const MAX_EN = 270, CAN_MAX = 40;
@@ -899,9 +899,9 @@ RECIPES.push({ out: 'forge', n: 1, need: FORGE_COST.need, gold: FORGE_COST.gold 
 // the Bloombeast Den (10 Dec 2026, the developer: "more bloombeasts working at our farm and have a building we can manage all of this"): Rowan gives it
 // once his ranch stands, like Bram's forge. Placed on the farm, it lets DEN_WORK more of your herd work (on top of the ranch's RANCH_WORK) and is where
 // you manage every worker (openDen). Its level is S.denLv (new field; kept when it's picked up), raised there for DEN_UP; at level 3 herd workers learn
-// their job half again as fast. Its picture is the developer's drawn den (farm_den, 4 tiles, cut by tools/art/cut_extras_detail.py; art/extras, 10 Dec 2026). Starting values, the developer's to tune.
+// their job half again as fast. Its picture is the developer's drawn den (farm_den, 8 tiles wide since 10 Dec 2026 (was 4), cut by tools/art/cut_extras_detail.py; art/extras, 10 Dec 2026). Starting values, the developer's to tune.
 const DEN_WORK = [0, 3, 5, 8], DEN_UP = { 2: { gold: 1500, wood: 80, stone: 40, ironbark_log: 15, copper_bar: 4 }, 3: { gold: 3500, wood: 120, stone: 60, ironbark_log: 30, iron_bar: 4 } };
-ITEMS.den = { name: 'Bloombeast Den', icon: ASSETS.farm_den ? 'farm_den' : 'camp_den', place: 'obj', w: ASSETS.farm_den ? 4 : 2, stack: 1, desc: 'Rowan\'s gift: a home base for the Bloombeasts who work your farm. Place it on the farm, then use it to give your herd jobs, move their patches and build it up so more can work.' };
+ITEMS.den = { name: 'Bloombeast Den', icon: ASSETS.farm_den ? 'farm_den' : 'camp_den', place: 'obj', w: ASSETS.farm_den ? 8 : 2, stack: 1, desc: 'Rowan\'s gift: a home base for the Bloombeasts who work your farm. Place it on the farm, then use it to give your herd jobs, move their patches and build it up so more can work.' };
 const denAt = () => Object.keys(S.objs).find(k => S.objs[k] && S.objs[k].t === 'den'), denLv = () => denAt() ? Math.max(1, S.denLv || 1) : 0;
 // the farm items check (10 Dec 2026, the developer: "make sure they all have a purpose and they're all usable and viable"). Starting values, the developer's to tune.
 const APPLE_DROP = .5, SCARE_R = 4, STAND_N = 10, STAND_PAY = 1.25, DRILL_CAP = 30, MINE_HITS = 2, MINE_COAL = .2;
@@ -1466,7 +1466,7 @@ class Farm extends Phaser.Scene {
         cv.refresh(); } }
     this.soilSpr = {}; for (const k of Object.keys(S.soil)) this.drawSoil1(k);
     this.objSpr = {}; this.glows = []; this.machBars = new Set(); this.forgeLit = []; this.forgeFrames(); this.weaponFx(); this.time.addEvent({ delay: 140, loop: true, callback: () => this.forgeTick() });
-    for (const k of Object.keys(S.objs)) this.drawObj(k);
+    this.denFit(); for (const k of Object.keys(S.objs)) this.drawObj(k);
     this.fenceSpr = []; this.drawFences(); this.drawSites(); this.makeAnimals();
     this.p = { dir: 'down', act: null, step: null, turnT: 0, idleT: 1 }; this.setTile(DOOR.x, DOOR.y + 1);
     { const a = this._resume; if (a && a.x >= 0 && a.y >= 0 && a.y < solid.length && a.x < solid[0].length && this.passable(a.x, a.y)) { this.setTile(a.x, a.y); this.p.dir = a.d || 'down'; } }
@@ -1900,6 +1900,13 @@ class Farm extends Phaser.Scene {
     this.ghostImg = this.add.image(0, 0, 'crate').setOrigin(.5, 1).setAlpha(.55).setDepth(9401).setVisible(false);
     this.sprinkRect = this.add.rectangle(0, 0, 3 * T, 3 * T).setOrigin(0).setStrokeStyle(1, 0x7ac6f2, .8).setFillStyle(0x7ac6f2, .12).setDepth(9399).setVisible(false);
   }
+  denFit() {   // a Den placed while it was 4 tiles wide takes the rest of its 8 if they're free, else it goes back to your inventory (10 Dec 2026)
+    const k = denAt(); if (!k) return; const [x, y] = k.split(',').map(Number), w = objW('den'); let ok = true, miss = [];
+    for (let i = 1; i < w; i++) { const q = (x + i) + ',' + y, o = S.objs[q]; if (o && o.part === k) continue; miss.push(q); if (o || !this.canPlace(x + i, y, { w: 1 })) ok = false; }
+    if (!miss.length) return;
+    if (ok) { for (const q of miss) S.objs[q] = { part: k }; return; }
+    for (const q of Object.keys(S.objs)) if (q === k || S.objs[q].part === k) delete S.objs[q];
+    addItem('den', 1); setTimeout(() => toast('The Den is bigger now and didn\'t fit where it stood: it\'s back in your inventory to place again.', 4200), 1500); }
   canPlace(fx, fy, it) {
     if ((it.w || 1) > 1) { for (let i = 1; i < it.w; i++) if (!this.canPlace(fx + i, fy, { ...it, w: 1 })) return false; }
     if (it.grows && S.paths[fx + ',' + fy]) return false;
@@ -3950,7 +3957,7 @@ Object.assign(Farm.prototype, {
         if (isChest(o.t) && Object.keys(o.items || {}).length) { toast('Empty the chest first'); return true; }
         if (o.t === 'farmstand' && standN(o)) { toast('Take everything off the stand first'); return true; }
         if (o.t === 'trough' && o.food) { toast('Empty the trough first'); return true; }
-        this.act(tool === 'axe' ? 'chop' : 'mine', 0, () => { const [ax, ay] = k.split(',').map(Number); for (let i = 0; i < objW(o.t); i++) delete S.objs[(ax + i) + ',' + ay]; addItem(o.t, 1); this.drawObj(k); this.pop(fx, fy, { [o.t]: 1 }); toast('Picked up the ' + itemName(o.t).toLowerCase()); ui(); save(); }); return true; }
+        this.act(tool === 'axe' ? 'chop' : 'mine', 0, () => { const [ax, ay] = k.split(',').map(Number); for (let i = 0; i < objW(o.t); i++) { const q = (ax + i) + ',' + ay; if (!i || (S.objs[q] && S.objs[q].part === k)) delete S.objs[q]; } addItem(o.t, 1); this.drawObj(k); this.pop(fx, fy, { [o.t]: 1 }); toast('Picked up the ' + itemName(o.t).toLowerCase()); ui(); save(); }); return true; }
       if ((o.t === 'training_dummy' || o.t === 'archery_target') && held() && WEAPONS[held().id]) { this.drill(o, fx, fy); return true; }
       if (o.t === 'farmstand') { openStand(k); return true; }
       if (o.t === 'den') { openDen(); return true; }

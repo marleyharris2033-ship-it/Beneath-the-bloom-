@@ -99,7 +99,7 @@ body.dreaming #top,body.dreaming #topR,body.dreaming #team,body.dreaming #hotbar
 #ipan .grid2{display:grid;justify-content:center;align-content:start;min-height:calc(var(--rows)*21px*var(--k) + 3px*var(--k));grid-template-columns:repeat(var(--cols),var(--sl));gap:calc(1px*var(--k))}
 #ipan .hr{grid-column:1/-1;height:calc(1px*var(--k));background:rgba(244,232,204,.25);margin:calc(1px*var(--k)) 0}
 .islot{width:var(--sl);height:var(--sl);background:var(--slot) 0 0/100% 100%;position:relative;display:grid;place-items:center;cursor:pointer;touch-action:none}
-.islot img{width:calc(16px*var(--k));height:calc(16px*var(--k));pointer-events:none}
+.islot img{width:calc(16px*var(--k));height:calc(16px*var(--k));object-fit:contain;image-rendering:pixelated;pointer-events:none}
 .islot b{position:absolute;right:calc(1px*var(--k));bottom:0;font:700 calc(5px*var(--k))/1.1 Fable,Georgia,serif;color:#fff;text-shadow:0 0 2px #2a1a1a,0 0 2px #2a1a1a;pointer-events:none}
 .islot.hid{visibility:hidden}
 #ipan .gb{display:flex;align-items:center;gap:calc(3px*var(--k))}#ipan:not(.tall) .gb{flex-direction:column}#ipan .gold{display:flex;align-items:center;gap:calc(1px*var(--k))}
