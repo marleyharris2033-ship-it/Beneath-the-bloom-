@@ -53,6 +53,22 @@ def reduce(src, inside, k, ncol):
     out[ring & (dk >= EDGE), :3] = SLATE   # the outer edge is slate where the source had a dark edge
     out[..., 3] = np.where(solid, 255, 0); return out
 
+def thin(img):
+    '''one slate pixel round the outside, like the farmhouse (the developer, 10 Dec 2026: "make its edge a bit thinner more like our home"):
+    the outer ring is slate, and slate just inside it takes the colour of the drawing beside it'''
+    out = img.copy(); op = out[..., 3] > 0
+    ring = op & ~ndimage.binary_erosion(op, np.array([[0, 1, 0], [1, 1, 1], [0, 1, 0]]))
+    out[ring, :3] = SLATE
+    isS = (out[..., :3] == SLATE).all(-1)
+    second = op & ~ring & isS & ndimage.binary_dilation(ring, np.array([[0, 1, 0], [1, 1, 1], [0, 1, 0]]))
+    h, w = op.shape; ys, xs = np.where(second)
+    for y, x in zip(ys, xs):
+        for r in (1, 2, 3):
+            cand = [tuple(out[j, i, :3]) for j in range(max(0, y - r), min(h, y + r + 1)) for i in range(max(0, x - r), min(w, x + r + 1))
+                    if op[j, i] and not ring[j, i] and not second[j, i] and not isS[j, i]]
+            if cand: out[y, x, :3] = max(set(cand), key=cand.count); break
+    return out
+
 def main():
     a = np.asarray(Image.open(SRC).convert('RGB')).astype(int)
     ink = a.min(-1) < 236; made = {}; small = {}
@@ -75,7 +91,7 @@ def main():
     crops = np.zeros((32, 64, 4), np.uint8)
     for i in range(4): crops[:, i * 16:(i + 1) * 16] = cell(made.pop('herb%d' % i), 16, 32)
     Image.fromarray(crops).save(os.path.join(OUT, 'crops_herb.png'))
-    den = made.pop('den'); Image.fromarray(cell(den, DEN_W, den.shape[0])).save(os.path.join(OUT, 'den.png'))
+    den = thin(made.pop('den')); Image.fromarray(cell(den, DEN_W, den.shape[0])).save(os.path.join(OUT, 'den.png'))
     for n, im in made.items():
         s = WX if n.startswith('wx_') else 16 if n.startswith('rw_herb') else IC; c = cell(im, s, s, bottom=n.startswith('rw_herb'))
         if n in PAWED:   # the source's paw is too small to survive; stamp the game's usual paw in the corner instead
