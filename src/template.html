@@ -1042,6 +1042,45 @@ body.bagopen #hotbar{z-index:24}
 #toast::before,#toast::after,#toast.tick::before,#toast.tick::after{display:none!important}
 #toast.tick{color:#FFE7A8!important}
 #toast.fight.on{opacity:.8!important;font-size:11.5px!important;padding:2px 8px 3px!important}
+
+/* the Bloombeast Den's window (10 Dec 2026) */
+.den h2{margin:0;font-size:22px;overflow-wrap:normal;word-break:normal;hyphens:none}.den h3{margin:12px 0 6px;font-size:16px}
+.den .dhead{display:flex;gap:12px;align-items:center;padding-right:40px}.den .dhimg{flex:none}.den .dhimg img{width:96px;image-rendering:pixelated;display:block;filter:drop-shadow(0 3px 0 rgba(58,58,80,.25))}
+.den .dlv{font-size:13px;opacity:.8}.den .dbeds{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 2px}.den .dcount{font-size:12px;opacity:.8}
+.den .dbed{width:16px;height:10px;border:2px solid #3A3A50;border-radius:3px;background:#E3D3AE}.den .dbed.on{background:#9BC246;box-shadow:inset 0 -3px 0 #5E8B2E}
+.den .dlist{display:grid;gap:8px}
+.den .dcard{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;background:#FBF3DF;border:2px solid #3A3A50;border-left:6px solid var(--ec,#9BC246);border-radius:6px;padding:8px;animation:dIn .35s ease-out both}
+.den .dcard.dnew{animation:dIn .35s ease-out both,dGlow 1.2s ease-out 2}
+.den .dempty{border-style:dashed;border-left-width:2px;justify-content:center;min-height:64px;opacity:.75;font-size:13px;text-align:center;background:transparent}
+.den .dpic{flex:none;width:80px;height:80px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 50% 70%,#B7D77A 0 45%,#86B04D 46% 62%,transparent 63%)}
+.den .dpic canvas{image-rendering:pixelated;max-width:80px;max-height:80px;animation:dBob 1.6s ease-in-out infinite}
+.den .dpic.big{width:110px;height:110px}.den .dpic.big canvas{max-width:110px;max-height:110px}
+.den .dinfo{flex:1;min-width:0}.den .dname{font-weight:bold;font-size:16px}.den .dname em{font-size:11px;font-style:normal;background:#F2B22B;border-radius:3px;padding:0 4px;vertical-align:middle}
+.den .djob{font-size:13px;display:flex;align-items:center;gap:4px}.den .djob img,.den .dtile small img{width:16px;height:16px;image-rendering:pixelated}
+.den .dsk{display:flex;align-items:center;gap:6px;font-size:12px;margin:3px 0}.den .dsk i,.den .dmat i{flex:1;height:8px;border:2px solid #3A3A50;border-radius:3px;background:#E3D3AE;overflow:hidden;display:block}
+.den .dsk b,.den .dmat b{display:block;height:100%;background:var(--ec,#9BC246);transition:width .6s}
+.den .dpatch{font-size:12px}.den .dwarn{color:#B03A2E;font-weight:bold}
+.den .dbtns{flex-basis:100%;display:flex;gap:6px}.den .dbtns .mbtn{flex:1;min-width:0;white-space:nowrap;padding-left:4px;padding-right:4px;font-size:14px}
+.den .dherd{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
+.den .dtile{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;background:#FBF3DF;border:2px solid #3A3A50;border-bottom:4px solid var(--ec,#9BC246);border-radius:6px;font:inherit;color:inherit;cursor:pointer;transition:transform .15s;animation:dIn .35s ease-out both}
+.den .dtile:active{transform:scale(.95)}.den .dtile.sel{background:#FFF8E0;transform:translateY(-3px);box-shadow:0 4px 0 #F2B22B}
+.den .dtile canvas{width:56px!important;height:56px!important;image-rendering:pixelated}.den .dtile span{font-size:13px;font-weight:bold}.den .dtile small{font-size:11px;display:flex;align-items:center;gap:2px}
+.den .ddraw{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:8px;padding:10px;border:2px solid #3A3A50;border-top:6px solid var(--ec,#9BC246);border-radius:6px;background:#FFF8E0;animation:dIn .3s ease-out both}
+.den .ddraw p{font-size:13px;margin:2px 0;flex-basis:100%}.den .ddraw .mbtn{flex-basis:100%}
+.den .dtip{font-size:12px;opacity:.85;margin:4px 0}.den .dmax{font-size:13px;opacity:.8}
+.den .dpath{display:flex;align-items:center;margin:4px 0 30px}.den .dpath i{flex:1;height:4px;background:#C9B48A}
+.den .dpath span{width:34px;height:34px;border-radius:50%;border:2px solid #3A3A50;background:#E3D3AE;display:grid;place-items:center;font-weight:bold;position:relative}
+.den .dpath span small{position:absolute;top:36px;font-size:10px;font-weight:normal;white-space:nowrap}
+.den .dpath span.done{background:#9BC246}.den .dpath span.next{background:#F2B22B;animation:dPulse 1.4s ease-in-out infinite}
+.den .dnext{font-size:13px;margin:24px 0 6px}
+.den .dmat{display:grid;grid-template-columns:20px 1fr 1.1fr auto;align-items:center;gap:6px;font-size:12px;margin:3px 0;--ec:#F2B22B}.den .dmat.ok{--ec:#9BC246}
+.den .dmat img{width:20px;height:20px;image-rendering:pixelated}.den .dmat em{font-style:normal;min-width:62px;text-align:right}
+.den #dUp{margin-top:8px}
+@keyframes dIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes dBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@keyframes dGlow{0%{box-shadow:0 0 0 0 rgba(242,178,43,.9)}100%{box-shadow:0 0 0 10px rgba(242,178,43,0)}}
+@keyframes dPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
+@media (prefers-reduced-motion:reduce){.den *{animation:none!important}}
 </style>
 </head>
 <body>

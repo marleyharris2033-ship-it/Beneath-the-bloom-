@@ -2797,18 +2797,61 @@ function denGift(sc) { if (S.denGot || resState('rowan') !== 'resident') return 
   sc.guideTalk([["{happy}Now the herd's got a proper roof, I've been thinking about your farm.", "{idea}Here: a den for the ones who'd rather work than wander. Set it up on your farm and they'll take turns in your fields.", "{wink}Use it to give them jobs, and build it up if you want more of them working."]],
     () => { if (S.denGot) return; S.denGot = 1; addItem('den', 1); toHotbar('den'); sfx('quest'); toast('+ Bloombeast Den: place it on your farm', 2800); save(); ui(); }, 'Rowan'); return true; }
 // the Den's window: every worker, who could work, and building it up
-function openDen() { monIds(); const sc = window.scene, cap = herdWork(), on = herdJobs(), idle = (S.ranch || []).filter(c => c && !on.includes(c) && JOBS[wType(c)]), lv = denLv(), up = DEN_UP[lv + 1];
-  const row = (c, btns, sub) => `<div class="row shop"><span><b>${c.name}</b> · ${JOBS[wType(c)] ? JOBS[wType(c)].name : 'no farm job'}<br><small>${sub}</small></span>${btns}</div>`;
-  const partner = S.mon.job ? row(S.mon, '', `Your partner · a ${jobSize()}×${jobSize()} patch · skill ${jobLv()} of 5`) : '';
-  const working = on.map(c => row(c, `<button class="mbtn" data-dm="${c.id}">Move</button><button class="mbtn" data-ds="${c.id}">Stop</button>`, `Lv ${c.lv} · a ${jobSize(c)}×${jobSize(c)} patch · skill ${jobLv(c)} of 5`)).join('');
-  const resting = idle.map(c => row(c, `<button class="mbtn go" data-dw="${c.id}"${on.length >= cap ? ' disabled' : ''}>Give a job</button>`, `Lv ${c.lv} · resting at the ranch`)).join('');
-  const lack = up ? costLack(up) : [];
-  modal(`<h2>Bloombeast Den${lv > 1 ? ` · level ${lv}` : ''}</h2><p style="font-size:13px">${on.length} of ${cap} from your herd at work${denLv() >= 3 ? ' · they learn their jobs half again as fast' : ''}. Your partner can work too, from its journal page.</p>
-    ${partner || working ? `<h3 style="margin:8px 0 2px">Working</h3>${partner}${working}` : ''}<h3 style="margin:8px 0 2px">Resting</h3>${resting || '<p style="font-size:13px;opacity:.8">Nobody else at the ranch can take a job. Free Bloombeasts in the Rootwood and they join your herd.</p>'}
-    ${up ? `<h3 style="margin:10px 0 2px">Build it up</h3><p style="font-size:13px">Level ${lv + 1}: room for ${DEN_WORK[lv + 1]} workers from the herd${lv + 1 === 3 ? ', and they learn their jobs faster' : ''}. Costs ${costText(up)}.${lack.length ? ` <b>You still need ${lack.join(', ')}.</b>` : ''}</p><button class="mbtn go" id="dUp" style="width:100%"${lack.length ? ' disabled' : ''}>Build to level ${lv + 1}</button>` : '<p style="font-size:13px;opacity:.8">Built up as far as it goes.</p>'}${closeBtn}`, () => { $('mClose').onclick = closeModal;
-    for (const b of document.querySelectorAll('[data-dw],[data-dm]')) b.onclick = () => { const c = monById(+(b.dataset.dw || b.dataset.dm)); if (!c) return; if (b.dataset.dw && herdJobs().length >= herdWork()) return toast('The den is full: build it up or stop someone first.', 2400); closeModal(); chooseWorkArea(c); };
-    for (const b of document.querySelectorAll('[data-ds]')) b.onclick = () => { const c = monById(+b.dataset.ds); if (!c) return; c.job = null; save(); if (sc && sc.herdMons) sc.herdMons(); toast(`${c.name} goes back to resting at the ranch`, 1600); openDen(); };
-    if ($('dUp')) $('dUp').onclick = () => { if (costLack(up).length) return; costPay(up); S.denLv = lv + 1; sfx('quest'); toast(`The den is now level ${lv + 1}: room for ${DEN_WORK[lv + 1]} workers`, 2600); save(); ui(); openDen(); }; });
+// the Den's window (10 Dec 2026, the developer: "needs a much better menu ... show the bloombeasts and be much more interactive"): the Den at the top
+// with its beds, each worker as a card with its own sprite moving, its job, skill and patch; the herd resting at the ranch as tiles to tap,
+// which open what that one would do; and the next level as a path with every material's own bar. denSel is the resting one you tapped.
+let denSel = null;
+const JOB_CHEST = { Wild: 1, Stone: 1, Gale: 1, Shade: 1, Leaf: 1 };   /* jobs that put things in (or take seeds from) a chest in their patch */
+const patchChest = w => w.job && Object.keys(S.objs).some(k => { const o = S.objs[k]; if (!o || !isChest(o.t)) return false; const [x, y] = k.split(',').map(Number); return inJob(w.job, x, y, w); });
+const denSpr = (w, s = 2) => { const sp = wSp(w), Q = SPECIES[sp] || {}; return `<canvas class="dspr" data-sp="${sp}" width="${(Q.cell || 40) * s}" height="${(Q.cell || 40) * s}" style="width:${(Q.cell || 40) * s}px;height:${(Q.cell || 40) * s}px"></canvas>`; };
+function denAnim() {   // each sprite plays its front idle (or front walk) in the window; stops by itself when the window closes
+  clearInterval(denAnim.t); let f = 0; const sc = window.scene; if (!sc || !sc.textures) return;
+  const step = () => { const cv = document.querySelectorAll('#mbox canvas.dspr'); if (!cv.length || !modalOpen()) return clearInterval(denAnim.t);
+    for (const c of cv) { const sp = c.dataset.sp, Q = SPECIES[sp], k = Q && monTex(sp); if (!k || !sc.textures.exists(k)) continue;
+      const cols = Q.cols || 4, row = Q.idle != null ? Q.idle : 0, fr = sc.textures.getFrame(k, row * cols + ((f + (+c.dataset.o || 0)) % 4)); if (!fr) continue;
+      const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, c.width, c.height);
+      g.drawImage(fr.source.image, fr.cutX, fr.cutY, fr.cutWidth, fr.cutHeight, 0, 0, c.width, c.height); }
+    f++; };
+  document.querySelectorAll('#mbox canvas.dspr').forEach((c, i) => c.dataset.o = i); step(); denAnim.t = setInterval(step, 260); }
+function openDen(flash) { monIds(); const sc = window.scene, cap = herdWork(), on = herdJobs(), idle = (S.ranch || []).filter(c => c && !on.includes(c) && JOBS[wType(c)]), lv = denLv(), up = DEN_UP[lv + 1];
+  if (denSel != null && !idle.some(c => c.id === denSel)) denSel = null;
+  const img = k => ASSETS[k] ? `<img src="${ASSETS[k]}" alt="">` : '', gem = w => img('gem_' + String(wType(w) || '').toLowerCase());
+  const col = w => '#' + ((EL.col[wType(w)] || 0x9BC246).toString(16).padStart(6, '0'));
+  const skill = w => { const L = jobLv(w), xp = w.jobXP || 0, lo = 20 * L * L, hi = 20 * (L + 1) * (L + 1), pct = L >= 5 ? 100 : Math.round((xp - lo) / (hi - lo) * 100);
+    return `<div class="dsk"><span>Skill ${L}/5</span><i><b style="width:${pct}%"></b></i></div>`; };
+  const card = (w, mine) => { const J = JOBS[wType(w)], warn = J && JOB_CHEST[wType(w)] && w.job && !patchChest(w);
+    return `<div class="dcard${flash === w.id ? ' dnew' : ''}" style="--ec:${col(w)}"><div class="dpic">${denSpr(w)}</div><div class="dinfo"><div class="dname">${w.name}${mine ? ' <em>partner</em>' : ''}</div>
+      <div class="djob">${gem(w)}${J ? J.name : 'No farm job'} · Lv ${w.lv}</div>${skill(w)}<div class="dpatch">${jobSize(w)}×${jobSize(w)} patch${warn ? ' · <span class="dwarn">no chest in its patch</span>' : ''}</div></div>
+      <div class="dbtns"><button class="mbtn" data-dsee="${mine ? 'p' : w.id}">See patch</button>${mine ? '' : `<button class="mbtn" data-dm="${w.id}">Move</button><button class="mbtn" data-ds="${w.id}">Stop</button>`}</div></div>`; };
+  const beds = Array.from({ length: cap }, (_, i) => `<span class="dbed${i < on.length ? ' on' : ''}"></span>`).join('');
+  const free = Math.max(0, cap - on.length), empties = free ? `<div class="dcard dempty"><span>${free === 1 ? 'One free bed' : free + ' free beds'}. ${idle.length ? 'Tap one of your herd below to send them to work.' : 'Free more Bloombeasts in the Rootwood to fill them.'}</span></div>` : '';
+  const ranchW = cap - (DEN_WORK[lv] || 0);
+  const sel = idle.find(c => c.id === denSel), J = sel && JOBS[wType(sel)];
+  const tiles = idle.map(c => `<button class="dtile${c.id === denSel ? ' sel' : ''}" data-dt="${c.id}" style="--ec:${col(c)}">${denSpr(c, 1)}<span>${c.name}</span><small>${gem(c)}${JOBS[wType(c)].name}</small></button>`).join('');
+  const drawer = sel ? `<div class="ddraw" style="--ec:${col(sel)}"><div class="dpic big">${denSpr(sel, 3)}</div><div class="dinfo"><div class="dname">${sel.name} · Lv ${sel.lv}</div><div class="djob">${gem(sel)}${J.name}</div>
+      <div class="dpatch">a ${jobSize(sel)}×${jobSize(sel)} patch</div></div><p class="ddesc">${J.desc}</p>${JOB_CHEST[wType(sel)] ? '<p class="dtip">Put a chest in its patch: that\'s where its work goes.</p>' : ''}
+      <button class="mbtn go" data-dw="${sel.id}"${on.length >= cap ? ' disabled' : ''}>${on.length >= cap ? 'The den is full' : 'Choose its patch'}</button></div>` : '';
+  let upHtml = '<p class="dmax">Built up as far as it goes. Every bed is as good as it gets.</p>';
+  if (up) { const rows = Object.entries(up).map(([k, n]) => { const have = k === 'gold' ? S.gold : matHave(k), ok = have >= n, pct = Math.min(100, Math.round(have / n * 100));
+      return `<div class="dmat${ok ? ' ok' : ''}">${img(k === 'gold' ? 'bu_coin16' : itemIcon(k))}<span>${k === 'gold' ? 'Gold' : itemName(k)}</span><i><b style="width:${pct}%"></b></i><em>${Math.min(have, n).toLocaleString()}/${n.toLocaleString()}</em></div>`; }).join('');
+    const ready = !costLack(up).length;
+    upHtml = `<div class="dpath">${[1, 2, 3].map(l => `<span class="${l <= lv ? 'done' : l === lv + 1 ? 'next' : ''}">${l}<small>${ranchW + DEN_WORK[l]} beds</small></span>`).join('<i></i>')}</div>
+      <p class="dnext">Level ${lv + 1}: room for <b>${ranchW + DEN_WORK[lv + 1]}</b> workers from the herd${lv + 1 === 3 ? ', and they learn their jobs half again as fast' : ''}.</p>${rows}
+      <button class="mbtn go" id="dUp" style="width:100%"${ready ? '' : ' disabled'}>${ready ? `Build to level ${lv + 1}` : 'Gather the rest first'}</button>`; }
+  modal(`<div class="den"><div class="dhead"><div class="dhimg">${img('farm_den') || img('camp_den')}</div><div><h2>Bloombeast Den</h2><div class="dlv">Level ${lv}${lv >= 3 ? ' · workers learn faster' : ''}</div>
+      <div class="dbeds">${beds}</div><div class="dcount">${on.length} of ${cap} beds taken${S.denBed && lv ? ' · reed bedding' : ''}</div></div></div>
+    <h3>At work</h3><div class="dlist">${S.mon && S.mon.job ? card(S.mon, true) : ''}${on.map(c => card(c)).join('')}${empties}</div>
+    ${!(S.mon && S.mon.job) ? '<p class="dtip">Your partner can work too: give it a job from its journal page.</p>' : ''}
+    <h3>Resting at the ranch</h3>${tiles ? `<div class="dherd">${tiles}</div>${drawer}` : '<p class="dtip">Nobody else at the ranch can take a job. Free Bloombeasts in the Rootwood and they join your herd.</p>'}
+    <h3>Build it up</h3>${upHtml}</div>${closeBtn}`, () => { $('mClose').onclick = () => { denSel = null; closeModal(); };
+    $('mbox').querySelector('.den').onclick = e => { const t = e.target.closest('button'); if (!t || t.disabled) return; sfx('click');
+      if (t.dataset.dt) { const id = +t.dataset.dt; denSel = denSel === id ? null : id; openDen(); const d = $('mbox').querySelector('.ddraw'); if (d) d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
+      if (t.dataset.dsee) { const w = t.dataset.dsee === 'p' ? S.mon : monById(+t.dataset.dsee); if (!w || !sc) return; closeModal(); const [lo] = jobBox(w), z = jobSize(w); sc.cam.pan((w.job.x + lo + z / 2) * T, (w.job.y + lo + z / 2) * T, 500); sc.showArea && sc.showArea(w);
+        setTimeout(() => { if (sc.cam && !sc.picking) sc.cam.startFollow(sc.pspr, true, .2, .2); }, 2200); return; }
+      if (t.dataset.dw || t.dataset.dm) { const c = monById(+(t.dataset.dw || t.dataset.dm)); if (!c) return; if (t.dataset.dw && herdJobs().length >= herdWork()) return toast('The den is full: build it up or stop someone first.', 2400); denSel = null; closeModal(); chooseWorkArea(c, () => openDen(c.id)); return; }
+      if (t.dataset.ds) { const c = monById(+t.dataset.ds); if (!c) return; c.job = null; save(); if (sc && sc.herdMons) sc.herdMons(); toast(`${c.name} goes back to resting at the ranch`, 1600); openDen(); return; }
+      if (t.id === 'dUp') { if (costLack(up).length) return; costPay(up); S.denLv = lv + 1; sfx('quest'); toast(`The den is now level ${lv + 1}: room for ${DEN_WORK[lv + 1]} workers`, 2600); save(); ui(); openDen(); } };
+    denAnim(); });
 }
 function openStand(k, tab = 'put') { const o = S.objs[k]; if (!o) return; o.items = o.items || {}; const room = STAND_N - standN(o), pay = id => Math.round(itemSell(id) * STAND_PAY);
   const rows = tab === 'put' ? Object.keys(S.bag).filter(id => S.bag[id] > 0 && standOk(id)).map(id => ({ k: id, icon: itemIcon(id), name: itemName(id), sub: `${pay(id)}g each on the stand (${itemSell(id)}g in the bin) · you have ${S.bag[id]}`, max: Math.min(S.bag[id], room), why: 'The stand is full', verb: 'Put out', cost: n => `${(n * pay(id)).toLocaleString()}g tomorrow morning`,
@@ -3258,11 +3301,11 @@ Object.assign(Farm.prototype, {
   endPick() { const o = this.picking; if (!o) return; if (o.tw) o.tw.stop(); o.g.destroy(); if (o.ghost) o.ghost.destroy(); removeEventListener('pointerdown', o.down, true); removeEventListener('pointermove', o.mv, true); removeEventListener('pointerup', o.up, true); removeEventListener('pointercancel', o.up, true);
     this.picking = null; $('pick').style.display = 'none'; document.body.classList.remove('picking'); this.cam.startFollow(this.pspr, true, .2, .2); },
 });
-function chooseWorkArea(w = S.mon) {   /* w: your partner, or a Bloombeast from the herd at home (10 Dec 2026) */
+function chooseWorkArea(w = S.mon, back) {   /* back: what to open again once placed (the Den) */   /* w: your partner, or a Bloombeast from the herd at home (10 Dec 2026) */
   const sc = scene; if (!sc || sc.scene.key !== 'farm') return toast('Go outside to choose where it works.', 1800);
   const n = jobSize(w), [lo] = jobBox(w);
   sc.pickSpot({ w: n, h: n, title: `Where ${w.name} works: drag the map to move the square, then Place.`, bad: (x, y) => false, done: (x0, y0) => {
-    w.job = { x: x0 - lo, y: y0 - lo }; save(); ui(); toast(`${w.name} will work here: ${JOBS[wType(w)].name}`); sc.showArea && sc.showArea(w); sc.herdMons && sc.herdMons(); questEv('job'); } });
+    w.job = { x: x0 - lo, y: y0 - lo }; save(); ui(); toast(`${w.name} will work here: ${JOBS[wType(w)].name}`); sc.showArea && sc.showArea(w); sc.herdMons && sc.herdMons(); questEv('job'); if (back) setTimeout(back, 350); } });
 }
 // ---------- the town: rescued people set up shop where you choose (design/Town_Restoration_v1.0.docx, 5 Dec 2026) ----------
 // Every rescued villager teaches their trade, then offers to set up shop: talk to them, they follow you into the town ground, you choose
