@@ -13,7 +13,7 @@
 const shS = () => (S.sh = S.sh || {});
 const shOpen = () => S.restored === 'done' && !!shS().open;
 Object.assign(CAMP_SPOT, { pip: [3.4, 3.4], fern: [-7, 4.2], arthur: [4.6, 6.6], hazel: [-2.4, 8.4] });   /* where each waits at Hollis's camp, in tiles from his door */
-const MARI_SPOT = [-9, 7.6];   /* Marigold's spot at the camp, in tiles from Hollis's door */
+const MARI_SPOT = [1.2, 6.2];   /* Marigold's spot at the camp, in tiles from Hollis's door */
 RW_CAGED_IN_WORKSHOP.push('pip', 'fern', 'arthur');   /* Hazel is the Bog Mother's, in the lair */
 const SH_NEED = { bulbs: 3 };
 Object.assign(RW_FREE, {
@@ -142,8 +142,7 @@ function shVictory(sc) { const H = shS(); stat('bog'); if (H.reunion) return; H.
   const boss = sc.wilds.find(w => w.en && EN[w.sp] && EN[w.sp].boss) || null, bx = boss ? boss.x : sc.room.w / 2 * T, by = boss ? boss.y : 8 * T;
   sc.time.delayedCall(1600, () => {
     if (boss && boss.spr) boss.spr.setVisible(false);
-    const m = sc.mariV = sc.add.sprite(bx, by, 'npc_marigold', 40).setOrigin(.5, .92).setScale(1.5).setDepth(by).setAlpha(0);
-    if (!sc.anims.exists('mari_idle')) sc.anims.create({ key: 'mari_idle', frames: [40, 41, 42, 43].map(f => ({ key: 'npc_marigold', frame: f })), frameRate: 3, repeat: -1 });
+    const m = sc.mariV = sc.add.sprite(bx, by, 'wl_marigold', 0).setOrigin(.5, 56 / 64).setDepth(by).setAlpha(0); mariAnims(sc);
     m.play('mari_idle'); sc.tweens.add({ targets: m, alpha: 1, duration: 900 }); sc.fx(bx, by - 16, 'level_up'); sc.cam.flash(400, 200, 255, 200);
     toast('The black wax cracks off her shell and sinks. The water clears.', 3000);
     const ex = sc.room.w / 2 * T, ey = (sc.room.h - 3) * T, g = sc.textures.exists('npc_guide') ? sc.add.sprite(ex, ey, 'npc_guide', 112 + 6).setOrigin(.5, 1).setDepth(ey) : null;
@@ -159,16 +158,22 @@ function shVictory(sc) { const H = shS(); stat('bog'); if (H.reunion) return; H.
 
 // Marigold at Hollis's camp: fed a fish once a day, she makes Bog Pearls
 const PEARL_FISH = Object.keys(typeof FISH === 'object' ? FISH : {});
-function shValley(sc) { if (!shS().reunion || !sc.textures.exists('npc_marigold')) return; const [cx, cy] = GUIDE.camp, x = (cx + MARI_SPOT[0]) * T, y = (cy + MARI_SPOT[1]) * T;
-  if (!sc.anims.exists('mari_idle')) sc.anims.create({ key: 'mari_idle', frames: [40, 41, 42, 43].map(f => ({ key: 'npc_marigold', frame: f })), frameRate: 3, repeat: -1 });
-  sc.mari = sc.add.sprite(x, y, 'npc_marigold', 40).setOrigin(.5, .92).setScale(1.4).setDepth(y); sc.mari.play('mari_idle'); }
+/* Marigold's own sheet (wl_marigold, the developer's drawing, 10 Dec 2026): rows of four, idle 0-3, walk 4-7, eating a fish 8-11,
+   falling asleep 12-15, side idle 16-19; feet on y = 56 of the 64 px cell. She sleeps at the camp from 10 pm to 6 am. */
+function mariAnims(sc) { const mk = (key, a, rate, rep) => { if (!sc.anims.exists(key)) sc.anims.create({ key, frames: [0, 1, 2, 3].map(i => ({ key: 'wl_marigold', frame: a + i })), frameRate: rate, repeat: rep }); };
+  mk('mari_idle', 0, 3, -1); mk('mari_eat', 8, 5, 1); mk('mari_sleep', 12, 2, 0); }
+const mariNight = () => S.time >= 1320 || S.time < 360;
+function mariRest(m) { if (!m || !m.scene) return; if (mariNight()) { m.play('mari_sleep'); } else m.play('mari_idle'); }
+function shValley(sc) { if (!shS().reunion || !sc.textures.exists('wl_marigold')) return; const [cx, cy] = GUIDE.camp, x = (cx + MARI_SPOT[0]) * T, y = (cy + MARI_SPOT[1]) * T;
+  mariAnims(sc); sc.mari = sc.add.sprite(x, y, 'wl_marigold', 0).setOrigin(.5, 56 / 64).setDepth(y); mariRest(sc.mari);
+  sc.time.addEvent({ delay: 20000, loop: true, callback: () => { const m = sc.mari; if (m && m.scene && !m._eat && (m.anims.currentAnim || {}).key !== (mariNight() ? 'mari_sleep' : 'mari_idle')) mariRest(m); } }); }
 function shFeed(sc) { const H = shS();
   if (H.fed === S.day) { toast("Marigold is dozing, full of fish. Come back tomorrow.", 2200); return true; }
   const fish = PEARL_FISH.filter(id => ITEMS[id] && invCount(id) > 0).sort((a, b) => itemSell(a) - itemSell(b))[0];
   if (!fish) { toast('Marigold blinks at you hopefully. She would love a fish (from a fishing hut or net).', 2600); return true; }
   if (!invRoom('bog_pearl', 2)) { toast('Make room in your inventory first.', 1800); return true; }
   invRemove(fish, 1); const n = 1 + (itemSell(fish) >= 100 ? 1 : 0) + (Math.random() < .3 ? 1 : 0); addItem('bog_pearl', n); H.fed = S.day; save(); ui(); sfx('coin');
-  if (sc.mari) sc.tweens.add({ targets: sc.mari, scaleY: 1.25, duration: 160, yoyo: true, repeat: 1 });
+  if (sc.mari) { const m = sc.mari; m._eat = 1; m.play('mari_eat'); m.once('animationcomplete', () => { m._eat = 0; mariRest(m); }); }
   toast(`Marigold gulps down the ${itemName(fish)}... and coughs up ${n} Bog Pearl${n > 1 ? 's' : ''}! Hollis swaps them for rare things.`, 3200); return true; }
 // Hollis's pearl swaps (starting values, the developer's to tune)
 const PEARL_SHOP = [['seed_marshlily', 2], ['mirewillow_seed', 3], ['seed_glowroot', 3], ['ironbark_seed', 2], ['glow_treat', 2], ['veg_biscuit', 1], ['rune:Tide', 5], ['rune:any', 4]];

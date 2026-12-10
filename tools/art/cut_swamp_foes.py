@@ -12,27 +12,33 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); sys.path.insert(0, HERE)
 import cut_rootwood_sheets as T
 SRC = os.path.join(ROOT, 'art', 'sunken_hollows', 'source', 'foes'); OUT = os.path.join(ROOT, 'art', 'sunken_hollows', 'foes'); C = 64
-SIZE = { 'en_sh_gob': 20, 'en_sh_slime': 15, 'en_sh_hound': 18, 'en_sh_spear': 24, 'en_sh_hunter': 23, 'en_sh_brute': 32 }   # front-view height in game pixels (the farmer stands 22)
-NCOL = { 'en_sh_hound': 40, 'en_sh_gob': 36, 'en_sh_hunter': 36 }   # more colours where the reduction muddied a bright mane or hood
-KMEANS = { 'en_sh_hound': 4, 'en_sh_gob': 4, 'en_sh_hunter': 4 }
+SIZE = { 'en_sh_gob': 20, 'en_sh_slime': 15, 'en_sh_hound': 18, 'en_sh_spear': 24, 'en_sh_hunter': 23, 'en_sh_brute': 32, 'en_sh_chief': 36, 'en_sh_marigold': 33 }   # front-view height in game pixels (the farmer stands 22)
+NCOL = { 'en_sh_chief': 40, 'en_sh_marigold': 36, 'en_sh_hound': 40, 'en_sh_gob': 36, 'en_sh_hunter': 36 }   # more colours where the reduction muddied a bright mane or hood
+KMEANS = { 'en_sh_chief': 6, 'en_sh_marigold': 5, 'en_sh_hound': 4, 'en_sh_gob': 4, 'en_sh_hunter': 4 }
 SWAP = {}   # (source row, column): (row, column, mirrored) for frames drawn the wrong way round or with an effect stuck on
 ROWS = { 'idle_d': [(0, c) for c in range(4)], 'idle_s': [(4, c) for c in range(4)], 'idle_u': [(6, c) for c in range(4)],
          'walk_d': [(0, c) for c in range(4, 8)], 'walk_s': [(4, c) for c in range(4, 8)], 'walk_u': [(6, c) for c in range(4, 8)],
          'atk_d': [(1, c) for c in range(4)], 'atk_s': [(5, c) for c in range(4)], 'atk_u': [(7, c) for c in range(4)],
          'hit': [(1, 4), (1, 4)], 'die': [(1, c) for c in range(4, 8)] }
+# the Bog Mother (10 Dec 2026) is cut on the foes' layout as en_sh_chief; Marigold freed (her second sheet: the second front row is eating a
+# fish, then falling asleep) is a camp creature, not a foe: her own short sheet wl_marigold (rows idle, walk, eat, sleep, side idle facing right)
+MARI = { 'idle': [(0, c) for c in range(4)], 'walk': [(0, c) for c in range(4, 8)], 'eat': [(1, c) for c in range(4)],
+         'sleep': [(1, c) for c in range(4, 8)], 'side': [(4, c) for c in range(4)] }
 ORDER = ['idle_d', 'idle_s', 'idle_u', 'walk_d', 'walk_s', 'walk_u', 'atk_d', 'atk_s', 'atk_u', 'hit', 'die']
 def cut(name):
     a = np.asarray(Image.open(os.path.join(SRC, name + '.png')).convert('RGBA'))[..., 3] > 128; u = a.shape[1] / 8
     sl = a[:int(u), :int(u)]; ys = np.where(sl.any(1))[0]; tall = ys.max() - ys.min() + 1
     T.SRC = SRC; T.CELL = max(16, round(u * SIZE[name] / tall)); T.FEET = T.CELL - 3
     T.NCOL[name] = NCOL.get(name, 28); T.KMEANS[name] = KMEANS.get(name, 0); T.LOOSE[name] = (1200, 4); T.EYES[name] = (0, 0)
-    red, _ = T.reduce(name); sheet = Image.new('RGBA', (4 * C, len(ORDER) * C)); meta = {}
-    for r, n in enumerate(ORDER):
-        for i, (sr, sc) in enumerate(ROWS[n]):
+    red, _ = T.reduce(name); rows = MARI if name == 'en_sh_marigold' else ROWS; order = list(rows) if rows is MARI else ORDER
+    sheet = Image.new('RGBA', (4 * C, len(order) * C)); meta = {}
+    for r, n in enumerate(order):
+        for i, (sr, sc) in enumerate(rows[n]):
             f = T.frame(red, sr, sc, SWAP.get(name)); bb = f.getbbox()
             if not bb: continue
             sheet.alpha_composite(f, (i * C + (C - T.CELL) // 2, r * C + 56 - T.FEET))
-        meta[n] = [r, len(ROWS[n])]
+        meta[n] = [r, len(rows[n])]
+    if rows is MARI: sheet.save(os.path.join(OUT, 'wl_marigold.png')); print(name, 'cell', T.CELL); return
     sheet.save(os.path.join(OUT, name + '.png')); json.dump({ 'cols': 4, 'rows': meta, 'side': False }, open(os.path.join(OUT, name + '.json'), 'w'))
     print(name, 'cell', T.CELL)
 if __name__ == '__main__':

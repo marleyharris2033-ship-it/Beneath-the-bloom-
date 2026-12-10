@@ -187,8 +187,12 @@ def hollows_assets(A, uri):
                 f = big.crop((i * CC, r * CC, (i + 1) * CC, (r + 1) * CC)).resize((S2, S2), Image.NEAREST); d = Image.new('RGBA', (C, C))
                 d.alpha_composite(f, ((C - S2) // 2, 56 - round((CC - 3) * 1.5))); fr.append(d)
             rows[name] = fr
-        sh, cols, meta = pack(rows); out['en_sh_chief'] = uri(sh); M['en']['en_sh_chief'] = {'cols': cols, 'rows': meta, 'side': False}
-        out['npc_marigold'] = uri(recolour(cro, calm))
+        if not os.path.exists(os.path.join(FD, 'en_sh_chief.png')):
+            sh, cols, meta = pack(rows); out['en_sh_chief'] = uri(sh); M['en']['en_sh_chief'] = {'cols': cols, 'rows': meta, 'side': False}
+    # their own drawings (10 Dec 2026, the developer's two ChatGPT sheets, cut by tools/art/cut_swamp_foes.py): the Bog Mother on the foe
+    # layout (already picked up above, as en_sh_chief is in RECOLOUR) and Marigold freed, wl_marigold (64 px; rows idle, walk, eat, sleep, side)
+    f = os.path.join(FD, 'wl_marigold.png')
+    if os.path.exists(f): out['wl_marigold'] = uri(Image.open(f).convert('RGBA'))
     for k, sc in TRAINERS.items():
         s = 'npc_trainer_' + k[-1]
         if s in A: out['npc_' + k] = uri(trainer_look(dec(A[s]), sc))
