@@ -64,11 +64,11 @@ const ITEMS = {
   rockery: { name: 'Garden Rocks', icon: 'rockery', place: 'obj', desc: 'Decorative stones.' },
   wall: { name: 'Stone Wall', icon: 'o_wall', place: 'obj', w: 4, desc: 'A low stone wall, 4 tiles wide.' },
   pillar: { name: 'Stone Pillar', icon: 'o_pillar', place: 'obj', desc: 'A stone gatepost. Good for wall ends.' },
-  farmstand: { name: 'Farm Stand', icon: 'farmstand', place: 'obj', w: 3, desc: 'A striped market stall, 3 tiles wide. Decoration for now.' },
+  farmstand: { name: 'Farm Stand', icon: 'farmstand', place: 'obj', w: 3, desc: 'A striped market stall, 3 tiles wide. Put up to 10 crops, dishes or farm goods on it and they sell each morning for a quarter more than the shipping bin pays.' },
   pot: { name: 'Cooking Pot', icon: 'o_pot', place: 'obj', desc: 'A pot over a little fire. Press USE on it to cook meals from your crops. Each meal uses 1 wood for the fire.' },
-  mine: { name: 'Mine', icon: 'o_mine', place: 'obj', w: 3, desc: 'A small quarry, 3 tiles wide. Slow going: 4 pickaxe hits per stone.' },
+  mine: { name: 'Mine', icon: 'o_mine', place: 'obj', w: 3, desc: 'A small quarry, 3 tiles wide, that never runs out: 2 pickaxe hits per stone, and now and then a lump of coal.' },
   well: { name: 'Well', icon: 'well_stone', place: 'obj', desc: 'Face it with your watering can and press USE to fill the can. Saves a trip to the pond.' },
-  trough: { name: 'Feeding Trough', icon: 'trough_f', place: 'obj', w: 2, desc: 'Fill it with crops. Each night your Bloombeast eats one (if it is on the farm) and grows closer to you. 2 tiles wide.' },
+  trough: { name: 'Feeding Trough', icon: 'trough_f', place: 'obj', w: 2, desc: 'Fill it with crops. Each night your Bloombeast eats one (if it is on the farm) and grows closer to you: every heart of bond gives it 2% more damage and health. 2 tiles wide.' },
   apple_sapling: { name: 'Apple Sapling', icon: 'sap_apple', place: 'obj', grows: 'apple', desc: 'Plant it on grass. Grows into an apple tree in 7 days.' },
   roast_turnip: { name: 'Roasted Turnip', icon: 'i_roast_turnip', eat: 45, sell: 105, desc: 'Crispy and golden. Restores 45 energy.' },
   glazed_carrots: { name: 'Honey Carrots', icon: 'i_glazed_carrots', eat: 80, sell: 280, desc: 'Sweet, sticky and shiny. Restores 80 energy.' },
@@ -91,11 +91,14 @@ const ITEMS = {
   cabbage_rolls: { name: 'Cabbage Rolls', icon: 'i_cabbage_rolls', eat: 90, sell: 0, desc: 'Cabbage leaves wrapped round a carrot filling. Restores 90 energy.' },
   berry_tart: { name: 'Strawberry Tart', icon: 'i_berry_tart', eat: 120, sell: 0, desc: 'Sweet strawberries on a crisp, buttery crust. Restores 120 energy.' },
   herb_broth: { name: 'Herb Broth', icon: 'i_herb_broth', eat: 60, sell: 0, desc: "Iris's remedy: Medicinal Herb simmered with potato. Restores 60 energy." },
+  // the apple tree gives apples (10 Dec 2026, the farm items check: it only ever gave wood): a windfall now and then under each grown tree (APPLE_DROP), for Apple Crumble
+  apple: { name: 'Apple', icon: 'i_apple', eat: 25, sell: 45, desc: 'A crisp apple from your own tree. Restores 25 energy, or bake it into a crumble.' },
+  apple_crumble: { name: 'Apple Crumble', icon: 'i_apple_crumble', eat: 110, sell: 0, desc: 'Baked apples under a golden crumble, sweetened with honey. Restores 110 energy.' },
   pumpkin_pie: { name: 'Pumpkin Pie', icon: 'i_pumpkin_pie', eat: 220, sell: 650, desc: 'A proper autumn treat. Restores 220 energy.' },
   chest: { name: 'Chest', icon: 'chest_s', place: 'obj', desc: 'Stores your things: 24 slots. One tile. Hit it with the axe to pick it up (empty it first).' },
   big_chest: { name: 'Big Chest', icon: 'chest2', place: 'obj', w: 2, desc: 'A long trunk with double the room of a chest: 48 slots. 2 tiles wide. Hit it with the axe to pick it up (empty it first).' },
   sprinkler: { name: 'Sprinkler', icon: 'sprinkler', place: 'obj', desc: 'Waters the 8 soil tiles all around it every morning, corners included.' },
-  scarecrow: { name: 'Scarecrow', icon: 'scarecrow', place: 'obj', desc: 'A cheerful straw friend for your fields. Decoration for now.' },
+  scarecrow: { name: 'Scarecrow', icon: 'scarecrow', place: 'obj', desc: 'A cheerful straw friend for your fields. No weeds spring up within 4 tiles of it.' },
   crate: { name: 'Crate', icon: 'crate', place: 'obj', desc: 'Decoration.' },
   compost: { name: 'Compost Bin', icon: 'compost', place: 'obj', desc: 'Put in 10 fiber. Three days later it gives 3 Fertiliser.' },
   beehive: { name: 'Beehive', icon: 'beehive', place: 'obj', desc: 'Makes honey every 3 days.' },
@@ -131,7 +134,7 @@ const RECIPES = [
   { out: 'wall', n: 1, need: { stone: 20 } }, { out: 'pillar', n: 1, need: { stone: 6 } }, { out: 'farmstand', n: 1, need: { wood: 30, fiber: 10 } },
   { out: 'pot', n: 1, need: { stone: 20, wood: 10 } }, { out: 'mine', n: 1, need: { stone: 50, wood: 40 } }, { out: 'well', n: 1, need: { stone: 60, wood: 20 } },
   { out: 'compost', n: 1, need: { wood: 20 } }, { out: 'beehive', n: 1, need: { wood: 15, fiber: 20 } }, { out: 'trough', n: 1, need: { wood: 25 } },
-  { out: 'oak_sapling', n: 1, need: { wood: 5, fiber: 5 } }, { out: 'pine_sapling', n: 1, need: { wood: 5, fiber: 5 } }, { out: 'apple_sapling', n: 1, need: { wood: 10, fiber: 10 } },
+  { out: 'oak_sapling', n: 1, need: { acorn: 1, fiber: 2 } }, { out: 'pine_sapling', n: 1, need: { pine_cone: 1, fiber: 2 } },   /* from an acorn or a pine cone (10 Dec 2026: gives them a use) */ { out: 'apple_sapling', n: 1, need: { wood: 10, fiber: 10 } },
   { out: 'fishing_hut', n: 1, need: { wood: 60, fiber: 30, stone: 10 } },
 ];
 const CRAFT_TABS = [
@@ -145,7 +148,7 @@ const COOKING = [
   { out: 'corn_chowder', need: { corn: 2, potato: 1 } }, { out: 'jacket_potato', need: { potato: 1, fiber: 1 } }, { out: 'veg_soup', need: { turnip: 1, carrot: 1, potato: 1 } }, { out: 'pumpkin_pie', need: { pumpkin: 1, honey: 1 } },
   { out: 'kibble', need: { turnip: 1, fiber: 2 } }, { out: 'veg_biscuit', need: { carrot: 1, potato: 1 } }, { out: 'glow_treat', need: { glowroot: 1, turnip: 1 } },
   { out: 'glow_stew', need: { glowroot: 1, potato: 1, carrot: 1 } }, { out: 'fish_stew', need: { carp: 1, potato: 1 } }, { out: 'grilled_trout', need: { brook_trout: 1 } }, { out: 'fish_bites', need: { minnow: 2 } },
-  { out: 'cabbage_rolls', need: { cabbage: 1, carrot: 1 } }, { out: 'berry_tart', need: { strawberry: 2, hazelnut: 1 } }, { out: 'herb_broth', need: { herb: 2, potato: 1 } },
+  { out: 'cabbage_rolls', need: { cabbage: 1, carrot: 1 } }, { out: 'berry_tart', need: { strawberry: 2, hazelnut: 1 } }, { out: 'herb_broth', need: { herb: 2, potato: 1 } }, { out: 'apple_crumble', need: { apple: 2, honey: 1 } },
 ];
 // coop and barn: the original prices, capacity 4; built overnight once paid for
 const SITES = {
@@ -170,28 +173,38 @@ const animalTex = a => a.baby ? 'an_' + LV[a.kind].baby : a.tex;
 const nowMin = () => S.day * 1440 + S.time;
 // Fablemon farm jobs from the original game (one per type; Emberkin is the only Fablemon so far, so only Cook works yet)
 const JOBS = {
-  Tide: { name: 'Waterer', desc: 'Each morning it waters all the dug soil in its area.' },
-  Leaf: { name: 'Gardener', desc: 'Each morning it plants seeds from a chest in its area onto empty dug soil there (if they grow this season), and clears the weeds.' },
+  Tide: { name: 'Waterer', desc: 'Each morning it waters all the dug soil in its area, which is a tile bigger than other workers\' patches.' },
+  Leaf: { name: 'Gardener', desc: 'Each morning it plants seeds from a chest in its area onto empty dug soil there and clears the weeds, and crops in its area sometimes give a bumper harvest (one in four gives two).' },
   Wild: { name: 'Lumberjack', desc: 'Each morning it chops a few trees and stumps in its area (more as its skill grows) and puts the wood in a chest there.' },
   Stone: { name: 'Rock Collector', desc: 'Each morning it breaks a few rocks in its area (more as its skill grows), and digs 3 stone from any Mine there, into a chest there.' },
-  Ember: { name: 'Cook', desc: "Each day it warms the growing crops in its area so they grow faster, and it keeps any forge in its area hot, so smelting there takes a third less time. With a Cooking Pot and a chest in its area, it also cooks the best meal it can from the chest's ingredients (1 wood each) and puts the dish back in the chest." },
+  Ember: { name: 'Cook', desc: "Each day it warms the growing crops in its area so they grow about a third faster, and it keeps any forge in its area hot, so smelting there takes a third less time. With a Cooking Pot and a chest in its area, it also cooks the best meal it can from the chest's ingredients (1 wood each) and puts the dish back in the chest." },
   Gale: { name: 'Harvester', desc: 'Each morning it picks the ripe crops in its area and empties any finished machines there, into a chest in its area.' },
   Spark: { name: 'Charger', desc: 'Keeps the machines in its area charged, so a batch loaded there takes a quarter less time.' },
   Shade: { name: 'Night Forager', desc: 'Works through the night, leaving berries (and now and then a mushroom) in a chest in its area each morning; more as its skill grows.' },
 };
 // the five jobs that were described but never ran (10 Dec 2026, the developer: "look at the bloombeasts jobs"). Starting values, the developer's to tune:
 // JOB_N is how many trees, rocks or handfuls of berries a morning at skill 0 (plus one a skill level); SPARK_CHARGE the time a charged batch takes.
-const JOB_N = 2, SPARK_CHARGE = .75, sparkCharge = (x, y) => !!(S.mon.job && SPECIES[monSp()].type === 'Spark' && [0, 1].some(i => inJob(S.mon.job, x + i, y)));
+const JOB_N = 2, SPARK_CHARGE = .75, sparkCharge = (x, y) => workers().some(w => wType(w) === 'Spark' && [0, 1].some(i => inJob(w.job, x + i, y, w)));
+// who works the farm (10 Dec 2026, the developer's yes to the job check): your partner if you've given it a job, and once Rowan's ranch stands, Bloombeasts from the
+// herd at home (S.ranch, each with its own .job and .jobXP: a ranch record's new fields), RANCH_WORK by the ranch's tier. EMBER_WARM is how much a day the Cook's
+// warmth adds to a crop's growth (.35, was .5); LEAF_BUMPER the chance the Gardener's patch gives an extra crop at harvest; a Waterer's patch is a tile bigger.
+const RANCH_WORK = [0, 1, 1, 2], EMBER_WARM = .35, LEAF_BUMPER = .25;
+const herdWork = () => RANCH_WORK[Math.min(3, typeof bTier === 'function' ? bTier('rowan') : 0)] || 0;
+const herdJobs = () => (S.ranch || []).filter(c => c && c.job).slice(0, herdWork());
+const workers = () => [...(S.mon && S.mon.job ? [S.mon] : []), ...herdJobs()];
+const wSp = w => w === S.mon ? monSp() : formAt(w.sp || 'emberkin', w.lv || 1), wType = w => (SPECIES[wSp(w)] || {}).type;
+const bumper = (x, y) => workers().some(w => wType(w) === 'Leaf' && inJob(w.job, x, y, w)) && Math.random() < LEAF_BUMPER;
 // put n of id into the chests in a list (the stack it already has first, then a new slot), each kept to its slots; returns how many didn't fit
 function chestPut(chests, id, n) { const st = ITEMS[id] ? ITEMS[id].stack : 999;
   for (const c of chests) { if (n <= 0) break; c.items = c.items || {}; const have = c.items[id] || 0, room = (Math.ceil(have / st) * st - have) + (chestCap(c) - chestUsed(c)) * st, k = Math.min(n, room); if (k > 0) { c.items[id] = have + k; n -= k; } }
   return n; }
-const jobLv = () => Math.min(5, Math.floor(Math.sqrt((S.mon.jobXP || 0) / 20)));
+const jobLv = (w = S.mon) => Math.min(5, Math.floor(Math.sqrt((w.jobXP || 0) / 20)));
 // work area: first forms 7x7, second forms 9x9, third forms 12x12 (lo..hi tiles from where it stands)
-const jobBox = () => { const st = SPECIES[monSp()].stage; return st >= 3 ? [-5, 6] : st === 2 ? [-4, 4] : [-3, 3]; }, jobSize = () => jobBox()[1] - jobBox()[0] + 1;
+// a tile more every 2 skill levels, and one more for a Waterer (10 Dec 2026)
+const jobBox = (w = S.mon) => { const st = (SPECIES[wSp(w)] || {}).stage || 1, b = st >= 3 ? [-5, 6] : st === 2 ? [-4, 4] : [-3, 3], ex = Math.floor(jobLv(w) / 2) + (wType(w) === 'Tide' ? 1 : 0); return [b[0] - Math.floor(ex / 2), b[1] + Math.ceil(ex / 2)]; }, jobSize = (w = S.mon) => jobBox(w)[1] - jobBox(w)[0] + 1;
 // an Ember worker keeps a fire machine (a forge, flagged fire in MACH) in its work area hot: batches take EMBER_FIRE of the time (the developer, 5 Dec 2026; the same boost it gives crops)
-const EMBER_FIRE = 2 / 3, emberFire = (t, x, y) => !!(MACH[t] && MACH[t].fire && S.mon.job && SPECIES[monSp()].type === 'Ember' && [0, 1].some(i => inJob(S.mon.job, x + i, y)));
-const inJob = (j, i, k) => { const [lo, hi] = jobBox(); return i - j.x >= lo && i - j.x <= hi && k - j.y >= lo && k - j.y <= hi; };
+const EMBER_FIRE = 2 / 3, emberFire = (t, x, y) => !!(MACH[t] && MACH[t].fire && workers().some(w => wType(w) === 'Ember' && [0, 1].some(i => inJob(w.job, x + i, y, w))));
+const inJob = (j, i, k, w = S.mon) => { const [lo, hi] = jobBox(w); return i - j.x >= lo && i - j.x <= hi && k - j.y >= lo && k - j.y <= hi; };
 const jobR = () => 3;
 // machines (from the original game): what goes in, what comes out, how many minutes it takes
 const MACH = {
@@ -268,6 +281,7 @@ const DEBRIS = {
   pine: { tex: ['pine'], hp: 8, tool: 'axe', tree: 'stump_pine', drop: () => ({ wood: 10 }) },
   birch: { tex: ['birch'], hp: 8, tool: 'axe', tree: 'stump_birch', drop: () => ({ wood: 8 }) },
   apple: { tex: ['apple_tree'], hp: 8, tool: 'axe', tree: 'stump_apple', drop: () => ({ wood: 8 }) },
+  f_apple: { tex: ['i_apple'], hp: 1, forage: 1, drop: () => ({ apple: 1 }) },   /* a windfall under an apple tree (10 Dec 2026) */
   ironbark: { tex: ['ironbark'], hp: 12, tool: 'axe', need: 'copper_axe', tree: 'stump_ironbark', drop: () => ({ ironbark_log: 4, ...(Math.random() < .25 ? { ironbark_seed: 1 } : {}) }) },
 };
 const MAX_EN = 270, CAN_MAX = 40;
@@ -772,7 +786,7 @@ const HINTS = {
   found: ['A found weapon', ['Weapons found on runs are a little better than the ones Bram makes, and each has a bonus of its own.', 'Spares can go in the shipping bin.']],
   // the economy check (10 Dec 2026): point new players at Well Fed and, once the gold piles up, at animals
   wellfed: ['Well Fed', ['Eat a cooked meal at home before you step through the Rootgate and you go Well Fed: each dish gives its own bonus for the whole run, like more damage, more health or more gold.', 'Cooked meals also heal twice as much in a fight as they do at home. The Rootgate page in your journal shows which bonus you have.']],
-  animals: ['Time for animals?', ['You have gold to spare. Ask Hollis about <b>Animals and feed</b>: hens, cows and sheep make something every day or two.', 'Run it through a machine (mayonnaise, butter, cloth) and it sells for far more. A barn of cows soon pays for itself.']] };
+  animals: ['Time for animals?', ['You have gold to spare. Build a coop or a barn from your journal (<b>Recipes › Farm › Storage & buildings</b>), then buy animals from Hollis (<b>Animals and feed</b>): hens, cows and sheep make something every day or two.', 'Run it through a machine (mayonnaise, butter, cloth) and it sells for far more. A barn of cows soon pays for itself.']] };
 function hint(id) { const H = S && (S.hints = S.hints || {}); if (!H || H[id] || !HINTS[id]) return; H[id] = 'due'; save(); }
 function hintTick() { const H = S && S.hints; if (!H || modalOpen() || document.body.classList.contains('cine') || document.body.classList.contains('talking')) return;
   const sc = window.scene; if (sc && (sc.wasFighting || sc.sealed || sc.sleeping)) return; const id = Object.keys(H).find(k => H[k] === 'due'); if (!id) return;
@@ -869,6 +883,7 @@ const FISH = { minnow: ['Minnow', 30, 60], brook_trout: ['Brook Trout', 90, 30],
   pike: ['Pike', 220, 8], salmon: ['Salmon', 260, 8, [2]], eel: ['Eel', 180, 8, [1, 2]], catfish: ['Catfish', 200, 8, [0, 2]], rainbow_trout: ['Rainbow Trout', 160, 10, [1]],
   glowfin: ['Glowfin', 600, 1.5], seaweed: ['Seaweed', 15, 6], old_boot: ['Old Boot', 1, 4], treasure_chest: ['Treasure Chest', 750, .6] };
 for (const [id, [name, sell]] of Object.entries(FISH)) ITEMS[id] = Object.assign(ITEMS[id] || {}, { name, sell, icon: 'i_' + id, stack: 999, desc: id === 'treasure_chest' ? 'A little chest of old coins. Sell it for 750g.' : id === 'old_boot' ? 'Somebody lost this.' : `Sells for ${sell}g.` });
+if (ITEMS.acorn) ITEMS.acorn.desc = 'Found growing wild. Make it into an Oak Sapling (with 2 fibre) in your journal, or sell it for 10g.'; if (ITEMS.pine_cone) ITEMS.pine_cone.desc = 'Found growing wild. Make it into a Pine Sapling (with 2 fibre) in your journal, or sell it for 15g.';
 // Cooking pays (10 Dec 2026, the economy check): every dish sells for at least COOK_MUL times what its ingredients sell for (and the wood
 // for the fire), rounded to 5; a dish already priced higher keeps its price. Cooked meals are marked meal: they heal double in a fight
 // (eatHeld) and give a Well Fed bonus for a run (FED). Starting values, the developer's to tune.
@@ -878,10 +893,20 @@ for (const r of COOKING) { const it = ITEMS[r.out]; if (!it) continue; const v =
 MACH.forge = { name: 'Forge', tex: 'o_forge', fire: 1, need: { stone: 40, copper_ore: 10, coal: 5 }, verb: 'Smelt', ins: { copper_ore: ['copper_bar', 1, 60, 3], iron_ore: ['iron_bar', 1, 90, 3, { coal: 1 }], gold_ore: ['gold_bar', 1, 120, 3, { coal: 2 }] }, desc: 'Smelts 3 ore into a bar: copper takes 1 hour and burns no coal; iron takes an hour and a half and 1 coal, gold 2 hours and 2 coal.' };
 // a machine input's fifth entry is what else each batch burns (9 Dec 2026, the developer: "copper you can smelt freely but the higher the ore the more coal you need"; the amounts are starting values)   /* halved, 8 Dec 2026 (the developer: "it's too long") */
 ITEMS.forge = { name: 'Forge', icon: 'o_forge', place: 'obj', mach: 1, w: 2, stack: 99, desc: MACH.forge.desc }; RECIPES.push({ out: 'forge', n: 1, need: MACH.forge.need });
+// the farm items check (10 Dec 2026, the developer: "make sure they all have a purpose and they're all usable and viable"). Starting values, the developer's to tune.
+const APPLE_DROP = .5, SCARE_R = 4, STAND_N = 10, STAND_PAY = 1.25, DRILL_CAP = 30, MINE_HITS = 2, MINE_COAL = .2;
+const scared = (x, y) => Object.entries(S.objs).some(([k, o]) => o.t === 'scarecrow' && (([a, b]) => Math.abs(a - x) <= SCARE_R && Math.abs(b - y) <= SCARE_R)(k.split(',').map(Number)));
+// the coop and the barn from Recipes (10 Dec 2026, the developer: "I don't want to have to go up to a sign"): a recipe with site: makes nothing,
+// it opens the build window (buildAsk), which asks for the gold too and lets you choose the spot. Hidden once that home exists.
+ITEMS.site_coop = { name: 'Coop', icon: 'i_egg', noInv: 1, desc: `A home for up to 4 hens or ducks, with a fenced pen and a manger. ${SITES.coop.cost.gold.toLocaleString()}g as well; you choose where it goes and it's built overnight.` };
+ITEMS.site_barn = { name: 'Barn', icon: 'i_milk', noInv: 1, desc: `A home for up to 4 cows, goats or sheep, with a fenced pen and a manger. ${SITES.barn.cost.gold.toLocaleString()}g as well; you choose where it goes and it's built overnight.` };
+RECIPES.push({ out: 'site_coop', n: 1, need: { wood: SITES.coop.cost.wood, stone: SITES.coop.cost.stone }, gold: SITES.coop.cost.gold, site: 'coop' }, { out: 'site_barn', n: 1, need: { wood: SITES.barn.cost.wood, stone: SITES.barn.cost.stone }, gold: SITES.barn.cost.gold, site: 'barn' });
 const DECOR = { mailbox: ['Mailbox', 1, { wood: 8, stone: 2 }], signpost: ['Signpost', 1, { wood: 6 }], noticeboard: ['Noticeboard', 2, { wood: 15 }], well_bucket: ['Bucket', 1, { wood: 4 }],
-  bunting: ['Bunting', 3, { fiber: 10, wood: 4 }], market_umbrella: ['Market Umbrella', 2, { wood: 10, cloth: 1 }], produce_crates: ['Produce Crates', 2, { wood: 15 }], shop_counter: ['Shop Counter', 3, { wood: 25 }],
-  anvil: ['Anvil', 2, { iron_bar: 2, stone: 10 }], training_dummy: ['Training Dummy', 1, { wood: 10, fiber: 10 }], archery_target: ['Archery Target', 1, { wood: 10, fiber: 6 }] };
+  bunting: ['Bunting', 3, { fiber: 10, wood: 4 }], market_umbrella: ['Market Umbrella', 2, { wood: 10, fiber: 15 }], produce_crates: ['Produce Crates', 2, { wood: 15 }], shop_counter: ['Shop Counter', 3, { wood: 25 }],
+  anvil: ['Anvil', 2, { copper_bar: 2, stone: 10 }], training_dummy: ['Training Dummy', 1, { wood: 10, fiber: 10 }], archery_target: ['Archery Target', 1, { wood: 10, fiber: 6 }] };
 for (const [id, [name, w, need]] of Object.entries(DECOR)) { ITEMS[id] = { name, icon: 'o_' + id, place: 'obj', w, stack: 99, desc: `Decoration, ${w} tile${w > 1 ? 's' : ''} wide. Hit it with the axe to pick it up.` }; RECIPES.push({ out: id, n: 1, need }); }
+ITEMS.training_dummy.desc = `Practice: face it with a sword, dagger, spear, axe or hammer and press USE. Each blow counts towards that weapon's mastery, up to ${DRILL_CAP} a day.`;
+ITEMS.archery_target.desc = `Practice: face it with a bow, crossbow, staff or wand and press USE. Each shot counts towards that weapon's mastery, up to ${DRILL_CAP} a day.`;
 CRAFT_TABS.push(['Village', Object.keys(DECOR)]);
 for (const it of Object.values(ITEMS)) if (!it.stack) it.stack = it.tool ? 1 : it.place === 'obj' ? 99 : 999; CRAFT_TABS.find(t => t[0] === 'Animals & machines')[1].push('forge');
 // an element's own attack effects for Fablemon: a slash (melee and tank), a shot (ranged) and a burst from the ground (magic). An element without a sheet keeps the old sparks.
@@ -976,7 +1001,9 @@ const foeXP = (foeLv, myLv) => { const gap = myLv - foeLv, m = gap > 3 ? Math.ma
 const foeStats = (lv, RL, E = {}) => ({ max: Math.round((24 + 5.5 * lv) * RL.hp * (E.hp || 1)), atk: (13 + .9 * lv) * RL.atk * (E.atk || 1), def: Math.round(.4 * lv * RL.def * (E.def || 1)) });
 const monNext = () => Math.round(xpNext(S.mon.lv) * .9), heroNext = () => xpNext(S.hero.lv);
 const monStat = k => MON_BASE[k] + ((S.mon.st || {})[k] || 0) + S.mon.lv - 1;
-const monMax = () => Math.round((20 + monStat('vit') * 6) * (1 + sk('mon_hp') / 100));
+// bond hearts (10 Dec 2026, the farm items check: the feeding trough's bond did nothing): each heart (BOND_HEART bond) gives your partner BOND_PCT % more damage and health
+const TROUGH_BOND = 25, BOND_HEART = 200, BOND_PCT = 2, bondPct = () => Math.min(5, Math.floor(((S.mon && S.mon.bond) || 0) / BOND_HEART)) * BOND_PCT;
+const monMax = () => Math.round((20 + monStat('vit') * 6) * (1 + (sk('mon_hp') + bondPct()) / 100));
 // gear upgrades at Bram's smithy (7 Dec 2026, the master design: "upgrade up to +5, always successful"): S.gup (new field) = { item id: level }.
 // A weapon hits GUP.atk harder a level; armour gains GUP.def of its defence a level (at least 1). Every copy of that item counts it.
 const GUP = { atk: .1, def: .2, cost: [null, { gold: 100, copper_bar: 1 }, { gold: 200, copper_bar: 2 }, { gold: 300, iron_bar: 1 }, { gold: 400, iron_bar: 2 }, { gold: 600, iron_bar: 3 }], cap: [0, 2, 4, 5] };
@@ -1096,7 +1123,7 @@ function skRune(s, Wp) { const p = s.p, d = heroAim(s), t = skAimFoe(s, 120), x 
   const g = s.add.ellipse(x, y - 1, 40, 18, 0x9C7BE0, .3).setStrokeStyle(1, 0xC9B4F2).setDepth(y - 2);
   s.time.addEvent({ delay: 1000, repeat: 3, callback: () => { for (const w of [...(s.wilds || [])]) if (w.hp > 0 && Math.hypot(w.x - x, (w.y - y) * 2) < 22) s.hitWild(w, per, s.p, false); } });
   s.time.delayedCall(4100, () => g.destroy()); }
-const monMul = () => 1 + sk('mon_dmg') / 100 + heroStat('aff') * .02;
+const monMul = () => 1 + (sk('mon_dmg') + bondPct()) / 100 + heroStat('aff') * .02;
 // ultimates: up to two equipped, each with its own cooldown (kept in the save so reloading doesn't refresh them)
 const SK_ULT = {
   warrior_12: { cd: 60, need: 'melee', go(s, Wp) { const p = s.p, d = heroAim(s), H = heroHit(Wp), cx = p.x + d[0] * 20, cy = p.y - 4 + d[1] * 20; s.cam.shake(220, .009); sfx('crit'); s.fx(cx, cy - 6, 'rock_smash');
@@ -1371,7 +1398,6 @@ function dynBlock(x, y) {
   if (boardAt(x, y)) return true;   /* the notice board */
   for (const [id, st] of Object.entries(SITES)) {
     if (S[id] && S[id].built) { if (inR(x, y, st.solid) || (y === st.manger[1] && (x === st.manger[0] || x === st.manger[0] + 1))) return true; }
-    else if (x === st.sign[0] && y === st.sign[1]) return true;
   }
   return false;
 }
@@ -1498,8 +1524,13 @@ class Farm extends Phaser.Scene {
         if (this.textures.exists('soil_w_' + m)) this.add.image(i * T - 5, j * T - 5, 'soil_w_' + m).setOrigin(0).setDepth(-4);
         if (C) this.add.sprite(i * T + 8, j * T + 15, 'crops', C.row * 7 + STAGE_FRAME[3]).setOrigin(.5, 1).setDepth(j * T + 12); } });
     this.time.delayedCall(0, () => { for (const [x, y, c] of CAMP.glow) softGlow(this, x, y, c, y + 20); });   /* after create, so the night layer keeps them */
-    this.campMons(); }
+    this.campMons(); this.herdMons(); }
   // the two starters you didn't choose wander the camp yard (once you have chosen yours)
+  // Bloombeasts from the herd working the farm (10 Dec 2026): each wanders its own patch, like a working partner
+  herdMons() { for (const b of this.herdBeasts || []) b.spr.destroy(); this.herdBeasts = []; if (this.scene.key !== 'farm') return;
+    for (const c of herdJobs()) { const sp = wSp(c); if (!this.textures.exists(monTex(sp))) continue; const x = c.job.x * T + 8, y = c.job.y * T + 12;
+      const spr = this.add.sprite(x, y, monTex(sp), 1).setOrigin(.5, spOY(sp)).setDepth(y); spr.sp = sp; this.herdBeasts.push({ c, x, y, dir: 'down', t: Math.random() * 2, act: null, spr }); } }
+  herdTick(dt) { for (const b of this.herdBeasts || []) { const [lo, hi] = jobBox(b.c), j = b.c.job; this.wander(b, dt, { x0: j.x + lo, y0: j.y + lo, x1: j.x + hi, y1: j.y + hi }, 14, b.spr); b.spr.setPosition(b.x, b.y).setDepth(b.y); } }
   campMons() { for (const b of this.campBeasts || []) b.spr.destroy(); this.campBeasts = [];
     if (!S.named) return; const mine = starterOf(), [x0, y0, x1, y1] = CAMP.yard;
     STARTERS.filter(sp => sp !== mine).forEach((sp, i) => { if (!this.textures.exists(monTex(sp))) return; const x = (x0 + 2 + i * 6) * T + 8, y = (y0 + 2) * T + 8;
@@ -1920,7 +1951,7 @@ class Farm extends Phaser.Scene {
       return askHollis(this); }
     if (this.useFarm(fx, fy, tool)) return;
     if (S.mon.job && Math.hypot(this.mon.x - (fx * T + 8), this.mon.y - (fy * T + 10)) < 12) return monMenu();
-    if (s && s.c && cropRipe(s.c)) { if (!invRoom(s.c.t)) return toast('Your inventory is full!'); return this.act('pick', 0, () => { addItem(s.c.t, 1); stat('harvest'); gainXP(2); this.pop(fx, fy, { [s.c.t]: 1 }); { const C = CROPS[s.c.t], back = C.back && Math.random() < C.back && invRoom('seed_' + s.c.t); if (back) addItem('seed_' + s.c.t, 1); toast('+1 ' + C.name + (back ? '   +1 ' + C.name + ' Seeds' : '')); } s.c = null; s.heat = 0; this.drawSoil(k); ui(); save(); }); }
+    if (s && s.c && cropRipe(s.c)) { if (!invRoom(s.c.t)) return toast('Your inventory is full!'); return this.act('pick', 0, () => { addItem(s.c.t, 1); stat('harvest'); gainXP(2); this.pop(fx, fy, { [s.c.t]: 1 }); { const C = CROPS[s.c.t], back = C.back && Math.random() < C.back && invRoom('seed_' + s.c.t), more = bumper(fx, fy) && invRoom(s.c.t); if (more) addItem(s.c.t, 1); if (back) addItem('seed_' + s.c.t, 1); toast('+' + (more ? 2 : 1) + ' ' + C.name + (more ? ' (a bumper crop!)' : '') + (back ? '   +1 ' + C.name + ' Seeds' : '')); } s.c = null; s.heat = 0; this.drawSoil(k); ui(); save(); }); }
     const d = debAt(fx, fy);
     const atWater = (ter[fy] && ter[fy][fx] === 2) || (fy === WELL.y + 1 && fx >= WELL.x && fx <= WELL.x + 2);
     if (tool === 'can' && atWater) {
@@ -1988,19 +2019,20 @@ class Farm extends Phaser.Scene {
     ui(); save();
   }
   newDay(passedOut) {
-    let paid = 0; for (const [id, n] of Object.entries(S.ship)) paid += itemSell(id) * n; S.ship = {}; S.gold += paid; if (paid) setTimeout(() => sfx('coin'), 900); if (paid) gainXP(Math.min(25, Math.ceil(paid / 50)), true);
+    let paid = 0; for (const [id, n] of Object.entries(S.ship)) paid += itemSell(id) * n; S.ship = {};
+    for (const o of Object.values(S.objs)) if (o.t === 'farmstand' && o.items) { for (const [id, n] of Object.entries(o.items)) if (ITEMS[id]) paid += Math.round(itemSell(id) * STAND_PAY) * n; o.items = {}; }   /* the farm stand sells overnight (10 Dec 2026) */ S.gold += paid; if (paid) setTimeout(() => sfx('coin'), 900); if (paid) gainXP(Math.min(25, Math.ceil(paid / 50)), true);
     S.day++; S.time = 360; S.energy = passedOut ? Math.round(MAX_EN * .75) : MAX_EN; S.mon.hp = monMax(); S.hero.hp = heroMax(); S.mon.down = false;
     townMorning(); for (const r of Object.values(S.res || {})) if (r.state === 'construction' && S.day > r.day) { r.state = 'resident'; r.fresh = 1; if (r.b === 'blacksmith' && !S.prologue) S.prologue = 'due'; }   /* S.prologue (new field, 5 Dec 2026): the end of the opening plays at the new smithy */   /* a resident's building is finished overnight */
     const newSeason = false; let died = 0;
     for (const s of Object.values(S.soil)) {
       if (s.c && s.w && !cropRipe(s.c)) { s.c.g++;
-        if (s.heat && !cropRipe(s.c)) { s.c.warm = (s.c.warm || 0) + .5; if (s.c.warm >= 1) { s.c.g++; s.c.warm -= 1; } } }
+        if (s.heat && !cropRipe(s.c)) { s.c.warm = (s.c.warm || 0) + EMBER_WARM; if (s.c.warm >= 1) { s.c.g++; s.c.warm -= 1; } } }
       s.heat = 0; s.w = false;
     }
     S.weather = S.tomorrow || rollWeather(S.day); S.tomorrow = rollWeather(S.day + 1); S.rain = isWet(S.weather); if (S.rain) for (const s of Object.values(S.soil)) s.w = true;
     // Ember helper: warms the growing crops in its work area (7x7 for a first form); the warmth counts at the next night
-    if (S.mon.job) { const { x, y } = S.mon.job, [lo, hi] = jobBox(), ty = SPECIES[monSp()].type; let n = 0;
-      const chests = ty === 'Leaf' ? Object.keys(S.objs).filter(k => isChest(S.objs[k].t) && inJob(S.mon.job, ...k.split(',').map(Number))).map(k => S.objs[k]) : [];
+    for (const w of workers()) { const { x, y } = w.job, [lo, hi] = jobBox(w), ty = wType(w); let n = 0;
+      const chests = ty === 'Leaf' ? Object.keys(S.objs).filter(k => isChest(S.objs[k].t) && inJob(w.job, ...k.split(',').map(Number), w)).map(k => S.objs[k]) : [];
       for (let j = y + lo; j <= y + hi; j++) for (let i = x + lo; i <= x + hi; i++) { const s = S.soil[i + ',' + j];
         if (ty === 'Ember') { if (s && s.c && !cropRipe(s.c)) { s.heat = 1; n++; } }
         else if (ty === 'Tide') { if (s && !s.w) { s.w = true; n++; } }
@@ -2008,12 +2040,16 @@ class Farm extends Phaser.Scene {
           if (s && !s.c) { const c = chests.find(o => Object.keys(o.items || {}).some(id => ITEMS[id] && ITEMS[id].seed && o.items[id] > 0));
             if (c) { const id = Object.keys(c.items).find(id => ITEMS[id] && ITEMS[id].seed && c.items[id] > 0); c.items[id]--; if (!c.items[id]) delete c.items[id]; s.c = { t: ITEMS[id].seed, g: 0 }; n++; } }
           const di = occ[j] && occ[j][i]; if (di >= 0 && !DEB[di].gone && DEB[di].k === 'weeds') { DEB[di].gone = true; if (DEB[di].spr) { DEB[di].spr.destroy(); DEB[di].spr = null; } if (DEB[di].extra) S.extra = S.extra.filter(([a, b]) => a !== i || b !== j); else S.cleared[i + ',' + j] = 'gone'; n++; } } }
-      if (['Wild', 'Stone', 'Gale', 'Shade'].includes(ty)) n += this.jobMorning(ty);
-      S.mon.jobXP = (S.mon.jobXP || 0) + Math.min(n, 10); }
+      if (['Wild', 'Stone', 'Gale', 'Shade'].includes(ty)) n += this.jobMorning(ty, w);
+      w.jobXP = (w.jobXP || 0) + Math.min(n, 10); }
     farmNight();
-    // a few weeds creep back onto open grass
+    // windfalls (10 Dec 2026): each grown apple tree may drop an apple on open ground beside it, one waiting at a time
+    { const near = (x, y) => [[1, 0], [-1, 0], [0, 1], [1, 1], [-1, 1]].map(([a, b]) => [x + a, y + b]);
+      for (const d of DEB) { if (d.gone || d.k !== 'apple' || Math.random() >= APPLE_DROP) continue; const ns = near(d.x, d.y); if (S.extra.some(([a, b, k]) => k === 'f_apple' && ns.some(([c, e]) => c === a && e === b))) continue;
+        const sp = ns.find(([a, b]) => a > 2 && b > 2 && a < W - 3 && b < H - 3 && !blocked(a, b) && !ter[b][a] && !S.soil[a + ',' + b] && !S.paths[a + ',' + b] && !S.extra.some(([c, e]) => c === a && e === b)); if (sp) S.extra.push([...sp, 'f_apple']); } }
+    // a few weeds creep back onto open grass (never within SCARE_R tiles of a scarecrow, 10 Dec 2026)
     for (let n = 0, tries = 0; n < 4 && tries < 300; tries++) { const x = 3 + Math.floor(Math.random() * (W - 6)), y = 3 + Math.floor(Math.random() * (H - 6));
-      if (blocked(x, y) || ter[y][x] || S.soil[x + ',' + y] || inWild(x, y) || nearHome(x, y, 6) || inCamp(x, y) || S.extra.some(([a, b]) => a === x && b === y) || dynBlock(x, y) || S.paths[x + ',' + y]) continue;
+      if (blocked(x, y) || ter[y][x] || S.soil[x + ',' + y] || inWild(x, y) || nearHome(x, y, 6) || inCamp(x, y) || scared(x, y) || S.extra.some(([a, b]) => a === x && b === y) || dynBlock(x, y) || S.paths[x + ',' + y]) continue;
       S.extra.push([x, y]); n++; }
     const openAt = (x, y) => !(blocked(x, y) || inCamp(x, y) || ter[y][x] || S.soil[x + ',' + y] || inWild(x, y) || nearHome(x, y, 6) || S.extra.some(([a, b]) => a === x && b === y) || dynBlock(x, y) || S.paths[x + ',' + y] || (occ[y][x] >= 0 && !DEB[occ[y][x]].gone));
     const spot = (near) => { for (let t = 0; t < 300; t++) { const x = 3 + Math.floor(Math.random() * (W - 6)), y = 3 + Math.floor(Math.random() * (H - 6)); if (!openAt(x, y)) continue; if (near && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => ter[y + b] && ter[y + b][x + a] === 2)) continue; return [x, y]; } };
@@ -2123,7 +2159,7 @@ class Farm extends Phaser.Scene {
     for (const a of this.animals) this.animalWander(a, dt);
     this.rainG.clear(); if (S.rain || S.weather === 'snow') this.drawRain(dt);
     if (S.weather === 'storm' && Math.random() < dt * .25) { const f = $('flash'); f.style.opacity = .55; setTimeout(() => f.style.opacity = 0, 90); }
-    this.guideUpdate(dt); this.campTick(dt); resFollowTick(this, dt); this.prologueCheck(); this.restoredCheck(); this.placeAll(); valleyTick(this, dt);
+    this.guideUpdate(dt); this.campTick(dt); this.herdTick && this.herdTick(dt); resFollowTick(this, dt); this.prologueCheck(); this.restoredCheck(); this.placeAll(); valleyTick(this, dt);
   }
   followMon(dt) {
     // walk the farmer's own path and stay about 32px behind it (the developer asked for 10px more room, 4 Dec 2026), so it never lands on top of the farmer
@@ -2145,8 +2181,8 @@ class Farm extends Phaser.Scene {
     else this.idleMon(m, this.mspr);
   }
   // the Lumberjack, Rock Collector, Harvester and Night Forager's morning (10 Dec 2026): what they gather goes in the chests in their area; with no chest there, nothing is done
-  jobMorning(ty) { const j = S.mon.job, [lo, hi] = jobBox(), lim = JOB_N + jobLv(); let n = 0;
-    const inA = k => { const [x, y] = k.split(',').map(Number); return inJob(j, x, y); }, chests = Object.keys(S.objs).filter(k => isChest(S.objs[k].t) && inA(k)).map(k => S.objs[k]);
+  jobMorning(ty, w = S.mon) { const j = w.job, [lo, hi] = jobBox(w), lim = JOB_N + jobLv(w); let n = 0;
+    const inA = k => { const [x, y] = k.split(',').map(Number); return inJob(j, x, y, w); }, chests = Object.keys(S.objs).filter(k => isChest(S.objs[k].t) && inA(k)).map(k => S.objs[k]);
     if (!chests.length) return 0; const put = (id, k) => k - chestPut(chests, id, k);
     if (ty === 'Wild' || ty === 'Stone') {
       for (let y = j.y + lo; y <= j.y + hi && n < lim; y++) for (let x = j.x + lo; x <= j.x + hi && n < lim; x++) { const di = occ[y] && occ[y][x]; if (!(di >= 0)) continue; const d = DEB[di]; if (d.gone) continue; const D = DEBRIS[d.k];
@@ -2158,22 +2194,23 @@ class Farm extends Phaser.Scene {
       if (ty === 'Stone') for (const k of Object.keys(S.objs)) if (S.objs[k].t === 'mine' && inA(k)) n += put('stone', 3) ? 1 : 0; }
     else if (ty === 'Gale') {
       for (let y = j.y + lo; y <= j.y + hi; y++) for (let x = j.x + lo; x <= j.x + hi; x++) { const s = S.soil[x + ',' + y]; if (!(s && s.c && cropRipe(s.c))) continue;
-        if (!put(s.c.t, 1)) continue; stat('harvest'); const C = CROPS[s.c.t]; if (C && C.back && Math.random() < C.back) put('seed_' + s.c.t, 1); s.c = null; s.heat = 0; n++; }
+        if (!put(s.c.t, bumper(x, y) ? 2 : 1)) continue; stat('harvest'); const C = CROPS[s.c.t]; if (C && C.back && Math.random() < C.back) put('seed_' + s.c.t, 1); s.c = null; s.heat = 0; n++; }
       for (const [k, o] of Object.entries(S.objs)) { if (!MACH[o.t] || !o.out || o.out.id[0] === '@' || !inA(k)) continue; const f = machDone(o); if (!f) continue;
         const got = put(o.out.id, o.out.n * f); if (got < o.out.n * f) continue; const left = (o.q || 1) - f; if (left) { o.t0 = o.done + (f - 1) * o.per; o.done = o.t0 + o.per; o.q = left; } else o.out = null; n++; } }
     else if (ty === 'Shade') { for (let i = 0; i < lim; i++) { const r = Math.random(), id = r < .55 ? 'hearthberry' : r < .85 ? 'blackberry' : 'wild_mushroom'; if (put(id, id === 'wild_mushroom' ? 1 : 2)) n++; } }
     return n; }
-  cookJob() {
-    const j = S.mon.job; if (!j || S.time < 360 || S.time >= 1320) return;
-    const inA = k => { const [x, y] = k.split(',').map(Number); return inJob(j, x, y); };
+  cookJob() { for (const w of workers()) if (wType(w) === 'Ember') this.cookOne(w); }   /* every Cook at work, once an hour by day (herd workers too since 10 Dec 2026) */
+  cookOne(w) {
+    const j = w.job; if (!j || S.time < 360 || S.time >= 1320) return;
+    const inA = k => { const [x, y] = k.split(',').map(Number); return inJob(j, x, y, w); };
     const pot = Object.keys(S.objs).find(k => S.objs[k].t === 'pot' && inA(k)); if (!pot) return;
     const chests = Object.keys(S.objs).filter(k => isChest(S.objs[k].t) && !S.objs[k].noCook && inA(k)).map(k => S.objs[k]);
     const cnt = id => chests.reduce((a, c) => a + ((c.items || {})[id] || 0), 0);
     const rcp = COOKING.filter(rc => Object.entries({ ...rc.need, wood: 1 }).every(([id, n]) => cnt(id) >= n)).sort((a, b) => ITEMS[b.out].sell - ITEMS[a.out].sell)[0];
     if (!rcp) return;
     for (let [id, n] of Object.entries({ ...rcp.need, wood: 1 })) for (const c of chests) { const have = (c.items || {})[id] || 0, k = Math.min(have, n); if (!k) continue; c.items[id] -= k; if (!c.items[id]) delete c.items[id]; n -= k; if (!n) break; }
-    const c0 = chests[0]; c0.items[rcp.out] = (c0.items[rcp.out] || 0) + 1; S.mon.jobXP = (S.mon.jobXP || 0) + 1;
-    const [px, py] = pot.split(',').map(Number); this.mon.goal = [px * T + 8, (py + 1) * T + 10]; this.mon.t = 3;
+    const c0 = chests[0]; c0.items[rcp.out] = (c0.items[rcp.out] || 0) + 1; w.jobXP = (w.jobXP || 0) + 1;
+    const [px, py] = pot.split(',').map(Number); if (w === S.mon) { this.mon.goal = [px * T + 8, (py + 1) * T + 10]; this.mon.t = 3; }
     const t = this.add.text(px * T + 8, py * T - 6, '+1 ' + itemName(rcp.out), { fontFamily: 'Fable, Georgia, serif', fontSize: '9px', color: '#fff', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setDepth(9999).setResolution(4);
     this.tweens.add({ targets: t, y: t.y - 12, alpha: 0, duration: 1400, onComplete: () => t.destroy() }); save();
   }
@@ -2209,7 +2246,7 @@ class Farm extends Phaser.Scene {
     for (const a of this.animals) { a.spr.setPosition(Math.round(a.x), Math.round(a.y)).setDepth(a.y); if (a.bub) a.bub.setPosition(Math.round(a.x), Math.round(a.y) - a.h - 4).setDepth(9980); }
     if (this.rings && this.battle) { const f = this.battle.foe; this.rings[0].setPosition(Math.round(m.x), Math.round(m.y) - 2).setDepth(m.y - 1); this.rings[1].setPosition(Math.round(f.x), Math.round(f.y) - 2).setDepth(f.y - 1).setVisible(f.hp > 0); }
   }
-  showArea() { const j = S.mon.job; if (!j) return; const [lo] = jobBox(), z = jobSize(), r = this.add.rectangle((j.x + lo) * T, (j.y + lo) * T, z * T, z * T).setOrigin(0).setStrokeStyle(1, 0xF2B22B).setFillStyle(0xF2B22B, .12).setDepth(9500);
+  showArea(w = S.mon) { const j = w.job; if (!j) return; const [lo] = jobBox(w), z = jobSize(w), r = this.add.rectangle((j.x + lo) * T, (j.y + lo) * T, z * T, z * T).setOrigin(0).setStrokeStyle(1, 0xF2B22B).setFillStyle(0xF2B22B, .12).setDepth(9500);
     this.tweens.add({ targets: r, alpha: 0, delay: 1400, duration: 600, onComplete: () => r.destroy() }); }
 }
 
@@ -2674,6 +2711,16 @@ function sleepAsk() {
 }
 function itemRows(src, sell) { const ids = Object.keys(src).filter(id => src[id] > 0); if (!ids.length) return '<p style="opacity:.7">Nothing here yet.</p>';
   return '<div class="grid">' + ids.map(id => `<div class="cell" data-id="${id}"><img src="${ASSETS[itemIcon(id)]}">${itemName(id)} ×${src[id]}${sell ? `<small>${itemSell(id)}g each</small>` : ''}</div>`).join('') + '</div>'; }
+// the farm stand (10 Dec 2026, the farm items check: it was decoration): up to STAND_N crops, dishes or farm goods sit on it (o.items) and sell the next
+// morning for STAND_PAY times the shipping bin's price (newDay). Only things that sell and count as food in your inventory's tabs.
+const standOk = id => itemSell(id) > 0 && itemTab(id) === 'food' && !sockOf(id), standN = o => Object.values(o.items || {}).reduce((a, n) => a + n, 0);
+function openStand(k, tab = 'put') { const o = S.objs[k]; if (!o) return; o.items = o.items || {}; const room = STAND_N - standN(o), pay = id => Math.round(itemSell(id) * STAND_PAY);
+  const rows = tab === 'put' ? Object.keys(S.bag).filter(id => S.bag[id] > 0 && standOk(id)).map(id => ({ k: id, icon: itemIcon(id), name: itemName(id), sub: `${pay(id)}g each on the stand (${itemSell(id)}g in the bin) · you have ${S.bag[id]}`, max: Math.min(S.bag[id], room), why: 'The stand is full', verb: 'Put out', cost: n => `${(n * pay(id)).toLocaleString()}g tomorrow morning`,
+      act: n => { n = Math.min(n, invCount(id), STAND_N - standN(o)); if (!n) return false; invRemove(id, n); o.items[id] = (o.items[id] || 0) + n; sfx('coin'); save(); return true; } }))
+    : Object.entries(o.items).filter(([, n]) => n > 0).map(([id, n]) => ({ k: id, icon: itemIcon(id), name: itemName(id), sub: `${n} on the stand · ${pay(id)}g each`, max: Math.min(n, roomFor(id)), why: 'Your inventory is full', verb: 'Take back', cost: n2 => `${n2} back to your inventory`,
+      act: n2 => { n2 = Math.min(n2, o.items[id] || 0); if (!n2) return false; o.items[id] -= n2; if (!o.items[id]) delete o.items[id]; addItem(id, n2); save(); return true; } }));
+  pickMenu({ id: 'stand', title: 'Farm stand', intro: `${standN(o)} of ${STAND_N} spaces taken. Everything on the stand sells tomorrow morning for a quarter more than the shipping bin pays.`, redraw: () => openStand(k, tab),
+    tabs: [['put', 'Put out'], ['take', 'On the stand']], tab, onTab: t => openStand(k, t), rows, empty: tab === 'put' ? 'Nothing you carry sells at the stand: crops, dishes and farm goods do.' : 'The stand is empty.' }); }
 function openBin() {   // a pick menu since 8 Dec 2026: put in as many as you like
   const shipVal = Object.entries(S.ship).reduce((t, [id, n]) => t + itemSell(id) * n, 0);
   const ids = Object.keys(S.bag).filter(id => S.bag[id] > 0 && itemSell(id) > 0 && !sockOf(id));   /* a weapon with a Runestone set stays out (found weapons sell since 8 Dec 2026) */
@@ -3113,11 +3160,11 @@ Object.assign(Farm.prototype, {
   endPick() { const o = this.picking; if (!o) return; if (o.tw) o.tw.stop(); o.g.destroy(); if (o.ghost) o.ghost.destroy(); this.input.off('pointerdown', o.down); this.input.off('pointermove', o.mv); this.input.off('pointerup', o.up);
     this.picking = null; $('pick').style.display = 'none'; document.body.classList.remove('picking'); this.cam.startFollow(this.pspr, true, .2, .2); },
 });
-function chooseWorkArea() {
+function chooseWorkArea(w = S.mon) {   /* w: your partner, or a Bloombeast from the herd at home (10 Dec 2026) */
   const sc = scene; if (!sc || sc.scene.key !== 'farm') return toast('Go outside to choose where it works.', 1800);
-  const n = jobSize(), [lo] = jobBox();
-  sc.pickSpot({ w: n, h: n, title: `Where ${S.mon.name} works: drag the map to move the square, then Place.`, bad: (x, y) => false, done: (x0, y0) => {
-    S.mon.job = { x: x0 - lo, y: y0 - lo }; save(); ui(); toast(`${S.mon.name} will work here: ${JOBS[SPECIES[monSp()].type].name}`); sc.showArea && sc.showArea(); questEv('job'); } });
+  const n = jobSize(w), [lo] = jobBox(w);
+  sc.pickSpot({ w: n, h: n, title: `Where ${w.name} works: drag the map to move the square, then Place.`, bad: (x, y) => false, done: (x0, y0) => {
+    w.job = { x: x0 - lo, y: y0 - lo }; save(); ui(); toast(`${w.name} will work here: ${JOBS[wType(w)].name}`); sc.showArea && sc.showArea(w); sc.herdMons && sc.herdMons(); questEv('job'); } });
 }
 // ---------- the town: rescued people set up shop where you choose (design/Town_Restoration_v1.0.docx, 5 Dec 2026) ----------
 // Every rescued villager teaches their trade, then offers to set up shop: talk to them, they follow you into the town ground, you choose
@@ -3820,7 +3867,6 @@ Object.assign(Farm.prototype, {
         this.siteSpr.push(this.add.image(st.x * T, (st.y + st.h) * T, st.img).setOrigin(0, 1).setDepth((st.y + st.h) * T - 1));
         this.siteSpr.push(this.add.image(st.manger[0] * T, (st.manger[1] + 1) * T, S[id].hay ? 'manger_f' : 'manger_e').setOrigin(0, 1).setDepth((st.manger[1] + 1) * T - 1));
       } else {
-        this.siteSpr.push(this.add.image(st.sign[0] * T + 8, (st.sign[1] + 1) * T, 'sign').setOrigin(.5, 1).setDepth((st.sign[1] + 1) * T - 1));
         if (S[id]) { const r = this.add.rectangle(st.x * T, st.y * T, st.w * T, st.h * T).setOrigin(0).setStrokeStyle(1, 0xF4E8CC, .7).setDepth(-3); this.siteSpr.push(r); }
       }
     }
@@ -3852,7 +3898,7 @@ Object.assign(Farm.prototype, {
     if (near(this.bramV, 2, 18) || (S.intro !== 'start' && S.intro !== 'fight' && near(this.guide, 2, 18))) return true;
     if (objAt(k)[1]) return true;
     for (const [id, st] of Object.entries(SITES)) { const b = S[id] && S[id].built;
-      if ((!b && fx === st.sign[0] && fy === st.sign[1]) || (b && (inR(fx, fy, st.solid) || (fy === st.manger[1] && (fx === st.manger[0] || fx === st.manger[0] + 1))))) return true; }
+      if ((b && (inR(fx, fy, st.solid) || (fy === st.manger[1] && (fx === st.manger[0] || fx === st.manger[0] + 1))))) return true; }
     if (this.animals && this.animals.some(b => near(b, 0, 13))) return true;
     if (S.mon.job && near(this.mon, -2, 12)) return true;
     const s = S.soil[k], d = debAt(fx, fy); if ((s && s.c && cropRipe(s.c)) || (d && DEBRIS[d.k].forage)) return true;
@@ -3860,7 +3906,6 @@ Object.assign(Farm.prototype, {
   useFarm(fx, fy, tool) {
     const [k, o] = objAt(fx + ',' + fy), fk = fx + ',' + fy;
     for (const [id, st] of Object.entries(SITES)) {
-      if (!(S[id] && S[id].built) && fx === st.sign[0] && fy === st.sign[1]) { buildAsk(id); return true; }
       if (S[id] && S[id].built && fy === st.manger[1] && (fx === st.manger[0] || fx === st.manger[0] + 1)) { fillManger(id); return true; }
       if (S[id] && S[id].built && inR(fx, fy, st.solid)) { openSiteDoor(id); return true; }
     }
@@ -3869,13 +3914,16 @@ Object.assign(Farm.prototype, {
     if (o) {
       if (o.t === 'mine' && tool === 'pickaxe') { if (S.energy < 2) { toast("You're exhausted. Go to bed to recover."); return true; }
         this.act('mine', 2, () => { o.dig = (o.dig || 0) + 1; const [ax, ay] = k.split(',').map(Number); this.chips(fx * T + 8, fy * T + 4, 0x978072);
-          if (o.dig >= 4) { o.dig = 0; addItem('stone', 1); this.pop(fx, fy, { stone: 1 }); toast('+1 Stone'); } ui(); save(); }); return true; }
+          if (o.dig >= MINE_HITS) { o.dig = 0; const got = { stone: 1, ...(Math.random() < MINE_COAL ? { coal: 1 } : {}) }; for (const [id, n] of Object.entries(got)) addItem(id, n); this.pop(fx, fy, got); toast(got.coal ? '+1 Stone   +1 Coal' : '+1 Stone'); } ui(); save(); }); return true; }
       if (o.t === 'well' && tool === 'can') { if (S.water >= canMax()) toast('Your watering can is already full'); else this.act('water', 0, () => { S.water = canMax(); toast('Filled your watering can'); ui(); save(); }); return true; }
       if ((tool === 'axe' || tool === 'pickaxe') && MACH[o.t] && o.out) { toast(machReady(o) ? 'Take out what it made first.' : `It's busy. ${machOutName(o)} in about ${machLeft(o)}.`); return true; }
       if (tool === 'axe' || (tool === 'pickaxe' && o.t !== 'mine')) {
         if (isChest(o.t) && Object.keys(o.items || {}).length) { toast('Empty the chest first'); return true; }
+        if (o.t === 'farmstand' && standN(o)) { toast('Take everything off the stand first'); return true; }
         if (o.t === 'trough' && o.food) { toast('Empty the trough first'); return true; }
         this.act(tool === 'axe' ? 'chop' : 'mine', 0, () => { const [ax, ay] = k.split(',').map(Number); for (let i = 0; i < objW(o.t); i++) delete S.objs[(ax + i) + ',' + ay]; addItem(o.t, 1); this.drawObj(k); this.pop(fx, fy, { [o.t]: 1 }); toast('Picked up the ' + itemName(o.t).toLowerCase()); ui(); save(); }); return true; }
+      if ((o.t === 'training_dummy' || o.t === 'archery_target') && held() && WEAPONS[held().id]) { this.drill(o, fx, fy); return true; }
+      if (o.t === 'farmstand') { openStand(k); return true; }
       if (MACH[o.t]) { this.useMachine(k, o, fx, fy); return true; }
       if (isChest(o.t)) { openChest(k); return true; }
       if (o.t === 'pot') { openCooking(); return true; }
@@ -3885,7 +3933,7 @@ Object.assign(Farm.prototype, {
       if (o.t === 'compost') {
         if (o.n && S.day >= o.done) { addItem('fertiliser', 3); o.n = 0; this.pop(fx, fy, { fertiliser: 3 }); toast('+3 Fertiliser'); }
         else if (o.n) toast('Composting. Ready in ' + (o.done - S.day) + ' day' + (o.done - S.day > 1 ? 's' : '') + '.');
-        else if ((S.bag.fiber || 0) >= 10) { S.bag.fiber -= 10; if (!S.bag.fiber) delete S.bag.fiber; o.n = 10; o.done = S.day + 3; toast('Put in 10 fiber. Fertiliser in 3 days.'); }
+        else if (matHave('fiber') >= 10) { matTake('fiber', 10); o.n = 10; o.done = S.day + 3; toast('Put in 10 fiber. Fertiliser in 3 days.'); }
         else toast('Put in 10 fiber to make fertiliser');
         this.drawObj(k); ui(); save(); return true; }
       if (o.t === 'beehive') { if (o.honey) { addItem('honey', o.honey); this.pop(fx, fy, { honey: o.honey }); toast('+' + o.honey + ' Honey'); o.honey = 0; o.last = S.day; this.drawObj(k); ui(); save(); }
@@ -3906,6 +3954,11 @@ Object.assign(Farm.prototype, {
     if (tool === 'item' && (ITEMS[held().id].place || ITEMS[held().id].use) && !(S.soil[fk] && cropRipe(S.soil[fk].c))) return this.useHand(fx, fy) || true;
     return false;
   },
+  // practice at the dummy or the target (10 Dec 2026): a blow a press, counted towards that weapon's mastery, DRILL_CAP a day (S.drill, new field: { day, n })
+  drill(o, fx, fy) { const W = WEAPONS[held().id], far = W.kind !== 'melee', want = o.t === 'archery_target'; if (far !== want) return toast(want ? 'The target is for bows, crossbows, staffs and wands.' : 'The dummy is for weapons you swing.', 1800);
+    const D = S.drill && S.drill.day === S.day ? S.drill : (S.drill = { day: S.day, n: 0 }); if (D.n >= DRILL_CAP) return toast(`That's enough practice for today (${DRILL_CAP} blows).`, 1800);
+    if ((this._drillT || 0) > this.time.now) return; this._drillT = this.time.now + 350; D.n++; mastHit(held().id); sfx(far ? 'shot' : 'swing'); setTimeout(() => sfx('hit'), 120); this.chips(fx * T + 8, fy * T + 4, 0xDAA463);
+    if (D.n === DRILL_CAP) toast(`Practice done for today: ${DRILL_CAP} blows towards your mastery.`, 2200); save(); },
   useHand(fx, fy) {
     const id = held().id, it = ITEMS[id], k = fx + ',' + fy, s = S.soil[k];
     if (!(S.bag[id] > 0)) { ui(); return toast('None left'); }
@@ -3979,7 +4032,7 @@ function farmNight() {
     if (o.t === 'sprinkler') for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const s = S.soil[(x + i) + ',' + (y + j)]; if (s) s.w = true; }
     if (ITEMS[o.t].grows && S.day - o.day >= (ITEMS[o.t].days || 7)) { delete S.objs[k]; S.extra.push([x, y, ITEMS[o.t].grows]); }
     if (o.t === 'beehive' && !o.honey && S.day - (o.last || o.day) >= 3) o.honey = 1 + (Object.entries(S.objs).some(([k2, o2]) => { const [a, b] = k2.split(',').map(Number); return !o2.part && ITEMS[o2.t].flower && Math.abs(a - x) <= 3 && Math.abs(b - y) <= 3; }) ? 1 : 0);
-    if (o.t === 'trough' && o.food > 0 && !S.mon.away) { o.food--; S.mon.bond = Math.min(1000, (S.mon.bond || 0) + 10); }
+    if (o.t === 'trough' && o.food > 0 && !S.mon.away) { o.food--; S.mon.bond = Math.min(1000, (S.mon.bond || 0) + TROUGH_BOND); }   /* TROUGH_BOND 25 (was 10), 10 Dec 2026 */
     if (o.t === 'fishing_hut') { o.fish = o.fish || {}; if (Object.values(o.fish).reduce((a, b) => a + b, 0) < 8) { const f = FISH_ROLL(); o.fish[f] = (o.fish[f] || 0) + 1; } }
   }
   const wx0 = S.weather, wasWinter = false;
@@ -4011,12 +4064,14 @@ function fillManger(id) {
 function buildAsk(id) {
   const st = SITES[id], c = st.cost, h = S[id];
   if (h && !h.built) return toast('The ' + st.name.toLowerCase() + ' will be ready tomorrow morning');
-  const have = (S.gold >= c.gold) && (S.bag.wood || 0) >= c.wood && (S.bag.stone || 0) >= c.stone;
+  if (h && h.built) return toast('You already have a ' + st.name.toLowerCase() + '.');
+  if (!scene || scene.scene.key !== 'farm') return toast(`Go outside onto your farm to choose where the ${st.name.toLowerCase()} goes.`, 2400);
+  const have = (S.gold >= c.gold) && matHave('wood') >= c.wood && matHave('stone') >= c.stone;
   modal(`<h2>Build a ${st.name.toLowerCase()}?</h2><p>${id === 'coop' ? 'A home for up to 4 hens.' : 'A home for up to 4 cows.'} It comes with a fenced pen and a manger, and it's built overnight.</p>
-    <p><b>Cost:</b> ${c.gold.toLocaleString()}g, ${c.wood} wood, ${c.stone} stone<br><small>You have ${S.gold.toLocaleString()}g, ${S.bag.wood || 0} wood, ${S.bag.stone || 0} stone.</small></p>
+    <p><b>Cost:</b> ${c.gold.toLocaleString()}g, ${c.wood} wood, ${c.stone} stone<br><small>You have ${S.gold.toLocaleString()}g, ${matHave('wood')} wood, ${matHave('stone')} stone${storeOn() ? ' (chests included)' : ''}.</small></p>
     <p style="font-size:13px">You choose where it goes next.</p><div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Not now</button><button class="mbtn go" id="mBuild" ${have ? '' : 'disabled'}>Choose a spot</button></div>`, () => {
     $('mClose').onclick = closeModal;
-    $('mBuild').onclick = () => { closeModal(); chooseSiteSpot(id, at => { S.gold -= c.gold; S.bag.wood -= c.wood; S.bag.stone -= c.stone; for (const m of ['wood', 'stone']) if (!S.bag[m]) delete S.bag[m];
+    $('mBuild').onclick = () => { closeModal(); chooseSiteSpot(id, at => { if (S.gold < c.gold || matHave('wood') < c.wood || matHave('stone') < c.stone) return toast('Not enough to build it any more.'); S.gold -= c.gold; matTake('wood', c.wood); matTake('stone', c.stone);
       S[id] = { built: false, hay: 0, at }; save(); ui(); scene.drawSites(); toast('The ' + st.name.toLowerCase() + ' will be built here overnight'); }); };
   });
 }
@@ -4031,13 +4086,15 @@ function openAnimalStall(tab) {   // a pick menu (9 Dec 2026, the menu review): 
       why: S.gold < p ? `Needs ${p}g` : 'Your inventory is full', verb: 'Buy', cost: n => `${(n * p).toLocaleString()}g`, act: n => { if (S.gold < n * p) return false; S.gold -= n * p; addItem(id, n); sfx('coin'); return true; } })),
     ...Object.entries(TOOLS).map(([id, p]) => { const have = !!invCount(id); return { k: id, icon: itemIcon(id), name: itemName(id), sub: ITEMS[id].desc, tag: have ? '✓' : `${p}g`, max: !have && S.gold >= p && invRoom(id) ? 1 : 0,
       why: have ? 'You have one' : S.gold < p ? `Needs ${p}g` : 'Your inventory is full', verb: 'Buy', cost: () => `${p}g`, act: () => { if (S.gold < p || !invRoom(id)) return false; S.gold -= p; addItem(id, 1); sfx('coin'); return true; } }; })];
-  if (tab === 'homes') rows = ['coop', 'barn'].map(k => { const h = S[k], c = SITE_UP[k], nm = SITES[k].name, ok = !!(h && h.built && h.lv !== 2 && !h.upgrading);
+  if (tab === 'homes') rows = ['coop', 'barn'].filter(k => !S[k]).map(k => { const c = SITES[k].cost, nm = SITES[k].name;   /* build one from here or from Recipes (10 Dec 2026: no more signs) */
+    return { k: 'build_' + k, icon: itemIcon(k === 'coop' ? 'egg' : 'milk'), name: nm, sub: `${k === 'coop' ? 'Hens and ducks' : 'Cows, goats and sheep'}: room for 4, with a fenced pen and a manger. ${c.wood} wood, ${c.stone} stone. You choose where it goes.`, tag: `${c.gold.toLocaleString()}g`, max: 1, verb: 'Choose a spot', cost: () => `${c.gold.toLocaleString()}g, ${c.wood} wood, ${c.stone} stone`,
+      act: () => { closeModal(); setTimeout(() => buildAsk(k), 50); return false; } }; }).concat(['coop', 'barn'].map(k => { const h = S[k], c = SITE_UP[k], nm = SITES[k].name, ok = !!(h && h.built && h.lv !== 2 && !h.upgrading);
     const lack = ok ? [S.gold < c.gold ? `${c.gold.toLocaleString()}g` : '', invCount('wood') < c.wood ? `${c.wood - invCount('wood')} more wood` : '', invCount('stone') < c.stone ? `${c.stone - invCount('stone')} more stone` : ''].filter(Boolean) : [];
-    return { k, icon: itemIcon(k === 'coop' ? 'egg' : 'milk'), name: `Big ${nm.toLowerCase()}`, sub: !h || !h.built ? `Build a ${nm.toLowerCase()} first, from the sign by your house.` : h.lv === 2 ? 'Done: room for 8.' : h.upgrading ? 'Being built tonight.' : `Room for 8 animals. ${c.wood} wood, ${c.stone} stone. Done overnight.`,
+    return { k, icon: itemIcon(k === 'coop' ? 'egg' : 'milk'), name: `Big ${nm.toLowerCase()}`, sub: !h || !h.built ? `Build a ${nm.toLowerCase()} first.` : h.lv === 2 ? 'Done: room for 8.' : h.upgrading ? 'Being built tonight.' : `Room for 8 animals. ${c.wood} wood, ${c.stone} stone. Done overnight.`,
       tag: h && h.lv === 2 ? '✓' : `${c.gold.toLocaleString()}g`, max: ok && !lack.length ? 1 : 0, why: !ok ? (h && h.lv === 2 ? 'Already big' : h && h.upgrading ? 'Being built tonight' : 'Not built yet') : `Needs ${lack.join(', ')}`, verb: 'Build', cost: () => `${c.gold.toLocaleString()}g, ${c.wood} wood, ${c.stone} stone`,
-      act: () => { if (!ok || lack.length) return false; S.gold -= c.gold; invRemove('wood', c.wood); invRemove('stone', c.stone); S[k].upgrading = true; toast(`Your ${nm.toLowerCase()} will be bigger tomorrow`); return true; } }; });
+      act: () => { if (!ok || lack.length) return false; S.gold -= c.gold; invRemove('wood', c.wood); invRemove('stone', c.stone); S[k].upgrading = true; toast(`Your ${nm.toLowerCase()} will be bigger tomorrow`); return true; } }; }));
   pickMenu({ id: 'stall', title: 'Animals and feed', intro: `You have ${S.gold.toLocaleString()}g. New animals arrive as babies and grow up on fed days.`, redraw: () => openAnimalStall(tab),
-    tabs: [['animals', 'Animals'], ['feed', 'Supplies'], ['homes', 'Bigger homes']], tab, onTab: t => openAnimalStall(t), rows,
+    tabs: [['animals', 'Animals'], ['feed', 'Supplies'], ['homes', 'Homes']], tab, onTab: t => openAnimalStall(t), rows,
     foot: '<button class="mbtn go" id="mAdopt" style="width:100%;margin-top:8px">Animals looking for a home</button>' });
   if ($('mAdopt')) $('mAdopt').onclick = openAdopt; }
 function openAdopt() {
@@ -4172,7 +4229,7 @@ function openCooking() {   // a pick menu since 8 Dec 2026: choose how many to c
 const FED = {
   roast_turnip: { hp: 8 }, glazed_carrots: { crit: 5 }, tomato_salad: { mon_xp: 20 }, jacket_potato: { dmg: 5 }, veg_soup: { dmg_taken: 8 },
   corn_chowder: { dodge_cd: 20 }, pumpkin_pie: { hp: 20 }, glow_stew: { dmg: 10 }, fish_stew: { heal_food: 15 }, grilled_trout: { mon_dmg: 10 },
-  cabbage_rolls: { gold_pct: 15 }, berry_tart: { crit: 5, fight_speed: 8 }, herb_broth: { st_short: 30 },
+  cabbage_rolls: { gold_pct: 15 }, berry_tart: { crit: 5, fight_speed: 8 }, herb_broth: { st_short: 30 }, apple_crumble: { hp: 10, heal_food: 10 },
 };
 const FED_SAY = { hp: v => `+${v}% max health`, crit: v => `+${v}% critical hits`, mon_xp: v => `your Bloombeast gains ${v}% more XP`, dmg: v => `+${v}% damage`, dmg_taken: v => `${v}% less damage taken`,
   dodge_cd: v => `your dodge is ready ${v}% sooner`, heal_food: v => `food heals ${v}% more`, mon_dmg: v => `your Bloombeast hits ${v}% harder`, gold_pct: v => `+${v}% gold from foes`,
@@ -4606,7 +4663,7 @@ const CRAFT_GROUPS = ['Gear', 'Farm', 'Outdoors', 'Home'];
   const NEW = [['Weapons', T('Weapons'), 'Gear'], ['Armour', T('Armour'), 'Gear'],
     ['Farming', ['sprinkler', 'scarecrow', 'compost', 'well', 'beehive', 'trough', 'oak_sapling', 'pine_sapling', 'apple_sapling'], 'Farm'],
     ['Machines', [...new Set(['pot', ...T('Animals & machines')])], 'Farm'],
-    ['Storage & buildings', ['chest', 'big_chest', 'mine', 'farmstand', 'fishing_hut'], 'Farm'],
+    ['Storage & buildings', ['site_coop', 'site_barn', 'chest', 'big_chest', 'mine', 'farmstand', 'fishing_hut'], 'Farm'],
     ['Paths & fences', T('Paths & fences'), 'Outdoors'], ['Garden', T('Garden'), 'Outdoors'],
     ['Lights & signs', ['lantern', 'lamp', 'signpost', 'mailbox', 'noticeboard', 'bunting'], 'Outdoors'],
     ['Village', ['barrel', 'crate', 'well_bucket', 'market_umbrella', 'produce_crates', 'shop_counter', 'anvil', 'training_dummy', 'archery_target'], 'Outdoors'],
@@ -4669,7 +4726,7 @@ function showMorning(sc) {
 Object.assign(Farm.prototype, {
   tickClock(dt) {
     if (modalOpen() || this.sleeping) return; this.clockAcc = (this.clockAcc || 0) + dt;
-    while (this.clockAcc >= .7) { this.clockAcc -= .7; S.time++; if (S.time % 2 === 0 && this.machTick) this.machTick(); if (S.time % 10 === 0) { ui(); this.light && this.light(); if (S.time % 60 === 0) { save(); if (S.mon.job && this.cookJob && this.scene.key === 'farm') this.cookJob(); } }
+    while (this.clockAcc >= .7) { this.clockAcc -= .7; S.time++; if (S.time % 2 === 0 && this.machTick) this.machTick(); if (S.time % 10 === 0) { ui(); this.light && this.light(); if (S.time % 60 === 0) { save(); if (workers().length && this.cookJob && this.scene.key === 'farm') this.cookJob(); } }
       if (S.time >= 26 * 60) { this.sleep(true); break; } }
   },
   bump(x, y) { if (y === DOOR.y && (x === DOOR.x || x === DOOR.x - 1) && this.p.dir === 'up') this.enterHouse(); else if (this.scene.key === 'farm' && this.p.dir === 'up') { const at = townDoorOf(x, y); if (at) enterShop(this, at); } },

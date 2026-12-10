@@ -144,6 +144,12 @@ def _swap(im, m):
             c = px[x, y]
             if c[3] and c[:3] in m: px[x, y] = (*m[c[:3]], c[3])
     return im
+# the apple (10 Dec 2026: the apple tree finally gives apples), drawn as text in the palette with the slate outline, and Apple Crumble (the pumpkin
+# pie with a golden-brown crumble top), until drawn ones come
+APPLE = ['......SS........', '.......Sl.......', '....SSSSlSS.....', '...SrrrSlrrS....', '..SrhhrrrrrrS...', '..ShhrrrrrrrS...', '..SrhrrrrrrdS...',
+         '..SrrrrrrrrdS...', '..SrrrrrrrddS...', '...SrrrrrddS....', '....SrrddddS....', '.....SSSSSS.....']
+APPLE_COL = { 'S': (58, 58, 80), 'l': (73, 169, 47), 'r': (203, 42, 42), 'h': (240, 140, 140), 'd': (148, 60, 63) }
+CRUMBLE = { (242, 178, 43): (202, 150, 92), (232, 187, 91): (226, 186, 120), (224, 184, 112): (240, 210, 150), (230, 174, 85): (181, 117, 77) }
 def herb_art(A, uri):
     out = {}
     if 'crops_rw' in A and 'rw_herb_a' in A:
@@ -159,4 +165,10 @@ def herb_art(A, uri):
         im = _recolour(_img(A, 'i_corn_chowder'), lambda r, g, b: r > 150 and g > 110 and b < 140, .25, sat=.45, lit=1.05)
         for xy in ((6, 6), (9, 5)): im.putpixel(xy, (178, 138, 214, 255))   # two lilac leaves floating in it
         out['i_herb_broth'] = uri(im)
+    im = Image.new('RGBA', (16, 16))
+    for y, row in enumerate(APPLE):
+        for x, ch in enumerate(row):
+            if ch in APPLE_COL: im.putpixel((x, y + 2), (*APPLE_COL[ch], 255))
+    out['i_apple'] = uri(im)
+    if 'i_pumpkin_pie' in A: out['i_apple_crumble'] = uri(_swap(_img(A, 'i_pumpkin_pie'), CRUMBLE))
     return out
