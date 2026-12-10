@@ -15,7 +15,7 @@ const RW_DEPTHS = 8, RW_EXTRACT = [4, 7], RW_BRANCH = [2, 4, 6], RW_SHRINE = [2,
 // stage"): by region, the first depth they appear at; shallower, an iron or crystal rock is a copper one and an elite drops copper instead.
 // The second stage (Sunken Hollows, not built yet) has them from the start and swaps a copper rock for one `more` of the time.
 const ORE_DEEP = { rootwood: { iron: 5, crystal: 5, more: 0 }, hollows: { iron: 1, crystal: 1, more: .35 } };
-const oreOk = (k, depth, reg = 'rootwood') => !ORE_DEEP[reg] || !(k in ORE_DEEP[reg]) || depth >= ORE_DEEP[reg][k];
+const oreOk = (k, depth, reg = (typeof S !== 'undefined' && S && S.run && S.run.reg) || 'rootwood') => !ORE_DEEP[reg] || !(k in ORE_DEEP[reg]) || depth >= ORE_DEEP[reg][k];
 // enemy kinds: role as for wild Fablemon (WILD_ROLE), multipliers for hp/atk/def/speed, budget weight w
 // el: each foe's element (design/Combat_Expansion_v2.0.docx): what your Fablemon's attacks are strong or weak against, and what its own
 // blows are to your Fablemon. These pairings are a first proposal, taken from what each creature is; balance, to tune with the developer.
@@ -33,7 +33,29 @@ const EN = {
   en_orc_archer: { name: 'Orc Hunter', el: 'Gale', role: 'ranged', hp: 1.05, atk: 1.15, def: .9, spd: .95, fx: 'pebble_hit', w: 2 },
   en_orc_grunt: { name: 'Orc Brute', el: 'Stone', role: 'tank', hp: 2.4, atk: 1.35, def: 1.3, spd: .95, fx: 'rock_smash', w: 5, elite: 1 },
   en_orc_chief: { name: 'The Bramble Chief', el: 'Leaf', role: 'tank', hp: 9, atk: 1.5, def: 1.4, spd: 1, fx: 'rock_smash', w: 0, boss: 1 },
+  // the Sunken Hollows (10 Dec 2026): Ranitaya Studio's swamp monsters and older foes recoloured for the bog (tools/build/hollows_assets.py); starting values, the developer's to tune
+  en_sh_fly: { name: 'Mire Fly', el: 'Gale', role: 'ranged', hp: .7, atk: .9, def: .6, spd: 1.5, fx: 'wind_gust', w: 1, reg: 'hollows' },
+  en_sh_gob: { name: 'Drowned Goblin', el: 'Shade', role: 'melee', hp: .9, atk: 1, def: .8, spd: 1.7, fx: 'sword_slash', w: 1, reg: 'hollows' },
+  en_sh_slime: { name: 'Sludge Slime', el: 'Shade', role: 'melee', hp: .85, atk: .8, def: .6, spd: .8, fx: 'shadow_puff', w: 1, reg: 'hollows' },
+  en_sh_hound: { name: 'Fen Hound', el: 'Wild', role: 'melee', hp: .9, atk: 1, def: .8, spd: 1.9, fx: 'sword_slash', w: 1, reg: 'hollows' },
+  en_sh_eye: { name: 'Bogeye', el: 'Tide', role: 'magic', hp: 1.1, atk: 1, def: .9, spd: .8, fx: 'water_splash', w: 2, reg: 'hollows' },
+  en_sh_spear: { name: 'Drowned Spearman', el: 'Tide', role: 'melee', hp: 1, atk: 1.1, def: 1, spd: 1, fx: 'sword_slash', w: 2, reg: 'hollows' },
+  en_sh_hunter: { name: 'Bog Hunter', el: 'Gale', role: 'ranged', hp: 1.05, atk: 1.15, def: .9, spd: .95, fx: 'pebble_hit', w: 2, reg: 'hollows' },
+  en_sh_turtle: { name: 'Spineshell Snapper', el: 'Stone', role: 'tank', hp: 1.6, atk: 1.1, def: 1.5, spd: .8, fx: 'rock_smash', w: 3, reg: 'hollows' },
+  en_sh_hydra: { name: 'Bog Hydra', el: 'Leaf', role: 'magic', hp: 1.8, atk: 1.2, def: 1, spd: .01, fx: 'leaf_whirl', w: 3, root: 1, reg: 'hollows' },   /* rooted: it never walks, and bites at anything in reach */
+  en_sh_brute: { name: 'Mire Ogre', el: 'Tide', role: 'tank', hp: 2.4, atk: 1.35, def: 1.3, spd: .9, fx: 'rock_smash', w: 5, elite: 1, reg: 'hollows' },
+  en_sh_chief: { name: 'The Drowned Warlord', el: 'Tide', role: 'tank', hp: 9, atk: 1.5, def: 1.4, spd: 1, fx: 'rock_smash', w: 0, boss: 1, reg: 'hollows' },   /* stands in for the Bog Mother until her art comes */
 };
+// each region's foes: levels (first room, last room before the guardian, the guardian; elites two above), the pools by depth, its elite and guardian
+const RW_REG = {
+  rootwood: { lv: [1, 9, 12], elite: 'en_orc_grunt', boss: 'en_orc_chief', guard: ['en_gob_spear', 'en_gob_archer', 'en_gob_spear'], short: 'the Chief' },
+  hollows: { lv: [11, 20, 24], elite: 'en_sh_brute', boss: 'en_sh_chief', guard: ['en_sh_spear', 'en_sh_hunter', 'en_sh_spear'], short: 'the Warlord',
+    pool: { 1: ['en_sh_fly', 'en_sh_gob', 'en_sh_slime', 'en_sh_fly'], 2: ['en_sh_gob', 'en_sh_slime', 'en_sh_eye', 'en_sh_hound', 'en_sh_fly'],
+      3: ['en_sh_eye', 'en_sh_spear', 'en_sh_hound', 'en_sh_turtle', 'en_sh_fly'], 4: ['en_sh_spear', 'en_sh_eye', 'en_sh_hunter', 'en_sh_turtle', 'en_sh_hydra'],
+      5: ['en_sh_turtle', 'en_sh_hydra', 'en_sh_hunter', 'en_sh_eye', 'en_sh_spear', 'en_sh_hound'], 6: ['en_sh_hydra', 'en_sh_hunter', 'en_sh_turtle', 'en_sh_spear', 'en_sh_eye'],
+      7: ['en_sh_hunter', 'en_sh_turtle', 'en_sh_hydra', 'en_sh_eye', 'en_sh_spear', 'en_sh_hound'] } } };
+const rwRegK = () => (typeof S !== 'undefined' && S && S.run && S.run.reg && RW_REG[S.run.reg] && ASSETS.en_sh_fly) ? S.run.reg : 'rootwood', rwR = () => RW_REG[rwRegK()];
+const rwLv = (depth, E) => { const [a, b, g] = rwR().lv; return E && E.boss ? g : a + Math.round((depth - 1) * (b - a) / 6) + (E && E.elite ? 2 : 0); };
 const RW_POOL = {
   1: ['en_slime', 'en_slime', 'en_wolf', 'en_gob_thief'], 2: ['en_slime', 'en_slime_b', 'en_wolf', 'en_gob_thief', 'en_boar'],
   3: ['en_gob_thief', 'en_gob_mace', 'en_gob_spear', 'en_gob_archer', 'en_wolf'], 4: ['en_gob_mace', 'en_gob_spear', 'en_gob_archer', 'en_stag', 'en_boar', 'en_slime_b'],
@@ -62,6 +84,14 @@ const RW_RESCUE_DEPTHS = [6, 7];
 function rwShuffle(a, rand) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 // trainers met on runs (7 Dec 2026): their names and the Bloombeasts they might have (only species with a sheet are sent out)
 const RW_TRAINER_NAMES = ['Wren', 'Tobin', 'Mira', 'Fen', 'Cass', 'Juniper', 'Pell', 'Rook', 'Sorrel', 'Linnet'];
+const SH_TRAINER_NAMES = ['Sedge', 'Bryony', 'Murk', 'Rushwick', 'Teal', 'Bracken', 'Wade', 'Peat', 'Fennick', 'Mirabel'];
+// the bog's trainers carry two each, grown forms that suit a swamp, until the Hollows' own Bloombeasts are drawn (the developer is making them)
+const SH_TRAINER_SP = ['riverlance', 'briarhart', 'gloamwing', 'mistpounce', 'barkboar', 'voltdrum', 'oakwhisk', 'riverlance', 'gloamwing', 'briarhart'];
+const SH_TRAINER_SAY = { hello: ["Bog's mine. So's whatever crawls out of it, and that includes my {foe}.", "Lost, are we? My {foe} hasn't eaten since the last one wandered in.", "Mind the mud. And mind my {foe}, it bites."],
+  go: ['In you go, {foe}! Drag them under!', "Don't sink on me now, {foe}. Fight!", "Get wet, {foe}! That's what I keep you for!"], next: ["Soggy little failure, {prev}. {foe}, out you come!", "{prev}'s done. {foe}, show them the deep end!"],
+  lose: ["Ugh. Fished out of my own swamp.", "Mud in my boots and now this. Take your coin.", "The bog'll give me a better one. It always does."],
+  after: ["Off you squelch. I've traps to check.", "Don't go thinking you're the first to walk out of here.", "Your {mon} smells of dry land. Disgusting."],
+  gone: ["Take it. Plenty more where it came from, down in the reeds.", "Fine. It was always half-drowned anyway.", "Hmph. One less to fish out of the mud."] };
 const RW_TRAINER_SP = ['pipsprout', 'cobbleshell', 'rippletail', 'mossgrunt', 'gloamfox', 'acorrel', 'brookdart', 'sootander', 'joltpick', 'duskowl'];
 // they treat their Bloombeasts as servants (the developer, 9 Dec 2026), so a beaten trainer's Bloombeast can come with you (trainerRecruit)
 const RW_TRAINER_SAY = { hello: ["Out of my way. My {foe} does as it's told.", "Another softie with a pet? Let's see what yours is worth.", "You there with the {mon}! Mine's bred to fight. Yours is bred to cuddle."],
@@ -100,7 +130,10 @@ function rwGraphMake(seed, o) {   // o: { tut, rescue } -> { v, start, nodes: { 
   for (const n of all) if (n.shrine) { const r = rand(); n.alc = n.d <= 3 ? (r < .35 ? 'trader' : 'shrine') : (r < .3 ? 'cursed' : r < .55 ? 'trader' : 'shrine'); }
   for (const n of all) if (n.dead && rand() < .65) n.ev = 'treasure';
   { const c = all.filter(n => n.d >= 3 && n.d <= 6 && !n.dead && !n.creature && n.id !== rescueAt && !n.ev && n.kind !== 'workshop'); const pick = rand(), who = int(0, 2), nm = int(0, RW_TRAINER_NAMES.length - 1), spR = rand();   /* one roll, as before, now naming a Rootwood Bloombeast for the room's depth (the developer, 9 Dec 2026: recruiting them speeds up the collection) */
-    if (c.length && pick < .8) { const n = c[int(0, c.length - 1)]; n.ev = 'trainer'; n.trainer = { who: ['trainer_a', 'trainer_b', 'trainer_c'][who], name: RW_TRAINER_NAMES[nm], team: [rwCreaturePick(n.d, n.kind, () => spR) || RW_TRAINER_SP[Math.floor(spR * RW_TRAINER_SP.length)]] }; } }
+    if (c.length && pick < .8) { const n = c[int(0, c.length - 1)]; n.ev = 'trainer';
+      if (rwRegK() === 'hollows') { const L = SH_TRAINER_SP, a = Math.floor(spR * L.length), b0 = (a + 1 + Math.floor(spR * 7919 % 1 * (L.length - 1))) % L.length, b = L[b0] === L[a] ? (b0 + 1) % L.length : b0;   /* the bog's trainers: two Bloombeasts each, from the same roll */
+        n.trainer = { who: ['sh_trainer_a', 'sh_trainer_b', 'sh_trainer_c'][who], name: SH_TRAINER_NAMES[nm % SH_TRAINER_NAMES.length], team: [L[a], L[b]] }; }
+      else n.trainer = { who: ['trainer_a', 'trainer_b', 'trainer_c'][who], name: RW_TRAINER_NAMES[nm], team: [rwCreaturePick(n.d, n.kind, () => spR) || RW_TRAINER_SP[Math.floor(spR * RW_TRAINER_SP.length)]] }; } }
   return { v: RW_GRAPH_V, start: '1', nodes };
 }
 // every room can be reached from the first and the guardian can be reached (a passage may lead only to a dead end); passages only go one depth deeper;
@@ -156,7 +189,7 @@ const CURSE = { rooms: 2, hp: 1.4, atk: 1.3, gold: 150 }, SHIELD_R = 70;
 const CHEST = { gold: d => 40 + d * 15, uncommon: .25 };
 const TRADER = [['veg_biscuit', 240, 2], ['jacket_potato', 220, 2], ['kibble', 70, 3], ['seed_glowroot', 160, 1], ['iron_ore', 60, 3], ['rune', 450, 1]];
 const aOrAn = w => (/^[AEIOU]/i.test(w) ? 'an ' : 'a ') + w;
-function rwSay(kind, sc, f, prev) { const L = RW_TRAINER_SAY[kind]; if (!L) return ''; const t = L[Math.floor(Math.random() * L.length)], nm = w => w && SPECIES[w.sp] ? SPECIES[w.sp].name : 'Bloombeast';
+function rwSay(kind, sc, f, prev) { const L = (rwRegK() === 'hollows' ? SH_TRAINER_SAY : RW_TRAINER_SAY)[kind]; if (!L) return ''; const t = L[Math.floor(Math.random() * L.length)], nm = w => w && SPECIES[w.sp] ? SPECIES[w.sp].name : 'Bloombeast';
   return t.replace('{mon}', S.mon.name || 'Bloombeast').replace('{foe}', f ? nm(f) : (sc.trainer && SPECIES[sc.trainer.team[0]] ? SPECIES[sc.trainer.team[0]].name : 'Bloombeast')).replace('{prev}', nm(prev)); }
 function rwStart(reg) {
   S.run = { seed: Math.floor(Math.random() * 1e9), depth: 1, flav: {}, rooms: {}, got: {}, gold0: S.gold, xp0: S.hero.xp, lv0: S.hero.lv, kills: 0, shrines: {}, time0: S.time };   /* time0 (new field): the clock when you left */
@@ -179,7 +212,7 @@ function rwGain(id, n) { if (!ITEMS[id] || n <= 0) return 0; n = rwCut(id, n); c
 function rwSummary(kind) {
   const R = S.run, got = Object.entries(R.got).filter(([, n]) => n > 0), gold = Math.max(0, S.gold - R.gold0);
   const head = { victory: 'Rootwood cleared!', extract: 'Back in the valley', defeat: 'Knocked out in Rootwood' }[kind];
-  const lead = R.tut && R.rescued ? { extract: 'You came home through the Rootgate, and Bram came with you.' }[kind] || '' : { victory: `You beat ${EN.en_orc_chief.name} and came home through the Rootgate.`, extract: `You came home from depth ${R.depth} of ${RW_DEPTHS}.`, defeat: `You woke up at home. You kept half of what you'd gathered (rounded up) and half the gold you'd earned, plus your gear and XP.${R.tut ? ' Step into the Rootgate again when you\'re ready.' : ''}` }[kind];
+  const lead = R.tut && R.rescued ? { extract: 'You came home through the Rootgate, and Bram came with you.' }[kind] || '' : { victory: `You beat ${EN[rwR().boss].name} and came home through the Rootgate.`, extract: `You came home from depth ${R.depth} of ${RW_DEPTHS}.`, defeat: `You woke up at home. You kept half of what you'd gathered (rounded up) and half the gold you'd earned, plus your gear and XP.${R.tut ? ' Step into the Rootgate again when you\'re ready.' : ''}` }[kind];
   const list = got.length ? got.map(([id, n]) => `<span class="rwi"><img src="${ASSETS[itemIcon(id)]}">${n} ${itemName(id)}</span>`).join('') : '<i>Nothing gathered this time.</i>';
   return `<h2>${head}</h2><p>${lead}</p><p style="font-size:13px">Foes beaten: <b>${R.kills}</b> · Gold: <b>+${gold}g</b>${R.rescued ? ` · Rescued: <b>${VILLAGER[R.rescued === 1 ? 'bram' : R.rescued].split(' ')[0]}</b>` : ''}${(R.freed || []).length ? ` · Bloombeasts freed: <b>${R.freed.map(f => f.name).join(', ')}</b>` : ''}</p><div class="rwlist">${list}</div>`;
 }
@@ -207,7 +240,7 @@ function rwHud(on, sc) {
   if (!on) { $('boss').style.display = 'none'; if (q.dataset.rw) { q.dataset.rw = ''; q.style.display = 'none'; } if (window.scene) scene.facing = false; useBtn(); return; }
   const R = S.run, room = sc.room, left = sc.wilds.filter(w => w.hp > 0 && w.en && !w.en.ambient).length;
   const cb = sc.bram, caged = cb && !cb.free && cb.who !== 'bram' ? VILLAGER[cb.who].split(' ')[0] : '';
-  const goal = caged && (sc.cleared || sc.won) ? (cb.met ? `Free ${caged}` : 'Someone is in the cage') : room.kind === 'alcove' ? ({ trader: 'A wandering trader', cursed: 'A cursed shrine' }[room.alc] || 'A quiet shrine') : sc.trainer && !sc.cleared ? (sc.sealed ? `Beat ${sc.trainer.name}'s Bloombeast` : `${sc.trainer.name} wants to battle`) : sc.chest && sc.cleared && !sc.chest.open ? 'Open the treasure chest' : room.kind === 'guardian' ? (sc.won ? 'Step into the light to go home' : `Defeat ${EN.en_orc_chief.name}`) : sc.cleared ? (sc.crit && !sc.crit.free ? 'Free the trapped Bloombeast' : room.dead ? 'A dead end: head back' : 'Find the way on') : room.creature && !room.creature.done ? 'Beat the captors' : sc.sealed ? 'Defeat every foe' : rwSwamp() ? 'Explore the swamp' : 'Explore the forest';
+  const goal = caged && (sc.cleared || sc.won) ? (cb.met ? `Free ${caged}` : 'Someone is in the cage') : room.kind === 'alcove' ? ({ trader: 'A wandering trader', cursed: 'A cursed shrine' }[room.alc] || 'A quiet shrine') : sc.trainer && !sc.cleared ? (sc.sealed ? `Beat ${sc.trainer.name}'s Bloombeast` : `${sc.trainer.name} wants to battle`) : sc.chest && sc.cleared && !sc.chest.open ? 'Open the treasure chest' : room.kind === 'guardian' ? (sc.won ? 'Step into the light to go home' : `Defeat ${EN[rwR().boss].name}`) : sc.cleared ? (sc.crit && !sc.crit.free ? 'Free the trapped Bloombeast' : room.dead ? 'A dead end: head back' : 'Find the way on') : room.creature && !room.creature.done ? 'Beat the captors' : sc.sealed ? 'Defeat every foe' : rwSwamp() ? 'Explore the swamp' : 'Explore the forest';
   q.dataset.rw = 1; q.style.display = 'block';
   { const tot = R.tut ? 3 : RW_DEPTHS; $('rwR').textContent = rwSwamp() ? 'SUNKEN HOLLOWS' : 'ROOTWOOD'; $('rwD').textContent = `Room ${R.depth} / ${tot}`;   /* the clock's place on a run: region, room, a pip per room */
     $('rwP').innerHTML = Array.from({ length: tot }, (_, i) => `<i class="${i + 1 < R.depth ? 'on' : i + 1 === R.depth ? 'here' : ''}"></i>`).join(''); }
@@ -377,18 +410,18 @@ function rwBuild(R, depth, alcove, tpl, salt) {
     room.nodes.push({ k, x: s[0], y: s[1] }); if (k !== 'forage' && k !== 'glowroot') G[s[1]][s[0]] = 3; }
   // foes: a budget that grows with depth, spread round the room away from the way in
   if (kind !== 'alcove') {
-    const pool = RW_POOL[Math.min(7, depth)] || RW_POOL[1]; let budget = 4 + depth * 1.6 + (room.flav === 'danger' ? 3 : 0); const list = [];
+    const RG = rwR(), PL = RG.pool || RW_POOL, pool = PL[Math.min(7, depth)] || PL[1]; let budget = 4 + depth * 1.6 + (room.flav === 'danger' ? 3 : 0); const list = [];
     if (R.tut) list.push(...[['en_slime', 'en_slime'], ['en_slime', 'en_wolf', 'en_slime'], ['en_gob_thief', 'en_gob_mace', 'en_gob_thief']][Math.min(2, depth - 1)]);
-    else if (kind === 'guardian') list.push('en_orc_chief', 'en_gob_spear', 'en_gob_archer', 'en_gob_spear');
+    else if (kind === 'guardian') list.push(RG.boss, ...RG.guard);
     else if (N.ev === 'trainer' && N.trainer) { const t = [Math.round(c), 4]; for (let j = 0; j <= 2; j++) for (let i = -1; i <= 1; i++) if (inb(t[0] + i, t[1] + j)) { G[t[1] + j][t[0] + i] = 0; room.ter[t[1] + j][t[0] + i] = 0; }
       room.trainer = { x: t[0], y: t[1], ...N.trainer }; G[t[1]][t[0]] = 3; list.push('mon:' + N.trainer.team[0]); }   /* a trainer at the far side; their first Bloombeast comes out */
-    else { if (room.creature) { list.push('en_orc_grunt'); budget -= 5; }   /* its captor */
-      if (room.flav === 'danger' || (depth >= 6 && rand() < (depth === 6 ? .5 : .35))) { list.push('en_orc_grunt'); budget -= 5; }
+    else { if (room.creature) { list.push(RG.elite); budget -= 5; }   /* its captor */
+      if (room.flav === 'danger' || (depth >= 6 && rand() < (depth === 6 ? .5 : .35))) { list.push(RG.elite); budget -= 5; }
       while ((budget > 0 && list.length < 10) || list.length < 4) { const k = pick(pool); list.push(k); budget -= EN[k].w; } }
     for (const k of list) { let s = null; for (let t = 0; t < 60 && !s; t++) { const q = (t < 12 && sock(foeS, 0)) || spot(0, 1); if (q && q[1] < h - 7 && !room.spawns.some(o => Math.abs(o.x - q[0]) + Math.abs(o.y - q[1]) < 2)) s = q; }
       if (!s) s = tpl ? [mid[0] + Math.floor(rand() * 3) - 1, mid[1] + Math.floor(rand() * 3) - 1] : [c + Math.floor(rand() * 6) - 3, 5 + Math.floor(rand() * 4)];
       if (room.trainer && k.startsWith('mon:')) s = [room.trainer.x, room.trainer.y + 2];
-      room.spawns.push({ k, x: k === 'en_orc_chief' ? c - .5 : s[0], y: k === 'en_orc_chief' ? 7 : s[1] }); }
+      room.spawns.push({ k, x: EN[k] && EN[k].boss ? c - .5 : s[0], y: EN[k] && EN[k].boss ? 7 : s[1] }); }
   }
   // events
   { const who = rwCage(R);
@@ -450,7 +483,7 @@ class Expedition extends Farm {
   addFoe(k, tx, ty) {
     if (k.startsWith('mon:')) return this.addMonFoe(k.slice(4), tx, ty);
     // Rootwood is region 1: foes go from level 1 at depth 1 to 9 at depth 7, elites two above, the guardian at 12
-    const E = EN[k], depth = S.run.depth, lv = E.boss ? 12 : S.run.tut ? depth : 1 + Math.round((depth - 1) * 8 / 6) + (E.elite ? 2 : 0), RL = WILD_ROLE[E.role];
+    const E = EN[k], depth = S.run.depth, lv = S.run.tut && !E.boss ? depth : rwLv(depth, E), RL = WILD_ROLE[E.role];   /* each region's levels: RW_REG */
     const w = { sp: k, en: E, x: tx * T + 8, y: ty * T + 12, dir: 'down', face: Math.random() < .5 ? 'left' : 'right', t: Math.random(), lv, cool: 1e9, act: null, aggro: false,
       ...foeStats(lv, RL, E), home: [tx * T + 8, ty * T + 12],
       zone: { x0: tx - 1, y0: ty - 1, x1: tx + 1, y1: ty + 1 }, slam: 4 };
@@ -464,7 +497,7 @@ class Expedition extends Farm {
     w.spr.setTint(0xD6B8F2); }
   // a trainer's Bloombeast: one of the species' own sheets, a sturdy single foe at the depth's level
   addMonFoe(sp, tx, ty) { if (!SPECIES[sp] || !this.textures.exists(monTex(sp))) sp = RW_TRAINER_SP.find(q => SPECIES[q] && this.textures.exists(monTex(q))) || 'pipsprout';
-    const Q = SPECIES[sp], depth = S.run.depth, lv = 1 + Math.round((depth - 1) * 8 / 6), tr = this.trainer;
+    const Q = SPECIES[sp], depth = S.run.depth, lv = rwLv(depth), tr = this.trainer;
     const E = { name: (tr ? tr.name + "'s " : '') + Q.name, el: Q.type, role: Q.role || 'melee', hp: TRAINER_MON.hp, atk: TRAINER_MON.atk, def: TRAINER_MON.def, spd: 1.1, fx: Q.fx || 'leaf_whirl', w: 0, trainer: 1 };
     const w = { sp, en: E, x: tx * T + 8, y: ty * T + 12, dir: 'down', t: 1, lv, cool: 1e9, act: null, aggro: false, ...foeStats(lv, WILD_ROLE[E.role] || WILD_ROLE.melee, E), home: [tx * T + 8, ty * T + 12], zone: { x0: tx - 1, y0: ty - 1, x1: tx + 1, y1: ty + 1 } };
     w.hp = w.max; w.spr = this.add.sprite(w.x, w.y, monTex(sp), 1).setOrigin(.5, spOY(sp)); w.spr.sp = sp;
@@ -503,7 +536,7 @@ class Expedition extends Farm {
   seal() {
     this.sealed = true; const gi = this.room.gaps.find(q => q.role === 'in'); if (gi && gi.open) this.closeGap(gi);
     { const m = this.mon, p = this.p; if (this.solidAt(Math.floor(m.x / T), Math.floor((m.y - 2) / T)) || !this.free(m.x, m.y)) { m.x = p.x; m.y = p.y - 6; for (const [dx, dy] of [[14, 0], [-14, 0], [0, -16], [0, 0]]) if (this.free(p.x + dx, p.y + dy)) { m.x = p.x + dx; m.y = p.y + dy; break; } this.trail = Array.from({ length: 20 }, () => [p.x, p.y]); this.fx(m.x, m.y - 12, 'leaf_whirl'); } }
-    this.cam.shake(180, .003); sfx('seal'); if (this.room.kind === 'guardian') this.time.delayedCall(250, () => sfx('growl')); toast(this.room.kind === 'guardian' ? `${EN.en_orc_chief.name} rises from its throne of thorns!` : 'Thorns close the way behind you!', 2000);
+    this.cam.shake(180, .003); sfx('seal'); if (this.room.kind === 'guardian') this.time.delayedCall(250, () => sfx('growl')); toast(this.room.kind === 'guardian' ? `${EN[rwR().boss].name} rises from its throne of thorns!` : 'Thorns close the way behind you!', 2000);
     this.wilds.forEach((w, i) => this.time.delayedCall(150 + i * 120, () => { if (w.hp <= 0) return; w.cool = 0; w.aggro = true; w.target = 'hero'; w.t = rnd(.6, 1.4);
       const ex = this.add.text(w.x, w.y - 34, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '14px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setDepth(9999).setResolution(4); this.time.delayedCall(600, () => ex.destroy()); }));
     drawWeapon(true);   /* the weapon you last fought with, or your best */
@@ -519,7 +552,7 @@ class Expedition extends Farm {
     if (this.room.extract && !this.stone) this.makeStone();
     if (S.mon.down && !S.mon.job) { S.mon.down = false; S.mon.hp = Math.max(S.mon.hp, Math.round(monMax() * (.3 + sk('mon_revive') / 100))); this.mspr.setAlpha(1); if (this.mon) this.mon.act = null; ui();   /* a knocked-out Bloombeast gets back up once the room is clear (balance check, 5 Dec 2026) */
       if (!quiet) this.time.delayedCall(2300, () => toast(`${S.mon.name} is back on its feet.`, 2000)); }
-    if (!quiet) { this.cam.flash(200, 220, 255, 220); sfx('clear'); toast(this.room.kind === 'guardian' ? 'The Bramble Chief falls!' : 'Clear! The thorns pull back.', 2200); save(); }
+    if (!quiet) { this.cam.flash(200, 220, 255, 220); sfx('clear'); toast(this.room.kind === 'guardian' ? `${EN[rwR().boss].name} falls!` : 'Clear! The thorns pull back.', 2200); save(); }
     if (!quiet && this.cursedRoom && R.curse && R.curse.left > 0) { R.curse.left--; this.cursedRoom = false; if (!R.curse.left) this.time.delayedCall(2600, () => this.curseGift()); }
     if (this.room.kind !== 'guardian' && this.room.kind !== 'alcove' && RWM.en.wl_deer && Math.random() < .7) this.time.delayedCall(quiet ? 0 : 1500, () => rwWildlife(this));
     rwHud(true, this);
@@ -642,7 +675,7 @@ class Expedition extends Farm {
   }
   extractAsk() { modal(`<h2>Go home?</h2><p>The stone's light can carry you back through the Rootgate. You'll keep everything you've found${S.run.depth < RW_DEPTHS ? ', but the forest will be new next time' : ''}.</p>
       <div class="row" style="justify-content:flex-end;gap:6px"><button class="mbtn" id="mClose">Keep exploring</button><button class="mbtn go" id="mGo">Go home</button></div>`, () => { $('mClose').onclick = closeModal; $('mGo').onclick = () => rwGoHome('extract'); }); }
-  victoryAsk() { modal(`<h2>The way home</h2><p>The Rootgate's light opens where the Chief fell. Step through to go back to the valley with everything you've won.</p>
+  victoryAsk() { modal(`<h2>The way home</h2><p>The Rootgate's light opens where ${rwR().short} fell. Step through to go back to the valley with everything you've won.</p>
       <div class="row" style="justify-content:flex-end;gap:6px"><button class="mbtn" id="mClose">Not yet</button><button class="mbtn go" id="mGo">Go home</button></div>`, () => { $('mClose').onclick = closeModal; $('mGo').onclick = () => rwGoHome('victory'); }); }
   // free a trapped Fablemon: once its captors are beaten. It's marked in the run's plan straight away, so it can never be given twice,
   // and it's yours whatever happens next (safe home, knocked out, or the game closed).
@@ -661,7 +694,7 @@ class Expedition extends Farm {
   // scene 12: Bram introduces himself through the thorns; pressing again opens the cage
   freeBram() {
     const b = this.bram; if (b.who && b.who !== 'bram') return this.freeVillager();
-    if (!this.cleared) return toast('Deal with the goblins first!', 1200);
+    if (!this.cleared) return toast((rwRegK() === 'hollows' ? "Deal with the swamp's foes first!" : 'Deal with the goblins first!'), 1200);
     if (!b.met) return this.guideTalk([["{shock}Well, I'll be!", "{laugh}An actual person! I was beginning to think I'd have to teach these goblins how to hold a proper conversation."], ["{happy}Bram Ironwood. Blacksmith.", "{think}I'd shake your hand, but there's a slight problem."]],
       () => { b.met = 1; rwHud(true, this); toast('Free Bram: face the cage and press the button', 2400); }, 'Bram');
     b.free = true; for (const c of b.cage) this.tweens.add({ targets: c, alpha: 0, y: c.y + 6, duration: 400, onComplete: () => c.destroy() });
@@ -674,7 +707,7 @@ class Expedition extends Farm {
 
   // Iris, Rowan and Abel: a word through the thorns, then the cage opens and they set off for Hollis's camp
   freeVillager() { const b = this.bram, who = b.who, F = RW_FREE[who], first = VILLAGER[who].split(' ')[0];
-    if (!(this.cleared || this.won)) return toast(this.room.kind === 'guardian' ? `Beat ${EN.en_orc_chief.name} first!` : 'Deal with the goblins first!', 1400);
+    if (!(this.cleared || this.won)) return toast(this.room.kind === 'guardian' ? `Beat ${EN[rwR().boss].name} first!` : (rwRegK() === 'hollows' ? "Deal with the swamp's foes first!" : 'Deal with the goblins first!'), 1400);
     if (!b.met) return this.guideTalk(F.met, () => { b.met = 1; rwHud(true, this); toast(`Free ${first}: face the cage and press the button`, 2400); }, first);
     b.free = true; for (const c of b.cage) this.tweens.add({ targets: c, alpha: 0, y: c.y + 6, duration: 400, onComplete: () => c.destroy() });
     this.room.grid[this.room.rescue[1]][this.room.rescue[0]] = 0; this.fx(b.spr.x, b.spr.y - 20, 'level_up'); rwHud(true, this);
@@ -697,7 +730,7 @@ class Expedition extends Farm {
     if (w.en.boss) { add('amber', 2); add('iron_ore', 6); add('crystal', 2); add('copper_ore', 6); S.gold += 150; }
     else if (w.en.elite && !w.small) { add('copper_ore', 3); if (r < .5) add('amber', 1); else if (oreOk('iron', S.run.depth)) add('iron_ore', 2); else add('copper_ore', 2); }
     else if (w.en.trainer) { }
-    else { if (r < .35) add('fiber', 1 + (Math.random() < .3 ? 1 : 0)); else if (r < .5) add(Math.random() < .5 ? 'acorn' : 'pine_cone', 1); else if (r < .6) add('wild_feather', 1); else if (r < .63 || (this.room.flav === 'danger' && r < .72)) add('amber', 1); }
+    else { if (r < .35) add('fiber', 1 + (Math.random() < .3 ? 1 : 0)); else if (r < .5) add(rwRegK() === 'hollows' ? (Math.random() < .5 ? 'herb' : 'wild_mushroom') : Math.random() < .5 ? 'acorn' : 'pine_cone', 1); else if (r < .6) add('wild_feather', 1); else if (r < .63 || (this.room.flav === 'danger' && r < .72)) add('amber', 1); }
     // Runestones: the guardian's first defeat gives one of the region's element for sure (once ever), later defeats and elites a chance
     if (w.en.boss) { if (!(S.runeFirst || {}).rootwood && !(skS().bosses.rootwood && S.runeQ)) { (S.runeFirst = S.runeFirst || {}).rootwood = 1; add(runeId(RUNE_REGION.rootwood, RUNE_FIRST_R), 1); this.time.delayedCall(1600, () => toast(`The Chief dropped a ${itemName(runeId(RUNE_REGION.rootwood, RUNE_FIRST_R))}! ${S.runeQ === 'stone' ? 'Take it to Bram.' : 'Bram might know what it is.'}`, 3200)); }
       else if (Math.random() < RUNE_REPEAT) add(runeId(RUNE_REGION.rootwood, 0), 1); }
@@ -717,7 +750,7 @@ class Expedition extends Farm {
   checkClear() { if (this.sealed && !this.wilds.some(w => w.hp > 0 && w.en)) this.afterClear(); rwHud(true, this); }
   victory() { this.won = true; SND.jingle('victory'); for (const w of this.wilds) if (w.hp > 0) { w.hp = 0; this.defeat(w); } this.afterClear();
     const n = this.room.w; this.portal = [n / 2 * T, 7 * T]; this.cam.flash(500, 230, 255, 240); this.fx(this.portal[0], this.portal[1] - 10, 'level_up');
-    toast('The Rootgate\'s light opens where the Chief fell. Step into it to go home.', 3200); rwHud(true, this); save(); }
+    toast(`The Rootgate's light opens where ${rwR().short} fell. Step into it to go home.`, 3200); rwHud(true, this); save(); }
   update(t, ms) {
     if (this.redirect || this._hs) return;
     const dt = Math.min(.05, ms / 1000) * (this._slow || 1), p = this.p, n = this.room.h;
@@ -735,7 +768,7 @@ class Expedition extends Farm {
       w.slam -= dt;
       if (w.slam <= 0 && !w.act && !stStun(w)) { const all = ph2 ? ['slam', 'roots', 'charge'] : ['slam', 'roots'], pick = all.filter(m => m !== w.last); const mv = pick[Math.floor(Math.random() * pick.length)];
         w.last = mv; w.slam = ph2 ? rnd(3, 4.5) : rnd(4.5, 6); if (mv === 'slam') this.bossSlam(w, ph2); else if (mv === 'roots') this.bossRoots(w, ph2); else this.bossCharge(w); }
-      if (!w.called && ph2) { w.called = true; toast('The Chief roars! It is angry now.', 1800); this.cam.shake(250, .006); sfx('growl'); for (const [dx, dy] of [[-4, 2], [4, 2]]) { const f = this.addFoe('en_wolf', Math.round(w.x / T) + dx, Math.round(w.y / T) + dy); f.cool = 0; f.aggro = true; f.target = 'hero'; this.fx(f.x, f.y - 10, 'shadow_puff'); } } }
+      if (!w.called && ph2) { w.called = true; toast(`${EN[rwR().boss].name} roars! It is angry now.`, 1800); this.cam.shake(250, .006); sfx('growl'); for (const [dx, dy] of [[-4, 2], [4, 2]]) { const f = this.addFoe('en_wolf', Math.round(w.x / T) + dx, Math.round(w.y / T) + dy); f.cool = 0; f.aggro = true; f.target = 'hero'; this.fx(f.x, f.y - 10, 'shadow_puff'); } } }
     // elite twists (7 Dec 2026): a Burning elite leaves fire on the ground behind it; a Shielding one wraps the foes near it in a blue ring
     { const now = this.time.now, g = this.twistG || (this.twistG = this.add.graphics().setDepth(-1.5)); g.clear();
       for (const w of this.wilds) { if (w.hp <= 0 || !w.twist) continue;
@@ -1028,7 +1061,7 @@ function rwDress(sc, room) {
 function rwAnims(sc) {
   const A = sc.anims; if (!RWM) return;
   const DIR = { right: 0, up: 1, left: 2, down: 3 };
-  for (const id of [...Object.keys(VILLAGER), 'trainer_a', 'trainer_b', 'trainer_c', 'trader']) { const key = 'npc_' + id, pre = npcAnim(id); if (!sc.textures.exists(key) || A.exists(pre + 'idle_down')) continue;
+  for (const id of [...Object.keys(VILLAGER), 'trainer_a', 'trainer_b', 'trainer_c', 'trader', 'sh_trainer_a', 'sh_trainer_b', 'sh_trainer_c']) { const key = 'npc_' + id, pre = npcAnim(id); if (!sc.textures.exists(key) || A.exists(pre + 'idle_down')) continue;
     for (const d of Object.keys(DIR)) { const fr = (row, n) => Array.from({ length: n }, (_, i) => ({ key, frame: row * 56 + DIR[d] * n + i }));
       A.create({ key: pre + 'idle_' + d, frames: fr(1, 6), frameRate: 6, repeat: -1 }); A.create({ key: pre + 'walk_' + d, frames: fr(2, 6), frameRate: 11, repeat: -1 }); } }
   for (const [k, M] of Object.entries(RWM.en)) { if (!sc.textures.exists(k) || A.exists(k + '_hit')) continue; const fr = (name, rate, rep) => { const [r, n] = M.rows[name]; return { frames: Array.from({ length: n }, (_, i) => ({ key: k, frame: r * M.cols + i })), frameRate: rate, repeat: rep }; };

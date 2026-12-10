@@ -19,6 +19,8 @@ def uri(im):
     b = io.BytesIO(); im.save(b, 'PNG', optimize=True); return 'data:image/png;base64,' + base64.b64encode(b.getvalue()).decode()
 A.update(valley_assets(uri))
 A.update(rootwood_assets(uri))   # without art_private this only refreshes the scenery; the enemies already in the build stay
+from hollows_assets import hollows_assets
+A.update(hollows_assets(A, uri))   # Sunken Hollows foes (Ranitaya's swamp pack in art_private, older foes recoloured) and bog trainers
 A.update(bloom_ui_assets(uri, A))   # the green-leather field journal UI kit (art/ui_bloom)
 # the starters' sheets are the repo's own art (art/fablemon), so they refresh here too (recut 4 Dec 2026)
 from PIL import Image as _I

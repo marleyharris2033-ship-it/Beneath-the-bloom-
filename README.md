@@ -32,6 +32,7 @@ Some packs are licensed for use in the game but **not for sharing as files**, so
 - Forest, plants, rocks and trees: Pixel Crawler by Anokolisa (anokolisa.itch.io), recoloured to the Art Bible palette.
 - Goblins, orcs and knights: Cute Fantasy Characters by Kenmi (kenmi-art.itch.io).
 - Forest animals: Minifolks by LYASeeK. Slimes: ASSET v1.0 monster pack.
+- Swamp monsters (Mire Fly, Bogeye, Spineshell Snapper, Bog Hydra): Swamp Monsters pack by Ranitaya Studio (ranitayastudio.itch.io).
 - Tool, weapon and armour icons (the starting tools and the copper, iron and gold tools, weapons and armour): a free 16×16 item icon pack ("items.zip"), recoloured to the Art Bible palette. Author and store page still to be added here.
 - Found weapons, the six newer weapon kinds and the hidden tiers' weapon icons: 16x16 Weapon RPG Icons by Shade (https://merchant-shade.itch.io/free-16x16-weapon-rpg-icons, CC0), recoloured to the palette.
 - Guardian armour icons: Armor and Accessory pack by IvoryRed (https://ivoryred.itch.io/ivoryreds-free-armor-and-accessory-pack, CC BY 4.0).

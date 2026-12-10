@@ -4579,7 +4579,7 @@ Object.assign(Farm.prototype, {
       const dp = Math.hypot(w.x - p.x, w.y - p.y);
       if (!w.aggro && w.cool <= 0 && dp < 56 && !this.sleeping) { w.aggro = true; w.target = 'hero'; }
       if (w.aggro && !w.en && (Math.hypot(w.x - w.home[0], w.y - w.home[1]) > 200 || dp > 220)) { w.aggro = false; w.hp = w.max; }
-      if (!w.aggro) { this.wander(w, dt, w.zone || MEADOW, 22); continue; }
+      if (!w.aggro) { if (w.en && w.en.root) this.idleMon(w, w.spr); else this.wander(w, dt, w.zone || MEADOW, 22); continue; }   /* a rooted foe (the Bog Hydra) stays put */
       if (w.act === 'hit' || w.act === 'stagger' || w.act === 'charge' || w.act === 'cast') continue;   /* a guardian busy with one of its moves (src/expedition.js) */
       const tgt = w.target === 'mon' && !S.mon.down && !S.mon.job ? m : p, dx = tgt.x - w.x, dy = tgt.y - w.y, d = Math.hypot(dx, dy) || 1;
       w.t -= dt * stMul(w, 'aspd');
