@@ -138,7 +138,7 @@ ITEM_ART = {   # new key: (source key, recolour)
     'i_mire_fang': ('i_iron_dagger', hue_to(.5, .6, 1, grey=.35)), 'i_bogvine_trident': ('i_iron_trident', hue_to(.42, .6, 1, grey=.35)),
     'i_bm_helm': ('i_iron_helm', hue_to(.5, .6, 1, grey=.3)), 'i_bm_boots': ('i_leather_boots', hue_to(.33, .7)),
     'i_vine_hoe': ('i_iron_hoe', hue_to(.3, .6, 1, grey=.35)), 'i_angler_trident': ('i_iron_trident', hue_to(.58, .6, 1, grey=.35)),
-    'i_pips_pack': ('i_bag', None), 'i_chef_hat': ('i_straw_hat', lambda h, s, v: (h, s * .08, min(1, v * 1.3))),
+    'i_pips_pack': ('i_bag', None), 'i_bog_pearl': ('i_crystal', lambda h, s, v: (.9, s * .18, min(1, v * 1.15))), 'i_glowfin': ('i_carp', hue_to(.48, 1.1, 1.15)), 'i_chef_hat': ('i_straw_hat', lambda h, s, v: (h, s * .08, min(1, v * 1.3))),
 }
 def hollows_items(A, uri):
     out = {}
@@ -167,6 +167,28 @@ def hollows_assets(A, uri):
     for k in RECOLOUR:
         f = os.path.join(FD, k + '.png')
         if os.path.exists(f): out[k] = uri(Image.open(f).convert('RGBA')); M['en'][k] = json.load(open(os.path.join(FD, k + '.json')))
+    # the Bog Mother (10 Dec 2026, the story: she is Marigold, Hollis's old partner, a great swamp toad driven mad by the King's seal). Until
+    # her own art comes she is Croakle's sheet made bog-dark and half as big again, on the guardian's 64 px cells; Marigold calm (at Hollis's
+    # camp afterwards) is the same toad in warm moss and marigold colours, on Croakle's own 40 px Bloombeast layout
+    if 'mon_croakle' in A:
+        cro = dec(A['mon_croakle']); CC = cro.width // 4
+        def corrupt(h, s, v):
+            if h < .06 or h > .9: return .27, s * .55, v * .5      # red hide -> black-green bog
+            if h < .16: return .2, s * .7, v * .72                # fire belly -> sickly yellow-green
+            return h, s, v
+        def calm(h, s, v):
+            if h < .06 or h > .9: return .26, s * .7, min(1, v * .95)   # moss green
+            if h < .16: return .09, min(1, s * 1.05), min(1, v * 1.05)   # marigold belly
+            return h, s, v
+        big = recolour(cro, corrupt); S2 = round(CC * 1.5); rows = {}
+        for name, (r, n) in {'idle_d': (10, 4), 'idle_s': (12, 4), 'idle_u': (13, 4), 'walk_d': (0, 4), 'walk_s': (2, 4), 'walk_u': (3, 4), 'atk_d': (4, 4), 'atk_s': (6, 4), 'atk_u': (7, 4), 'hit': (8, 2), 'die': (9, 4)}.items():
+            fr = []
+            for i in range(n):
+                f = big.crop((i * CC, r * CC, (i + 1) * CC, (r + 1) * CC)).resize((S2, S2), Image.NEAREST); d = Image.new('RGBA', (C, C))
+                d.alpha_composite(f, ((C - S2) // 2, 56 - round((CC - 3) * 1.5))); fr.append(d)
+            rows[name] = fr
+        sh, cols, meta = pack(rows); out['en_sh_chief'] = uri(sh); M['en']['en_sh_chief'] = {'cols': cols, 'rows': meta, 'side': False}
+        out['npc_marigold'] = uri(recolour(cro, calm))
     for k, sc in TRAINERS.items():
         s = 'npc_trainer_' + k[-1]
         if s in A: out['npc_' + k] = uri(trainer_look(dec(A[s]), sc))

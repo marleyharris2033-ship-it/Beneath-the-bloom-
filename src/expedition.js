@@ -44,12 +44,12 @@ const EN = {
   en_sh_turtle: { name: 'Spineshell Snapper', el: 'Stone', role: 'tank', hp: 1.6, atk: 1.1, def: 1.5, spd: .8, fx: 'rock_smash', w: 3, reg: 'hollows' },
   en_sh_hydra: { name: 'Bog Hydra', el: 'Leaf', role: 'magic', hp: 1.8, atk: 1.2, def: 1, spd: .01, fx: 'leaf_whirl', w: 3, root: 1, reg: 'hollows' },   /* rooted: it never walks, and bites at anything in reach */
   en_sh_brute: { name: 'Mire Ogre', el: 'Tide', role: 'tank', hp: 2.4, atk: 1.35, def: 1.3, spd: .9, fx: 'rock_smash', w: 5, elite: 1, reg: 'hollows' },
-  en_sh_chief: { name: 'The Drowned Warlord', el: 'Tide', role: 'tank', hp: 9, atk: 1.5, def: 1.4, spd: 1, fx: 'rock_smash', w: 0, boss: 1, reg: 'hollows' },   /* stands in for the Bog Mother until her art comes */
+  en_sh_chief: { name: 'The Bog Mother', el: 'Tide', role: 'tank', hp: 9, atk: 1.5, def: 1.4, spd: 1, fx: 'rock_smash', w: 0, boss: 1, reg: 'hollows' },   /* stands in for the Bog Mother until her art comes */
 };
 // each region's foes: levels (first room, last room before the guardian, the guardian; elites two above), the pools by depth, its elite and guardian
 const RW_REG = {
   rootwood: { lv: [1, 9, 12], elite: 'en_orc_grunt', boss: 'en_orc_chief', guard: ['en_gob_spear', 'en_gob_archer', 'en_gob_spear'], short: 'the Chief' },
-  hollows: { lv: [11, 20, 24], elite: 'en_sh_brute', boss: 'en_sh_chief', guard: ['en_sh_spear', 'en_sh_hunter', 'en_sh_spear'], short: 'the Warlord',
+  hollows: { lv: [11, 20, 24], elite: 'en_sh_brute', boss: 'en_sh_chief', guard: ['en_sh_spear', 'en_sh_hunter', 'en_sh_spear'], short: 'the Bog Mother',
     pool: { 1: ['en_sh_fly', 'en_sh_gob', 'en_sh_slime', 'en_sh_fly'], 2: ['en_sh_gob', 'en_sh_slime', 'en_sh_eye', 'en_sh_hound', 'en_sh_fly'],
       3: ['en_sh_eye', 'en_sh_spear', 'en_sh_hound', 'en_sh_turtle', 'en_sh_fly'], 4: ['en_sh_spear', 'en_sh_eye', 'en_sh_hunter', 'en_sh_turtle', 'en_sh_hydra'],
       5: ['en_sh_turtle', 'en_sh_hydra', 'en_sh_hunter', 'en_sh_eye', 'en_sh_spear', 'en_sh_hound'], 6: ['en_sh_hydra', 'en_sh_hunter', 'en_sh_turtle', 'en_sh_spear', 'en_sh_eye'],
@@ -199,7 +199,7 @@ function rwStart(reg) {
   if (S.fed && FED[S.fed] && !S.run.tut && S.day - (S.fedDay || 0) <= 1) { const f = S.run.fed = S.fed; setTimeout(() => toast(`Well Fed (${ITEMS[f].name}): ${fedSay(f)}.`, 2600), 1400); }   /* a meal at home before you go (FED, 10 Dec 2026) */
   if (!S.run.tut) S.fed = null;
   if (reg === 'hollows') S.run.reg = 'hollows';   /* the region (new field, 10 Dec 2026): only the swamp preview sets it; its rooms are the Rootwood's, dressed as the swamp */
-  S.run.cage = reg === 'hollows' ? null : rwCaged(); S.run.graph = rwGraph(S.run.seed, { tut: S.run.tut, rescue: RW_CAGED_IN_WORKSHOP.includes(rwCage(S.run)) }); S.run.node = S.run.graph.start; S.run.path = [S.run.node]; S.run.from = {};   // new fields: the planned web of rooms, where you are, the rooms you've found, and which room you entered each one from
+  S.run.cage = reg === 'hollows' ? shCaged() : rwCaged(); S.run.graph = rwGraph(S.run.seed, { tut: S.run.tut, rescue: RW_CAGED_IN_WORKSHOP.includes(rwCage(S.run)) }); S.run.node = S.run.graph.start; S.run.path = [S.run.node]; S.run.from = {}; if (reg === 'hollows') shFindPlan(S.run);   // shFindPlan: where this run hides a story find (src/hollows.js); new fields: the planned web of rooms, where you are, the rooms you've found, and which room you entered each one from
   save(); fadeThen(() => { window._rwArrive = 'start'; rwScene(); });
 }
 function rwScene() { if (!game.scene.getScene('rootwood')) game.scene.add('rootwood', Expedition); scene.scene.start('rootwood'); }
@@ -426,11 +426,12 @@ function rwBuild(R, depth, alcove, tpl, salt) {
   }
   // events
   { const who = rwCage(R);
-    if (kind === 'workshop' && who && who !== 'abel') { room.rescue = cage; room.who = who; G[cage[1]][cage[0]] = 3; }
-    if (kind === 'guardian' && who === 'abel') { const at = [Math.round(c) + 5, 9]; for (let j = -1; j <= 2; j++) for (let i = -1; i <= 1; i++) if (inb(at[0] + i, at[1] + j)) { G[at[1] + j][at[0] + i] = 0; room.ter[at[1] + j][at[0] + i] = 0; }
+    if (kind === 'workshop' && who && who !== 'abel' && who !== 'hazel') { room.rescue = cage; room.who = who; G[cage[1]][cage[0]] = 3; }
+    if (kind === 'guardian' && (who === 'abel' || who === 'hazel')) { const at = [Math.round(c) + 5, 9]; for (let j = -1; j <= 2; j++) for (let i = -1; i <= 1; i++) if (inb(at[0] + i, at[1] + j)) { G[at[1] + j][at[0] + i] = 0; room.ter[at[1] + j][at[0] + i] = 0; }
       room.rescue = at; room.who = who; G[at[1]][at[0]] = 3; } }   /* the Chief's prisoner, beside its throne */
   if (RW_EXTRACT.includes(depth) && !alcove && !R.tut) room.extract = stone;
   if (N.ev === 'treasure' && !alcove && !R.tut) { const s = spot(2) || spot(1); if (s) { room.chest = s; G[s[1]][s[0]] = 3; } }   /* a dead end's treasure, opened once the room is cleared */
+  if (R.qf && R.qf.node === N.id && !R.qf.got && !alcove && !R.tut) { const s = spot(1) || spot(0, 300); if (s) { room.qfind = s; G[s[1]][s[0]] = 3; } }   /* a Sunken Hollows story find (Pip's satchels, the Glowfin, Hazel's book) */
   if (kind === 'ruins' && !R.tut && (S.vq || {}).abel === 'plans') { const s = spot(1); if (s) { room.plans = s; G[s[1]][s[0]] = 3; } }   /* Abel's building plans lie in old ruins */
   return room;
 }
@@ -572,6 +573,7 @@ class Expedition extends Farm {
     if (this.stone && room.extract && at(room.extract[0], room.extract[1])) return this.extractAsk();
     if (this.portal && Math.hypot(this.portal[0] - (fx * T + 8), this.portal[1] - (fy * T + 8)) < 20) return this.victoryAsk();
     if (this.bram && !this.bram.free && at(room.rescue[0], room.rescue[1])) return this.freeBram();
+    if (this.qfind && room.qfind && at(room.qfind[0], room.qfind[1])) return shPick(this, fx, fy);
     if (this.plans && room.plans && at(room.plans[0], room.plans[1])) { if (!this.cleared) return toast('Deal with the foes first!', 1200);
       S.vq.abel = 'got'; this.plans.destroy(); this.plans = null; if (this.plansTag) this.plansTag.destroy(); room.grid[room.plans[1]][room.plans[0]] = 0; this.fx(fx * T + 8, fy * T, 'level_up');
       save(); questUi(); return toast("Found Abel's building plans! Take them to him at Hollis's camp.", 3000); }
@@ -597,6 +599,7 @@ class Expedition extends Farm {
   go(arrive) { if (this.going) return; this.going = true; save(); fadeThen(() => { window._rwArrive = arrive; this.going = false; this.scene.restart(); }); }
   nextDepth(g) { const R = S.run; if (R.tut && R.depth >= 3) return toast(this.bram && !this.bram.free ? 'Someone is calling from the cage!' : 'Time to go home', 1600);
     const N = rwNode(R), to = (g && g.to && R.graph.nodes[g.to]) ? g.to : N.to[0]; if (!to) return;
+    if (rwRegK() === 'hollows' && R.graph.nodes[to].kind === 'guardian' && !shS().bell) return toast('Black water swallows the way on. Something down there is waiting. Hollis might know what.', 3200);   /* the lair opens with Marigold's bell (the story) */
     (R.from = R.from || {})[to] = N.id; R.node = to; R.depth = R.graph.nodes[to].d; if (!(R.path = R.path || []).includes(to)) R.path.push(to); save(); this.go('next'); }
   // back the way you came, to the room you entered this one from (you arrive at the passage you left it by)
   goBack() { const R = S.run, N = rwNode(R), prev = (R.from || {})[N.id]; if (R.tut) return toast('No turning back now', 1400); if (!prev || !R.graph.nodes[prev]) return toast('The Rootgate has closed behind you', 1600);
@@ -757,7 +760,7 @@ class Expedition extends Farm {
   checkClear() { if (this.sealed && !this.wilds.some(w => w.hp > 0 && w.en)) this.afterClear(); rwHud(true, this); }
   victory() { this.won = true; SND.jingle('victory'); for (const w of this.wilds) if (w.hp > 0) { w.hp = 0; this.defeat(w); } this.afterClear();
     const n = this.room.w; this.portal = [n / 2 * T, 7 * T]; this.cam.flash(500, 230, 255, 240); this.fx(this.portal[0], this.portal[1] - 10, 'level_up');
-    toast(`The Rootgate's light opens where ${rwR().short} fell. Step into it to go home.`, 3200); rwHud(true, this); save(); }
+    toast(`The Rootgate's light opens where ${rwR().short} fell. Step into it to go home.`, 3200); rwHud(true, this); save(); if (rwRegK() === 'hollows') shVictory(this); }
   update(t, ms) {
     if (this.redirect || this._hs) return;
     const dt = Math.min(.05, ms / 1000) * (this._slow || 1), p = this.p, n = this.room.h;
@@ -775,7 +778,8 @@ class Expedition extends Farm {
       w.slam -= dt;
       if (w.slam <= 0 && !w.act && !stStun(w)) { const all = ph2 ? ['slam', 'roots', 'charge'] : ['slam', 'roots'], pick = all.filter(m => m !== w.last); const mv = pick[Math.floor(Math.random() * pick.length)];
         w.last = mv; w.slam = ph2 ? rnd(3, 4.5) : rnd(4.5, 6); if (mv === 'slam') this.bossSlam(w, ph2); else if (mv === 'roots') this.bossRoots(w, ph2); else this.bossCharge(w); }
-      if (!w.called && ph2) { w.called = true; toast(`${EN[rwR().boss].name} roars! It is angry now.`, 1800); this.cam.shake(250, .006); sfx('growl'); for (const [dx, dy] of [[-4, 2], [4, 2]]) { const f = this.addFoe('en_wolf', Math.round(w.x / T) + dx, Math.round(w.y / T) + dy); f.cool = 0; f.aggro = true; f.target = 'hero'; this.fx(f.x, f.y - 10, 'shadow_puff'); } } }
+      if (!w.called && ph2 && rwRegK() === 'hollows' && shS().bell) { w.called = true; toast("Marigold's bell rings in your pack. The Bog Mother freezes... then the black takes her again.", 3200); this.bossStagger(w, 2.4, 'She remembers'); }   /* the story's beat at half health */
+      if (!w.called && ph2) { w.called = true; toast(`${EN[rwR().boss].name} roars! It is angry now.`, 1800); this.cam.shake(250, .006); sfx('growl'); for (const [dx, dy] of [[-4, 2], [4, 2]]) { const f = this.addFoe(rwRegK() === 'hollows' ? 'en_sh_hound' : 'en_wolf', Math.round(w.x / T) + dx, Math.round(w.y / T) + dy); f.cool = 0; f.aggro = true; f.target = 'hero'; this.fx(f.x, f.y - 10, 'shadow_puff'); } } }
     // elite twists (7 Dec 2026): a Burning elite leaves fire on the ground behind it; a Shielding one wraps the foes near it in a blue ring
     { const now = this.time.now, g = this.twistG || (this.twistG = this.add.graphics().setDepth(-1.5)); g.clear();
       for (const w of this.wilds) { if (w.hp <= 0 || !w.twist) continue;
@@ -1047,6 +1051,7 @@ function rwDress(sc, room) {
   if (room.plans && (S.vq || {}).abel === 'plans' && sc.textures.exists('rw_plans')) { const [x, y] = room.plans; sc.plans = sc.add.image(x * T + 8, (y + 1) * T - 3, 'rw_plans').setOrigin(.5, 1).setDepth((y + 1) * T - 3);
     sc.lights.push([x * T + 8, y * T + 10, 14, 0xFFE8A8, 1]); const tag = sc.add.text(x * T + 8, y * T - 6, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '12px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9999);
     sc.plansTag = tag; sc.tweens.add({ targets: tag, y: tag.y - 3, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); }
+  if (room.qfind) shFindDraw(sc, room);
   // Bram in a cage of thorns
   // run surprises (7 Dec 2026): the trainer at the far side of their room, the wandering trader at their stall, a dead end's chest
   const npcAt = (who, x, y) => { const bx = x * T + 8, by = (y + 1) * T - 1, sp = sc.add.sprite(bx, by + 1, 'npc_' + who, 75).setOrigin(.5, 1).setDepth(by); if (sc.anims.exists(npcAnim(who) + 'idle_down')) sp.play(npcAnim(who) + 'idle_down'); return sp; };
@@ -1185,10 +1190,12 @@ function rwValley(sc) {
   for (const [id, [dx, dy]] of Object.entries(CAMP_SPOT)) if (S.villagers && S.villagers[id] && sc.textures.exists('npc_' + id)) { rwAnims(sc); const [cx, cy] = GUIDE.camp, x = (cx + dx) * T, y = (cy + dy) * T + 2;   /* Iris, Rowan and Abel wait at Hollis's camp */
     const v = sc['v_' + id] = sc.add.sprite(x, y, 'npc_' + id, 75).setOrigin(.5, 1).setDepth(y); if (sc.anims.exists(npcAnim(id) + 'idle_down')) v.play(npcAnim(id) + 'idle_down'); }
   townNpcs(sc);   /* anyone with a building stands at it */
+  shValley(sc);   /* Marigold at Hollis's camp (src/hollows.js) */
 }
 function rwUse(sc, fx, fy) {
   { const at = townDoorOf(fx, fy); if (at && (enterShop(sc, at) || resTalk(sc, at))) return true; }   /* the door of a resident's building */
   if (sc.bramV && Math.hypot(sc.bramV.x - (fx * T + 8), sc.bramV.y - (fy * T + 14)) < 18) return residentTalk(sc, 'bram');
+  if (sc.mari && Math.hypot(sc.mari.x - (fx * T + 8), sc.mari.y - (fy * T + 14)) < 22) return shFeed(sc);
   for (const id of Object.keys(CAMP_SPOT)) { const v = sc['v_' + id]; if (v && Math.hypot(v.x - (fx * T + 8), v.y - (fy * T + 14)) < 18) return (RESIDENTS[id] && resState(id) !== 'tutorial' && resTalk(sc, id)) || villagerTalk(sc, id); }   /* once their quest is done, they want a home */
   return false;
 }

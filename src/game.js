@@ -2720,7 +2720,7 @@ function healUi() { const b = $('heal'); if (!b) return;
 const modalOpen = () => document.body.classList.contains('hudEdit') || !!document.getElementById('bagfx') || !!document.getElementById('bagpick') || $('modal').style.display === 'flex' || $('inv').classList.contains('show') || $('km').classList.contains('show') || $('jr').classList.contains('show');
 // Rootwood's villagers (6 Dec 2026): their full names (a talk box shows the first), sprites npc_<id> from the LimeZu Character Generator
 // (tools/build/rootwood_assets.py), animations <npcAnim(id)>idle_/walk_<dir>. Mabel became Abel at the developer's ask.
-const VILLAGER = { bram: 'Bram Ironwood', iris: 'Iris Fenwick', rowan: 'Rowan Vale', abel: 'Abel Ashgrove' };
+const VILLAGER = { bram: 'Bram Ironwood', iris: 'Iris Fenwick', rowan: 'Rowan Vale', abel: 'Abel Ashgrove', pip: 'Pip Thistledown', fern: 'Fern Mossley', arthur: 'Arthur Deepwell', hazel: 'Hazel Copperpot' };   /* the Sunken Hollows four (10 Dec 2026, src/hollows.js) */
 const villagerOf = who => Object.keys(VILLAGER).find(k => VILLAGER[k] === who || VILLAGER[k].split(' ')[0] === who);
 const npcAnim = id => id === 'bram' ? 'b_' : 'v_' + id + '_';
 const TALKERS = new RegExp('^\\s*<h2>(Hollis|' + Object.values(VILLAGER).join('|') + ')<\\/h2>');   // conversations show as a speech box at the bottom
@@ -3214,7 +3214,7 @@ function questList() { const out = [], Q = QUESTS[S.intro], L = Q && S.quest && 
   else if (S.intro === 'fight') add('story', `<b>An Unexpected Visitor</b><div>Defeat the corrupted wolf</div><small>• Stay near ${S.mon.name} while it fights</small><small>• Dodge when a foe shows a !</small>`, 1);
   else if (S.intro === 'gate') add('story', S.gateTold ? `<b>A Voice Beneath the Roots</b><div>The Rootgate is awake</div><small>• Enter the Rootgate: step into the hollow at its foot</small><small>• Find the source of the mysterious voice</small>` : `<b>Into the Unknown</b><div>The Rootgate</div><small>• Follow Hollis to the Rootgate</small>`, 1);
   else if (L) add('story', `<b>${L.title || QUEST_TITLE[S.intro] + (Q.length > 1 ? ` ${S.quest.i + 1}/${Q.length}` : '')}</b><div>${L.name}</div>${L.goals.map(g => `<small class="${questDone(g) ? 'ok' : ''}">${questDone(g) ? '✓' : '•'} ${g[2]}${g[1] > 1 ? ` (${Math.min(S.quest.n[g[0]] || 0, g[1])}/${g[1]})` : ''}</small>`).join('')}`, 1);
-  else add('story', vQuest() || restoreQuest() || (S.restored === 'done' ? afterQuest() : ''), 1);
+  else add('story', vQuest() || restoreQuest() || (S.restored === 'done' ? (shQuest() || afterQuest()) : ''), 1);   /* shQuest: the Sunken Hollows story (src/hollows.js) */
   for (const [id, h] of homeQuests()) add('home_' + id, h);
   if (S.runeQ === 'stone' || S.runeQ === 'socket') { const has = hasRune();
     add('rune', `<b>Power Within the Stone</b><div>Bram's Runestones</div><small class="${has ? 'ok' : ''}">${has ? '✓' : '•'} Find a Runestone (the Rootwood's Chief carries one)</small><small>• ${S.runeQ === 'socket' ? 'Set it in a weapon at Bram\'s smithy' : 'Bring it to Bram at his smithy'}</small>`); }
@@ -3633,7 +3633,7 @@ const V_CHAT = {
 // what each gives when their introductory quest is done (6 Dec 2026, the developer's ask: modest, and fitting the person)
 const V_REWARD = { iris: { gold: 100, veg_soup: 3 }, rowan: { gold: 100, veg_biscuit: 5 }, abel: { gold: 150, chest: 1, ironbark_log: 5 } };
 const V_GIFT = { iris: "{happy}And take some soup. I made a pot while you were out: healer's orders.", rowan: "{wink}Take these biscuits too. Mine won't miss a few.", abel: "{happy}Here: a chest I knocked together, and some Ironbark offcuts. Payment on account." };
-function villagerTalk(sc, id) { if (keepsake(sc, id)) return true; const q = S.vq = S.vq || {}, first = VILLAGER[id].split(' ')[0], talk = (ls, done) => sc.guideTalk(ls, done, first), Rw = V_REWARD[id];
+function villagerTalk(sc, id) { if (keepsake(sc, id)) return true; if (shTalk(sc, id)) return true; const q = S.vq = S.vq || {}, first = VILLAGER[id].split(' ')[0], talk = (ls, done) => sc.guideTalk(ls, done, first), Rw = V_REWARD[id];
     const room = () => Object.keys(Rw).every(k => k === 'gold' || invRoom(k, Rw[k]));
     const finish = (title, ls) => { ls[ls.length - 1] = [...ls[ls.length - 1], V_GIFT[id]]; save(); ui(); questUi();
       talk(ls, () => { for (const [k, n] of Object.entries(Rw)) { if (k === 'gold') S.gold += n; else addItem(k, n); } save(); ui();
@@ -4041,9 +4041,9 @@ const HOLLIS = {   /* what Hollis says once the opening is over (the revised scr
     ["{happy}Before we know it, we'll have shops, workshops, gardens and neighbours again!", "{laugh}Although I do hope somebody opens a bakery soon. My bread could be used as building material."]],
   hello: [["{happy}Oh! Well, hello!", "{laugh}Lovely of you to stop by. People don't do enough of that, you know."]],
 };
-function askHollis(sc) { if (keepsake(sc, 'hollis')) return true; const c = HOLLIS.chat(), hi = Math.random() < .5 ? HOLLIS.hi() : c[Math.floor(Math.random() * c.length)];
-  modal(`<h2>Hollis</h2><p>${hi}</p><div class="row" style="flex-wrap:wrap;gap:6px"><button class="mbtn go" id="hSeeds">Shop</button><button class="mbtn go" id="hAnimals">Animals and feed</button></div><div class="row" style="flex-wrap:wrap;gap:6px"><button class="mbtn" data-h="farm">Ask about farming</button><button class="mbtn" data-h="mon">Ask about Bloombeasts</button><button class="mbtn" data-h="gate">Ask about the Rootgate</button><button class="mbtn" data-h="town">Ask about restoring the town</button><button class="mbtn" data-h="hello">Just saying hello</button></div>${closeBtn}`, () => {
-    $('mClose').onclick = closeModal; $('hSeeds').onclick = () => openShop(); $('hAnimals').onclick = () => openAnimalStall(); for (const b of document.querySelectorAll('[data-h]')) b.onclick = () => sc.guideTalk(HOLLIS[b.dataset.h]); });
+function askHollis(sc) { if (keepsake(sc, 'hollis')) return true; if (shHollis(sc)) return true; const c = HOLLIS.chat(), hi = Math.random() < .5 ? HOLLIS.hi() : c[Math.floor(Math.random() * c.length)];
+  modal(`<h2>Hollis</h2><p>${hi}</p><div class="row" style="flex-wrap:wrap;gap:6px"><button class="mbtn go" id="hSeeds">Shop</button><button class="mbtn go" id="hAnimals">Animals and feed</button>${shS().reunion ? '<button class="mbtn go" id="hPearls">Pearl swaps</button>' : ''}</div><div class="row" style="flex-wrap:wrap;gap:6px"><button class="mbtn" data-h="farm">Ask about farming</button><button class="mbtn" data-h="mon">Ask about Bloombeasts</button><button class="mbtn" data-h="gate">Ask about the Rootgate</button><button class="mbtn" data-h="town">Ask about restoring the town</button><button class="mbtn" data-h="hello">Just saying hello</button></div>${closeBtn}`, () => {
+    $('mClose').onclick = closeModal; $('hSeeds').onclick = () => openShop(); $('hAnimals').onclick = () => openAnimalStall(); if ($('hPearls')) $('hPearls').onclick = () => openPearls(); for (const b of document.querySelectorAll('[data-h]')) b.onclick = () => sc.guideTalk(HOLLIS[b.dataset.h]); });
 }
 window.skipIntro = () => { S.named = true; S.intro = 'done'; S.quest = null; closeModal(); questUi(); if (scene && scene.scene.key === 'house') { save(); scene.sleeping = false; return scene.scene.start('farm'); } if (scene && scene.guide) { scene.guide.path = []; scene.guide.then = null; scene.guide.x = GUIDE.camp[0] * T; scene.guide.y = GUIDE.camp[1] * T; } if (scene && scene.mspr) scene.mspr.setVisible(true); save(); };
 function openRootgate() {
