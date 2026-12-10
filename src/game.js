@@ -193,6 +193,7 @@ const JOBS = {
   Ember: { name: 'Cook', desc: "Each day it warms the growing crops in its area so they grow about a third faster, and it keeps any forge in its area hot, so smelting there takes a third less time. With a Cooking Pot and a chest in its area, it also cooks the best meal it can from the chest's ingredients (1 wood each) and puts the dish back in the chest." },
   Gale: { name: 'Harvester', desc: 'Each morning it picks the ripe crops in its area and empties any finished machines there, into a chest in its area.' },
   Spark: { name: 'Charger', desc: 'Keeps the machines in its area charged, so a batch loaded there takes a quarter less time.' },
+  Glow: { name: 'Lamplighter', desc: 'No farm work yet: what a Glow Bloombeast does on the farm is still to be decided. For now it rests in its patch.' },   // 10 Dec 2026: Glimmerfly is the first Glow Bloombeast; its job waits on the developer
   Shade: { name: 'Night Forager', desc: 'Works through the night, leaving berries (and now and then a mushroom) in a chest in its area each morning; more as its skill grows.' },
 };
 // the five jobs that were described but never ran (10 Dec 2026, the developer: "look at the bloombeasts jobs"). Starting values, the developer's to tune:
@@ -437,6 +438,21 @@ for (const [names, type, role, moves, fx, art, blurb] of RW_LINES) names.forEach
     ...(mine ? {} : own ? { art: up ? b1 : b0, standin: true } : { art, standin: true }), line: b0, blurb: i ? `${blurb.replace(/^an? /, 'the grown form of the ').replace(/\.$/, '')}.` : blurb }; });
 // which sheet a species is drawn from: its own, or a stand-in while its art is still to come
 const monTex = sp => 'mon_' + (SPECIES[sp].art || sp);
+// ---------- the eight Sunken Hollows Bloombeasts (the developer's animation sheets, 10 Dec 2026; types, roles and moves from the sheets' own notes) ----------
+// Base forms only for now: their grown forms aren't named or drawn yet, so they don't evolve. Cut by tools/art/cut_rootwood_sheets.py at 40 px.
+// [name, type, role, signature move, effect, the stand-in if its sheet is missing, what it is]
+const SH_LINES = [
+  ['Lilyshell', 'Tide', 'magic', 'Lily Wave', 'water_splash', 'ribbonfin', 'a turtle hatchling whose shell is a raft of lily pads with a pink bud on top; it washes waves over everything near its target.'],
+  ['Croakle', 'Ember', 'ranged', 'Fireball', 'fire_claw', 'emberkin', 'a round red frog with a belly full of fire that spits fireballs from a distance.'],
+  ['Snapjaw', 'Wild', 'melee', 'Snap Bite', 'leaf_whirl', 'mossgrunt', 'a cheeky baby crocodile with orange ridges that charges in jaws first.'],
+  ['Eelspark', 'Spark', 'ranged', 'Lightning Bolt', 'rock_smash', 'rippletail', 'a stubby eel with a crackling yellow crest that shoots bolts of lightning.'],
+  ['Glimmerfly', 'Glow', 'magic', 'Lantern Burst', 'leaf_whirl', 'pipsprout', 'a sleepy moth with a lantern belly whose glow bursts over everything near its target.'],
+  ['Skimwing', 'Gale', 'melee', 'Wind Dash', 'leaf_whirl', 'ribbonfin', 'a dragonfly with big green eyes that darts in on a gust of wind.'],
+  ['Murkheron', 'Shade', 'ranged', 'Shadow Feather', 'shadow_puff', 'gloamfox', 'a sulky violet heron that flicks feathers of shadow from afar.'],
+  ['Bogwhisk', 'Leaf', 'magic', 'Leaf Swirl', 'leaf_whirl', 'whirlsprig', 'a cheerful newt with a leafy frill that whirls leaves round its foes.'],
+];
+for (const [name, type, role, move, fx, art, blurb] of SH_LINES) { const id = name.toLowerCase(), mine = !!ASSETS['mon_' + id], A = SPECIES[art];
+  SPECIES[id] = { name, type, role, move, fx, ...(mine ? { cell: 40, base: 37, idle: 10 } : { cell: A.cell, ...(A.base ? { base: A.base } : {}), art, standin: true }), stage: 1, line: id, reg: 'hollows', blurb }; }
 // where each can be rescued: rarity, weight (out of 100 across the whole pool), depths, and the kinds of room it likes
 const RW_CREATURES = [
   { sp: 'cragbadger', rarity: 'Common', w: 15, d0: 2, d1: 7, kinds: ['rocky'] }, { sp: 'acorrel', rarity: 'Common', w: 15, d0: 2, d1: 7, kinds: ['logs', 'clearing'] },
@@ -445,9 +461,18 @@ const RW_CREATURES = [
   { sp: 'timberusk', rarity: 'Common', w: 13, d0: 2, d1: 7, kinds: ['logs', 'roots'] }, { sp: 'duskowl', rarity: 'Rare', w: 6, d0: 5, d1: 7, kinds: ['ruins', 'roots'] },
   { sp: 'whisperlynx', rarity: 'Uncommon', w: 9, d0: 3, d1: 7, kinds: ['clearing', 'pond', 'crossroads'] }, { sp: 'quartzstag', rarity: 'Rare', w: 4, d0: 5, d1: 7, kinds: ['rocky', 'ruins'] },
 ];
+// the Hollows' own, rescued from the swamp's runs the same way (starting values, the developer's to tune; a swamp room is planned like a Rootwood one, so the same kinds)
+const SH_CREATURES = [
+  { sp: 'lilyshell', rarity: 'Common', w: 15, d0: 2, d1: 7, kinds: ['pond', 'clearing'] }, { sp: 'snapjaw', rarity: 'Common', w: 15, d0: 2, d1: 7, kinds: ['pond', 'logs'] },
+  { sp: 'bogwhisk', rarity: 'Common', w: 14, d0: 2, d1: 7, kinds: ['logs', 'roots', 'clearing'] }, { sp: 'skimwing', rarity: 'Common', w: 13, d0: 2, d1: 7, kinds: ['pond', 'clearing', 'crossroads'] },
+  { sp: 'croakle', rarity: 'Uncommon', w: 12, d0: 3, d1: 7, kinds: ['pond', 'ruins', 'workshop'] }, { sp: 'eelspark', rarity: 'Uncommon', w: 12, d0: 3, d1: 7, kinds: ['pond', 'rocky'] },
+  { sp: 'murkheron', rarity: 'Uncommon', w: 11, d0: 3, d1: 7, kinds: ['roots', 'ruins'] }, { sp: 'glimmerfly', rarity: 'Rare', w: 8, d0: 5, d1: 7, kinds: ['ruins', 'roots', 'clearing'] },
+];
+// the pool for the run being planned or played: the swamp's when the run is in the Sunken Hollows
+const creaturePool = () => (typeof rwRegK === 'function' && rwRegK() === 'hollows') ? SH_CREATURES.filter(q => SPECIES[q.sp]) : RW_CREATURES;
 const FABLED_ODDS = 500;   // one rescue in 500 is a Fabled colour
 // filter by depth and room kind, then pick by weight; if nothing likes this kind of room, anything that lives at this depth
-function rwCreaturePick(d, kind, rand) { const at = RW_CREATURES.filter(q => d >= q.d0 && d <= q.d1), fit = at.filter(q => q.kinds.includes(kind)), L = fit.length ? fit : at; if (!L.length) return null;
+function rwCreaturePick(d, kind, rand) { const at = creaturePool().filter(q => d >= q.d0 && d <= q.d1), fit = at.filter(q => q.kinds.includes(kind)), L = fit.length ? fit : at; if (!L.length) return null;
   let r = rand() * L.reduce((a, q) => a + q.w, 0); for (const q of L) { r -= q.w; if (r < 0) return q.sp; } return L[L.length - 1].sp; }
 // ---------- your Fablemon: one beside you (S.mon), up to two more travelling with you (S.team), the rest at home (S.ranch) ----------
 const TEAM_MAX = 3;
@@ -5399,7 +5424,7 @@ const testMons = () => { if (!(location.hash + location.search).includes('testmo
     const mk = (sp, i, lv = 5) => ({ id: i + 2, sp, name: SPECIES[formAt(sp, lv)].name, lv, xp: 0, hp: 20 + (MON_BASE.vit + lv - 1) * 6, st: {}, pts: (lv - 1) * 3, bond: 0 });
     const base = RW_LINES.map(L => L[0][0].toLowerCase()), grown = base.filter(sp => ASSETS['mon_' + SPECIES[sp].evo[0]]);
     const all = [...['flickit', 'knellum', 'skimble'].filter(sp => SPECIES[sp]), ...base].map((sp, i) => mk(sp, i)), seen = {};
-    grown.forEach((sp, i) => all.push(mk(sp, all.length + i, 20))); all.forEach(c => { seen[c.sp] = 1; });
+    grown.forEach((sp, i) => all.push(mk(sp, all.length + i, 20))); SH_LINES.map(L => L[0].toLowerCase()).filter(sp => SPECIES[sp] && !SPECIES[sp].standin).forEach(sp => all.push(mk(sp, all.length, 12)));   /* and the Sunken Hollows eight, at the swamp's levels */ all.forEach((c, i) => { c.id = i + 2; seen[c.sp] = 1; });   /* ids one after another (the grown forms' ids used to skip and could meet the next ones) */
     const o = { v: 2, mapV: 2, intro: 'done', prologue: 'done', dreamt: true, starter: all[0].sp, named: true, day: 3, time: 600, testMons: true, freeMats: true, gold: 999999, monSeq: 60, mon: Object.assign(all[0], { job: null }), team: all.slice(1, TEAM_MAX), ranch: all.slice(TEAM_MAX), seen };
     const info = SLOT_KEYS.map(k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } });
     let i = info.findIndex(q => q && q.testMons); if (i < 0) i = info.findIndex(q => !q);

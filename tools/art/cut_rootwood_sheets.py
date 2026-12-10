@@ -16,10 +16,10 @@ from scipy import ndimage
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC, OUT = os.path.join(ROOT, 'art', 'fablemon', 'source', 'sheets'), os.path.join(ROOT, 'art', 'fablemon')
 N, CELL, FEET, SLATE = 8, 40, 37, (0x3A, 0x3A, 0x50)   # 40 px cells put a creature at about 28 px tall, like the game's other base forms beside the 22 px farmer
-NCOL = { 'otterg': 28, 'treantg': 28, 'foxg': 28, 'flintburrow': 28, 'oakwhisk': 28, 'riverlance': 28, 'briarhart': 28, 'cindermander': 28, 'voltdrum': 28, 'barkboar': 28, 'gloamwing': 28, 'mistpounce': 28, 'geodestag': 28, 'cragbadger': 16, 'acorrel': 28, 'brookdart': 24, 'fernhart': 24, 'sootander': 24, 'joltpick': 32, 'timberusk': 28, 'duskowl': 28, 'whisperlynx': 28, 'quartzstag': 32, 'flickit': 24, 'skimble': 24, 'knellum': 28 }
+NCOL = { 'otterg': 28, 'treantg': 28, 'foxg': 28, 'flintburrow': 28, 'oakwhisk': 28, 'riverlance': 28, 'briarhart': 28, 'cindermander': 28, 'voltdrum': 28, 'barkboar': 28, 'gloamwing': 28, 'mistpounce': 28, 'geodestag': 28, 'cragbadger': 16, 'acorrel': 28, 'brookdart': 24, 'fernhart': 24, 'sootander': 24, 'joltpick': 32, 'timberusk': 28, 'duskowl': 28, 'whisperlynx': 28, 'quartzstag': 32, 'flickit': 24, 'skimble': 24, 'knellum': 28, 'murkheron': 36, **{ n: 28 for n in ('lilyshell', 'croakle', 'snapjaw', 'eelspark', 'glimmerfly', 'skimwing', 'murkheron', 'bogwhisk') } }   # the Sunken Hollows eight (10 Dec 2026)
 # A creature that is nearly all one hue (Quartzstag's purples) loses its one different colour (its peach face) in the plain palette cut;
 # a few rounds of refining the palette keep it.
-KMEANS = { 'quartzstag': 4, 'skimble': 4, 'knellum': 4 }
+KMEANS = { 'murkheron': 4, 'quartzstag': 4, 'skimble': 4, 'knellum': 4 }
 # Where ChatGPT drew a row facing the wrong way: (source row, column) -> (row, column, mirrored) to use instead.
 # Brookdart: its "left attack" row faces right (mirrored here), and its "back attack" row is a side view (the back walk frames stand in).
 # Sootander: the last attack frame of each direction has fire sparks stuck to its mouth (an effect); the open-mouth frame before stands in.
@@ -40,13 +40,18 @@ SWAP = { **{ n: { (r, 2): (r, 1, False) for r in (1, 3, 5, 7) } for n in ('otter
                        (1, 2): (1, 1, False), (1, 3): (1, 1, False), (3, 3): (5, 2, False), (5, 3): (3, 2, False) },   # and the frames with a magic orb stuck to the body use the wings-spread frame beside them
          'joltpick': { (5, 2): (3, 2, True) },
          'sootander': { (1, 3): (1, 1, False), (3, 3): (3, 1, False), (5, 3): (5, 1, False) },
-         'brookdart': { **{ (3, c): (3, c, True) for c in range(4) }, **{ (7, c): (6, 4 + c, False) for c in range(4) } } }
+         'brookdart': { **{ (3, c): (3, c, True) for c in range(4) }, **{ (7, c): (6, 4 + c, False) for c in range(4) } },
+         # the Sunken Hollows eight (10 Dec 2026): left attack rows drawn facing right are mirrored (the pack's notes say so for Murkheron);
+         # Bogwhisk's two side attack rows came the wrong way round, so each takes the other's
+         'murkheron': { (3, c): (3, c, True) for c in range(4) }, 'snapjaw': { (3, c): (3, c, True) for c in range(4) },
+         'lilyshell': { (r, 2): (r, 1, False) for r in (1, 3, 5) }, 'eelspark': { (1, 2): (1, 1, False), (7, 2): (7, 1, False) },   # a wave or bolt stuck to the body
+         'bogwhisk': { **{ (3, c): (5, c, False) for c in range(4) }, **{ (5, c): (3, c, False) for c in range(4) } } }
 DARK = { 'sootander': 60, 'cindermander': 60 }    # how dark a colour must be to become the slate outline (85 as a rule; lower for a creature whose body is itself very dark)
-LOOSE = { 'otterg': (1200, 4), 'treantg': (1200, 4), 'foxg': (1200, 4), 'flintburrow': (1200, 4), 'oakwhisk': (1200, 4), 'riverlance': (1200, 4), 'briarhart': (1200, 4), 'cindermander': (1200, 4), 'voltdrum': (1200, 4), 'barkboar': (1200, 4), 'gloamwing': (1200, 4), 'mistpounce': (1200, 4), 'geodestag': (1200, 4), 'sootander': (1200, 5), 'joltpick': (1200, 3), 'timberusk': (1200, 4), 'duskowl': (1200, 4), 'whisperlynx': (1200, 4), 'quartzstag': (1200, 4), 'skimble': (1200, 4) }  # (size, grow): drop loose bits smaller than this many source pixels before reducing (breath, sparks: effects the game draws itself); a smaller grow also trims thin bolts stuck to the body
+LOOSE = { 'otterg': (1200, 4), 'treantg': (1200, 4), 'foxg': (1200, 4), 'flintburrow': (1200, 4), 'oakwhisk': (1200, 4), 'riverlance': (1200, 4), 'briarhart': (1200, 4), 'cindermander': (1200, 4), 'voltdrum': (1200, 4), 'barkboar': (1200, 4), 'gloamwing': (1200, 4), 'mistpounce': (1200, 4), 'geodestag': (1200, 4), 'sootander': (1200, 5), 'joltpick': (1200, 3), 'timberusk': (1200, 4), 'duskowl': (1200, 4), 'whisperlynx': (1200, 4), 'quartzstag': (1200, 4), 'skimble': (1200, 4), **{ n: (1200, 4) for n in ('lilyshell', 'croakle', 'snapjaw', 'eelspark', 'glimmerfly', 'skimwing', 'murkheron', 'bogwhisk') } }  # (size, grow): drop loose bits smaller than this many source pixels before reducing (breath, sparks: effects the game draws itself); a smaller grow also trims thin bolts stuck to the body
 # Bolts and bursts stuck to the creature in a frame: in these source frames (row, column) bright yellow in the lowest part of the frame's art is rubbed out before reducing.
 BOLT = { 'joltpick': [(1, 2), (3, 2)] }
 CELLS = { 'flickit': 32, 'otterg': 48, 'treantg': 48, 'foxg': 48, 'flintburrow': 48, 'oakwhisk': 48, 'riverlance': 48, 'briarhart': 48, 'cindermander': 48, 'voltdrum': 48, 'barkboar': 48, 'gloamwing': 48, 'mistpounce': 48, 'geodestag': 48 }   # Flickit fills its frames, so a 32 px cell brings it to about 27 px tall, beside the Rootwood ten   # a slight creature drawn small in its frame gets a bigger cell, so its face keeps enough pixels (feet line = cell - 3)
-EYES = {}   # name: (front, side) eyes showing, where the automatic finder should look for other than the usual (2, 1)
+EYES = { 'glimmerfly': (0, 0) }   # Glimmerfly's eyes are shut, smiling arcs in every frame (no white by design)   # name: (front, side) eyes showing, where the automatic finder should look for other than the usual (2, 1)
 # Eyes followed by sight. Where the automatic finder puts eyes in the wrong place (slanted eyes under a brow, green eyes, small soft
 # pictures), give each eye's spot once: its middle in the FIRST frame of that direction's idle row, in source pixels from the frame's
 # top-left (0 front, 1 left, 2 right). The tool then finds that same little picture of the eye in every other frame of the direction,
@@ -98,8 +103,22 @@ EYE_SRC.update({
   'mistpounce': (8, { 0: [(100, 98), (124, 98)], 1: [(60, 72)], 2: [(143, 51)] }, ('mini', 10, { (0, 0): { (1, 0): LYNX_GREEN, (1, 1): 'W', (1, 2): LYNX_GREEN, (2, 0): LYNX_GREEN, (2, 1): 'K', (2, 2): LYNX_GREEN }, (0, 1): { (1, 0): LYNX_GREEN, (1, 1): 'W', (1, 2): LYNX_GREEN, (2, 0): LYNX_GREEN, (2, 1): 'K', (2, 2): LYNX_GREEN }, (1, 0): { (1, 0): LYNX_GREEN, (1, 1): LYNX_GREEN, (1, 2): 'W', (2, 0): LYNX_GREEN, (2, 1): LYNX_GREEN, (2, 2): 'K' }, (2, 0): { (1, 0): 'W', (1, 1): LYNX_GREEN, (1, 2): LYNX_GREEN, (2, 0): 'K', (2, 1): LYNX_GREEN, (2, 2): LYNX_GREEN } })),
   'geodestag': (6, { 0: [(77, 99), (98, 100)], 1: [(45, 86)], 2: [(113, 77)] }, ('mini', 7, { (0, 0): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): (224, 128, 224) }, (0, 1): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): (224, 128, 224) }, (1, 0): { (0, 0): 'W', (0, 1): 'K', (1, 0): 'K', (1, 1): (224, 128, 224) }, (2, 0): { (0, 0): 'K', (0, 1): 'W', (1, 0): (224, 128, 224), (1, 1): 'K' } })),
 })
+# the Sunken Hollows eight (10 Dec 2026): Skimwing's big green eyes and Murkheron's sulky half-shut yellow ones are lost in the plain reduction
+SKIM_G, HERON_Y = (84, 176, 70), (226, 196, 92)
+EYE_SRC.update({
+  'skimwing': (8, { 0: [(68, 107), (102, 107)], 1: [(49, 98)], 2: [(110, 93)] }, ('mini', 12, { (0, 0): { (0, 0): SKIM_G, (0, 1): SKIM_G, (0, 2): SKIM_G, (1, 0): SKIM_G, (1, 1): 'K', (1, 2): 'W', (2, 0): SKIM_G, (2, 1): SKIM_G, (2, 2): SKIM_G },
+      (0, 1): { (0, 0): SKIM_G, (0, 1): SKIM_G, (0, 2): SKIM_G, (1, 0): 'W', (1, 1): 'K', (1, 2): SKIM_G, (2, 0): SKIM_G, (2, 1): SKIM_G, (2, 2): SKIM_G },
+      (1, 0): { (0, 0): SKIM_G, (0, 1): 'W', (0, 2): SKIM_G, (1, 0): SKIM_G, (1, 1): 'K', (1, 2): SKIM_G, (2, 0): SKIM_G, (2, 1): SKIM_G, (2, 2): SKIM_G },
+      (2, 0): { (0, 0): SKIM_G, (0, 1): 'W', (0, 2): SKIM_G, (1, 0): SKIM_G, (1, 1): 'K', (1, 2): SKIM_G, (2, 0): SKIM_G, (2, 1): SKIM_G, (2, 2): SKIM_G } })),
+  'murkheron': (6, { 0: [(102, 57), (125, 57)], 1: [(82, 43)], 2: [(101, 38)] }, ('mini', 7, { (0, 0): { (0, 0): 'K', (0, 1): 'K', (1, 0): HERON_Y, (1, 1): 'K' }, (0, 1): { (0, 0): 'K', (0, 1): 'K', (1, 0): 'K', (1, 1): HERON_Y },
+      (1, 0): { (0, 0): 'K', (0, 1): 'K', (1, 0): 'K', (1, 1): HERON_Y }, (2, 0): { (0, 0): 'K', (0, 1): 'K', (1, 0): HERON_Y, (1, 1): 'K' } })),   # a heavy lid over a yellow eye, the pupil towards the beak
+})
+CROAK_O = (236, 140, 40)
+EYE_SRC['croakle'] = (9, { 0: [(74, 60), (128, 60)], 1: [(72, 60)], 2: [(105, 55)] }, ('mini', 12, { k: { (0, 0): CROAK_O, (0, 1): CROAK_O, (0, 2): CROAK_O, (1, 0): CROAK_O, (1, 1): 'K', (1, 2): CROAK_O, (2, 0): CROAK_O, (2, 1): CROAK_O, (2, 2): CROAK_O, w: 'W' }
+    for k, w in (((0, 0), (0, 1)), ((0, 1), (0, 1)), ((1, 0), (0, 1)), ((2, 0), (0, 1))) }))   # Croakle's big orange eyes on top of its head (the finder took a spot on its side for the eye)
+STEADY_NEW += ['skimwing', 'murkheron', 'croakle']
 STEADY = set(STEADY_NEW) | {'duskowl', 'joltpick', 'timberusk', 'whisperlynx'}   # 10 Dec 2026, the developer: "a few of their eyes aren't in the right places": these lost an eye in some frames
-STEADY_SKIP = { 'duskowl': {(0, 2), (0, 3)} }   # source cells drawn as a blink: no eye is added there   # these hold their eyes in place (steady(), below)
+STEADY_SKIP = { 'duskowl': {(0, 2), (0, 3)}, 'croakle': {(0, 2), (2, 2), (4, 2)} }   # source cells drawn as a blink: no eye is added there   # these hold their eyes in place (steady(), below)
 def follow(name):
     import cv2
     R, E, shape = EYE_SRC[name][:3]; more = EYE_SRC[name][3] if len(EYE_SRC[name]) > 3 else {}; im = Image.open(os.path.join(SRC, name + '.png')).convert('RGBA'); bg = Image.new('RGBA', im.size, (83, 166, 93, 255)); bg.alpha_composite(im)
@@ -256,7 +275,9 @@ def frame(sheet, r, c, swap=None):   # one source frame, stood on the feet line,
     x = sl[1].start - c * CELL
     if flip: s = s.transpose(Image.FLIP_LEFT_RIGHT); x = CELL - x - s.width
     o.alpha_composite(s, (max(0, min(CELL - s.width, x)), max(0, min(CELL - s.height, FEET - s.height)))); return o
-def settle(red, found):
+# Idle frames drawn as a blink (the Sunken Hollows sheets, 10 Dec 2026): the column, in every direction's idle row, where the eyes are shut; settle() leaves them shut
+BLINK = { 'lilyshell': (1,), 'croakle': (2,), 'snapjaw': (2,), 'eelspark': (2,), 'bogwhisk': (1,) }
+def settle(red, found, name=''):
     """Eyes that stay put. In the idle and walk rows every frame of a direction must show the same number of eyes (two from the front, one
     from the side, none from behind). A frame where the picture's glint was too faint to find, or where an extra speck was found, takes its
     eyes from the nearest good frame in the row, measured from the top-left of the creature, so they sit in the same place on its face."""
@@ -274,6 +295,7 @@ def settle(red, found):
         usual = [tuple(int(np.median([rel[r, c][k][i] for c in good])) for i in (0, 1)) for k in range(want)]
         for c in range(N):
             L = rel[r, c] if len(rel[r, c]) == want else []; rel[r, c] = [L[k] if L and abs(L[k][0] - usual[k][0]) <= 1 and abs(L[k][1] - usual[k][1]) <= 1 else usual[k] for k in range(want)]
+        for c in BLINK.get(name, ()): rel[r, c] = []
         for c in range(4):   # the attack frames below: an eye only where one was really seen, near where this direction's eyes sit
             rel[r + 1, c] = [e for e in rel[r + 1, c] if any(abs(e[0] - u[0]) <= 4 and abs(e[1] - u[1]) <= 4 for u in usual)][:want]
         for c in range(4, N): rel[r + 1, c] = []   # flinching and fainting: eyes shut
@@ -318,7 +340,7 @@ def build(name):
     global CELL, FEET; CELL = CELLS.get(name, 40); FEET = CELL - 3
     red, found = reduce(name); per = {}
     if name in EYE_SRC: print(name, 'eyes followed:', stamp(red, name))
-    else: per = settle(red, found)
+    else: per = settle(red, found, name)
     S = Image.new('RGBA', (CELL * 4, CELL * 14)); put = lambda row, i, im: S.alpha_composite(im, (i * CELL, row * CELL))
     sw = SWAP.get(name)
     for d in range(4):   # front, left, right, back are the game's down, left, right, up

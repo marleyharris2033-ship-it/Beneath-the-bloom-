@@ -39,6 +39,8 @@ From half health, the water in the lair rises, so there is less dry ground to st
 
 ## 3. Bloombeasts to rescue (8 lines, base forms first)
 
+(10 Dec 2026: the drawn sheets came with their own types and roles, now in the game: Lilyshell Tide magic, Croakle Ember ranged, Snapjaw Wild melee, Eelspark Spark ranged, Glimmerfly Glow magic, Skimwing Gale melee, Murkheron Shade ranged, Bogwhisk Leaf magic. The table below is the original proposal.)
+
 | Name | Element | Role | Look |
 |---|---|---|---|
 | Lilyshell | Tide | tank | A turtle hatchling whose shell is a lily pad, with a pink flower bud on top |

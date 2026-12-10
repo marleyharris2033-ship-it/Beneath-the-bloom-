@@ -4,6 +4,7 @@ Each frame is lifted out whole (every shape whose middle lies in its cell, so no
 cell: it keeps its place within its own cell (so a lunge stays a lunge); on a sheet whose rows are uneven it is centred top to bottom instead
 (the cutter stands it on its feet anyway).
 SHEETS says, for each creature, the raw file, its grid, and which source frame (row, column, mirrored?) fills each of the 8 x 8 places.
+  lilyshell   came 7 frames wide (10 Dec 2026): each direction's walk starts on its last idle frame (3-6); the flinch and faint are 4-6.
   quartzstag  came 7 frames wide: idle 4 + walk 3 per direction and no front faint. The walk runs 1-2-3-2, the side view's collapse
               stands in for the front faint, and the back "attack" is its two standing frames.
   skimble     came with only the front and the left side, eight frames to an action (idle, walk, attack, faint). Every other frame is
@@ -42,7 +43,10 @@ def knellum(r, c):
     flip = d == 2     # the side: only a walk is drawn; one standing frame fills the other places (the cutter points them at the front instead)
     if not second and c >= 4: return (4, [0, 2, 4, 6][c - 4], flip)
     return (5, 7, flip)
-SHEETS = { 'quartzstag': ('quartzstag_7x8.png', 7, 8, quartz, False), 'skimble': ('skimble_front_left.png', 8, 8, skimble, True, ('skimble_back.png', 8, 2)),
+def lily(r, c):   # Lilyshell came 7 frames wide (10 Dec 2026): idle 0-3 and walk 3-6 per direction; attack 0-3, a flinch at 4 and the faint at 5-6
+    if r % 2 == 0: return (r, c if c < 4 else c - 1, False)
+    return (r, c, False) if c < 4 else (r, [4, 5, 6, 6][c - 4], False)
+SHEETS = { 'lilyshell': ('lilyshell_7x8.png', 7, 8, lily, False), 'quartzstag': ('quartzstag_7x8.png', 7, 8, quartz, False), 'skimble': ('skimble_front_left.png', 8, 8, skimble, True, ('skimble_back.png', 8, 2)),
            'knellum': ('knellum_front_left.png', 8, 8, knellum, True, ('knellum_back.png', 8, 8)) }   # fifth: centre each frame top to bottom (rows of uneven height); sixth: a second sheet (file, columns, rows) for places whose MAP answer ends in 1
 def frames(file, COLS, ROWS):
     im = Image.open(os.path.join(D, 'sheets_raw', file)).convert('RGBA'); a = np.asarray(im); cw, ch = im.width / COLS, im.height / ROWS; lab, n = ndimage.label(a[..., 3] > 40); cells = {}

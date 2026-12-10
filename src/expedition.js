@@ -85,8 +85,8 @@ function rwShuffle(a, rand) { a = a.slice(); for (let i = a.length - 1; i > 0; i
 // trainers met on runs (7 Dec 2026): their names and the Bloombeasts they might have (only species with a sheet are sent out)
 const RW_TRAINER_NAMES = ['Wren', 'Tobin', 'Mira', 'Fen', 'Cass', 'Juniper', 'Pell', 'Rook', 'Sorrel', 'Linnet'];
 const SH_TRAINER_NAMES = ['Sedge', 'Bryony', 'Murk', 'Rushwick', 'Teal', 'Bracken', 'Wade', 'Peat', 'Fennick', 'Mirabel'];
-// the bog's trainers carry two each, grown forms that suit a swamp, until the Hollows' own Bloombeasts are drawn (the developer is making them)
-const SH_TRAINER_SP = ['riverlance', 'briarhart', 'gloamwing', 'mistpounce', 'barkboar', 'voltdrum', 'oakwhisk', 'riverlance', 'gloamwing', 'briarhart'];
+// the bog's trainers carry two each, from the Hollows' own Bloombeasts
+const SH_TRAINER_SP = ['lilyshell', 'croakle', 'snapjaw', 'eelspark', 'glimmerfly', 'skimwing', 'murkheron', 'bogwhisk'];   /* the Hollows' own eight (10 Dec 2026; were Rootwood grown forms standing in) */
 const SH_TRAINER_SAY = { hello: ["Bog's mine. So's whatever crawls out of it, and that includes my {foe}.", "Lost, are we? My {foe} hasn't eaten since the last one wandered in.", "Mind the mud. And mind my {foe}, it bites."],
   go: ['In you go, {foe}! Drag them under!', "Don't sink on me now, {foe}. Fight!", "Get wet, {foe}! That's what I keep you for!"], next: ["Soggy little failure, {prev}. {foe}, out you come!", "{prev}'s done. {foe}, show them the deep end!"],
   lose: ["Ugh. Fished out of my own swamp.", "Mud in my boots and now this. Take your coin.", "The bog'll give me a better one. It always does."],
@@ -148,7 +148,7 @@ function rwGraphCheck(G, tut, rescue) { const N = G && G.nodes, len = tut ? 3 : 
     if (n.tpl && (!RW_TPL[n.tpl] || RW_TPL[n.tpl].kind !== n.kind || (RW_TPL[n.tpl].single && n.to.length === 2))) return 'template ' + n.id; }
   if (!ends(G.start)) return 'no way to the end'; if (!tut && Object.values(N).filter(n => n.d === len).length !== 1) return 'guardians';
   if (!tut && rescue && !Object.values(N).some(n => n.kind === 'workshop' && RW_RESCUE_DEPTHS.includes(n.d))) return 'no rescue';
-  { const c = Object.values(N).filter(n => n.creature); if (tut ? c.length : c.length !== 1 || !RW_RESCUE_DEPTHS.includes(c[0].d) || !SPECIES[c[0].creature.sp] || (c[0].kind === 'workshop' && rescue) || !RW_CREATURES.some(q => q.sp === c[0].creature.sp && c[0].d >= q.d0 && c[0].d <= q.d1)) return 'creature'; }
+  { const c = Object.values(N).filter(n => n.creature); if (tut ? c.length : c.length !== 1 || !RW_RESCUE_DEPTHS.includes(c[0].d) || !SPECIES[c[0].creature.sp] || (c[0].kind === 'workshop' && rescue) || !creaturePool().some(q => q.sp === c[0].creature.sp && c[0].d >= q.d0 && c[0].d <= q.d1)) return 'creature'; }
   if (!tut && Object.values(N).some(n => n.kind === 'workshop' && rescue && !RW_RESCUE_DEPTHS.includes(n.d))) return 'early rescue';
   return ''; }
 // a known-good plan (one room at each depth, the route the game first shipped with) if a generated one ever fails its checks
@@ -634,7 +634,7 @@ class Expedition extends Farm {
   // Like a rescued one it joins two levels under the room's foes, counts for Rowan's missing companions and for the collection.
   trainerRecruit(w) { const tr = this.trainer, sp = w && w.sp, P = SPECIES[sp], st = S.run && S.run.rooms[this.roomKey]; if (!P || !tr || !st || st.recruit) return;
     if (modalOpen()) return this.time.delayedCall(800, () => this.trainerRecruit(w));
-    st.recruit = 'asked'; save(); const lv = Math.max(1, Math.round((S.run.depth - 1) * 8 / 6) - 1) + sk('free_lv'), at = [tr.x * T + 8, (tr.y + 2) * T + 12];
+    st.recruit = 'asked'; save(); const lv = Math.max(1, rwLv(S.run.depth) - 2) + sk('free_lv'), at = [tr.x * T + 8, (tr.y + 2) * T + 12];
     const pet = this.add.sprite(at[0], at[1], monTex(sp), 1).setOrigin(.5, spOY(sp)).setDepth(at[1]).setAlpha(0); pet.sp = sp; this.tweens.add({ targets: pet, alpha: 1, duration: 300 });
     if (this.anims.exists(sp + '_idle_down')) pet.play(sp + '_idle_down');
     modal(`<h2>${tr.name}'s ${P.name}</h2><div style="display:flex;gap:12px;align-items:center"><div>${monPic(sp, 64)}</div><p style="margin:0">${tr.name} turns away from ${P.name} without a word. It's thin, its coat is scuffed, and it looks up at you, then at ${S.mon.name}.<br><small>${P.type} · ${ROLES[P.role].name} · Level ${lv} · Farm job: ${JOBS[P.type].name}</small></p></div>
@@ -682,7 +682,7 @@ class Expedition extends Farm {
   // and it's yours whatever happens next (safe home, knocked out, or the game closed).
   freeCreature() { const C = this.room.creature, c = this.crit, N = rwNode(S.run), P = SPECIES[C.sp];
     if (!this.cleared) return toast('Deal with its captors first!', 1200); if (!N.creature || N.creature.done) return;
-    c.free = true; N.creature.done = true; C.done = true; SND.jingle('befriend'); const lv = Math.max(1, Math.round((S.run.depth - 1) * 8 / 6) - 1),   /* two levels under the foes at this depth */ mon = monNew(C.sp, lv + sk('free_lv'), C.fabled); (S.run.freed = S.run.freed || []).push({ sp: C.sp, name: mon.name, fabled: !!C.fabled }); stat('freed'); if (S.vq && typeof S.vq.rowan === 'number') { S.vq.rowan++; questUi(); }   /* Find the Missing Companions */
+    c.free = true; N.creature.done = true; C.done = true; SND.jingle('befriend'); const lv = Math.max(1, rwLv(S.run.depth) - 2),   /* two levels under the foes at this depth */ mon = monNew(C.sp, lv + sk('free_lv'), C.fabled); (S.run.freed = S.run.freed || []).push({ sp: C.sp, name: mon.name, fabled: !!C.fabled }); stat('freed'); if (S.vq && typeof S.vq.rowan === 'number') { S.vq.rowan++; questUi(); }   /* Find the Missing Companions */
     for (const im of c.cage) this.tweens.add({ targets: im, alpha: 0, y: im.y + 6, duration: 400, onComplete: () => im.destroy() }); this.room.grid[C.y][C.x] = 0; this.tweens.killTweensOf(c.spr);
     this.fx(c.spr.x, c.spr.y - 14, 'level_up'); this.tweens.add({ targets: c.spr, y: c.spr.y - 8, duration: 160, yoyo: true, repeat: 2, onComplete: () => this.tweens.add({ targets: c.spr, alpha: 0, duration: 500, delay: 300, onComplete: () => c.spr.destroy() }) });
     save(); rwHud(true, this); useBtn();
