@@ -253,3 +253,10 @@ Use the same prompts as the clinic, ranch and workshop (an outside picture and a
 - **Fisherman's hut:** a weathered blue hut on short stilts, nets and a rod by the door; inside, a stove, nets on the walls and a barrel of bait.
 - **General store:** a cosy shop with a striped awning and crates outside; inside, a counter and shelves of jars, sacks and tools.
 - **Tavern:** two storeys, a hanging sign with a pot on it, warm windows; inside, a bar, round tables, a hearth and a stew pot.
+
+## Art received (10 Dec 2026)
+
+The developer's ChatGPT sheets for prompts B (tileset) and C (props), plus a nature sheet (willows, dead tree, reeds, cattails, ferns, lily pads, mushrooms, rocks, logs), are in `art/sunken_hollows/source/`. `python3 tools/art/cut_swamp.py` cuts them to the 16 px pixel into `art/sunken_hollows/` (`sh_t_<row>_<n>` tiles, `sh_<name>` props) and `preview.png` is a sample room with the farmer (Art Bible step 3; not in the game yet). Found in the check:
+- The props and trees cut well at the world's pixel and sit right beside the farmer and the Rootwood's sizes.
+- The terrain only has water edges with grass above (shallow, deep, poison) plus 8 loose corner pieces; a pond also needs left, right and bottom edges and corners that line up with them. The "4 animated frames" of each water came as 4 different tiles, so the water can't animate yet. The marsh grass row was painted as one strip, so its tiles don't all repeat cleanly.
+- The poison vent's bubbles are left off (an effect, drawn separately).
