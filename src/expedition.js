@@ -1008,6 +1008,9 @@ const SH_SKIN = { rw_log0: ['sh_log'], rw_log1: ['sh_log'], rw_log2: ['sh_log_ho
   dc_foxglove: ['sh_cattails'], dc_reeds: ['sh_reeds'], dc_cattail: ['sh_cattails'], dc_cattail_s: ['sh_cattails'], dc_fern_b: ['sh_fern_curl'], dc_fern_d: ['sh_fern'],
   rw_leaves_a: null, rw_leaves_b: null, rw_leaves_c: null, rw_leaves_d: null };
 for (const k of ['rw_bush_g0', 'rw_bush_g1', 'rw_bush_g2', 'rw_bush_g3', 'rw_bush_g4', 'rw_bush_g5', 'rw_bush_l0', 'rw_bush_l1', 'rw_bush_l2', 'rw_bush_l3', 'rw_bush_o0', 'rw_bush_o1', 'rw_bush_r0']) SH_SKIN[k] = SH_BUSH;
+const SH_FOG = .3;   /* the share of Hollows rooms (depth 3 on, not guardian, alcove or trainer rooms) under fog: a starting value */
+const shFogRoom = room => { const R = S.run; if (!R || R.tut || room.kind === 'guardian' || room.kind === 'alcove') return false; const N = rwNode(R); if (!N || N.d < 3 || N.ev === 'trainer') return false;
+  return VG.hash((R.seed % 9973) + N.d * 31, String(N.id).charCodeAt(String(N.id).length - 1)) < SH_FOG; };
 const shSkin = (k, x, y) => { if (!rwSwamp() || !(k in SH_SKIN)) return k; const L = SH_SKIN[k]; if (!L) return null; const c = L[Math.floor(VG.hash(Math.round(x) * 3 + 1, Math.round(y) * 7) * L.length)]; return ASSETS[c] ? c : k; };
 // lily pads, and the odd flower, on open water
 function shLilies(sc, room) { const R = room.rand, n = room.w, nh = room.h; if (room.wtype === 'poison') return;
@@ -1088,6 +1091,11 @@ function rwDress(sc, room) {
   sc.shade = Array.from({ length: 10 }, () => ({ x: R() * n * T, y: R() * nh * T, r: 26 + R() * 44, v: 3 + R() * 5 }));
   sc.mist = swamp ? Array.from({ length: 18 }, () => ({ x: R() * n * T, y: (1 + R() * (nh - 2)) * T, r: 40 + R() * 60, v: 2 + R() * 5 })) : Array.from({ length: 8 }, () => ({ x: R() * n * T, y: (R() < .5 ? 2 + R() * 3 : nh - 5 + R() * 3) * T, r: 40 + R() * 50, v: 2 + R() * 4 }));
   sc.drag = swamp && room.kind !== 'guardian' ? Array.from({ length: 3 }, () => ({ x: (4 + R() * (n - 8)) * T, y: (4 + R() * (nh - 8)) * T, tx: 0, ty: 0, t: R() * 5, next: 0, c: [0x3CA3B2, 0x5BC9D2, 0x941366][Math.floor(R() * 3)] })) : [];   /* dragonflies over the swamp */
+  // fog rooms (11 Dec 2026, the Sunken Hollows plan): a few swamp rooms from depth 3 lie under thick fog; you see a little way round you and
+  // foes loom out of it. Chosen from the run's seed and the room's id, not a new roll, so a run under way keeps its own (`SH_FOG` share).
+  sc.fogIm = null; if (swamp && shFogRoom(room)) { if (!sc.textures.exists('sh_fogmask')) { const c = sc.textures.createCanvas('sh_fogmask', 512, 512), x = c.getContext(), gr = x.createRadialGradient(256, 256, 12, 256, 256, 38);
+      gr.addColorStop(0, 'rgba(196,214,204,0)'); gr.addColorStop(.5, 'rgba(196,214,204,.6)'); gr.addColorStop(1, 'rgba(184,202,192,.95)'); x.fillStyle = gr; x.fillRect(0, 0, 512, 512); c.refresh(); }
+    sc.fogIm = sc.add.image(0, 0, 'sh_fogmask').setScale(3.5).setDepth(8995); sc.time.delayedCall(700, () => toast('A thick fog lies over the water. Stay close to your Bloombeast.', 2600)); }
   sc.rwp = []; sc.flies = Array.from({ length: room.kind === 'alcove' || room.kind === 'guardian' || room.kind === 'ruins' ? 22 : swamp ? 16 : 8 }, () => ({ x: (3 + R() * (n - 6)) * T, y: (3 + R() * (nh - 6)) * T, vx: 0, vy: 0, ph: R() * 6, sp: .6 + R() * .8 }));
   sc.bugs = room.kind === 'guardian' ? [] : Array.from({ length: 3 }, () => ({ x: (4 + R() * (n - 8)) * T, y: (4 + R() * (nh - 8)) * T, tx: 0, ty: 0, t: R() * 5, next: 0, c: [0xF2B22B, 0xEBE4F2, 0x5BC9D2][Math.floor(R() * 3)] }));
   sc.rwT = 0; sc.wl = [];
@@ -1117,8 +1125,9 @@ function rwTick(sc, dt) {
   const L = cam.x - 40, Rt = cam.right + 40, Tp = cam.y - 60, B = cam.bottom + 60, inView = (x, y) => x > L && x < Rt && y > Tp && y < B;
   const emit = p => { if (P.length < 400) P.push(p); };
   sc.grade.setSize(sc.scale.width, sc.scale.height);
+  if (sc.fogIm) { const p = sc.p; sc.fogIm.setPosition(p.x + Math.sin(sc.rwT * .5) * 3, p.y - 10); sc.fogIm.setScale(3.5 + Math.sin(sc.rwT * .8) * .08); }   /* the fog breathes round you */
   const swamp = !!sc.wat || rwSwamp(), poison = sc.room.wtype === 'poison';
-  if (sc.wat) { const f = Math.floor(T0 * 3) % 4; if (f !== sc.watF) { sc.watF = f; sc.wat.setTexture('rww' + f); } }   /* the swamp's water ripples */
+  if (sc.wat) { const f = Math.floor(T0 * 3) % 4; if (f !== sc.watF) { sc.watF = f; sc.wat.('rww' + f); } }   /* the swamp's water ripples */
   for (const l of sc.lilies || []) if (l.by) l.im.y = l.by + Math.round(Math.sin(T0 * 1.2 + l.ph) * .6);
   for (const o of sc.rwdeco) if (inView(o.im.x, o.im.y)) o.im.x = o.bx + Math.round(Math.sin(T0 * 1.6 + o.ph) * wind * o.a);
   // falling leaves from the canopy, pollen, motes drifting in the light shafts, dust at your feet
