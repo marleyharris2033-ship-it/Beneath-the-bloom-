@@ -66,6 +66,8 @@ for _f in sorted(os.listdir(os.path.join(ROOT, 'art', 'camp'))):   # Hollis's ca
 for _b in ('blacksmith', 'clinic', 'ranch', 'workshop'):   # town buildings and the rooms inside them (tools/art/cut_town_building.py)
     A['tb_' + _b] = uri(_I.open(os.path.join(ROOT, 'art', 'town', _b + '.png')).convert('RGBA'))
     A['ti_' + _b] = uri(_I.open(os.path.join(ROOT, 'art', 'town', _b + '_inside.png')).convert('RGBA'))
+from hollows_homes import hollows_homes
+A.update(hollows_homes(uri))   # stand-in buildings for the Sunken Hollows villagers (11 Dec 2026)
 # Rootwood's farm art (tools/art/cut_farm_rootwood.py): the Ironbark tree, its sapling and stump, Glowroot's growth stages and the icons
 for k, f in (('ironbark', 'ironbark'), ('sap_ironbark', 'sap_ironbark'), ('stump_ironbark', 'stump_ironbark'), ('crops_rw', 'crops_rootwood'), ('i_ironbark_log', 'i_ironbark_log'), ('i_ironbark_seed', 'i_ironbark_seed'), ('i_glowroot', 'i_glowroot'), ('i_s_glowroot', 'i_s_glowroot')):
     A[k] = uri(_I.open(os.path.join(ROOT, 'art', 'farm', f + '.png')).convert('RGBA'))

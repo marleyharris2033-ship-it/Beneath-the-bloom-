@@ -185,3 +185,79 @@ function openPearls() { const have = () => invCount('bog_pearl');
         act: n => { n = Math.min(n, Math.floor(have() / p)); if (!n) return false; let got = 0;
           for (let i = 0; i < n; i++) { const it = rune ? (give || runeId(EL.order[Math.floor(Math.random() * EL.order.length)], 0)) : id; if (!invRoom(it, 1)) break; addItem(it, 1); got++; }
           if (!got) return false; invRemove('bog_pearl', got * p); sfx('coin'); toast(`Swapped ${got * p} pearls`, 1600); save(); ui(); return true; } }; }) }); }
+// ---------- The Hollows villagers move into town (11 Dec 2026, the developer: "add everything ... up until we finish chapter 2") ----------
+// Once their own quest is done, each wants a home on the town ground, exactly like the Rootwood's four (RESIDENTS, TOWN_B; resTalk does the
+// offer, following and placing). Their buildings are stand-ins (tools/build/hollows_homes.py: a Rootwood building with its roof recoloured)
+// until drawn ones come, so nobody works indoors yet. Trades (every number a starting value, the developer's to tune):
+// Pip's General Store (everyday goods and a daily special), Fern's Greenhouse (rare seeds), Arthur's Angler's Hut (buys fish above the bin,
+// sells tackle, tells you what's biting), Hazel's Tavern (today's dishes, and she buys yours above the bin).
+Object.assign(TOWN_B, {
+  store: { name: "Pip's General Store", img: 'tb_store', w: 8, h: 4, door: 3, stand: [5, 4], cost: { gold: 650, wood: 80, stone: 40, bog_reed: 20, iron_bar: 2 }, glyph: 'workshop' },
+  greenhouse: { name: "Fern's Greenhouse", img: 'tb_greenhouse', w: 8, h: 4, door: 3, stand: [5, 4], cost: { gold: 600, wood: 60, stone: 30, mirewillow_log: 10, bog_reed: 15 }, glyph: 'clinic' },
+  angler: { name: "Arthur's Angler's Hut", img: 'tb_angler', w: 8, h: 4, door: 3, stand: [5, 4], cost: { gold: 550, wood: 60, stone: 20, bog_reed: 20, mirewillow_log: 8 }, glyph: 'workshop' },
+  tavern: { name: "Hazel's Tavern", img: 'tb_tavern', w: 8, h: 4, door: 3, stand: [5, 4], cost: { gold: 700, wood: 80, stone: 50, mirewillow_log: 15, iron_bar: 2 }, glyph: 'blacksmith' },
+});
+const SH_HOME = {
+  pip: { b: 'store', what: 'shopkeeper', place: 'shop', service: ['Shop', () => openPipShop()],
+    offer: "{happy}A proper shop! Shelves, a counter, a bell on the door. Find me a spot on the town ground and I'll stock it.",
+    lines: ["{happy}Welcome, welcome! If I haven't got it, I know someone who nearly has.", "{laugh}I've stopped dropping my satchels. Mostly.", "{idea}Today's special is special. Probably."] },
+  fern: { b: 'greenhouse', what: 'gardener', place: 'greenhouse', service: ['Seeds', () => openFernSeeds()],
+    offer: "{idea}Glass and good soil, that's all I ask. Find me some sunny ground in town and I'll grow you a greenhouse.",
+    lines: ["{happy}Marshlilies like wet feet. Glowroot likes to be left alone. So do I, before breakfast.", "{think}Every seed's a promise. Some just take longer to keep."] },
+  arthur: { b: 'angler', what: 'angler', place: 'hut', service: ['Fish market', () => openArthurFish()],
+    offer: "{think}A hut near the road, a bench out front, a barrel for the catch. Find me a spot and I'll buy every fish you land.",
+    lines: ["{think}Patience. That's fishing. That's everything, really.", "{wink}Rain on the water brings the big ones up. Remember that."] },
+  hazel: { b: 'tavern', what: 'cook', place: 'tavern', service: ['Kitchen', () => openHazel()],
+    offer: "{happy}A kitchen again! Find me a spot on the town ground and I'll open a tavern. Nobody adventures on an empty stomach.",
+    lines: ["{happy}Sit, eat, then go and save the world. In that order.", "{laugh}My recipe book survived the swamp. My patience did not."] },
+};
+for (const [id, H] of Object.entries(SH_HOME)) { const first = VILLAGER[id] ? VILLAGER[id].split(' ')[0] : id;
+  RESIDENTS[id] = { name: VILLAGER[id] || first, first, b: H.b, spr: 'v_' + id, anim: npcAnim(id), what: H.what, place: H.place, ready: () => (S.vq || {})[id] === 'done',
+    offerSeq: [[first, [H.offer]]], offer: H.offer, placed: [["{happy}Here? Oh, yes. This will do nicely.", "{idea}It'll be standing by morning."]],
+    chat: H.lines, tell: [[H.lines[0]]], lead: "{happy}Lead on! Talk to me when you've found the spot.", here: '{think}Here, you reckon?', away: "{think}This isn't the town ground. It's east of your farm.",
+    building: "{happy}By morning! I'll try not to get under the builders' feet.", open: () => H.lines[Math.floor(Math.random() * H.lines.length)], service: H.service, extra: [] }; }
+Object.assign(B_UP_FX, { pip: ['Shop: everyday goods and one daily special', 'Two daily specials', 'Everything 10% cheaper'],
+  fern: ['Seeds: rare seeds, a few a day', 'Three fertiliser each morning', 'And a Glowroot seed each morning'],
+  arthur: ['Fish market: fish bought at a third over the bin', 'Two Reed Bait each morning', 'Fish bought at half over the bin'],
+  hazel: ['Kitchen: three dishes a day, and she buys yours', 'A dish of the day each morning', 'Your dishes bought at half over the bin'] });
+Object.assign(GIFT2, { fern: { fertiliser: 3 }, arthur: { reed_bait: 2 } });
+RESIDENTS.fern.gift = { fertiliser: 3, seed_glowroot: 1 }; RESIDENTS.fern.giftSay = '{happy}I potted these up for you this morning.';
+RESIDENTS.arthur.gift = { reed_bait: 2 }; RESIDENTS.arthur.giftSay = "{wink}Fresh bait. Don't eat it.";
+RESIDENTS.hazel.gift = null;
+// shared: a day's stock with per-item limits, kept per shop (S.shop2, new field: shop -> { day, n: { id: bought } })
+function shop2(key) { const all = S.shop2 = S.shop2 || {}; if (!all[key] || all[key].day !== S.day) all[key] = { day: S.day, n: {} }; return all[key]; }
+function shopRows(key, list, disc = 1) { const D = shop2(key);
+  return list.filter(([id]) => ITEMS[id]).map(([id, price0, per]) => { const price = Math.max(1, Math.round(price0 * disc)), left = per - (D.n[id] || 0), max = Math.max(0, Math.min(left, Math.floor(S.gold / price), roomFor(id)));
+    return { k: id, icon: itemIcon(id), name: itemName(id), sub: `${left} left today${invCount(id) ? ` · you have ${invCount(id)}` : ''}`, tag: `${price}g`, max, why: !left ? 'Sold out today' : S.gold < price ? `Needs ${price}g` : 'Your inventory is full',
+      verb: 'Buy', cost: n => `${(n * price).toLocaleString()}g`, act: n => { if (S.gold < n * price) return false; S.gold -= n * price; D.n[id] = (D.n[id] || 0) + n; addItem(id, n); sfx('coin'); return true; } }; }); }
+const daySeed = k => mulberry((S.day * 7919 + k.length * 131) >>> 0);
+// Pip: everyday goods and a daily special (a rare thing at a mark-up)
+const PIP_STOCK = [['kibble', 60, 10], ['veg_biscuit', 180, 5], ['fertiliser', 40, 10], ['reed_bait', 35, 10], ['fishing_rod', 400, 1], ['toy_ball', 60, 2], ['chest', 250, 2], ['xp_treat_0', 160, 3]];
+const PIP_SPECIAL = [['seed_glowroot', 260], ['ironbark_seed', 240], ['seed_marshlily', 280], ['mirewillow_seed', 320], ['amber', 220], ['crystal', 300], ['egg_rootwood', 900], ['xp_treat_1', 520]];
+function openPipShop() { const t = bTier('pip'), r = daySeed('pip'), sp = []; const pool = PIP_SPECIAL.filter(([id]) => ITEMS[id]);
+  for (let i = 0; i < (t >= 2 ? 2 : 1) && pool.length; i++) sp.push([...pool.splice(Math.floor(r() * pool.length), 1)[0], 1]);
+  pickMenu({ id: 'pip_shop', title: "Pip's General Store", intro: `You have ${S.gold.toLocaleString()}g. "Today's special${sp.length > 1 ? 's are' : ' is'} at the top. Don't tell Hollis the prices."`, redraw: openPipShop,
+    rows: shopRows('pip', [...sp, ...PIP_STOCK], t >= 3 ? .9 : 1) }); }
+// Fern: rare seeds, a few a day
+const FERN_STOCK = [['seed_glowroot', 160, 3], ['ironbark_seed', 140, 3], ['seed_marshlily', 180, 3], ['mirewillow_seed', 220, 2], ['seed_herb', 15, 10]];
+function openFernSeeds() { pickMenu({ id: 'fern_seeds', title: "Fern's Greenhouse", intro: `You have ${S.gold.toLocaleString()}g. "Rare ones today. Plant them somewhere they'll be loved."`, redraw: openFernSeeds, rows: shopRows('fern', FERN_STOCK) }); }
+// Arthur: buys fish above the bin, sells tackle, and says what's biting now
+const fishPay = () => bTier('arthur') >= 3 ? 1.5 : 1.33;
+function openArthurFish(tab = 'sell') { const ids = [...new Set(S.inv.filter(q => q && FISH[q.id]).map(q => q.id))];
+  const sell = ids.map(id => { const p = Math.round(ITEMS[id].sell * fishPay()), n = invCount(id);
+    return { k: id, icon: itemIcon(id), name: itemName(id), sub: `You have ${n}`, tag: `${p}g`, max: n, why: 'None left', verb: 'Sell', cost: m => `+${(m * p).toLocaleString()}g`, act: m => { if (invCount(id) < m) return false; invRemove(id, m); S.gold += m * p; stat('fishsold'); sfx('coin'); return true; } }; });
+  const bite = Object.entries(FISH).sort((a, b) => b[1][2] - a[1][2]).slice(0, 3).map(([id]) => itemName(id)).join(', ');
+  pickMenu({ id: 'arthur', title: "Arthur's Angler's Hut", tabs: [['sell', 'Sell fish'], ['buy', 'Tackle']], tab, onTab: k => openArthurFish(k), redraw: () => openArthurFish(tab),
+    intro: tab === 'sell' ? `"I pay a fair bit over the bin. Mostly biting today: ${bite}${S.rain || S.weather === 'rain' ? ', and the rain is bringing up the rare ones' : ''}."` : `You have ${S.gold.toLocaleString()}g.`,
+    rows: tab === 'sell' ? (sell.length ? sell : []) : shopRows('arthur', [['reed_bait', 30, 10], ['fishing_rod', 380, 1], ['willow_rod', 900, 1]]), empty: "You've no fish on you. Go and catch some!" }); }
+// Hazel: three dishes a day to buy (a dish eaten at home is Well Fed for the next trip), and she buys your dishes above the bin
+const hazelPay = () => bTier('hazel') >= 3 ? 1.5 : 1.25;
+function openHazel(tab = 'buy') { const r = daySeed('hazel'), pool = COOKING.map(c => c.out).filter(id => ITEMS[id] && ITEMS[id].eat), menu = [];
+  for (let i = 0; i < 3 && pool.length; i++) { const id = pool.splice(Math.floor(r() * pool.length), 1)[0]; menu.push([id, Math.round(ITEMS[id].sell * 1.2), 2]); }
+  const mine = [...new Set(S.inv.filter(q => q && ITEMS[q.id] && ITEMS[q.id].meal).map(q => q.id))].map(id => { const p = Math.round(ITEMS[id].sell * hazelPay()), n = invCount(id);
+    return { k: id, icon: itemIcon(id), name: itemName(id), sub: `You have ${n}`, tag: `${p}g`, max: n, why: 'None left', verb: 'Sell', cost: m => `+${(m * p).toLocaleString()}g`, act: m => { if (invCount(id) < m) return false; invRemove(id, m); S.gold += m * p; sfx('coin'); return true; } }; });
+  pickMenu({ id: 'hazel', title: "Hazel's Tavern", tabs: [['buy', "Today's menu"], ['sell', 'Sell dishes']], tab, onTab: k => openHazel(k), redraw: () => openHazel(tab),
+    intro: tab === 'buy' ? `You have ${S.gold.toLocaleString()}g. "Eat one at home before a trip and you'll go out Well Fed."` : '"I\'ll take good cooking off your hands. Better than the bin pays."', rows: tab === 'buy' ? shopRows('hazel', menu) : mine, empty: 'No dishes on you. Cook some at your pot!' }); }
+// Hazel's dish of the day at tier 2 and up (handed over when you talk to her, like the other morning gifts)
+{ const g = Object.getOwnPropertyDescriptor(RESIDENTS.hazel, 'gift'); RESIDENTS.hazel.giftSay = "{happy}Dish of the day. On the house."; Object.defineProperty(RESIDENTS.hazel, 'gift', { get: () => { const r = daySeed('hazelgift'), pool = COOKING.map(c => c.out).filter(id => ITEMS[id] && ITEMS[id].eat); return { [pool[Math.floor(r() * pool.length)]]: 1 }; } }); }
+Object.defineProperty(GIFT2, 'hazel', { get: () => RESIDENTS.hazel.gift, enumerable: true });
