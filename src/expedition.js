@@ -208,7 +208,7 @@ function rwScene() { if (!game.scene.getScene('rootwood')) game.scene.add('rootw
 // a run gives about a fifth fewer resources (9 Dec 2026, the developer: "a bit too many resources on runs reduce that by about 20% across the
 // whole run"). Each kind of thing keeps a running fifth in S.run.cut (new field) and whole ones come off the next gains of it, so over
 // a run it comes to RUN_CUT without a random roll (a lone drop is sometimes the one that goes). Not weapons, armour, Runestones, seeds or quest items; not the first trip.
-const RUN_CUT = .2, rwCutOk = id => { const it = ITEMS[id]; return it && it.stack > 1 && !it.weapon && !it.armour && !id.startsWith('rune_') && !id.startsWith('seed_') && !/_seed$|^rw_plans$/.test(id); };
+const RUN_CUT = .2, rwCutOk = id => { const it = ITEMS[id]; return it && it.stack > 1 && !it.weapon && !it.armour && !it.mxp && !it.egg && !id.startsWith('rune_') && !id.startsWith('seed_') && !/_seed$|^rw_plans$/.test(id); };
 function rwCut(id, n) { const R = S.run; if (!R || R.tut || !rwCutOk(id)) return n; const C = R.cut = R.cut || {}; C[id] = (C[id] || 0) + n * RUN_CUT;
   const k = Math.min(Math.floor(C[id]), n); if (k > 0) C[id] -= k; return n - k; }
 function rwGain(id, n) { if (!ITEMS[id] || n <= 0) return 0; n = rwCut(id, n); const left = addItem(id, n) || 0, got = n - left; if (got && FOUND[id]) hint('found'); if (got && FOUND[id] && /epic|legend/.test(FOUND[id].r)) stat('epic'); if (S.run && got) S.run.got[id] = (S.run.got[id] || 0) + got; return got; }
@@ -409,8 +409,9 @@ function rwBuild(R, depth, alcove, tpl, salt) {
     if (i >= N0) k = room.flav === 'ore' ? pick(['copper', 'copper', 'iron', 'rock']) : room.flav === 'wood' ? (hides(s[0], s[1]) ? 'stump' : pick(['tree', 'tree', 'stump'])) : pick(['forage', 'forage', 'forage', 'forage']);   /* no extra berry bushes (10 Dec 2026: runs shouldn't feed themselves) */
     if ((k === 'iron' || k === 'crystal') && !oreOk(k, depth)) k = 'copper';   /* iron and crystal only deep in the Rootwood (ORE_DEEP) */
     if (k === 'forage' && rand() < .18) k = 'berry';   /* .18 (was .35): about half as many berry bushes, 10 Dec 2026 */
-    if (k === 'forage' && !R.tut && ((N.seed >>> 3) + s[0] * 31 + s[1] * 17) % RW_SEED.wild === 0) k = 'glowroot';   /* decided from where it is, not by another roll, so rooms of a run already under way keep their layout */
-    room.nodes.push({ k, x: s[0], y: s[1] }); if (k !== 'forage' && k !== 'glowroot') G[s[1]][s[0]] = 3; }
+    if (k === 'forage' && !R.tut && ((N.seed >>> 3) + s[0] * 31 + s[1] * 17) % RW_SEED.wild === 0) k = 'glowroot';
+    else if (k === 'forage' && !R.tut && ((N.seed >>> 5) + s[0] * 13 + s[1] * 29) % EGG_NEST === 0) k = 'nest';   /* a Bloombeast nest (11 Dec 2026), also chosen by where it is */   /* decided from where it is, not by another roll, so rooms of a run already under way keep their layout */
+    room.nodes.push({ k, x: s[0], y: s[1] }); if (k !== 'forage' && k !== 'glowroot' && k !== 'nest') G[s[1]][s[0]] = 3; }
   // foes: a budget that grows with depth, spread round the room away from the way in
   if (kind !== 'alcove') {
     const RG = rwR(), PL = RG.pool || RW_POOL, pool = PL[Math.min(7, depth)] || PL[1]; let budget = 4 + depth * 1.6 + (room.flav === 'danger' ? 3 : 0); const list = [];
@@ -619,7 +620,7 @@ class Expedition extends Farm {
       const items = D.drop(this.room.flav), got = {}; if (D.need) axeDone(D.need); if (items.mirewillow_log) stat('mirewillow', items.mirewillow_log);
       { const prim = Object.keys(items)[0]; let ex = 0; if (Math.random() * 100 < sk('forage_extra') + Math.min(30, heroStat('luck'))) ex++; if ((nd.k === 'copper' || nd.k === 'iron') && Math.random() * 100 < sk('ore_extra')) ex++; if (prim) items[prim] += ex + (skHas('surge') ? 1 : 0); } for (const [id, k] of Object.entries(items)) { const n = rwGain(id, k); if (n) got[id] = n; }
       if (Object.keys(got).length) { this.pop(nd.x, nd.y, got); toast(Object.entries(got).map(([id, k]) => `+${k} ${itemName(id)}`).join('   '), 1600); }
-      nd.gone = true; if (nd.mark) nd.mark.destroy(); if (nd.pin) nd.pin.destroy(); if (nd.ring) nd.ring.destroy(); S.run.rooms[this.roomKey].taken.push(nd.i); glowOff(this, nd.glowIm); if (nd.k !== 'forage' && nd.k !== 'berry' && nd.k !== 'glowroot') this.room.grid[nd.y][nd.x] = 0;
+      nd.gone = true; if (nd.mark) nd.mark.destroy(); if (nd.pin) nd.pin.destroy(); if (nd.ring) nd.ring.destroy(); S.run.rooms[this.roomKey].taken.push(nd.i); glowOff(this, nd.glowIm); if (nd.k !== 'forage' && nd.k !== 'berry' && nd.k !== 'glowroot' && nd.k !== 'nest') this.room.grid[nd.y][nd.x] = 0;
       if (nd.spr) { const s = nd.spr; this.tweens.add({ targets: s, alpha: 0, y: s.y + (D.tree ? 0 : 3), angle: D.tree ? 70 : 0, duration: 450, onComplete: () => s.destroy() }); }
       if (D.tree) this.add.image(nd.x * T + 8, (nd.y + 1) * T + 2, rwStumpOf(nd)).setOrigin(.5, 1).setDepth((nd.y + 1) * T - 1);
       ui(); save(); });
@@ -656,7 +657,7 @@ class Expedition extends Farm {
     toast('It split in two!', 1400); }
   openChest() { const c = this.chest; if (!c || c.open) return toast('Empty now.', 1200); if (!this.cleared) return toast('Deal with the foes first!', 1400);
     const d = S.run.depth, gold = Math.round(CHEST.gold(d) * (1 + sk('hidden_paths') / 100)), got = {}; c.open = true; stat('chest'); bountyEv('chest'); (S.run.rooms[this.roomKey] || {}).chest = 1; S.gold += gold; c.spr.setTint(0x9A8A7A); sfx('coin'); this.cam.flash(200, 255, 230, 160);
-    const el0 = rwRegK() === 'hollows' && Math.random() < 1 / 11 ? 'Tide' : EL.order[Math.floor(Math.random() * EL.order.length)], id = runeId(el0, Math.random() < CHEST.uncommon ? 1 : 0), k = rwGain(id, 1);   /* in the Hollows Tide comes up twice as often as any other */ if (k) got[id] = k; const a = rwGain('amber', 1); if (a) got.amber = a; { const r = Math.random() < .3 ? 1 : 0, t = treatGet(r, 1); if (t) got[treatId(r)] = t; }
+    const el0 = rwRegK() === 'hollows' && Math.random() < 1 / 11 ? 'Tide' : EL.order[Math.floor(Math.random() * EL.order.length)], id = runeId(el0, Math.random() < CHEST.uncommon ? 1 : 0), k = rwGain(id, 1);   /* in the Hollows Tide comes up twice as often as any other */ if (k) got[id] = k; const a = rwGain('amber', 1); if (a) got.amber = a; { const r = Math.random() < .3 ? 1 : 0, t = treatGet(r, 1); if (t) got[treatId(r)] = t; } if (Math.random() < EGG_CHEST) { const e = eggOf(), k3 = rwGain(e, 1); if (k3) got[e] = k3; }
     if (Math.random() < FOUND_ODDS.chest + sk('relic') / 100) { const f = foundPick('chest', d); if (f && rwGain(f, 1)) got[f] = 1; }   /* found gear (8 Dec 2026): a weapon from the region's metal */
     this.pop(this.room.chest[0], this.room.chest[1], got); toast(`Treasure! ${gold}g${k ? ' and ' + aOrAn(itemName(id)) : ''}.`, 2600); ui(); save(); rwHud(true, this); }
   openTrader() { const R = S.run, key = this.roomKey, stock = (R.trade = R.trade || {})[key] = R.trade[key] || TRADER.map(([id, p, n]) => [id === 'rune' ? runeId(EL.order[Math.floor(Math.random() * EL.order.length)], 0) : id, p, n]);
@@ -880,6 +881,7 @@ const RW_NODE = {
   crystal: { tex: ['rw_crystal_a', 'rw_crystal_c'], anim: 'mine', hp: 3, chip: 0x5BC9D2, drop: () => ({ crystal: 1 + (Math.random() < .3 ? 1 : 0) }) },
   forage: { tex: ['dc_mush_big', 'rw_mush_patch', 'dc_mush_red'], anim: 'pick', hp: 1, chip: 0xF2B22B, drop: () => (Math.random() < .55 ? { wild_mushroom: 1 + (Math.random() < .3 ? 1 : 0) } : Math.random() < .5 ? { hazelnut: 2 } : { chanterelle: 1 }) },
   glowroot: { tex: ['rw_glowroot'], anim: 'pick', hp: 1, chip: 0xFFD060, glow: 0xFFD060, drop: () => ({ glowroot: 1 + (Math.random() < .5 ? 1 : 0), ...(Math.random() < RW_SEED.glowroot * (1 + sk('rare_find') / 100) ? { seed_glowroot: 1 } : {}) }) },   /* wild Glowroot: Rootwood's own crop */
+  nest: { tex: ['rw_nest'], anim: 'pick', hp: 1, chip: 0xAA8F5A, drop: () => ({ [eggOf()]: 1, ...(Math.random() < .4 ? { wild_feather: 1 } : {}) }) },   /* a Bloombeast nest: an egg to hatch at Rowan's ranch (src/training.js) */
   berry: { tex: ['o_hearthberry_bush'], anim: 'pick', hp: 1, chip: 0xCB2A2A, drop: () => ({ hearthberry: 2 + Math.floor(Math.random() * 2), ...(Math.random() < .3 ? { blackberry: 2 } : {}) }) },
 };
 
@@ -1043,7 +1045,7 @@ function rwDress(sc, room) {
   // resources
   const taken = new Set((S.run.rooms[sc.roomKey] || { taken: [] }).taken);
   room.nodes.forEach((nd, i) => { const D = rwND(nd.k), o = { ...nd, i, hp: D.hp, lock: !(S.run.rooms[sc.roomKey] || {}).cleared && room.kind !== 'alcove' };
-    if (taken.has(i)) { if (nd.k !== 'forage' && nd.k !== 'berry' && nd.k !== 'glowroot') room.grid[nd.y][nd.x] = 0; if (D.tree) sc.add.image(nd.x * T + 8, (nd.y + 1) * T + 2, rwStumpOf(nd)).setOrigin(.5, 1).setDepth((nd.y + 1) * T - 1); return; }
+    if (taken.has(i)) { if (nd.k !== 'forage' && nd.k !== 'berry' && nd.k !== 'glowroot' && nd.k !== 'nest') room.grid[nd.y][nd.x] = 0; if (D.tree) sc.add.image(nd.x * T + 8, (nd.y + 1) * T + 2, rwStumpOf(nd)).setOrigin(.5, 1).setDepth((nd.y + 1) * T - 1); return; }
     const tex = D.tex[Math.floor(R() * D.tex.length)]; if (sc.textures.exists(tex)) { o.spr = sc.add.image(nd.x * T + 8, (nd.y + 1) * T - (D.anim === 'pick' ? 1 : 0), tex).setOrigin(.5, 1).setDepth((nd.y + 1) * T - 2); if (D.tree) sc.tallProps.push(o.spr); if (D.glow) o.glowIm = softGlow(sc, nd.x * T + 8, (nd.y + 1) * T - 6, D.glow, (nd.y + 1) * T - 3); }
     if (o.spr) { const ic = Object.keys(D.drop(null)).find(id => ITEMS[id]) || 'wood', top = o.spr.y - Math.min(o.spr.height, 40) - 5;
       o.pin = sc.add.circle(nd.x * T + 8, top - 3, 8, 0xF6ECD2).setStrokeStyle(1.5, 0x3A3A50).setDepth(9399);

@@ -56,6 +56,24 @@ Still open: stats for every reward, guardian piece and trident (region by region
 - Luna's tailor shop: masks (302, 305, 314), astronaut helmet (306), winter set (281, 284, 289, 280). Tobias: rings and necklaces from the pack's gem pieces. Cursed shrines and treasure rooms: the elemental tool sets (29 to 114), one region's set at a time. Tridents: 171 to 185.
 - Helms, masks, crowns, horns, hats and the wreath need a drawn head piece each (like `tools/art/draw_headgear.py`), one pilot first (Art Bible section 7).
 
+## The valley grows (agreed 11 Dec 2026)
+
+The map is 26 tiles wider to the east and the town ground runs into it (x 80-158), room for about 30-36 buildings with roads. Four tracks lead out of the valley, each blocked by something you can see from the start, with a sign saying what opens it (`EXITS` in src/game.js). Each place beyond is built when its unlock comes in the story. Unlock points are starting values, the developer's to change.
+
+| Way out | Place | What it's for | Opens when |
+|---|---|---|---|
+| West, past the lake | The Lakeshore | Jetty, rowboat to the deep water, crab pots, rare fish that only bite at certain hours and in certain weather; Arthur's home | Arthur's Glowfin quest is done (Sunken Hollows) |
+| South, the valley road | The Proving Grounds | Trainer rematches, a weekly ladder for treats and Runestones, practice for night raids | After the first night raid |
+| North, up the river | The Old Quarry | Mine down floor by floor: deeper floors, better ore, worse company; a lantern that burns down | Dustfall Canyon's miners clear the rockfall (region 3) |
+| East, past the town | The Wildwood Sanctuary | The herd roams free, eggs hatch, wild Bloombeasts visit to be befriended, breeding | Rowan's ranch at tier 3 |
+
+### Eggs, potential and breeding
+
+- **Potential** (in): every Bloombeast has 0-5 stars in each stat, rolled when it joins. 0 stars grows that stat at 0.8 of its species' rate, 5 stars at 1.2. Shown on its Growth page as Modest, Good, Great, Outstanding or Perfect.
+- **Eggs** (in): one egg a region, found in nests in run rooms and sometimes in treasure chests. Rowan's incubator at the ranch has a nest box a tier; an egg hatches in 3 days into one of its region's Bloombeasts, level 1, with at least 2 stars in every stat.
+- **Breeding** (planned for the Sanctuary): leave two Bloombeasts of the same element (or any two, at a lower chance) in the Sanctuary's nesting grove overnight for a chance of an egg of either parent's line. Each stat's stars come from one parent or the other at random, with a small chance of one more star. A Bloombeast can breed once every few days, and the grove grows with upgrades. Rare items (a Heartwood charm, a Moonpetal) could favour the better parent's stars or a rare colouring. Hatched in the Sanctuary's own incubator, which is bigger than Rowan's.
+- **Still to decide**: whether rare colourings ("Fabled") can be bred, whether potential can be raised later (a rare treat, say), and how many eggs a day the grove can make.
+
 ## Build order
 
 1. Finish the Rootwood (the free demo): **done 8 Dec 2026**: weapons in hand, weapon mastery and its perks, 25 achievements, the Chief's gear, Hollis's coat and the four keepsakes, the finished skill trees, the full soundtrack, the farm's gear and town orders, Rootwood Restored and the demo's end. Gate passed: every stage from the dream to Rootwood Restored has a quest to follow (checked stage by stage in the game).

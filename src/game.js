@@ -7,7 +7,7 @@
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '__BUILD__';
+const T = 16, W = 170, OW = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '__BUILD__';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -496,7 +496,7 @@ function rwCreaturePick(d, kind, rand) { const at = creaturePool().filter(q => d
 // ---------- your Fablemon: one beside you (S.mon), up to two more travelling with you (S.team), the rest at home (S.ranch) ----------
 const TEAM_MAX = 3;
 const monAll = () => [S.mon, ...(S.team || []), ...(S.ranch || [])];
-function monNew(sp, lv, fabled) { S.monSeq = (S.monSeq || 1) + 1; const P = SPECIES[sp]; return { id: S.monSeq, sp, name: P.name, lv, xp: 0, hp: monMaxOf({ sp, lv }), st: {}, pts: (lv - 1) * 3, bond: 0, ...(fabled ? { fabled: true } : {}) }; }
+function monNew(sp, lv, fabled, potMin = 0) { S.monSeq = (S.monSeq || 1) + 1; const P = SPECIES[sp], pot = potRoll(Math.random, potMin); return { id: S.monSeq, sp, name: P.name, lv, xp: 0, pot, hp: monMaxOf({ sp, lv, pot }), st: {}, pts: (lv - 1) * 3, bond: 0, ...(fabled ? { fabled: true } : {}) }; }
 // a rescued Fablemon joins the team if there's room; otherwise you choose who goes home (called once per rescue)
 function monGrant(c, done) { S.team = S.team || []; S.ranch = S.ranch || []; const newRW = !(S.seen || {})[c.sp] && [...RW_CREATURES, ...SH_CREATURES].some(q => q.sp === c.sp); (S.seen = S.seen || {})[c.sp] = 1;
   if (newRW) setTimeout(() => toast(`New in your collection: ${dexAll()[0]} of ${dexAll()[1]} Bloombeasts${dexDue() ? '. A reward is waiting in your journal' : ''}.`, 3200), 2600);
@@ -542,7 +542,17 @@ const MON_GROW = {
 const monGrow = sp => { const g = MON_GROW[sp]; if (g) return { pow: g[0], vit: g[1], def: g[2], spd: g[3] }; const P = SPECIES[sp] || SPECIES.emberkin; return MON_ROLE_GROW[P.role] || MON_ROLE_GROW.melee; };
 const monNote = sp => (MON_GROW[sp] || [])[4] || '';
 // a stat of any Bloombeast record (the partner, the party, the herd): its species' start and growth, plus the points spent on it
-const monStatOf = (c, k) => { const g = monGrow(c.sp || 'emberkin')[k]; return Math.round(MON_BASE[k] * g) + ((c.st || {})[k] || 0) + Math.floor((c.lv - 1) * g); };
+// Potential (11 Dec 2026, the developer: "a version of ivs ... like Pokemon where each monster we catch can have its own potential"): every
+// Bloombeast has 0-5 stars in each stat (c.pot, new field on every record), rolled when it joins; 0 stars grows that stat at 0.8 of its
+// species' rate, 5 stars at 1.2 (2.5 stars, the average, is the rate it always had). An older one gets its stars once, from its id, so
+// they never change. Eggs hatch with at least 2 stars in every stat. Starting values, the developer's to tune.
+const POT_MAX = 5, POT_STEP = .08, POT_STATS = ['pow', 'vit', 'def', 'spd'];
+const potRoll = (rng = Math.random, min = 0) => { const o = {}; for (const k of POT_STATS) o[k] = Math.max(min, Math.min(POT_MAX, Math.floor((rng() + rng()) * 3))); return o; };
+function monPot(c) { if (!c.pot) c.pot = potRoll(mulberry(((c.id || 1) * 9973 + POT_STATS.length) >>> 0)); return c.pot; }
+const potSum = c => POT_STATS.reduce((a, k) => a + (monPot(c)[k] || 0), 0);
+const potWord = c => { const n = potSum(c); return n >= 19 ? 'Perfect' : n >= 15 ? 'Outstanding' : n >= 11 ? 'Great' : n >= 7 ? 'Good' : 'Modest'; };
+const monStatOf = (c, k) => { const g = monGrow(c.sp || 'emberkin')[k], p = monPot(c)[k]; return Math.round(MON_BASE[k] * g) + ((c.st || {})[k] || 0) + Math.floor((c.lv - 1) * g * (1 + POT_STEP * (p - 2.5))); };
+const potHtml = c => `<div class="jgrow"><small><b>${potWord(c)}</b> potential (${potSum(c)} of ${POT_MAX * 4} stars)</small><span class="pots">${POT_STATS.map(k => `<small>${MON_STATS[k][0]} <span class="pstar">${'★'.repeat(monPot(c)[k])}<i>${'★'.repeat(POT_MAX - monPot(c)[k])}</i></span></small>`).join('')}</span></div>`;
 const monMaxOf = c => Math.round(20 + monStatOf(c, 'vit') * 6);
 // time between its attacks in ms: Speed now keeps counting at every level (11 Dec 2026; it used to stop at 600 ms by about level 15, which
 // would have wasted the fast species' growth). A starting value, the developer's to tune.
@@ -1452,13 +1462,17 @@ const ROOTGATE = { x: 68, y: 6, w: 7, h: 8, door: [71, 14] };
 const PLAZA = { x: 60, y: 15, w: 23, h: 7 };
 let PATH_RIM_THIN = true;
 // open ground for building the town, and the wild places where Fablemon roam (deeper wilds, tougher Fablemon)
-const TOWN = { x0: 80, y0: 28, x1: 132, y1: 80 };
+const TOWN = { x0: 80, y0: 28, x1: 158, y1: 80 }, TOWN0 = { x0: 80, y0: 28, x1: 132, y1: 80 };
+// The map grew east (11 Dec 2026, the developer: "extend the whole map to the east by about half the width of the town"): W went from 144
+// (OW) to 170 and the town ground from x 132 to 158. Everything west of OW is generated exactly as before (same random draws in the same
+// order, with the old width and town), so no save's trees, rocks or border move; the new strip has random draws of its own.
 const WILDS = [
   { name: 'Mossy Glade', x0: 6, y0: 6, x1: 22, y1: 22, lv: [3, 5] },
   { name: 'Eastern Meadow', x0: 108, y0: 86, x1: 134, y1: 104, lv: [4, 7] },
   { name: 'Stony Heights', x0: 98, y0: 6, x1: 134, y1: 20, lv: [6, 9] },
 ];
 const MEADOW = WILDS[1];
+const inTownXY0 = (x, y) => x >= TOWN.x0 && x <= TOWN.x1 && y >= TOWN.y0 && y <= TOWN.y1;
 const inWild = (x, y) => WILDS.some(z => x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1);
 const nearHome = (x, y, r) => Math.hypot(x - (O.x + 29), y - (O.y + 13)) < r;
 // roads: the valley road from the south up to the Rootgate, a lane across the farm to it, the farmhouse path
@@ -1480,34 +1494,45 @@ const RUINS = [[61, 14, 'o_pillar'], [81, 14, 'o_pillar'], [61, 22, 'o_pillar'],
 for (const [x, y, k] of RUINS) { if (k === 'o_wall') rect(solid, x, y, 4, 1, true); else solid[y][x] = true; }
 // the forest round the valley: a thick edge of big trees, open where the road leaves to the south
 const BORDER = [];
+const OPEN_E = (x, y) => x >= OW - 4 && x < OW && y >= 4 && y < H - 4;   /* the old east edge of trees, opened onto the new land */
 { const R = mulberry(5150);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const d = Math.min(x, y, W - 1 - x, H - 1 - y), road = x >= 70 && x <= 73 && y > H - 6;
+  for (let y = 0; y < H; y++) for (let x = 0; x < OW; x++) {
+    const d = Math.min(x, y, OW - 1 - x, H - 1 - y), road = x >= 70 && x <= 73 && y > H - 6;
     if (ter[y][x] === 2 && d >= 1) continue;
-    if (d < 4 && !road) { solid[y][x] = true; if ((x + y) % 2 === 0 && R() < .8) BORDER.push([x, y, ['treeP', 'treeC', 'treeA', 'treeP'][Math.floor(R() * 4)]]); }
+    if (d < 4 && !road) { const open = OPEN_E(x, y); if (!open) solid[y][x] = true; if ((x + y) % 2 === 0 && R() < .8) { const t = ['treeP', 'treeC', 'treeA', 'treeP'][Math.floor(R() * 4)]; if (!open) BORDER.push([x, y, t]); } }
     else if (road && d < 4) solid[y][x] = x === 70 || x === 73;
+  }
+  const R2 = mulberry(5151);
+  for (let y = 0; y < H; y++) for (let x = OW; x < W; x++) {
+    const d = Math.min(x, y, W - 1 - x, H - 1 - y);
+    if (d < 4) { solid[y][x] = true; if ((x + y) % 2 === 0 && R2() < .8) BORDER.push([x, y, ['treeP', 'treeC', 'treeA', 'treeP'][Math.floor(R2() * 4)]]); }
   } }
 // debris: the original game's noise placement, thicker in the woods, light on the town ground, none on the farmstead and roads
 const DEB = []; const occ = Array.from({ length: H }, () => new Array(W).fill(-1));
 { const R = mulberry(20261201), G = 8, lat = [];
-  for (let j = 0; j <= H / G + 2; j++) { lat.push([]); for (let i = 0; i <= W / G + 2; i++) lat[j].push(R()); }
+  for (let j = 0; j <= H / G + 2; j++) { lat.push([]); for (let i = 0; i <= OW / G + 2; i++) lat[j].push(R()); }
+  { const RL = mulberry(20261211); for (const row of lat) while (row.length <= W / G + 3) row.push(RL()); }   /* the new strip's noise */
   const noise = (x, y) => { const gx = x / G, gy = y / G, i = Math.floor(gx), j = Math.floor(gy), fx = gx - i, fy = gy - j, s = t => t * t * (3 - 2 * t);
     const a = lat[j][i], b = lat[j][i + 1], c = lat[j + 1][i], d = lat[j + 1][i + 1]; return a + (b - a) * s(fx) + (c - a) * s(fy) + (a - b - c + d) * s(fx) * s(fy); };
   const free = (x, y) => x > 3 && y > 3 && x < W - 4 && y < H - 4 && !solid[y][x] && !ter[y][x] && occ[y][x] < 0;
   const nearRoad = (x, y) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const v = ter[y + dy] && ter[y + dy][x + dx]; if (v === 1 || v === 3) return true; } return false; };
   const farm = (x, y) => { const rx = x - O.x, ry = y - O.y; return Math.hypot(rx - 29, (ry - 13) * 1.1) < 8.5 || (rx >= 26 && rx <= 31 && ry < 20 && ry > -2) || Math.hypot(rx - 19, ry - 12) < 3.5 || (rx >= 5 && rx <= 16 && ry >= 5 && ry <= 17) || (rx >= 20 && rx <= 42 && ry >= 21 && ry <= 34) || (rx >= 20 && rx <= 24 && ry >= 12 && ry <= 17); };
   const clearZone = (x, y) => farm(x, y) || nearRoad(x, y) || (x >= PLAZA.x - 3 && x <= PLAZA.x + PLAZA.w + 2 && y >= ROOTGATE.y - 1 && y <= PLAZA.y + PLAZA.h + 2) || (x >= STAND.x - 3 && x <= AST.x + 5 && y >= AST.y - 2 && y <= STAND.y + 4);
-  const add = (k, x, y) => { occ[y][x] = DEB.length; DEB.push({ k, x, y, hp: DEBRIS[k].hp, v: Math.floor(R() * 4) }); };
-  for (let y = 4; y < H - 4; y++) for (let x = 4; x < W - 4; x++) {
+  let Rd = R; const add = (k, x, y) => { occ[y][x] = DEB.length; DEB.push({ k, x, y, hp: DEBRIS[k].hp, v: Math.floor(Rd() * 4) }); };
+  const pass = (xa, xb, WW, TW, RR) => { Rd = RR; const R = RR; for (let y = 4; y < H - 4; y++) for (let x = xa; x < xb; x++) {
     if (!free(x, y) || clearZone(x, y)) continue;
-    const n = noise(x, y), r = R(), edge = Math.min(x, y, W - 1 - x, H - 1 - y), town = x >= TOWN.x0 && x <= TOWN.x1 && y >= TOWN.y0 && y <= TOWN.y1, wild = inWild(x, y);
+    const n = noise(x, y), r = R(), edge = Math.min(x, y, WW - 1 - x, H - 1 - y), town = x >= TW.x0 && x <= TW.x1 && y >= TW.y0 && y <= TW.y1, wild = inWild(x, y);
     if (town) { if (r < .05) add('weeds', x, y); else if (r < .065) add('pebble', x, y); else if (r < .07) add('rocks', x, y); continue; }
     const woods = n + (edge < 12 ? (12 - edge) * .02 : 0) - (wild ? .25 : 0);
     if (woods > .64) { let crowded = false; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const o = occ[y + dy] && occ[y + dy][x + dx]; if (o >= 0 && DEBRIS[DEB[o].k].tree) crowded = true; }
       if (!crowded && r < .5) { add(r < .2 ? 'pine' : r < .4 ? 'oak' : 'birch', x, y); continue; } if (r < .75) add('weeds', x, y); continue; }
     if (r < .12) add('weeds', x, y); else if (r < .16) add('pebble', x, y); else if (r < .18) add('rocks', x, y); else if (r < .187) add('boulder', x, y);
     else if (r < .2) add('bush', x, y); else if (r < .21) add('stump', x, y); else if (r < .22) add(R() < .5 ? 'oak' : 'pine', x, y);
-  } }
+  } };
+  pass(4, OW - 4, OW, TOWN0, R);   /* the valley as it always was */
+  pass(OW - 4, W - 4, W, TOWN, mulberry(20261212));   /* the new east land */
+  // the old strip between the first town ground and the old edge is town ground now: its trees and boulders are cleared (picture only)
+  for (const d of DEB) if (d.x > TOWN0.x1 && d.x < OW && inTownXY0(d.x, d.y) && (DEBRIS[d.k].tree || DEBRIS[d.k].hp > 2)) d.gone = true; }
 // ---------- Hollis's camp (5 Dec 2026): the developer's tent and props (art/camp, tools/art/cut_camp.py) on the open ground east of the valley
 // road that the map always kept clear. Each prop: [picture, left tile, bottom tile, tiles wide, solid rows]; the picture stands centred on
 // its footprint. The crop patch is his: always ripe, never yours to pick. The two starters you didn't choose live here.
@@ -1519,6 +1544,48 @@ const inCamp = (x, y) => x >= CAMP.x0 && x <= CAMP.x1 && y >= CAMP.y0 && y <= CA
 for (let y = CAMP.y0; y <= CAMP.y1; y++) for (let x = CAMP.x0; x <= CAMP.x1; x++) if (occ[y][x] >= 0) DEB[occ[y][x]].gone = true;   /* picture only: S.cleared isn't touched */
 for (const [, x, y, w, h] of CAMP.props) rect(solid, x, y - h + 1, w, h, true);
 { const [x, y, w, h] = CAMP.patch; rect(solid, x, y, w, h, true); }
+// ---------- the four ways out of the valley (11 Dec 2026, the developer: "make 4 paths that lead out of the map that are unlocked as we
+// progress through the game") ----------
+// Each is a track to the map's edge, blocked by something you can see from the start, with a sign saying what will open it. The tracks are
+// laid after the trees and rocks are scattered, so nothing else moves; a tile holding something of yours is left as it is. The places
+// beyond (design/game-plan.md) come one at a time; until then an open way says so at its sign. `open` is checked each morning and when the
+// farm loads; S.exits (new field) remembers which have been announced. Unlock points are starting values, the developer's to change.
+const EXITS = {
+  west: { name: 'The Lakeshore', road: [[0, 70, 22, 2]], block: [4, 70, 2, 2], sign: [7, 69], look: 'overgrowth',
+    what: 'An old track to the far side of the lake: a jetty, a rowboat for the deep water, crab pots and fish that bite only at certain hours.',
+    when: "The track is lost under brambles. Arthur knows the way: rescue him from the Sunken Hollows and help him with his Glowfin.", open: () => (S.vq || {}).arthur === 'done' },
+  south: { name: 'The Proving Grounds', road: [], block: [71, 108, 2, 1], sign: [74, 106], look: 'gate',
+    what: 'An old training ground down the valley road: rematches with trainers, a weekly ladder, and practice for night raids.',
+    when: 'The gate is chained shut. Hollis says it can open once the valley has stood through its first night raid.', open: () => (S.raidsWon || 0) >= 1 },
+  north: { name: 'The Old Quarry', road: [[38, 0, 2, 17], [38, 16, 22, 2]], block: [38, 4, 2, 2], sign: [40, 7], look: 'rocks',
+    what: 'The valley\'s old quarry up in the hills: dig down floor by floor, deeper for better ore and worse company, by the light of a lantern.',
+    when: 'A rockfall blocks the old quarry road. It will take miners to clear it, and the last of them went to Dustfall Canyon.', open: () => !!(S.exitOpen || {}).north },
+  east: { name: 'The Wildwood Sanctuary', road: [[159, 54, 11, 2]], block: [164, 54, 2, 2], sign: [162, 53], look: 'brambles',
+    what: 'Quiet woodland past the town where your herd can roam free, eggs can hatch and wild Bloombeasts come to visit.',
+    when: "Thick brambles. Rowan says that once his ranch is fully built (tier 3) he'll clear a way through for the herd.", open: () => bTier('rowan') >= 3 },
+};
+{ const mine = (x, y) => { const k = x + ',' + y; return S && ((S.objs || {})[k] || (S.soil || {})[k] || (S.fences || {})[k] || (S.paths || {})[k]); };
+  for (const E of Object.values(EXITS)) for (const [x0, y0, w, h] of E.road) for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
+    if (x < 0 || y < 0 || x >= W || y >= H || mine(x, y) || ter[y][x] === 2) continue; ter[y][x] = 1; solid[y][x] = false;
+    for (let j = -1; j <= 4; j++) for (let i = -1; i <= 1; i++) { const o = occ[y + j] && occ[y + j][x + i]; if (o >= 0 && !mine(x + i, y + j)) DEB[o].gone = true; }   /* a clear verge: trees below a tile are drawn up over it */
+    for (let i = BORDER.length - 1; i >= 0; i--) if (Math.abs(BORDER[i][0] - x) <= 1 && BORDER[i][1] >= y - 1 && BORDER[i][1] <= y + 4) BORDER.splice(i, 1); }   /* the edge's trees stay solid but leave the gap open to see */
+  for (const E of Object.values(EXITS)) { const [x0, y0, w, h] = E.block; for (let y = y0 - 1; y < y0 + h + 4; y++) for (let x = x0 - 1; x <= x0 + w; x++) if (occ[y] && occ[y][x] >= 0) DEB[occ[y][x]].gone = true;
+    const [sx, sy] = E.sign; if (occ[sy] && occ[sy][sx] >= 0) DEB[occ[sy][sx]].gone = true; } }
+const exitOf = (x, y) => Object.entries(EXITS).find(([, E]) => { const [x0, y0, w, h] = E.block, [sx, sy] = E.sign; return (x >= x0 && x < x0 + w && y >= y0 && y < y0 + h) || (x === sx && y === sy); });
+const exitShut = id => !EXITS[id].open();
+const exitBlock = (x, y) => { const e = exitOf(x, y); if (!e) return false; const [x0, y0, w, h] = e[1].block; return (x === e[1].sign[0] && y === e[1].sign[1]) || (exitShut(e[0]) && x >= x0 && x < x0 + w && y >= y0 && y < y0 + h); };
+function exitTalk(id) { const E = EXITS[id], shut = exitShut(id); sfx('click');
+  modal(`<h2>${E.name}</h2><p>${E.what}</p><p><b>${shut ? 'Closed for now.' : 'The way is clear.'}</b> ${shut ? E.when : `${E.name} opens in a later update. Come back then.`}</p>`); }
+function exitsDraw(sc) { for (const o of sc.exitSpr || []) o.destroy(); sc.exitSpr = [];
+  for (const [id, E] of Object.entries(EXITS)) { const [x0, y0, w, h] = E.block, [sx, sy] = E.sign, put = (k, x, y, ox = 0) => { if (!sc.textures.exists(k)) return; sc.exitSpr.push(sc.add.image(x * T + 8 + ox, (y + 1) * T, k).setOrigin(.5, 1).setDepth((y + 1) * T - 2)); };
+    put('o_signpost', sx, sy);
+    if (!exitShut(id)) continue;
+    for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
+      if (E.look === 'rocks') put((x + y) % 2 ? 'boulder' : 'rocks', x, y, (x + y) % 2 ? 0 : 3);
+      else if (E.look === 'gate') put('gate_c', x, y);
+      else { const ferns = ['dc_fern_a', 'dc_fern_b', 'dc_fern_c', 'dc_fern_d'].filter(k => sc.textures.exists(k)), q = (x * 7 + y * 3) % 4;   /* a tangle you can't push through */
+        if (E.look === 'brambles' && (x + y) % 2) put('stump', x, y); for (let i = 0; i < 3 && ferns.length; i++) put(ferns[(q + i) % ferns.length], x, y, i * 5 - 5); } } } }
+function exitsMorning() { const X = S.exits = S.exits || {}; for (const [id, E] of Object.entries(EXITS)) if (!X[id] && E.open()) { X[id] = 1; setTimeout(() => toast(`The way to ${E.name} is clear. It opens in a later update.`, 3600), 2400); } }
 const debAt = (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return null; const i = occ[y][x]; if (i < 0) return null; const d = DEB[i]; return d && !d.gone ? d : null; };
 const inR = (x, y, [a, b, w, h]) => x >= a && x < a + w && y >= b && y < b + h;
 const penFence = k => { const st = SITES[k], P = st.pen, out = new Set(); for (let x = P.x0; x <= P.x1; x++) for (const y of [P.y0, P.y1]) out.add(x + ',' + y);
@@ -1538,6 +1605,7 @@ function dynBlock(x, y) {
   const k = x + ',' + y; if (S.objs[k] || fenceAt(x, y)) return true;
   for (const r of Object.values(S.res || {})) { const B = r.x != null && TOWN_B[r.b]; if (B && x >= r.x && x < r.x + B.w && y >= r.y && y < r.y + B.h) return true; }   /* a resident's building in the town */
   if (boardAt(x, y)) return true;   /* the notice board */
+  if (exitBlock(x, y)) return true;   /* the ways out of the valley (EXITS) */
   for (const [id, st] of Object.entries(SITES)) {
     if (S[id] && S[id].built) { if (inR(x, y, st.solid) || (y === st.manger[1] && (x === st.manger[0] || x === st.manger[0] + 1))) return true; }
   }
@@ -1698,6 +1766,7 @@ class Farm extends Phaser.Scene {
     { const glow = this.add.ellipse((ROOTGATE.door[0] + .5) * T, (ROOTGATE.door[1] + .55) * T, 12, 5, 0x7FE0C8, .35).setDepth(-3); this.tweens.add({ targets: glow, alpha: .1, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); }
     if (!this.textures.exists('site_lantern_l')) for (const [x, y, k] of RUINS) this.add.image(x * T, (y + 1) * T, k).setOrigin(0, 1).setDepth((y + 1) * T - 1).setTint(0xC8C0B8);   // valley.js dresses the ancient site instead
     for (const [x, y, k] of BORDER) this.tallProps.push(prop(k, x, y));
+    if (this.scene.key === 'farm') { exitsDraw(this); exitsMorning(); }
     this.makeCamp();
     const R = mulberry(77);
     for (let i = 0; i < 90; i++) { const x = Math.floor(R() * W), y = Math.floor(R() * H), k = 'tuft' + [1, 4, 5, 8, 9, 10, 11][Math.floor(R() * 7)]; if (ter[y][x] || solid[y][x] || occ[y][x] >= 0) continue; this.add.image(x * T + 8, y * T + 12, k).setDepth(-6); }
@@ -2094,6 +2163,7 @@ class Farm extends Phaser.Scene {
     if (h && h.id === 'toy_ball' && !this.room && partnerHere(this)) return ballThrow(this);
     if (fy === DOOR.y && fx >= DOOR.x - 1 && fx <= DOOR.x) return this.enterHouse();
     if (this.scene.key === 'farm' && boardAt(fx, fy) && tool !== 'pickaxe' && tool !== 'axe') return openBoard();
+    if (this.scene.key === 'farm' && exitOf(fx, fy)) return exitTalk(exitOf(fx, fy)[0]);
     if (fy === BIN.y && fx >= BIN.x && fx <= BIN.x + 1) return openBin();
     if (fx === ROOTGATE.door[0] && fy === ROOTGATE.door[1]) return openRootgate();
     if (this.atBag && this.atBag(fx, fy)) return this.openBagScene();
@@ -4210,7 +4280,7 @@ Object.assign(Farm.prototype, {
   },
   // everything on the farm that USE can do before the plain tool actions; true when handled
   // is there something in front of you that the button would use (a door, a person, a machine, an animal, a ripe crop)?
-  facingThing() { if (this.scene.key === 'farm' && (() => { const [a, b] = this.front(this.p); return boardAt(a, b); })()) return true; const [fx, fy] = this.front(this.p), k = fx + ',' + fy, px = fx * T + 8, py = fy * T + 12, near = (o, dy, r = 14) => o && Math.hypot(o.x - px, o.y - (py + dy)) < r;
+  facingThing() { if (this.scene.key === 'farm' && (() => { const [a, b] = this.front(this.p); return boardAt(a, b) || exitOf(a, b); })()) return true; const [fx, fy] = this.front(this.p), k = fx + ',' + fy, px = fx * T + 8, py = fy * T + 12, near = (o, dy, r = 14) => o && Math.hypot(o.x - px, o.y - (py + dy)) < r;
     if (fy === DOOR.y && fx >= DOOR.x - 1 && fx <= DOOR.x) return true;
     if (fy === BIN.y && fx >= BIN.x && fx <= BIN.x + 1) return true;
     if (fx === ROOTGATE.door[0] && fy === ROOTGATE.door[1]) return true;

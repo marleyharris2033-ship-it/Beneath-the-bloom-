@@ -58,3 +58,28 @@ if (RESIDENTS.rowan) RESIDENTS.rowan.extra = [...(RESIDENTS.rowan.extra || []), 
 if (typeof PEARL_SHOP !== 'undefined') PEARL_SHOP.push(['xp_treat_3', 6], ['xp_treat_4', 15]);
 // the collection's rewards add treats
 if (typeof DEX_REWARD !== 'undefined') { DEX_REWARD[3].xp_treat_1 = 2; DEX_REWARD[5].xp_treat_2 = 2; }
+// ---------- Bloombeast eggs (11 Dec 2026, the developer: eggs "could be found on runs in chests or in nests") ----------
+// One egg a region (egg_rootwood, egg_hollows; `egg` = its region). Found in nests in run rooms (a forage spot chosen by where it is,
+// 1 in EGG_NEST, src/expedition.js) and in treasure chests (EGG_CHEST). Rowan keeps an incubator at his ranch: a slot a ranch tier
+// (S.hatch, new field: [{ id, day }]); an egg hatches after EGG_DAYS mornings into one of its region's Bloombeasts, picked by their
+// rescue weights, at level 1 with at least EGG_POT stars of potential in every stat. Starting values, the developer's to tune.
+// Breeding is planned for the Wildwood Sanctuary (design/game-plan.md).
+const EGG_NEST = 23, EGG_CHEST = .15, EGG_DAYS = 3, EGG_POT = 2;
+const EGG_REG = { rootwood: { name: 'Rootwood Egg', pool: () => RW_CREATURES, where: 'the Rootwood' }, hollows: { name: 'Hollows Egg', pool: () => SH_CREATURES, where: 'the Sunken Hollows' } };
+for (const [r, E] of Object.entries(EGG_REG)) ITEMS['egg_' + r] = { name: E.name, icon: ASSETS['i_egg_' + r] ? 'i_egg_' + r : 'i_egg', egg: r, stack: 99, sell: 0,
+  desc: `A Bloombeast egg from ${E.where}, warm to the touch. Rowan can hatch it at his ranch: it takes ${EGG_DAYS} days, and what hatches has good potential.` };
+const eggOf = () => 'egg_' + (typeof rwRegK === 'function' && rwRegK() === 'hollows' ? 'hollows' : 'rootwood');
+const eggSlots = () => Math.max(0, bTier('rowan'));
+const eggLeft = h => Math.max(0, h.day + EGG_DAYS - S.day);
+function eggHatch(i) { const H = S.hatch || [], h = H[i]; if (!h || eggLeft(h)) return; const E = EGG_REG[ITEMS[h.id].egg] || EGG_REG.rootwood, pool = E.pool().filter(c => SPECIES[c.sp]);
+  let r = Math.random() * pool.reduce((a, c) => a + c.w, 0), pick = pool[0]; for (const c of pool) { r -= c.w; if (r <= 0) { pick = c; break; } }
+  const m = monNew(pick.sp, 1, false, EGG_POT); H.splice(i, 1); stat('hatched'); SND.jingle && SND.jingle('befriend'); sfx('level_up');
+  (S.seen = S.seen || {})[m.sp] = 1; (S.ranch = S.ranch || []).push(m); save(); ui();   /* hatchlings go to the herd at home; Party & box moves them */
+  modal(`<h2>${m.name} hatched!</h2><div style="text-align:center">${typeof monPic === 'function' ? monPic(m.sp, 72) : ''}</div><p>A brand-new ${SPECIES[m.sp].type} Bloombeast, level 1. It's with the herd at the ranch.</p>${potHtml(m)}<div class="row"><button class="mbtn go" id="hOk">Lovely</button><button class="mbtn" id="hParty">Party &amp; box</button></div>`, () => { $('hOk').onclick = () => closeModal(); $('hParty').onclick = () => openParty(); }); }
+function openHatch() { const H = S.hatch = S.hatch || [], n = eggSlots(), eggs = Object.keys(EGG_REG).map(r => 'egg_' + r).filter(id => invCount(id));
+  const slot = i => { const h = H[i]; if (!h) return `<div class="row shop"><span><b>Empty nest box</b><br><small>${eggs.length ? 'Put an egg in to keep it warm.' : 'Eggs come from nests and chests on runs.'}</small></span>${eggs.map(id => `<button class="mbtn" data-egg="${id}" data-i="${i}">${ITEMS[id].name}</button>`).join('')}</div>`;
+    const left = eggLeft(h); return `<div class="row shop"><img src="${ASSETS[ITEMS[h.id].icon] || ''}" style="width:32px;image-rendering:pixelated" alt=""><span><b>${ITEMS[h.id].name}</b><br><small>${left ? `Hatches in ${left} day${left === 1 ? '' : 's'}` : 'It\'s wobbling!'}</small></span>${left ? '' : `<button class="mbtn go" data-hatch="${i}">Hatch</button>`}</div>`; };
+  modal(`<h2>Rowan's incubator</h2><p>"Keep them warm, turn them now and then, and in ${EGG_DAYS} days you'll have a new friend." A nest box for each tier of the ranch (${n} now).</p>${Array.from({ length: Math.max(n, H.length) }, (_, i) => slot(i)).join('')}`, () => {
+    document.querySelectorAll('#mbox [data-egg]').forEach(b => b.onclick = () => { const id = b.dataset.egg; if (!invCount(id) || H.length >= n) return; invRemove(id, 1); H.push({ id, day: S.day }); sfx('click'); save(); ui(); openHatch(); });
+    document.querySelectorAll('#mbox [data-hatch]').forEach(b => b.onclick = () => { closeModal(); eggHatch(+b.dataset.hatch); }); }); }
+if (RESIDENTS.rowan) RESIDENTS.rowan.extra.push(['Eggs', () => openHatch()]);
