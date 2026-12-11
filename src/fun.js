@@ -135,7 +135,7 @@ function letterMorning() {
 function openMail(o, k) {
   const m = (o.mail || [])[0]; if (!m) return toast('The mailbox is empty.', 1400);
   const [id, n] = m.gift;
-  modal(`<h2>A letter from ${BOARD_WHO(m.from)}</h2><p style="font-style:italic">“${m.text}”</p><div class="row shop"><span style="display:flex;gap:8px;align-items:center"><img class="px" src="${ASSETS[itemIcon(id)] || ''}" style="width:32px;height:32px" alt=""><span><b>${n > 1 ? n + ' ' : ''}${itemName(id)}</b><br><small>Tucked in with the letter</small></span></span><button class="mbtn go" id="mTake">Take it</button></div>${o.mail.length > 1 ? `<p><small>${o.mail.length - 1} more waiting.</small></p>` : ''}`, () => {
+  modal(`<h2>A letter from ${BOARD_WHO(m.from)}</h2><p style="font-style:italic">“${m.text}”</p><div class="row shop"><span style="display:flex;gap:8px;align-items:center"><img class="px" src="${ASSETS[itemIcon(id)] || ''}" style="width:32px;height:32px" alt=""><span><b>${n > 1 ? n + ' ' : ''}${itemName(id)}</b><br><small>Tucked in with the letter</small></span></span><button class="mbtn go" id="mTake">Take it</button></div>${o.mail.length > 1 ? `<p><small>${o.mail.length - 1} more waiting.</small></p>` : ''}<div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Close</button></div>`, () => {
     $('mTake').onclick = () => { if (!invRoom(id, n)) return toast('Your inventory is full!'); addItem(id, n); o.mail.shift(); sfx('coin'); save(); ui(); closeModal(); if (scene && scene.drawObj) scene.drawObj(k); if (o.mail.length) setTimeout(() => openMail(o, k), 200); }; });
 }
 

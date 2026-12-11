@@ -47,8 +47,8 @@ function openLake() { const L = lakeS(), rod = lakeRod(), boat = L.boat === S.da
     + `<p><b>Biting now:</b> ${lakeBiting()}${S.rain ? ' (the rain has the pike up)' : ''}.</p>`
     + `<div class="row shop"><span><b>Fish from the jetty</b><br><small>${rod ? `With your ${ITEMS[rod.id].name}, ${LAKE_FISH_EN} energy a cast` : 'You need a fishing rod (Recipes › Farm › Farming)'}</small></span>${placeBtn('lJet', 'Cast', !rod, 1)}</div>`
     + `<div class="row shop"><span><b>Row out to the deep water</b><br><small>${boat ? 'You\'ve been out today. The boat needs to dry.' : `Once a day, ${LAKE_BOAT_EN} energy: bigger fish and the odd sunken chest`}</small></span>${placeBtn('lBoat', 'Row out', !rod || boat)}</div>`
-    + pots + `<div class="row" style="justify-content:flex-end">${placeBtn('lLeave', 'Head back to the valley')}</div>`, () => {
-    $('lJet').onclick = () => lakeFish(false); $('lBoat').onclick = () => lakeFish(true); $('lLeave').onclick = placeLeave;
+    + pots + `<div class="row" style="justify-content:flex-end">${placeBtn('lLeave', 'Head back to the valley')}</div><div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Close</button></div>`, () => {
+    $('lJet').onclick = () => lakeFish(false); $('lBoat').onclick = () => lakeFish(true); $('lLeave').onclick = placeLeave; $('mClose').onclick = placeLeave;
     L.pots.forEach((p, i) => { const b = $('pot' + i); if (!b) return; b.onclick = () => {
       if (!p) { const bait = invCount('reed_bait') ? 'reed_bait' : 'minnow'; if (!invCount(bait)) return; invRemove(bait, 1); L.pots[i] = { day: S.day, bait }; sfx('water'); save(); ui(); return openLake(); }
       const good = p.bait === 'reed_bait', r = Math.random(), id = r < (good ? .7 : .55) ? 'lake_crab' : r < .8 ? 'minnow' : r < .93 ? 'seaweed' : r < .98 ? 'old_boot' : 'treasure_chest', n = id === 'lake_crab' && Math.random() < (good ? .4 : .2) ? 2 : 1;
@@ -65,13 +65,13 @@ function lakeFish(deep) { const rod = lakeRod(), R = rod && ROD[rod.id]; if (!R)
     $('lkMsg').textContent = msg || (F.st === 'wait' ? 'Waiting for a bite…' : F.st === 'bite' ? 'A bite! Strike!' : `Reel when it's in the green: ${F.hits}/${need}${F.miss ? ` · ${3 - F.miss} slips left` : ''}`); };
   modal(`<h2>${deep ? 'Out on the deep water' : 'On the jetty'}</h2><p id="lkMsg">Waiting for a bite…</p><div id="lkBar" style="position:relative;height:26px;background:#2E5B6B;border:2px solid #3A3A50;border-radius:6px;overflow:hidden;margin:10px 0">
     <i class="z" style="position:absolute;top:0;bottom:0;background:#5BAF5B;opacity:.85"></i><i class="f" style="position:absolute;top:3px;width:12px;height:16px;margin-left:-6px;background:#1E2C34;border-radius:50% 50% 40% 40%"></i></div>
-    <div class="row">${placeBtn('lkTap', 'Strike / Reel', false, 1)}${placeBtn('lkStop', 'Reel in')}</div>`, () => {
+    <div class="row">${placeBtn('lkTap', 'Strike / Reel', false, 1)}${placeBtn('lkStop', 'Reel in')}</div><div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Close</button></div>`, () => {
     const end = msg => { clearInterval(F.iv); clearTimeout(F.tm); F.st = 'done'; if (msg) toast(msg, 2400); openLake(); };
     F.tm = setTimeout(() => { if (F.st !== 'wait') return; F.st = 'bite'; F.bt = performance.now(); sfx('water'); draw(); F.tm = setTimeout(() => { if (F.st === 'bite') end('It got away.'); }, FISH_BITE * 1000 + 300); }, wait);
     let last = performance.now(); F.iv = setInterval(() => { if (!$('lkBar')) { clearInterval(F.iv); clearTimeout(F.tm); return; } const now = performance.now(), dt = (now - last) / 1000; last = now;
       if (F.st === 'reel') { F.pos += F.v * dt * F.dir; if (F.pos > .97 || F.pos < .03) { F.dir *= -1; F.pos = Math.max(.03, Math.min(.97, F.pos)); } if (Math.random() < dt * (.6 + hard)) F.dir *= -1; }
       else if (F.st === 'bite') F.pos = .5 + Math.sin(now / 60) * .03; draw(); }, 40);
-    $('lkStop').onclick = () => end(F.st === 'reel' ? 'You let it go.' : '');
+    $('lkStop').onclick = () => end(F.st === 'reel' ? 'You let it go.' : ''); $('mClose').onclick = () => $('lkStop').click();
     $('lkTap').onclick = () => { if (F.st === 'wait') { clearTimeout(F.tm); return end('Too early: you pulled the float out of the water.'); }
       if (F.st === 'bite') { clearTimeout(F.tm); F.st = 'reel'; F.dir = 1; sfx('swing'); return draw(); }
       if (F.st !== 'reel') return; const inG = F.pos >= F.z0 && F.pos <= F.z0 + F.zone;
@@ -93,8 +93,8 @@ function openProving() { const P = pgS(), next = Math.min(10, (P.best || 0) + 1)
     + `<div class="row shop"><span><b>Rung ${next}${P.best >= 10 ? ' again' : ''}</b><br><small>${PG_RUNGS[next - 1].foes} foes${PG_RUNGS[next - 1].elite ? ', one of them an elite' : ''}, about level ${pgLv(next)}. ${P.best >= next ? 'Already cleared this week: no prize.' : 'Clear it for gold, a Training Treat' + (next % 5 ? '' : ' and a Runestone') + '.'} ${PG_EN} energy.</small></span>${placeBtn('pgLad', 'Fight', S.energy < PG_EN, 1)}</div>`
     + `<div class="row shop"><span><b>Trainer rematch</b><br><small>Three of the Bloombeasts you've met, one after another. ${PG_TRAINER_N - (P.tn || 0)} left today. Win: a Sprout Treat and gold.</small></span>${placeBtn('pgTr', 'Fight', (P.tn || 0) >= PG_TRAINER_N || S.energy < PG_EN)}</div>`
     + `<div class="row shop"><span><b>Raid practice</b><br><small>Three waves against three old watchtowers. Nothing at stake, good for learning where foes come from.</small></span>${placeBtn('pgRaid', 'Practise', S.energy < PG_EN)}</div>`
-    + `<p class="dtip">Fights happen on the road just inside the gate. You can't be knocked out there: at your last breath the fight just ends.</p><div class="row" style="justify-content:flex-end">${placeBtn('pgLeave', 'Head back to the valley')}</div>`, () => {
-    $('pgLad').onclick = () => arenaStart('ladder', next); $('pgTr').onclick = () => arenaStart('trainer'); $('pgRaid').onclick = () => arenaStart('raid'); $('pgLeave').onclick = placeLeave; }); }
+    + `<p class="dtip">Fights happen on the road just inside the gate. You can't be knocked out there: at your last breath the fight just ends.</p><div class="row" style="justify-content:flex-end">${placeBtn('pgLeave', 'Head back to the valley')}</div><div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Close</button></div>`, () => {
+    $('pgLad').onclick = () => arenaStart('ladder', next); $('pgTr').onclick = () => arenaStart('trainer'); $('pgRaid').onclick = () => arenaStart('raid'); $('pgLeave').onclick = placeLeave; $('mClose').onclick = placeLeave; }); }
 const pgLv = n => Math.max(3, S.hero.lv - 3) + n;
 function arenaStart(kind, n) { const sc = window.scene; if (!sc || sc.scene.key !== 'farm' || S.energy < PG_EN) return; closeModal(); S.energy -= PG_EN; ui();
   let [x, y] = PG_SPOT; for (let r = 0; r < 6 && !sc.passable(x, y); r++) y--; sc.p.tx = x; sc.p.ty = y; sc.p.x = x * T + 8; sc.p.y = y * T + 8; if (sc.setTile) sc.setTile(x, y); placeHere = null;
@@ -148,7 +148,7 @@ function openSanct() { const Z = sanctS(), herd = (S.ranch || []).filter(c => SP
     + `<div class="row shop"><span><b>In the grove</b><br><small>${pair.length === 2 ? `${pair[0].name} and ${pair[1].name}` : 'Nobody yet: pick two below'}</small></span>${pair.length ? placeBtn('sClear', 'Bring them out') : ''}${pick.length === 2 ? placeBtn('sPair', 'Leave these two here', false, 1) : ''}</div>`
     + (herd.length ? `<div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:center">${herd.map(card).join('')}</div>` : '<p class="dtip">Your herd is empty: Bloombeasts at the ranch (Party &amp; box) can come here.</p>')
     + Z.eggs.map((e, i) => { const left = sanctEggLeft(e); return `<div class="row shop"><img src="${ASSETS.i_egg_rootwood || ''}" style="width:28px;image-rendering:pixelated" alt=""><span><b>An egg in the grove</b><br><small>${left ? `Hatches in ${left} day${left === 1 ? '' : 's'}` : 'It\'s wobbling!'}</small></span>${left ? '' : placeBtn('sHatch' + i, 'Hatch', false, 1)}</div>`; }).join('')
-    + `<div class="row" style="justify-content:flex-end">${placeBtn('sLeave', 'Head back to the valley')}</div>`, () => {
+    + `<div class="row" style="justify-content:flex-end">${placeBtn('sLeave', 'Head back to the valley')}</div><div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Close</button></div>`, () => {
     document.querySelectorAll('#mbox [data-sb]').forEach(b => b.onclick = () => { const id = +b.dataset.sb; if (Z.rest[id] > S.day) return toast('That one is resting.'); const i = pick.indexOf(id); if (i >= 0) pick.splice(i, 1); else { pick.push(id); if (pick.length > 2) pick.shift(); } sfx('click'); openSanct(); });
     const p2 = $('sPair'); if (p2) p2.onclick = () => { Z.pair = pick.slice(); pick.length = 0; sfx('click'); save(); toast('They settle in among the ferns.'); openSanct(); };
     const cl = $('sClear'); if (cl) cl.onclick = () => { Z.pair = []; save(); openSanct(); };
@@ -157,7 +157,7 @@ function openSanct() { const Z = sanctS(), herd = (S.ranch || []).filter(c => SP
       const chance = Math.min(.95, .3 + (ITEMS[id].mfood || 40) / 250); if (Math.random() < chance) { const m = monNew(V.sp, V.lv, false, 1); (S.seen = S.seen || {})[m.sp] = 1; (S.ranch = S.ranch || []).push(m); stat('befriend'); SND.jingle && SND.jingle('befriend'); save(); ui();
         modal(`<h2>${m.name} stays!</h2><div style="text-align:center">${monPic(m.sp, 64)}</div><p>It finished every crumb and curled up with the herd. It's at the ranch now.</p>${potHtml(m)}<div class="row">${placeBtn('sOk', 'Lovely', false, 1)}</div>`, () => { $('sOk').onclick = openSanct; }); }
       else { save(); ui(); toast(`The ${SPECIES[V.sp].name} sniffed it, ate it and slipped back into the trees.`, 3000); openSanct(); } });
-    $('sLeave').onclick = placeLeave; denAnim(); }); }
+    $('sLeave').onclick = placeLeave; $('mClose').onclick = placeLeave; denAnim(); }); }
 function sanctHatch(i) { const Z = sanctS(), e = Z.eggs[i]; if (!e || sanctEggLeft(e)) return; Z.eggs.splice(i, 1);
   const m = monNew(e.sp, 1, false); m.pot = e.pot; (S.seen = S.seen || {})[m.sp] = 1; (S.ranch = S.ranch || []).push(m); stat('hatched'); SND.jingle && SND.jingle('befriend'); sfx('level_up'); save(); ui();
   modal(`<h2>${m.name} hatched!</h2><div style="text-align:center">${monPic(m.sp, 72)}</div><p>Bred in the Sanctuary's grove, level 1. It's with the herd at the ranch.</p>${potHtml(m)}<div class="row">${placeBtn('sOk', 'Lovely', false, 1)}</div>`, () => { $('sOk').onclick = openSanct; }); }

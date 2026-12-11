@@ -1582,7 +1582,7 @@ const exitOf = (x, y) => Object.entries(EXITS).find(([, E]) => { const [x0, y0, 
 const exitShut = id => !EXITS[id].open();
 const exitBlock = (x, y) => { const e = exitOf(x, y); if (!e) return false; const [x0, y0, w, h] = e[1].block; return (x === e[1].sign[0] && y === e[1].sign[1]) || (exitShut(e[0]) && x >= x0 && x < x0 + w && y >= y0 && y < y0 + h); };
 function exitTalk(id) { const E = EXITS[id], shut = exitShut(id); sfx('click'); if (!shut && typeof openPlace === 'function' && id !== 'north') return openPlace(id);
-  modal(`<h2>${E.name}</h2><p>${E.what}</p><p><b>${shut ? 'Closed for now.' : 'The way is clear.'}</b> ${shut ? E.when : `${E.name} opens in a later update. Come back then.`}</p>`); }
+  modal(`<h2>${E.name}</h2><p>${E.what}</p><p><b>${shut ? 'Closed for now.' : 'The way is clear.'}</b> ${shut ? E.when : `${E.name} opens in a later update. Come back then.`}</p><div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Close</button></div>`); }
 function exitsDraw(sc) { for (const o of sc.exitSpr || []) o.destroy(); sc.exitSpr = [];
   for (const [id, E] of Object.entries(EXITS)) { const [x0, y0, w, h] = E.block, [sx, sy] = E.sign, put = (k, x, y, ox = 0) => { if (!sc.textures.exists(k)) return; sc.exitSpr.push(sc.add.image(x * T + 8 + ox, (y + 1) * T, k).setOrigin(.5, 1).setDepth((y + 1) * T - 2)); };
     put('o_signpost', sx, sy);
@@ -2882,7 +2882,7 @@ function dialog(html, wire) {
 function modal(html, wire) { $('modal').classList.remove('tbm'); if (TALKERS.test(html) && ASSETS.dlg_l) return dialog(html, wire); $('modal').classList.remove('dlgm'); $('modal').classList.toggle('talk', TALKERS.test(html)); $('mbox').innerHTML = html;
   const was = $('modal').style.display === 'flex'; $('modal').style.display = 'flex';
   if (!was && !$('modal').classList.contains('talk') && menuMotion()) { const m = $('modal'); m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); clearTimeout(modal.t); modal.t = setTimeout(() => m.classList.remove('pop'), 700); }   /* a window pops open and its rows slide in (8 Dec 2026) */
-  if (wire) wire(); modalX(); }
+  if (wire) wire(); { const c = $('mClose'); if (c && !c.onclick) c.onclick = closeModal; } modalX(); }   /* a Close button left unwired closes the window (11 Dec 2026: the treats window had no way out) */
 // every window that can simply be closed gets the same × at its top right, like the journal (9 Dec 2026, the menu review): the old
 // "Close"/"Done" button at the bottom gives way to it, and Escape presses it. Real choices ("Not yet", "Keep exploring") stay as buttons.
 function modalX() { const m = $('modal'), box = $('mbox'), c = $('mClose'); const old = box.querySelector(':scope > .mx'); if (old) old.remove();
