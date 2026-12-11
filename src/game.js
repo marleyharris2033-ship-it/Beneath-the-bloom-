@@ -4882,7 +4882,7 @@ Object.assign(Farm.prototype, {
     sfx(w.en && w.en.boss ? 'boom' : 'foeDie'); questEv('beat'); if (S.run && w.en) { bountyEv('kill'); if (w.en.elite && !w.en.boss && !w.small) bountyEv('elite'); if (w.twist && !w.small) bountyEv('twist', 1, w.twist); } if (w.tut && this.tutWon) this.tutWon();
     w.act = 'faint'; w.spr.play(w.spr.sp + '_faint');
     w.spr.once('animationcomplete', () => this.tweens.add({ targets: w.spr, alpha: 0, duration: 400, onComplete: () => { w.spr.destroy(); this.wilds.splice(this.wilds.indexOf(w), 1); this.time.delayedCall(20000, () => this.spawnWild()); } }));
-    const xp = Math.max(1, Math.round(foeXP(w.lv, S.hero.lv) * (S.run ? RUN_XP : 1))), gold = Math.round(w.lv * RUN_GOLD * (S.run ? 1 + sk('gold_pct') / 100 : 1)); S.gold += gold; let msg = `+${xp} XP, +${gold}g`;
+    const DX = diffNow(), xp = Math.max(1, Math.round(foeXP(w.lv, S.hero.lv) * (S.run ? RUN_XP * DX.xp : 1))), gold = Math.round(w.lv * RUN_GOLD * DX.gold * (S.run ? 1 + sk('gold_pct') / 100 : 1)); S.gold += gold; let msg = `+${xp} XP, +${gold}g`;
     S.hero.xp += xp; while (S.hero.xp >= heroNext() && S.hero.lv < 100) { S.hero.xp -= heroNext(); S.hero.lv++; S.hero.pts += PTS_PER_LV; S.hero.hp = heroMax(); msg = `Level ${S.hero.lv}! +${PTS_PER_LV} attribute points${S.hero.lv % 2 ? '' : ', +1 skill point'}`; }
     const form0 = monSp(), hlv = S.hero.lv;
     if (!S.mon.job && !S.mon.down) { S.mon.xp += Math.round(foeXP(w.lv, S.mon.lv) * (S.run ? RUN_XP * (1 + sk('mon_xp') / 100) : 1)); while (S.mon.xp >= monNext()) { S.mon.xp -= monNext(); S.mon.lv++; S.mon.pts = (S.mon.pts || 0) + PTS_PER_LV; S.mon.hp = monMax(); msg += `. ${S.mon.name} reached level ${S.mon.lv}! (see your journal)`; } }

@@ -138,3 +138,17 @@ function openMail(o, k) {
   modal(`<h2>A letter from ${BOARD_WHO(m.from)}</h2><p style="font-style:italic">“${m.text}”</p><div class="row shop"><span style="display:flex;gap:8px;align-items:center"><img class="px" src="${ASSETS[itemIcon(id)] || ''}" style="width:32px;height:32px" alt=""><span><b>${n > 1 ? n + ' ' : ''}${itemName(id)}</b><br><small>Tucked in with the letter</small></span></span><button class="mbtn go" id="mTake">Take it</button></div>${o.mail.length > 1 ? `<p><small>${o.mail.length - 1} more waiting.</small></p>` : ''}`, () => {
     $('mTake').onclick = () => { if (!invRoom(id, n)) return toast('Your inventory is full!'); addItem(id, n); o.mail.shift(); sfx('coin'); save(); ui(); closeModal(); if (scene && scene.drawObj) scene.drawObj(k); if (o.mail.length) setTimeout(() => openMail(o, k), 200); }; });
 }
+
+// ---------- Hard and Nightmare (11 Dec 2026, the game plan: "Hard and Nightmare for regions 1 and 2", open after the Bog Mother) ----------
+// Chosen on the Rootgate page (S.diff, new field) and carried into a run (S.run.diff); not for the first trip or the daily challenge.
+// Foes are lv levels higher and hp/atk times tougher; kills pay gold and XP times more; chests and the guardian add a treat (Hard a Bud,
+// Nightmare a Bloom). Starting values, the developer's to tune.
+const DIFF = { normal: { name: 'Normal', lv: 0, hp: 1, atk: 1, gold: 1, xp: 1, treat: -1, say: 'The forest as it is.' },
+  hard: { name: 'Hard', lv: 3, hp: 1.4, atk: 1.25, gold: 1.5, xp: 1.3, treat: 1, say: 'Foes 3 levels higher and tougher. Half again the gold, more XP, a Bud Treat in every chest.' },
+  nightmare: { name: 'Nightmare', lv: 6, hp: 1.9, atk: 1.55, gold: 2, xp: 1.6, treat: 2, say: 'Foes 6 levels higher and far tougher. Double gold, much more XP, a Bloom Treat in every chest.' } };
+const diffOpen = k => k === 'normal' || (cnt('bog') || 0) > 0 || !!(S.sh && S.sh.won);
+const diffNow = () => DIFF[(S.run && S.run.diff) || 'normal'] || DIFF.normal;
+function diffFoe(w, RL, E) { const D = diffNow(); if (!D.lv) return; w.lv += D.lv; Object.assign(w, foeStats(w.lv, RL, E)); w.max = Math.round(w.max * D.hp); w.atk *= D.atk; }
+function diffTreat(got) { const D = diffNow(); if (D.treat < 0) return; const t = treatGet(D.treat, 1); if (t && got) got[treatId(D.treat)] = (got[treatId(D.treat)] || 0) + t; }
+function diffHtml() { const cur = diffOpen(S.diff || 'normal') ? S.diff || 'normal' : 'normal';
+  return Object.entries(DIFF).map(([k, D]) => { const open = diffOpen(k); return `<button class="jcard${k === cur ? ' on' : ''}${open ? '' : ' off'}" data-a="diff" data-k="${k}" style="display:block;width:100%;text-align:left"><b>${k === cur ? '✓ ' : ''}${D.name}</b><small>${open ? D.say : 'Opens after the Bog Mother.'}</small></button>`; }).join(''); }

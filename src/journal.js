@@ -305,10 +305,11 @@ JP.gate = {
       <div class="jcard${gateOpen() ? ' on' : ' off'}"><b>The Rootwood</b><small>${RW_DEPTHS} depths, a new forest every visit. Guardian: the Bramble Chief${rw ? ` · beaten ${plural(rw, 'time')}` : ''}.</small><small>Bloombeasts found: ${dex} of ${RW_CREATURES.length}</small><small class="${gateOpen() ? 'ok' : 'dim'}">${gateOpen() ? '✓ Open' : 'Opens once Hollis has shown you the way'}</small></div>
       <div class="jcard${shOpen() ? ' on' : ' off'}"><b>The Sunken Hollows</b><small>A swamp beyond the blossom. Guardian: the Bog Mother${cnt('bog') ? ` · beaten ${plural(cnt('bog'), 'time')}` : ''}.</small><small class="${shOpen() ? 'ok' : 'dim'}">${shOpen() ? '✓ Open' : S.restored === 'done' ? 'The path is open under the blossom: talk to Hollis' : `Restore the Rootwood first: ${homes} of ${RESTORE_WHO.length} homes built`}</small>${(shOpen() || SH_PREVIEW()) && !block ? `<button class="jbtn${shOpen() ? ' go' : ''}" data-a="hollows">${shOpen() ? 'Step through to the Sunken Hollows' : 'Preview its rooms (developer)'}</button>` : ''}</div>
       ${chalCard()}
-      <h3 class="jh3">Difficulty</h3><div class="jmat ok"><span class="mi">✓</span><span>Normal</span></div><div class="jmat lack"><span class="mi">${SVGI.lock}</span><span>Hard and Nightmare open after the Bog Mother, in the full game</span></div>
+      <h3 class="jh3">Difficulty</h3>${diffHtml()}
       <h3 class="jh3">Ready?</h3>${ready}<p class="jhint">${S.intro === 'gate' ? 'Your first trip is short: find the voice.' : `The valley's clock stands still while you're away, but a trip takes your day: you'll be home about ${clockStr(home)}.`}</p>`;
     return { title: 'Rootgate', sub: gateNear() ? 'At the tree' : 'Away from the tree', main, foot: block ? `<button class="jbtn wide" disabled>${block}</button>` : `<button class="jbtn go wide" data-a="depart">Step through</button>` }; },
-  act(a) { if (a !== 'depart' && a !== 'hollows' && a !== 'chal') return; const why = gateBlock(); if (why) { toast(why, 2200); return J.draw('content'); }   /* asked again: you may have walked off or started a fight */
+  act(a, el) { if (a === 'diff') { if (diffOpen(el.dataset.k)) { S.diff = el.dataset.k; save(); sfx('click'); } return J.draw('content'); }
+    if (a !== 'depart' && a !== 'hollows' && a !== 'chal') return; const why = gateBlock(); if (why) { toast(why, 2200); return J.draw('content'); }   /* asked again: you may have walked off or started a fight */
     J.close(() => { if (!gateBlock()) a === 'chal' ? chalStart() : rwStart(a === 'hollows' ? 'hollows' : undefined); }); },   /* 'hollows': the swamp preview (open the game with #hollows once; SH_PREVIEW) */
 };
 

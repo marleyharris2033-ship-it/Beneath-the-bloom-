@@ -197,6 +197,7 @@ function rwStart(reg, chal) {   /* chal: today's challenge (src/fun.js): a fixed
   S.run = { seed: chal ? chal.seed : Math.floor(Math.random() * 1e9), depth: 1, flav: {}, rooms: {}, got: {}, gold0: S.gold, xp0: S.hero.xp, lv0: S.hero.lv, kills: 0, shrines: {}, time0: S.time };   /* time0 (new field): the clock when you left */
   // the first trip (new opening, 4 Dec 2026): three gentle rooms straight to Bram, no side paths, home as soon as he's free
   if (S.intro === 'gate' && !(S.villagers && S.villagers.bram) && reg !== 'hollows') S.run.tut = 1;
+  if (!S.run.tut && !chal && S.diff && S.diff !== 'normal' && diffOpen(S.diff)) { S.run.diff = S.diff; setTimeout(() => toast(`${DIFF[S.diff].name}: ${DIFF[S.diff].say}`, 3200), 900); }   /* Hard or Nightmare (11 Dec 2026; S.run.diff, new field) */
   if (S.fed && FED[S.fed] && !S.run.tut && S.day - (S.fedDay || 0) <= 1) { const f = S.run.fed = S.fed; setTimeout(() => toast(`Well Fed (${ITEMS[f].name}): ${fedSay(f)}.`, 2600), 1400); }   /* a meal at home before you go (FED, 10 Dec 2026) */
   if (!S.run.tut) S.fed = null;
   if (chal && !S.run.tut) { S.run.chal = { day: chal.day, tw: chal.tw }; setTimeout(() => toast(`Today's challenge: ${chal.name}. ${chal.say}`, 3000), 1600); }
@@ -492,7 +493,7 @@ class Expedition extends Farm {
     const w = { sp: k, en: E, x: tx * T + 8, y: ty * T + 12, dir: 'down', face: Math.random() < .5 ? 'left' : 'right', t: Math.random(), lv, cool: 1e9, act: null, aggro: false,
       ...foeStats(lv, RL, E), home: [tx * T + 8, ty * T + 12],
       zone: { x0: tx - 1, y0: ty - 1, x1: tx + 1, y1: ty + 1 }, slam: 4 };
-    w.hp = w.max; w.spr = this.add.sprite(w.x, w.y, k, 0).setOrigin(.5, RWM.base / RWM.cell); w.spr.sp = k; w.spr.en = true; w.spr.play(k + '_idle_down');
+    diffFoe(w, RL, E); w.hp = w.max; w.spr = this.add.sprite(w.x, w.y, k, 0).setOrigin(.5, RWM.base / RWM.cell); w.spr.sp = k; w.spr.en = true; w.spr.play(k + '_idle_down');
     if (E.elite && !E.boss) w.twist = RW_TWISTS[Math.floor(Math.random() * RW_TWISTS.length)];   /* an elite's twist (7 Dec 2026): burning ground, a shield for its friends, or splitting in two */
     if (E.boss || E.elite) { w.aura = this.add.ellipse(w.x, w.y, E.boss ? 30 : 22, E.boss ? 10 : 7, E.boss ? 0xB07BE0 : w.twist ? RW_TWIST[w.twist].col : 0xF2B22B, .35).setDepth(-2).setBlendMode(Phaser.BlendModes.ADD); }
     this.curseFoe(w); chalFoe(w); this.wilds.push(w); return w;
@@ -505,7 +506,7 @@ class Expedition extends Farm {
     const Q = SPECIES[sp], depth = S.run.depth, lv = rwLv(depth), tr = this.trainer;
     const E = { name: (tr ? tr.name + "'s " : '') + Q.name, el: Q.type, role: Q.role || 'melee', hp: TRAINER_MON.hp, atk: TRAINER_MON.atk, def: TRAINER_MON.def, spd: 1.1, fx: Q.fx || 'leaf_whirl', w: 0, trainer: 1 };
     const w = { sp, en: E, x: tx * T + 8, y: ty * T + 12, dir: 'down', t: 1, lv, cool: 1e9, act: null, aggro: false, ...foeStats(lv, WILD_ROLE[E.role] || WILD_ROLE.melee, E), home: [tx * T + 8, ty * T + 12], zone: { x0: tx - 1, y0: ty - 1, x1: tx + 1, y1: ty + 1 } };
-    w.hp = w.max; w.spr = this.add.sprite(w.x, w.y, monTex(sp), 1).setOrigin(.5, spOY(sp)); w.spr.sp = sp;
+    diffFoe(w, WILD_ROLE[E.role] || WILD_ROLE.melee, E); w.hp = w.max; w.spr = this.add.sprite(w.x, w.y, monTex(sp), 1).setOrigin(.5, spOY(sp)); w.spr.sp = sp;
     this.wilds.push(w); return w;
   }
   // ---- collision on the room's own grid ----
@@ -657,7 +658,7 @@ class Expedition extends Farm {
     toast('It split in two!', 1400); }
   openChest() { const c = this.chest; if (!c || c.open) return toast('Empty now.', 1200); if (!this.cleared) return toast('Deal with the foes first!', 1400);
     const d = S.run.depth, gold = Math.round(CHEST.gold(d) * (1 + sk('hidden_paths') / 100)), got = {}; c.open = true; stat('chest'); bountyEv('chest'); (S.run.rooms[this.roomKey] || {}).chest = 1; S.gold += gold; c.spr.setTint(0x9A8A7A); sfx('coin'); this.cam.flash(200, 255, 230, 160);
-    const el0 = rwRegK() === 'hollows' && Math.random() < 1 / 11 ? 'Tide' : EL.order[Math.floor(Math.random() * EL.order.length)], id = runeId(el0, Math.random() < CHEST.uncommon ? 1 : 0), k = rwGain(id, 1);   /* in the Hollows Tide comes up twice as often as any other */ if (k) got[id] = k; const a = rwGain('amber', 1); if (a) got.amber = a; { const r = Math.random() < .3 ? 1 : 0, t = treatGet(r, 1); if (t) got[treatId(r)] = t; } if (Math.random() < EGG_CHEST) { const e = eggOf(), k3 = rwGain(e, 1); if (k3) got[e] = k3; }
+    const el0 = rwRegK() === 'hollows' && Math.random() < 1 / 11 ? 'Tide' : EL.order[Math.floor(Math.random() * EL.order.length)], id = runeId(el0, Math.random() < CHEST.uncommon ? 1 : 0), k = rwGain(id, 1);   /* in the Hollows Tide comes up twice as often as any other */ if (k) got[id] = k; const a = rwGain('amber', 1); if (a) got.amber = a; { const r = Math.random() < .3 ? 1 : 0, t = treatGet(r, 1); if (t) got[treatId(r)] = t; } if (Math.random() < EGG_CHEST) { const e = eggOf(), k3 = rwGain(e, 1); if (k3) got[e] = k3; } diffTreat(got);
     if (Math.random() < FOUND_ODDS.chest + sk('relic') / 100) { const f = foundPick('chest', d); if (f && rwGain(f, 1)) got[f] = 1; }   /* found gear (8 Dec 2026): a weapon from the region's metal */
     this.pop(this.room.chest[0], this.room.chest[1], got); toast(`Treasure! ${gold}g${k ? ' and ' + aOrAn(itemName(id)) : ''}.`, 2600); ui(); save(); rwHud(true, this); }
   openTrader() { const R = S.run, key = this.roomKey, stock = (R.trade = R.trade || {})[key] = R.trade[key] || TRADER.map(([id, p, n]) => [id === 'rune' ? runeId(EL.order[Math.floor(Math.random() * EL.order.length)], 0) : id, p, n]);
@@ -746,7 +747,7 @@ class Expedition extends Farm {
     else { if (r < .35) add('fiber', 1 + (Math.random() < .3 ? 1 : 0)); else if (r < .5) add(Math.random() < .5 ? 'acorn' : 'pine_cone', 1); else if (r < .6) add('wild_feather', 1); else if (r < .63 || (this.room.flav === 'danger' && r < .72)) add('amber', 1); }
     // training treats (11 Dec 2026): elites sometimes a Bud, the guardian a Bloom every win and a Blossom the first time in each region (S.treatFirst, new field)
     if (w.en.elite && !w.small && Math.random() < .3) add(treatId(1), 1);
-    if (w.en.boss) { add(treatId(2), 1); const TF = S.treatFirst = S.treatFirst || {}; if (!TF[rwRegK()]) { TF[rwRegK()] = 1; add(treatId(3), 1); } }
+    if (w.en.boss) { add(treatId(2), 1); { const D = diffNow(); if (D.treat >= 0) add(treatId(D.treat), 1); } const TF = S.treatFirst = S.treatFirst || {}; if (!TF[rwRegK()]) { TF[rwRegK()] = 1; add(treatId(3), 1); } }
     // Runestones: the guardian's first defeat gives one of the region's element for sure (once ever), later defeats and elites a chance
     if (w.en.boss && SW) { if (!(S.runeFirst || {}).hollows) { (S.runeFirst = S.runeFirst || {}).hollows = 1; add(runeId(RUNE_REGION.hollows, RUNE_FIRST_R), 1); this.time.delayedCall(1600, () => toast(`${EN[rwR().boss].name} dropped ${aOrAn(itemName(runeId(RUNE_REGION.hollows, RUNE_FIRST_R)))}!`, 3200)); }
       else if (Math.random() < RUNE_REPEAT) add(runeId(RUNE_REGION.hollows, 0), 1); }
