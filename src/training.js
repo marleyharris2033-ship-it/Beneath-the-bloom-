@@ -30,9 +30,9 @@ let treatSel = null, treatN = 1;
 function openTreats(id) { const have = TREATS.filter(t => invCount(t.id)); if (!have.length) return toast('You have no training treats. Trainers, chests, bounties and Rowan all have some.', 3000);
   if (id && invCount(id)) treatSel = id; if (!treatSel || !invCount(treatSel)) treatSel = have[0].id; const T0 = TREATS.find(t => t.id === treatSel), own = invCount(treatSel); treatN = Math.max(1, Math.min(treatN, own));
   const mons = typeof monAll === 'function' ? monAll() : [S.mon];
-  const row = c => { const f = c === S.mon ? monSp() : formAt(c.sp, c.lv), Q = SPECIES[f], nx = monNeedOf(c), full = c.lv >= MON_LV_MAX, pct = full ? 100 : Math.round(100 * (c.xp || 0) / nx);
-    return `<div class="row shop trow"><span class="tpic">${typeof monPic === 'function' ? monPic(f, 36) : ''}</span><span><b>${c.name}</b> · Lv ${c.lv}<br><small>${Q.type} · ${c === S.mon ? 'beside you' : (S.team || []).includes(c) ? 'in your party' : 'at home'}</small><i class="tbar"><i style="width:${pct}%"></i></i></span><button class="mbtn go" data-tm="${c.id}"${full ? ' disabled' : ''}>${full ? 'Max level' : `Give ${treatN}`}</button></div>`; };
-  modal(`<h2>Training treats</h2><p>Choose a treat and how many, then who gets them.</p>
+  const cap = RANCH_CAP(), row = c => { const f = c === S.mon ? monSp() : formAt(c.sp, c.lv), Q = SPECIES[f], nx = monNeedOf(c), full = c.lv >= cap, pct = full ? 100 : Math.round(100 * (c.xp || 0) / nx);
+    return `<div class="row shop trow"><span class="tpic">${typeof monPic === 'function' ? monPic(f, 36) : ''}</span><span><b>${c.name}</b> · Lv ${c.lv}<br><small>${Q.type} · ${c === S.mon ? 'beside you' : (S.team || []).includes(c) ? 'in your party' : 'at home'}</small><i class="tbar"><i style="width:${pct}%"></i></i></span><button class="mbtn go" data-tm="${c.id}"${full ? ' disabled' : ''}>${full ? 'Your level' : `Give ${treatN}`}</button></div>`; };
+  modal(`<h2>Training treats</h2><p>Choose a treat and how many, then who gets them. Treats train a Bloombeast up to your own level (${cap}).</p>
     <div class="tpick">${TREATS.map(t => { const n = invCount(t.id); return `<button class="tt${t.id === treatSel ? ' on' : ''}" data-tt="${t.id}"${n ? '' : ' disabled'}><img src="${ASSETS[ITEMS[t.id].icon] || ''}" alt=""><small>${t.name.replace(' Treat', '')}</small><i>${n}</i></button>`; }).join('')}</div>
     <p style="margin:4px 0"><b>${T0.name}</b> · ${T0.rar} · ${T0.xp.toLocaleString()} XP each</p>
     <div class="row tamt"><button class="mbtn" data-tn="-1">−</button><b>${treatN}</b><button class="mbtn" data-tn="1">+</button><button class="mbtn" data-tn="max">Max</button><small>${(T0.xp * treatN).toLocaleString()} XP</small></div>
@@ -40,10 +40,10 @@ function openTreats(id) { const have = TREATS.filter(t => invCount(t.id)); if (!
     document.querySelectorAll('#mbox [data-tt]').forEach(b => b.onclick = () => { treatSel = b.dataset.tt; treatN = 1; sfx('menu'); openTreats(); });
     document.querySelectorAll('#mbox [data-tn]').forEach(b => b.onclick = () => { const v = b.dataset.tn; treatN = v === 'max' ? invCount(treatSel) : Math.max(1, Math.min(invCount(treatSel), treatN + +v)); sfx('menu'); openTreats(); });
     document.querySelectorAll('#mbox [data-tm]').forEach(b => b.onclick = () => { const c = mons.find(m => m && String(m.id) === b.dataset.tm); if (!c) return; const T = TREATS.find(t => t.id === treatSel), n = Math.min(treatN, invCount(treatSel)); if (!T || !n) return;
-      const k = Math.min(n, Math.max(1, Math.ceil(monXpLeft(c) / T.xp))); invRemove(treatSel, k); const up = monXpGive(c, T.xp * k); sfx('eat'); setTimeout(() => sfx(up ? 'level_up' : 'heal'), 200);
+      if (c.lv >= cap) return; const k = Math.min(n, Math.max(1, Math.ceil(monXpLeft(c, cap) / T.xp))); invRemove(treatSel, k); const up = monXpGive(c, T.xp * k, cap); sfx('eat'); setTimeout(() => sfx(up ? 'level_up' : 'heal'), 200);
       toast(up ? `${c.name} grew to level ${c.lv}!` : `${c.name} enjoyed ${k === 1 ? 'the' : k} ${k === 1 ? T.name : T.name.replace('Treat', 'Treats')}. (+${(T.xp * k).toLocaleString()} XP)`, 2400); save(); ui(); openTreats(); }); }); }
-// XP to the level cap (so Max never wastes treats on a Bloombeast at the top)
-function monXpLeft(c) { let lv = c.lv, t = -(c.xp || 0); while (lv < MON_LV_MAX) { t += Math.round(xpNext(lv) * .9); lv++; } return Math.max(0, t); }
+// XP to the cap (your own level, RANCH_CAP: the balance check, 11 Dec 2026), so Max never wastes treats
+function monXpLeft(c, cap = MON_LV_MAX) { let lv = c.lv, t = -(c.xp || 0); while (lv < cap) { t += Math.round(xpNext(lv) * .9); lv++; } return Math.max(0, t); }
 // Rowan's treat shop: a few a day, more kinds as his ranch grows (starting values)
 const TREAT_SHOP = [[0, 120, 5, 1], [1, 400, 3, 2], [2, 1200, 2, 3]];   // [rarity, price, a day, ranch tier]
 function openTreatShop() { const t = bTier('rowan'), D = S.treatShop = S.treatShop && S.treatShop.day === S.day ? S.treatShop : { day: S.day, n: {} };   /* S.treatShop: new field */

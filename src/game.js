@@ -529,11 +529,11 @@ const MON_ROLE_GROW = { tank: { pow: .7, vit: 1.3, def: 1.4, spd: .6 }, melee: {
 const MON_GROW = {
   flickit: [1.3, .9, .7, 1.1, 'Hits hard and quick, but goes down easily.'], knellum: [1.2, 1.1, 1, .7, 'Slow and steady: sturdy for a spell-caster.'],
   skimble: [.9, .9, .7, 1.5, 'Skips a stone very often; each one stings a little.'],
-  acorrel: [.9, .8, .6, 1.7, 'The quickest shot in the Rootwood, but fragile.'], timberusk: [1, 1.3, 1.2, .5, 'A tank that bites back: charges in and hits harder than most guards.'],
+  acorrel: [.9, .8, .6, 1.7, 'The quickest shot in the Rootwood, but fragile.'], timberusk: [1.1, 1.3, 1.1, .5, 'A tank that bites back: charges in and hits harder than most guards.'],
   brookdart: [1.5, .7, .6, 1.2, 'A sharpshooter: fewer darts, each one heavy.'], joltpick: [.9, .8, .6, 1.7, 'Pecks so fast its foes barely see it.'],
-  fernhart: [1.2, 1.2, .9, .7, 'Gentle and hardy: outlasts the fights it starts.'], cragbadger: [.6, 1.3, 1.6, .5, 'The hardest shell of all. Hits like a pillow.'],
-  sootander: [1.8, .9, .7, .6, 'Lazy and slow, but its bursts are the biggest.'], duskowl: [1.4, .8, .6, 1.2, 'Quick shadow bursts from a fragile little owl.'],
-  whisperlynx: [1.2, .8, .7, 1.3, 'Fast gusts that never let up.'], quartzstag: [1.3, 1, 1.3, .4, 'Heavy pincers and a tough shell, but slow to swing.'],
+  fernhart: [1.2, 1.2, .9, .7, 'Gentle and hardy: outlasts the fights it starts.'], cragbadger: [.8, 1.3, 1.4, .5, 'The hardest shell of all. Hits like a pillow.'],
+  sootander: [1.6, .9, .7, .8, 'Lazy and slow, but its bursts are the biggest.'], duskowl: [1.4, .8, .6, 1.2, 'Quick shadow bursts from a fragile little owl.'],
+  whisperlynx: [1.2, .8, .7, 1.3, 'Fast gusts that never let up.'], quartzstag: [1.3, .9, 1.1, .7, 'Heavy pincers and a tough shell, but slow to swing.'],
   lilyshell: [1, 1.3, 1.2, .5, 'A spell-caster with a shell: hard to knock down.'], croakle: [1.4, 1, .7, .9, 'Big fireballs and a round, sturdy body.'],
   snapjaw: [1.6, 1, .9, .5, 'Its bite is the hardest-hitting in the swamp.'], eelspark: [1.1, .7, .6, 1.6, 'Crackles off bolt after bolt.'],
   glimmerfly: [1.1, 1, .8, 1.1, 'Even all round: a steady glow.'], skimwing: [1, .7, .6, 1.7, 'Darts in and out faster than anything.'],
@@ -546,7 +546,7 @@ const monStatOf = (c, k) => { const g = monGrow(c.sp || 'emberkin')[k]; return M
 const monMaxOf = c => Math.round(20 + monStatOf(c, 'vit') * 6);
 // time between its attacks in ms: Speed now keeps counting at every level (11 Dec 2026; it used to stop at 600 ms by about level 15, which
 // would have wasted the fast species' growth). A starting value, the developer's to tune.
-const monCd = (role, spd = monStat('spd')) => Math.max(320, (role === 'tank' ? 1300 : 1100) * 16 / (16 + spd));
+const monCd = (role, spd = monStat('spd')) => Math.max(250, 1100 * 45 / (45 + spd));   /* balance check 11 Dec 2026: levels off slowly (the first version, x16/(16+Speed), made every Bloombeast 1.5-2x stronger); tanks now swing at the normal speed */
 // how it grows, for the journal: a grade a stat (A fastest) and the species' one line
 const monGrade = g => g >= 1.5 ? 'A' : g >= 1.2 ? 'B' : g >= .9 ? 'C' : g >= .6 ? 'D' : 'E';
 const monGrowHtml = sp => { const g = monGrow(sp), n = monNote(sp); return `<div class="jgrow"><small>${Object.keys(MON_STATS).map(k => `${MON_STATS[k][0]} <b>${monGrade(g[k])}</b>`).join(' · ')}</small>${n ? `<small class="dim">${n}</small>` : ''}</div>`; };
@@ -4850,7 +4850,7 @@ Object.assign(Farm.prototype, {
       this.monCd = now + cd; m.act = 'atk'; this.mspr.play(this.mspr.sp + '_atk_' + m.dir); this.time.delayedCall(420, () => { if (m.act === 'atk') m.act = null; });
       const pow = monStat('pow') * monMul() * stMul(m, 'out');
       if (role === 'melee' || role === 'tank') this.time.delayedCall(170, () => { if (f.hp > 0 && Math.hypot(f.x - m.x, f.y - m.y) < 30) {
-        this.hitWild(f, dmgCalc(pow * (role === 'tank' ? .8 : MON_ROLE_MUL.melee), wDef(f)), m, false, { el: SPECIES[monSp()].type, st: ST_CHANCE * (1 + sk('mon_st') / 100) });
+        this.hitWild(f, dmgCalc(pow * (role === 'tank' ? 1 : MON_ROLE_MUL.melee), wDef(f)), m, false, { el: SPECIES[monSp()].type, st: ST_CHANCE * (1 + sk('mon_st') / 100) });
         { const ek = elFxKey(SPECIES[monSp()].type), D = DV[m.dir]; if (ek) this.elFx(ek, 'melee', (m.x + f.x) / 2 + D[0] * 6, (m.y + f.y) / 2 - 12 + D[1] * 6, m.dir); else this.fx(f.x, f.y - 12, SPECIES[monSp()].fx, m.dir === 'left'); } if (role === 'tank') this.fx(m.x, m.y - 14, 'shield_taunt'); } });
       else this.time.delayedCall(200, () => this.shoot(m.x, m.y - 12, f.x - m.x, f.y - 8 - (m.y - 12), role === 'magic' ? { spd: 120, col: EL.col[SPECIES[monSp()].type] || 0xF29A2B, r: 3, dmg: pow * MON_ROLE_MUL.magic, splash: 22, from: 'mon', fx: SPECIES[monSp()].fx, el: SPECIES[monSp()].type, st: ST_CHANCE * (1 + sk('mon_st') / 100), efx: elFxKey(SPECIES[monSp()].type), ekind: 'burst' } : { spd: 190, col: 0xF4E8CC, r: 2, dmg: pow * MON_ROLE_MUL.ranged, from: 'mon', fx: SPECIES[monSp()].fx, el: SPECIES[monSp()].type, st: ST_CHANCE * (1 + sk('mon_st') / 100), efx: elFxKey(SPECIES[monSp()].type), ekind: 'fizz' }));
     }
