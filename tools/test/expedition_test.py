@@ -117,7 +117,7 @@ async def main():
         for k, v in sw.items():
             check(v['fallback'] == 0 and not any(x.startswith(('ERR', 'FINAL')) for x in v['why']) and v['first'] >= v['n'] * .9, f"template {k}: {v['first']}/{v['n']} good first try, {v['fallback']} fell back {v['why'] or ''}")
         cr = await pg.evaluate(CREATURES)
-        check(not cr['bad'] and cr['forms'] and len(cr['by']) == 10, f"one trapped Fablemon a run at depth 6-7, all 30 forms defined {cr['bad'][:5]}")
+        check(not cr['bad'] and cr['forms'] and len(cr['by']) == 5, f"one trapped Fablemon a run at depth 6-7, all 5 of the Rootwood's caged ({len(cr['by'])}) and their forms defined {cr['bad'][:5]}")   # five a region since 11 Dec 2026
         print('     species:', json.dumps(cr['by'], sort_keys=True), '| depths', cr['depth'], '| in a room it likes', cr['fits'], '| fabled', cr['fabled'])
         # 3. full runs
         for run in range(int(sys.argv[2]) if len(sys.argv) > 2 else 3):

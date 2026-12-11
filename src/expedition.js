@@ -86,13 +86,13 @@ function rwShuffle(a, rand) { a = a.slice(); for (let i = a.length - 1; i > 0; i
 const RW_TRAINER_NAMES = ['Wren', 'Tobin', 'Mira', 'Fen', 'Cass', 'Juniper', 'Pell', 'Rook', 'Sorrel', 'Linnet'];
 const SH_TRAINER_NAMES = ['Sedge', 'Bryony', 'Murk', 'Rushwick', 'Teal', 'Bracken', 'Wade', 'Peat', 'Fennick', 'Mirabel'];
 // the bog's trainers carry two each, from the Hollows' own Bloombeasts
-const SH_TRAINER_SP = ['lilyshell', 'croakle', 'snapjaw', 'eelspark', 'glimmerfly', 'skimwing', 'murkheron', 'bogwhisk'];   /* the Hollows' own eight (10 Dec 2026; were Rootwood grown forms standing in) */
+const SH_TRAINER_SP = ['lilyshell', 'snapjaw', 'bogwhisk', 'murkheron', 'glimmerfly'];   /* the Hollows' own eight (10 Dec 2026; were Rootwood grown forms standing in) */
 const SH_TRAINER_SAY = { hello: ["Bog's mine. So's whatever crawls out of it, and that includes my {foe}.", "Lost, are we? My {foe} hasn't eaten since the last one wandered in.", "Mind the mud. And mind my {foe}, it bites."],
   go: ['In you go, {foe}! Drag them under!', "Don't sink on me now, {foe}. Fight!", "Get wet, {foe}! That's what I keep you for!"], next: ["Soggy little failure, {prev}. {foe}, out you come!", "{prev}'s done. {foe}, show them the deep end!"],
   lose: ["Ugh. Fished out of my own swamp.", "Mud in my boots and now this. Take your coin.", "The bog'll give me a better one. It always does."],
   after: ["Off you squelch. I've traps to check.", "Don't go thinking you're the first to walk out of here.", "Your {mon} smells of dry land. Disgusting."],
   gone: ["Take it. Plenty more where it came from, down in the reeds.", "Fine. It was always half-drowned anyway.", "Hmph. One less to fish out of the mud."] };
-const RW_TRAINER_SP = ['pipsprout', 'cobbleshell', 'rippletail', 'mossgrunt', 'gloamfox', 'acorrel', 'brookdart', 'sootander', 'joltpick', 'duskowl'];
+const RW_TRAINER_SP = ['pipsprout', 'cobbleshell', 'rippletail', 'mossgrunt', 'gloamfox', 'acorrel', 'brookdart', 'timberusk', 'joltpick', 'fernhart'];
 // they treat their Bloombeasts as servants (the developer, 9 Dec 2026), so a beaten trainer's Bloombeast can come with you (trainerRecruit)
 const RW_TRAINER_SAY = { hello: ["Out of my way. My {foe} does as it's told.", "Another softie with a pet? Let's see what yours is worth.", "You there with the {mon}! Mine's bred to fight. Yours is bred to cuddle."],
   go: ['Get in there, {foe}! Earn your supper!', "Move, {foe}! Don't make me ask twice.", 'Fight, {foe}! That\'s what you\'re for!'], next: ['Useless, {prev}! {foe}, do it properly!'],

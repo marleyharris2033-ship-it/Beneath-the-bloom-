@@ -462,19 +462,30 @@ const SH_GLOW = { glimmerfly: { color: 0xFFC840, r: 9, at: { down: [0, -9], left
 for (const [name, type, role, move, fx, art, blurb] of SH_LINES) { const id = name.toLowerCase(), mine = !!ASSETS['mon_' + id], A = SPECIES[art];
   SPECIES[id] = { name, type, role, move, fx, ...(SH_GLOW[id] ? { glow: SH_GLOW[id] } : {}), ...(mine ? { cell: 40, base: 37, idle: 10 } : { cell: A.cell, ...(A.base ? { base: A.base } : {}), art, standin: true }), stage: 1, line: id, reg: 'hollows', blurb }; }
 // where each can be rescued: rarity, weight (out of 100 across the whole pool), depths, and the kinds of room it likes
+// Five a region (11 Dec 2026, the developer: "only have 5 per region 10 was a bit much"; the plan is the Docs page "Beneath the Bloom:
+// Bloombeasts by Region"). The eight that moved on (Cragbadger, Sootander, Croakle, Duskowl, Whisperlynx, Eelspark, Skimwing, Quartzstag)
+// wait in DEX_LATER until their regions are built; any already rescued stay yours. Weights out of 100, starting values.
 const RW_CREATURES = [
-  { sp: 'cragbadger', rarity: 'Common', w: 15, d0: 2, d1: 7, kinds: ['rocky'] }, { sp: 'acorrel', rarity: 'Common', w: 15, d0: 2, d1: 7, kinds: ['logs', 'clearing'] },
-  { sp: 'brookdart', rarity: 'Common', w: 12, d0: 2, d1: 7, kinds: ['pond'] }, { sp: 'fernhart', rarity: 'Uncommon', w: 9, d0: 3, d1: 7, kinds: ['ruins', 'clearing'] },
-  { sp: 'sootander', rarity: 'Uncommon', w: 8, d0: 3, d1: 7, kinds: ['workshop', 'ruins'] }, { sp: 'joltpick', rarity: 'Uncommon', w: 9, d0: 3, d1: 7, kinds: ['roots', 'logs'] },
-  { sp: 'timberusk', rarity: 'Common', w: 13, d0: 2, d1: 7, kinds: ['logs', 'roots'] }, { sp: 'duskowl', rarity: 'Rare', w: 6, d0: 5, d1: 7, kinds: ['ruins', 'roots'] },
-  { sp: 'whisperlynx', rarity: 'Uncommon', w: 9, d0: 3, d1: 7, kinds: ['clearing', 'pond', 'crossroads'] }, { sp: 'quartzstag', rarity: 'Rare', w: 4, d0: 5, d1: 7, kinds: ['rocky', 'ruins'] },
+  { sp: 'acorrel', rarity: 'Common', w: 26, d0: 2, d1: 7, kinds: ['logs', 'clearing', 'crossroads'] }, { sp: 'timberusk', rarity: 'Common', w: 24, d0: 2, d1: 7, kinds: ['logs', 'roots', 'rocky'] },
+  { sp: 'brookdart', rarity: 'Common', w: 22, d0: 2, d1: 7, kinds: ['pond', 'clearing'] }, { sp: 'joltpick', rarity: 'Uncommon', w: 17, d0: 3, d1: 7, kinds: ['roots', 'logs', 'ruins'] },
+  { sp: 'fernhart', rarity: 'Rare', w: 11, d0: 4, d1: 7, kinds: ['ruins', 'clearing', 'workshop'] },
 ];
-// the Hollows' own, rescued from the swamp's runs the same way (starting values, the developer's to tune; a swamp room is planned like a Rootwood one, so the same kinds)
+// the Hollows' own, rescued from the swamp's runs the same way (a swamp room is planned like a Rootwood one, so the same kinds)
 const SH_CREATURES = [
-  { sp: 'lilyshell', rarity: 'Common', w: 15, d0: 2, d1: 7, kinds: ['pond', 'clearing'] }, { sp: 'snapjaw', rarity: 'Common', w: 15, d0: 2, d1: 7, kinds: ['pond', 'logs'] },
-  { sp: 'bogwhisk', rarity: 'Common', w: 14, d0: 2, d1: 7, kinds: ['logs', 'roots', 'clearing'] }, { sp: 'skimwing', rarity: 'Common', w: 13, d0: 2, d1: 7, kinds: ['pond', 'clearing', 'crossroads'] },
-  { sp: 'croakle', rarity: 'Uncommon', w: 12, d0: 3, d1: 7, kinds: ['pond', 'ruins', 'workshop'] }, { sp: 'eelspark', rarity: 'Uncommon', w: 12, d0: 3, d1: 7, kinds: ['pond', 'rocky'] },
-  { sp: 'murkheron', rarity: 'Uncommon', w: 11, d0: 3, d1: 7, kinds: ['roots', 'ruins'] }, { sp: 'glimmerfly', rarity: 'Rare', w: 8, d0: 5, d1: 7, kinds: ['ruins', 'roots', 'clearing'] },
+  { sp: 'lilyshell', rarity: 'Common', w: 26, d0: 2, d1: 7, kinds: ['pond', 'clearing'] }, { sp: 'snapjaw', rarity: 'Common', w: 25, d0: 2, d1: 7, kinds: ['pond', 'logs', 'rocky'] },
+  { sp: 'bogwhisk', rarity: 'Uncommon', w: 20, d0: 3, d1: 7, kinds: ['logs', 'roots', 'clearing', 'crossroads'] }, { sp: 'murkheron', rarity: 'Uncommon', w: 17, d0: 3, d1: 7, kinds: ['roots', 'ruins', 'rocky'] },
+  { sp: 'glimmerfly', rarity: 'Rare', w: 12, d0: 4, d1: 7, kinds: ['ruins', 'roots', 'clearing', 'workshop'] },
+];
+// the regions still to build, five each: a drawn one by its species (sp), a new one by name and element only (its look waits for its art)
+const DEX_LATER = [
+  ['dustfall', 'Dustfall Canyon', [{ sp: 'cragbadger' }, { name: 'Prickpup', el: 'Leaf' }, { name: 'Dunefin', el: 'Stone' }, { name: 'Zephennec', el: 'Gale' }, { name: 'Sunscarab', el: 'Glow' }]],
+  ['emberdeep', 'Emberdeep', [{ sp: 'croakle' }, { name: 'Magmole', el: 'Ember' }, { sp: 'sootander' }, { name: 'Wickrat', el: 'Spark' }, { name: 'Ashwing', el: 'Shade' }]],
+  ['frostveil', 'Frostveil', [{ name: 'Pengloo', el: 'Frost' }, { name: 'Rimehare', el: 'Frost' }, { name: 'Snowlark', el: 'Frost' }, { name: 'Sleetseal', el: 'Tide' }, { name: 'Aurorine', el: 'Glow' }]],
+  ['gloamreach', 'Gloamreach', [{ name: 'Lumicap', el: 'Glow' }, { name: 'Mossloth', el: 'Leaf' }, { name: 'Silkshade', el: 'Shade' }, { name: 'Echobat', el: 'Gale' }, { sp: 'duskowl' }]],
+  ['stormspire', 'Stormspire', [{ sp: 'skimwing' }, { sp: 'eelspark' }, { name: 'Thundram', el: 'Spark' }, { name: 'Hailhawk', el: 'Frost' }, { sp: 'whisperlynx' }]],
+  ['deeproots', 'Deep Roots', [{ name: 'Burrowyrm', el: 'Wild' }, { name: 'Lumiworm', el: 'Glow' }, { name: 'Geodillo', el: 'Stone' }, { name: 'Rimecrawler', el: 'Frost' }, { sp: 'quartzstag' }]],
+  ['kingdom', 'Forgotten Kingdom', [{ name: 'Squirekit', el: 'Wild' }, { name: 'Regalbee', el: 'Spark' }, { name: 'Turretoise', el: 'Stone' }, { name: 'Bannerwisp', el: 'Gale' }, { name: 'Wraithhound', el: 'Shade' }]],
+  ['heart', 'Hollow Heart', [{ name: 'Hearthound', el: 'Ember' }, { name: 'Springlet', el: 'Tide' }, { name: 'Gnarlbear', el: 'Wild' }, { name: 'Sapray', el: 'Tide' }, { name: 'Kindlewing', el: 'Ember' }]],
 ];
 // the pool for the run being planned or played: the swamp's when the run is in the Sunken Hollows
 const creaturePool = () => (typeof rwRegK === 'function' && rwRegK() === 'hollows') ? SH_CREATURES.filter(q => SPECIES[q.sp]) : RW_CREATURES;
@@ -837,8 +848,8 @@ const ACH = [
   ['tr10', 'Rival', 'Beat 10 Bloombeast trainers.', () => (S.trainersBeat || 0) >= 10, 'silver_medal'],
   ['tr10rw', 'Champion of the Rootwood', 'Beat 15 trainers in the Rootwood.', () => (S.trainersBeat || 0) >= 15, 'champion_horns'],   /* 15, not 10 like Rival (balance check 8 Dec 2026) */
   ['tr25', 'Champion', 'Beat 25 Bloombeast trainers.', () => (S.trainersBeat || 0) >= 25, 'gold_medal'],
-  ['dex5', 'Rescuer', 'Find 5 of the Rootwood\'s Bloombeasts.', () => typeof dexFound === 'function' && dexFound().length >= 5],
-  ['dex10', 'Every Last One', 'Find all 10 of the Rootwood\'s Bloombeasts.', () => typeof dexFound === 'function' && dexFound().length >= 10, 'diamond_medal'],
+  ['dex5', 'Rescuer', 'Find 3 of the Rootwood\'s Bloombeasts.', () => typeof dexFound === 'function' && dexFound().length >= 3],   /* ids kept from when the Rootwood had ten (11 Dec 2026) */
+  ['dex10', 'Every Last One', 'Find all 5 of the Rootwood\'s Bloombeasts.', () => typeof dexFound === 'function' && dexFound().length >= RW_CREATURES.length, 'diamond_medal'],
   ['perfect', 'Not Even Close', 'Make a perfect dodge.', () => cnt('perfect') >= 1],
   ['perfect50', 'Untouchable', 'Make 50 perfect dodges.', () => cnt('perfect') >= 50, 'swiftstep_boots'],
   ['chest10', 'Treasure Hunter', 'Open 10 treasure chests on runs.', () => cnt('chest') >= 10],
@@ -856,7 +867,7 @@ const ACH = [
   ['willow50', 'Willow Worker', 'Gather 50 Mirewillow logs.', () => cnt('mirewillow') >= 50],
   ['lily10', 'Lily Grower', 'Harvest 10 Marshlilies.', () => cnt('marshlily') >= 10],
   ['bogtr5', 'Bog Champion', 'Beat 5 bog trainers.', () => cnt('bogtrainer') >= 5],
-  ['shdex', 'Swamp Naturalist', 'Find every Bloombeast of the Sunken Hollows.', () => false],
+  ['shdex', 'Swamp Naturalist', 'Find all 5 of the Sunken Hollows\' Bloombeasts.', () => typeof dexIn === 'function' && dexIn(SH_CREATURES) >= SH_CREATURES.length],
   ['shhomes', 'Swamp Neighbours', 'Build all four Sunken Hollows homes.', () => false] ];
 const ACH_SH = ['bogmother', 'willow50', 'lily10', 'bogtr5', 'shdex', 'shhomes'];   /* not counted in the demo's "every award" */
 let _achBusy = false;
@@ -3326,7 +3337,7 @@ function rootBloom(sc, now) { const k = sc.textures.exists('site_tree') ? 'site_
 const WISHLIST_URL = '';
 // after the demo's end: something to aim for in free play
 function afterQuest() { const dx = typeof dexFound === 'function' ? dexFound().length : 0, aw = ACH.filter(a => !ACH_SH.includes(a[0]) && (S.ach || {})[a[0]]).length, awN = ACH.length - ACH_SH.length;
-  return `<b>The Valley Goes On</b><div>Free play</div><small class="${dx >= 10 ? 'ok' : ''}">${dx >= 10 ? '✓' : '•'} Find every Rootwood Bloombeast (${Math.min(dx, 10)}/10)</small>`
+  return `<b>The Valley Goes On</b><div>Free play</div><small class="${dx >= RW_CREATURES.length ? 'ok' : ''}">${dx >= RW_CREATURES.length ? '✓' : '•'} Find every Rootwood Bloombeast (${Math.min(dx, RW_CREATURES.length)}/${RW_CREATURES.length})</small>`
     + `<small class="${aw >= awN ? 'ok' : ''}">${aw >= awN ? '✓' : '•'} Earn every award (${aw}/${awN})</small><small>• The Sunken Hollows open in the full game</small>`; }
 function demoEnd() { modal(`<h2>Thank you for playing</h2><p>You've reached the end of the <b>Beneath the Bloom</b> demo: the Rootwood is restored.</p>
   <p>Your save carries on. Keep farming, finish your Bloombeast collection, earn the rest of your awards and take on the Bramble Chief as often as you like. The Sunken Hollows open in the full game, and this save will carry over to it.</p>

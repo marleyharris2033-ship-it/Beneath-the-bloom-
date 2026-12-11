@@ -1185,7 +1185,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '10 Dec 22:00';
+const T = 16, W = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '11 Dec 07:11';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -1640,19 +1640,30 @@ const SH_GLOW = { glimmerfly: { color: 0xFFC840, r: 9, at: { down: [0, -9], left
 for (const [name, type, role, move, fx, art, blurb] of SH_LINES) { const id = name.toLowerCase(), mine = !!ASSETS['mon_' + id], A = SPECIES[art];
   SPECIES[id] = { name, type, role, move, fx, ...(SH_GLOW[id] ? { glow: SH_GLOW[id] } : {}), ...(mine ? { cell: 40, base: 37, idle: 10 } : { cell: A.cell, ...(A.base ? { base: A.base } : {}), art, standin: true }), stage: 1, line: id, reg: 'hollows', blurb }; }
 // where each can be rescued: rarity, weight (out of 100 across the whole pool), depths, and the kinds of room it likes
+// Five a region (11 Dec 2026, the developer: "only have 5 per region 10 was a bit much"; the plan is the Docs page "Beneath the Bloom:
+// Bloombeasts by Region"). The eight that moved on (Cragbadger, Sootander, Croakle, Duskowl, Whisperlynx, Eelspark, Skimwing, Quartzstag)
+// wait in DEX_LATER until their regions are built; any already rescued stay yours. Weights out of 100, starting values.
 const RW_CREATURES = [
-  { sp: 'cragbadger', rarity: 'Common', w: 15, d0: 2, d1: 7, kinds: ['rocky'] }, { sp: 'acorrel', rarity: 'Common', w: 15, d0: 2, d1: 7, kinds: ['logs', 'clearing'] },
-  { sp: 'brookdart', rarity: 'Common', w: 12, d0: 2, d1: 7, kinds: ['pond'] }, { sp: 'fernhart', rarity: 'Uncommon', w: 9, d0: 3, d1: 7, kinds: ['ruins', 'clearing'] },
-  { sp: 'sootander', rarity: 'Uncommon', w: 8, d0: 3, d1: 7, kinds: ['workshop', 'ruins'] }, { sp: 'joltpick', rarity: 'Uncommon', w: 9, d0: 3, d1: 7, kinds: ['roots', 'logs'] },
-  { sp: 'timberusk', rarity: 'Common', w: 13, d0: 2, d1: 7, kinds: ['logs', 'roots'] }, { sp: 'duskowl', rarity: 'Rare', w: 6, d0: 5, d1: 7, kinds: ['ruins', 'roots'] },
-  { sp: 'whisperlynx', rarity: 'Uncommon', w: 9, d0: 3, d1: 7, kinds: ['clearing', 'pond', 'crossroads'] }, { sp: 'quartzstag', rarity: 'Rare', w: 4, d0: 5, d1: 7, kinds: ['rocky', 'ruins'] },
+  { sp: 'acorrel', rarity: 'Common', w: 26, d0: 2, d1: 7, kinds: ['logs', 'clearing', 'crossroads'] }, { sp: 'timberusk', rarity: 'Common', w: 24, d0: 2, d1: 7, kinds: ['logs', 'roots', 'rocky'] },
+  { sp: 'brookdart', rarity: 'Common', w: 22, d0: 2, d1: 7, kinds: ['pond', 'clearing'] }, { sp: 'joltpick', rarity: 'Uncommon', w: 17, d0: 3, d1: 7, kinds: ['roots', 'logs', 'ruins'] },
+  { sp: 'fernhart', rarity: 'Rare', w: 11, d0: 4, d1: 7, kinds: ['ruins', 'clearing', 'workshop'] },
 ];
-// the Hollows' own, rescued from the swamp's runs the same way (starting values, the developer's to tune; a swamp room is planned like a Rootwood one, so the same kinds)
+// the Hollows' own, rescued from the swamp's runs the same way (a swamp room is planned like a Rootwood one, so the same kinds)
 const SH_CREATURES = [
-  { sp: 'lilyshell', rarity: 'Common', w: 15, d0: 2, d1: 7, kinds: ['pond', 'clearing'] }, { sp: 'snapjaw', rarity: 'Common', w: 15, d0: 2, d1: 7, kinds: ['pond', 'logs'] },
-  { sp: 'bogwhisk', rarity: 'Common', w: 14, d0: 2, d1: 7, kinds: ['logs', 'roots', 'clearing'] }, { sp: 'skimwing', rarity: 'Common', w: 13, d0: 2, d1: 7, kinds: ['pond', 'clearing', 'crossroads'] },
-  { sp: 'croakle', rarity: 'Uncommon', w: 12, d0: 3, d1: 7, kinds: ['pond', 'ruins', 'workshop'] }, { sp: 'eelspark', rarity: 'Uncommon', w: 12, d0: 3, d1: 7, kinds: ['pond', 'rocky'] },
-  { sp: 'murkheron', rarity: 'Uncommon', w: 11, d0: 3, d1: 7, kinds: ['roots', 'ruins'] }, { sp: 'glimmerfly', rarity: 'Rare', w: 8, d0: 5, d1: 7, kinds: ['ruins', 'roots', 'clearing'] },
+  { sp: 'lilyshell', rarity: 'Common', w: 26, d0: 2, d1: 7, kinds: ['pond', 'clearing'] }, { sp: 'snapjaw', rarity: 'Common', w: 25, d0: 2, d1: 7, kinds: ['pond', 'logs', 'rocky'] },
+  { sp: 'bogwhisk', rarity: 'Uncommon', w: 20, d0: 3, d1: 7, kinds: ['logs', 'roots', 'clearing', 'crossroads'] }, { sp: 'murkheron', rarity: 'Uncommon', w: 17, d0: 3, d1: 7, kinds: ['roots', 'ruins', 'rocky'] },
+  { sp: 'glimmerfly', rarity: 'Rare', w: 12, d0: 4, d1: 7, kinds: ['ruins', 'roots', 'clearing', 'workshop'] },
+];
+// the regions still to build, five each: a drawn one by its species (sp), a new one by name and element only (its look waits for its art)
+const DEX_LATER = [
+  ['dustfall', 'Dustfall Canyon', [{ sp: 'cragbadger' }, { name: 'Prickpup', el: 'Leaf' }, { name: 'Dunefin', el: 'Stone' }, { name: 'Zephennec', el: 'Gale' }, { name: 'Sunscarab', el: 'Glow' }]],
+  ['emberdeep', 'Emberdeep', [{ sp: 'croakle' }, { name: 'Magmole', el: 'Ember' }, { sp: 'sootander' }, { name: 'Wickrat', el: 'Spark' }, { name: 'Ashwing', el: 'Shade' }]],
+  ['frostveil', 'Frostveil', [{ name: 'Pengloo', el: 'Frost' }, { name: 'Rimehare', el: 'Frost' }, { name: 'Snowlark', el: 'Frost' }, { name: 'Sleetseal', el: 'Tide' }, { name: 'Aurorine', el: 'Glow' }]],
+  ['gloamreach', 'Gloamreach', [{ name: 'Lumicap', el: 'Glow' }, { name: 'Mossloth', el: 'Leaf' }, { name: 'Silkshade', el: 'Shade' }, { name: 'Echobat', el: 'Gale' }, { sp: 'duskowl' }]],
+  ['stormspire', 'Stormspire', [{ sp: 'skimwing' }, { sp: 'eelspark' }, { name: 'Thundram', el: 'Spark' }, { name: 'Hailhawk', el: 'Frost' }, { sp: 'whisperlynx' }]],
+  ['deeproots', 'Deep Roots', [{ name: 'Burrowyrm', el: 'Wild' }, { name: 'Lumiworm', el: 'Glow' }, { name: 'Geodillo', el: 'Stone' }, { name: 'Rimecrawler', el: 'Frost' }, { sp: 'quartzstag' }]],
+  ['kingdom', 'Forgotten Kingdom', [{ name: 'Squirekit', el: 'Wild' }, { name: 'Regalbee', el: 'Spark' }, { name: 'Turretoise', el: 'Stone' }, { name: 'Bannerwisp', el: 'Gale' }, { name: 'Wraithhound', el: 'Shade' }]],
+  ['heart', 'Hollow Heart', [{ name: 'Hearthound', el: 'Ember' }, { name: 'Springlet', el: 'Tide' }, { name: 'Gnarlbear', el: 'Wild' }, { name: 'Sapray', el: 'Tide' }, { name: 'Kindlewing', el: 'Ember' }]],
 ];
 // the pool for the run being planned or played: the swamp's when the run is in the Sunken Hollows
 const creaturePool = () => (typeof rwRegK === 'function' && rwRegK() === 'hollows') ? SH_CREATURES.filter(q => SPECIES[q.sp]) : RW_CREATURES;
@@ -2015,8 +2026,8 @@ const ACH = [
   ['tr10', 'Rival', 'Beat 10 Bloombeast trainers.', () => (S.trainersBeat || 0) >= 10, 'silver_medal'],
   ['tr10rw', 'Champion of the Rootwood', 'Beat 15 trainers in the Rootwood.', () => (S.trainersBeat || 0) >= 15, 'champion_horns'],   /* 15, not 10 like Rival (balance check 8 Dec 2026) */
   ['tr25', 'Champion', 'Beat 25 Bloombeast trainers.', () => (S.trainersBeat || 0) >= 25, 'gold_medal'],
-  ['dex5', 'Rescuer', 'Find 5 of the Rootwood\'s Bloombeasts.', () => typeof dexFound === 'function' && dexFound().length >= 5],
-  ['dex10', 'Every Last One', 'Find all 10 of the Rootwood\'s Bloombeasts.', () => typeof dexFound === 'function' && dexFound().length >= 10, 'diamond_medal'],
+  ['dex5', 'Rescuer', 'Find 3 of the Rootwood\'s Bloombeasts.', () => typeof dexFound === 'function' && dexFound().length >= 3],   /* ids kept from when the Rootwood had ten (11 Dec 2026) */
+  ['dex10', 'Every Last One', 'Find all 5 of the Rootwood\'s Bloombeasts.', () => typeof dexFound === 'function' && dexFound().length >= RW_CREATURES.length, 'diamond_medal'],
   ['perfect', 'Not Even Close', 'Make a perfect dodge.', () => cnt('perfect') >= 1],
   ['perfect50', 'Untouchable', 'Make 50 perfect dodges.', () => cnt('perfect') >= 50, 'swiftstep_boots'],
   ['chest10', 'Treasure Hunter', 'Open 10 treasure chests on runs.', () => cnt('chest') >= 10],
@@ -2034,7 +2045,7 @@ const ACH = [
   ['willow50', 'Willow Worker', 'Gather 50 Mirewillow logs.', () => cnt('mirewillow') >= 50],
   ['lily10', 'Lily Grower', 'Harvest 10 Marshlilies.', () => cnt('marshlily') >= 10],
   ['bogtr5', 'Bog Champion', 'Beat 5 bog trainers.', () => cnt('bogtrainer') >= 5],
-  ['shdex', 'Swamp Naturalist', 'Find every Bloombeast of the Sunken Hollows.', () => false],
+  ['shdex', 'Swamp Naturalist', 'Find all 5 of the Sunken Hollows\' Bloombeasts.', () => typeof dexIn === 'function' && dexIn(SH_CREATURES) >= SH_CREATURES.length],
   ['shhomes', 'Swamp Neighbours', 'Build all four Sunken Hollows homes.', () => false] ];
 const ACH_SH = ['bogmother', 'willow50', 'lily10', 'bogtr5', 'shdex', 'shhomes'];   /* not counted in the demo's "every award" */
 let _achBusy = false;
@@ -4504,7 +4515,7 @@ function rootBloom(sc, now) { const k = sc.textures.exists('site_tree') ? 'site_
 const WISHLIST_URL = '';
 // after the demo's end: something to aim for in free play
 function afterQuest() { const dx = typeof dexFound === 'function' ? dexFound().length : 0, aw = ACH.filter(a => !ACH_SH.includes(a[0]) && (S.ach || {})[a[0]]).length, awN = ACH.length - ACH_SH.length;
-  return `<b>The Valley Goes On</b><div>Free play</div><small class="${dx >= 10 ? 'ok' : ''}">${dx >= 10 ? '✓' : '•'} Find every Rootwood Bloombeast (${Math.min(dx, 10)}/10)</small>`
+  return `<b>The Valley Goes On</b><div>Free play</div><small class="${dx >= RW_CREATURES.length ? 'ok' : ''}">${dx >= RW_CREATURES.length ? '✓' : '•'} Find every Rootwood Bloombeast (${Math.min(dx, RW_CREATURES.length)}/${RW_CREATURES.length})</small>`
     + `<small class="${aw >= awN ? 'ok' : ''}">${aw >= awN ? '✓' : '•'} Earn every award (${aw}/${awN})</small><small>• The Sunken Hollows open in the full game</small>`; }
 function demoEnd() { modal(`<h2>Thank you for playing</h2><p>You've reached the end of the <b>Beneath the Bloom</b> demo: the Rootwood is restored.</p>
   <p>Your save carries on. Keep farming, finish your Bloombeast collection, earn the rest of your awards and take on the Bramble Chief as often as you like. The Sunken Hollows open in the full game, and this save will carry over to it.</p>
@@ -7001,13 +7012,13 @@ function rwShuffle(a, rand) { a = a.slice(); for (let i = a.length - 1; i > 0; i
 const RW_TRAINER_NAMES = ['Wren', 'Tobin', 'Mira', 'Fen', 'Cass', 'Juniper', 'Pell', 'Rook', 'Sorrel', 'Linnet'];
 const SH_TRAINER_NAMES = ['Sedge', 'Bryony', 'Murk', 'Rushwick', 'Teal', 'Bracken', 'Wade', 'Peat', 'Fennick', 'Mirabel'];
 // the bog's trainers carry two each, from the Hollows' own Bloombeasts
-const SH_TRAINER_SP = ['lilyshell', 'croakle', 'snapjaw', 'eelspark', 'glimmerfly', 'skimwing', 'murkheron', 'bogwhisk'];   /* the Hollows' own eight (10 Dec 2026; were Rootwood grown forms standing in) */
+const SH_TRAINER_SP = ['lilyshell', 'snapjaw', 'bogwhisk', 'murkheron', 'glimmerfly'];   /* the Hollows' own eight (10 Dec 2026; were Rootwood grown forms standing in) */
 const SH_TRAINER_SAY = { hello: ["Bog's mine. So's whatever crawls out of it, and that includes my {foe}.", "Lost, are we? My {foe} hasn't eaten since the last one wandered in.", "Mind the mud. And mind my {foe}, it bites."],
   go: ['In you go, {foe}! Drag them under!', "Don't sink on me now, {foe}. Fight!", "Get wet, {foe}! That's what I keep you for!"], next: ["Soggy little failure, {prev}. {foe}, out you come!", "{prev}'s done. {foe}, show them the deep end!"],
   lose: ["Ugh. Fished out of my own swamp.", "Mud in my boots and now this. Take your coin.", "The bog'll give me a better one. It always does."],
   after: ["Off you squelch. I've traps to check.", "Don't go thinking you're the first to walk out of here.", "Your {mon} smells of dry land. Disgusting."],
   gone: ["Take it. Plenty more where it came from, down in the reeds.", "Fine. It was always half-drowned anyway.", "Hmph. One less to fish out of the mud."] };
-const RW_TRAINER_SP = ['pipsprout', 'cobbleshell', 'rippletail', 'mossgrunt', 'gloamfox', 'acorrel', 'brookdart', 'sootander', 'joltpick', 'duskowl'];
+const RW_TRAINER_SP = ['pipsprout', 'cobbleshell', 'rippletail', 'mossgrunt', 'gloamfox', 'acorrel', 'brookdart', 'timberusk', 'joltpick', 'fernhart'];
 // they treat their Bloombeasts as servants (the developer, 9 Dec 2026), so a beaten trainer's Bloombeast can come with you (trainerRecruit)
 const RW_TRAINER_SAY = { hello: ["Out of my way. My {foe} does as it's told.", "Another softie with a pet? Let's see what yours is worth.", "You there with the {mon}! Mine's bred to fight. Yours is bred to cuddle."],
   go: ['Get in there, {foe}! Earn your supper!', "Move, {foe}! Don't make me ask twice.", 'Fight, {foe}! That\'s what you\'re for!'], next: ['Useless, {prev}! {foe}, do it properly!'],
@@ -8581,10 +8592,13 @@ const elGuideAct = (a, el) => { if (a === 'elguide') return elGuide(el.dataset.k
 // the Bloombeast collection (7 Dec 2026, the developer's ask, no friendships): the ten Rootwood Bloombeasts you can rescue, each a silhouette
 // until one is yours, with a reward at 5 and at 10 (DEX_REWARD, starting values for the developer to tune; S.dexClaim, new field).
 // Found = rescued once (S.seen) or any Bloombeast you have of that line, so saves from before S.seen count too.
-const DEX_REWARD = { 5: { gold: 300, veg_biscuit: 3 }, 10: { gold: 1000, rune: 2, glow_treat: 5 } };
+const DEX_REWARD = { 3: { gold: 300, veg_biscuit: 3 }, 5: { gold: 1000, rune: 2, glow_treat: 5 } };   /* at 3 and 5 of the Rootwood's five since 11 Dec 2026 (were 5 and 10) */
+// a reward is claimed under 'n3'/'n5'; a save that claimed the old 5 or 10 keeps it as claimed
+const dexClaimed = k => { const cl = S.dexClaim || {}; return !!(cl['n' + k] || (k === 3 ? cl[5] : cl[10])); };
+const dexIn = list => { const { have } = dexHave(); return list.filter(q => have.has(q.sp)).length; };
 const DEX_ROOM = { rocky: 'rocky', logs: 'fallen-log', clearing: 'clearing', pond: 'pond', ruins: 'ruined', workshop: 'workshop', roots: 'root', crossroads: 'crossroads' };
 function dexFound() { const have = new Set(Object.keys(S.seen || {})); for (const c of monAll()) if (c && SPECIES[c.sp]) have.add(SPECIES[c.sp].line || c.sp); return RW_CREATURES.filter(q => have.has(q.sp)).map(q => q.sp); }
-function dexDue() { const n = dexFound().length, cl = S.dexClaim || {}; return Object.keys(DEX_REWARD).some(k => n >= +k && !cl[k]); }
+function dexDue() { const n = dexFound().length; return Object.keys(DEX_REWARD).some(k => n >= +k && !dexClaimed(+k)); }
 const dexGift = n => Object.entries(DEX_REWARD[n]).map(([k, v]) => k === 'gold' ? [k, v] : k === 'rune' ? [runeId(SPECIES[monSp()].type, v), 1] : [k, v]);
 // The whole collection (10 Dec 2026, the developer: "as many bloombeasts as the game has"): every Bloombeast line in the game, by where it's
 // found: the three first partners, the Rootwood's ten, the Sunken Hollows' eight. dexFound() still means the Rootwood's (its rewards and
@@ -8592,7 +8606,8 @@ const dexGift = n => Object.entries(DEX_REWARD[n]).map(([k, v]) => k === 'gold' 
 const DEX_REGS = () => [
   { k: 'starter', name: 'First partners', list: STARTERS.map(sp => ({ sp })), where: q => q.sp === starterOf() ? 'Your first partner' : "At Hollis's camp" },
   { k: 'rootwood', name: 'The Rootwood', list: RW_CREATURES },
-  { k: 'hollows', name: 'The Sunken Hollows', list: SH_CREATURES.filter(q => SPECIES[q.sp]), lock: () => typeof shOpen === 'function' && !shOpen() ? 'Opens once the Rootwood is restored' : '' } ];
+  { k: 'hollows', name: 'The Sunken Hollows', list: SH_CREATURES.filter(q => SPECIES[q.sp]), lock: () => typeof shOpen === 'function' && !shOpen() ? 'Opens once the Rootwood is restored' : '' },
+  ...DEX_LATER.map(([k, name, list]) => ({ k, name, list: list.map(q => q.sp ? q : { ...q, sp: 'later_' + q.name.toLowerCase() }), later: 1, lock: () => 'Beyond the Rootgate, still to come' })) ];
 function dexHave() { const have = new Set(Object.keys(S.seen || {})), forms = new Set(Object.keys(S.seen || {}));
   for (const c of monAll()) if (c && SPECIES[c.sp]) { have.add(SPECIES[c.sp].line || c.sp); forms.add(c.sp); }
   for (const sp of STARTERS) have.add(sp);   /* you've met all three at Hollis's camp */
@@ -8600,19 +8615,20 @@ function dexHave() { const have = new Set(Object.keys(S.seen || {})), forms = ne
 const dexAll = () => { const { have } = dexHave(); let n = 0, t = 0; for (const R of DEX_REGS()) for (const q of R.list) { t++; if (have.has(q.sp)) n++; } return [n, t]; };
 const dexLabel = () => { const [n, t] = dexAll(); return `${n}/${t}`; };
 function dexSheet() { const { have, forms } = dexHave(), cl = S.dexClaim || {}, n = dexFound().length;
-  const card = (q, R) => { const P = SPECIES[q.sp], on = have.has(q.sp), mine = monAll().some(c => c && (SPECIES[c.sp].line || c.sp) === q.sp);
+  const card = (q, R) => { if (!SPECIES[q.sp]) return `<div style="background:#5a46280f;border:1px dashed #c9b48a;border-radius:10px;padding:6px;text-align:center;line-height:1.25"><div style="height:58px;display:flex;align-items:center;justify-content:center;font:700 28px Fable,Georgia,serif;opacity:.3">?</div><b style="display:block">???</b><small style="display:block;opacity:.75;font-size:12px">${R.name}</small></div>`;
+    const P = SPECIES[q.sp], on = have.has(q.sp), mine = monAll().some(c => c && (SPECIES[c.sp].line || c.sp) === q.sp);
     const ch = chainOf(q.sp).slice(1), pips = ch.length ? `<small style="display:block;font-size:12px">${ch.map(([sp, lv]) => forms.has(sp) ? `→ ${SPECIES[sp].name}` : `→ ? (Lv ${lv})`).join(' ')}</small>` : '';
-    const where = R.where ? R.where(q) : on ? (mine ? 'Rescued' : 'Rescued once') : `Caged in ${q.kinds.map(k => DEX_ROOM[k] || k).join(' or ')} rooms, depth ${q.d0}-${q.d1}`;
+    const where = R.where ? R.where(q) : on ? (mine ? 'Rescued' : 'Rescued once') : R.later ? R.name : `Caged in ${q.kinds.map(k => DEX_ROOM[k] || k).join(' or ')} rooms, depth ${q.d0}-${q.d1}`;
     return `<div style="background:#5a46280f;border:1px solid #c9b48a;border-radius:10px;padding:6px;text-align:center;line-height:1.25"><div style="height:58px;display:flex;align-items:center;justify-content:center;${on ? '' : 'filter:brightness(0) opacity(.28)'}">${ASSETS['pt_' + q.sp] ? monPortrait(q.sp, 52) : monPic(q.sp, 52)}</div><b style="display:block">${on ? P.name : '???'}</b><small style="display:block">${q.rarity ? q.rarity + (on ? ' · ' : '') : ''}${on ? P.type : ''}</small><small style="display:block;opacity:.75;font-size:12px">${where}</small>${on ? pips : ''}</div>`; };
   const secs = DEX_REGS().map(R => { const got = R.list.filter(q => have.has(q.sp)).length, lock = R.lock && R.lock();
     return `<h3 class="jh3">${R.name} · ${got} of ${R.list.length}</h3>${lock ? `<p class="jp" style="opacity:.75">${lock}</p>` : ''}<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px">${R.list.map(q => card(q, R)).join('')}</div>`; }).join('');
   const rew = Object.keys(DEX_REWARD).map(Number).map(k => { const txt = dexGift(k).map(([id, v]) => id === 'gold' ? v + 'g' : `${v > 1 ? v + ' ' : 'a '}${itemName(id)}`).join(', ');
-    return `<div class="jcard" style="display:flex;gap:8px;align-items:center;padding:6px 8px"><div style="flex:1"><b style="display:block">${k} of the Rootwood's ${RW_CREATURES.length}</b><small>${txt}</small></div>${cl[k] ? '<small class="ok">✓ Claimed</small>' : `<button class="jbtn go sm" data-a="dexclaim" data-k="${k}"${n >= k ? '' : ' disabled'}>${n >= k ? 'Claim' : `${n}/${k}`}</button>`}</div>`; }).join('');
+    return `<div class="jcard" style="display:flex;gap:8px;align-items:center;padding:6px 8px"><div style="flex:1"><b style="display:block">${k} of the Rootwood's ${RW_CREATURES.length}</b><small>${txt}</small></div>${dexClaimed(k) ? '<small class="ok">✓ Claimed</small>' : `<button class="jbtn go sm" data-a="dexclaim" data-k="${k}"${n >= k ? '' : ' disabled'}>${n >= k ? 'Claim' : `${n}/${k}`}</button>`}</div>`; }).join('');
   const [all, tot] = dexAll();
   return jSheet(`Bloombeast collection · ${all} of ${tot}`, `<p class="jp">Every Bloombeast you've met or set free is written in here, by where it lives.</p>${secs}<h3 class="jh3">Rewards</h3>${rew}`); }
-function dexClaim(k) { const cl = S.dexClaim = S.dexClaim || {}; if (cl[k] || dexFound().length < k || !DEX_REWARD[k]) return;
+function dexClaim(k) { const cl = S.dexClaim = S.dexClaim || {}; if (dexClaimed(k) || dexFound().length < k || !DEX_REWARD[k]) return;
   const g = dexGift(k); if (g.some(([id, v]) => id !== 'gold' && !invRoom(id, v))) return toast('Your inventory is full!');
-  for (const [id, v] of g) { if (id === 'gold') S.gold += v; else addItem(id, v); } cl[k] = 1; save(); ui(); sfx('quest'); toast('Collection reward: ' + g.map(([id, v]) => id === 'gold' ? `+${v}g` : `+${v} ${itemName(id)}`).join(', '), 3000); dexSheet(); }
+  for (const [id, v] of g) { if (id === 'gold') S.gold += v; else addItem(id, v); } cl['n' + k] = 1; save(); ui(); sfx('quest'); toast('Collection reward: ' + g.map(([id, v]) => id === 'gold' ? `+${v}g` : `+${v} ${itemName(id)}`).join(', '), 3000); dexSheet(); }
 // a Bloombeast's line from its first form (any creature, not only the one beside you)
 const chainOf = sp0 => { const out = []; let sp = sp0 || 'emberkin', lv = 1; while (sp && SPECIES[sp] && out.length < 4) { out.push([sp, lv]); const e = SPECIES[sp].evo; if (!e) break; sp = e[0]; lv = e[1]; } return out; };
 // who travels with you and who rests at home, with the moves you can make from here (by id)

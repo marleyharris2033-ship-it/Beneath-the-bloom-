@@ -443,10 +443,13 @@ const elGuideAct = (a, el) => { if (a === 'elguide') return elGuide(el.dataset.k
 // the Bloombeast collection (7 Dec 2026, the developer's ask, no friendships): the ten Rootwood Bloombeasts you can rescue, each a silhouette
 // until one is yours, with a reward at 5 and at 10 (DEX_REWARD, starting values for the developer to tune; S.dexClaim, new field).
 // Found = rescued once (S.seen) or any Bloombeast you have of that line, so saves from before S.seen count too.
-const DEX_REWARD = { 5: { gold: 300, veg_biscuit: 3 }, 10: { gold: 1000, rune: 2, glow_treat: 5 } };
+const DEX_REWARD = { 3: { gold: 300, veg_biscuit: 3 }, 5: { gold: 1000, rune: 2, glow_treat: 5 } };   /* at 3 and 5 of the Rootwood's five since 11 Dec 2026 (were 5 and 10) */
+// a reward is claimed under 'n3'/'n5'; a save that claimed the old 5 or 10 keeps it as claimed
+const dexClaimed = k => { const cl = S.dexClaim || {}; return !!(cl['n' + k] || (k === 3 ? cl[5] : cl[10])); };
+const dexIn = list => { const { have } = dexHave(); return list.filter(q => have.has(q.sp)).length; };
 const DEX_ROOM = { rocky: 'rocky', logs: 'fallen-log', clearing: 'clearing', pond: 'pond', ruins: 'ruined', workshop: 'workshop', roots: 'root', crossroads: 'crossroads' };
 function dexFound() { const have = new Set(Object.keys(S.seen || {})); for (const c of monAll()) if (c && SPECIES[c.sp]) have.add(SPECIES[c.sp].line || c.sp); return RW_CREATURES.filter(q => have.has(q.sp)).map(q => q.sp); }
-function dexDue() { const n = dexFound().length, cl = S.dexClaim || {}; return Object.keys(DEX_REWARD).some(k => n >= +k && !cl[k]); }
+function dexDue() { const n = dexFound().length; return Object.keys(DEX_REWARD).some(k => n >= +k && !dexClaimed(+k)); }
 const dexGift = n => Object.entries(DEX_REWARD[n]).map(([k, v]) => k === 'gold' ? [k, v] : k === 'rune' ? [runeId(SPECIES[monSp()].type, v), 1] : [k, v]);
 // The whole collection (10 Dec 2026, the developer: "as many bloombeasts as the game has"): every Bloombeast line in the game, by where it's
 // found: the three first partners, the Rootwood's ten, the Sunken Hollows' eight. dexFound() still means the Rootwood's (its rewards and
@@ -454,7 +457,8 @@ const dexGift = n => Object.entries(DEX_REWARD[n]).map(([k, v]) => k === 'gold' 
 const DEX_REGS = () => [
   { k: 'starter', name: 'First partners', list: STARTERS.map(sp => ({ sp })), where: q => q.sp === starterOf() ? 'Your first partner' : "At Hollis's camp" },
   { k: 'rootwood', name: 'The Rootwood', list: RW_CREATURES },
-  { k: 'hollows', name: 'The Sunken Hollows', list: SH_CREATURES.filter(q => SPECIES[q.sp]), lock: () => typeof shOpen === 'function' && !shOpen() ? 'Opens once the Rootwood is restored' : '' } ];
+  { k: 'hollows', name: 'The Sunken Hollows', list: SH_CREATURES.filter(q => SPECIES[q.sp]), lock: () => typeof shOpen === 'function' && !shOpen() ? 'Opens once the Rootwood is restored' : '' },
+  ...DEX_LATER.map(([k, name, list]) => ({ k, name, list: list.map(q => q.sp ? q : { ...q, sp: 'later_' + q.name.toLowerCase() }), later: 1, lock: () => 'Beyond the Rootgate, still to come' })) ];
 function dexHave() { const have = new Set(Object.keys(S.seen || {})), forms = new Set(Object.keys(S.seen || {}));
   for (const c of monAll()) if (c && SPECIES[c.sp]) { have.add(SPECIES[c.sp].line || c.sp); forms.add(c.sp); }
   for (const sp of STARTERS) have.add(sp);   /* you've met all three at Hollis's camp */
@@ -462,19 +466,20 @@ function dexHave() { const have = new Set(Object.keys(S.seen || {})), forms = ne
 const dexAll = () => { const { have } = dexHave(); let n = 0, t = 0; for (const R of DEX_REGS()) for (const q of R.list) { t++; if (have.has(q.sp)) n++; } return [n, t]; };
 const dexLabel = () => { const [n, t] = dexAll(); return `${n}/${t}`; };
 function dexSheet() { const { have, forms } = dexHave(), cl = S.dexClaim || {}, n = dexFound().length;
-  const card = (q, R) => { const P = SPECIES[q.sp], on = have.has(q.sp), mine = monAll().some(c => c && (SPECIES[c.sp].line || c.sp) === q.sp);
+  const card = (q, R) => { if (!SPECIES[q.sp]) return `<div style="background:#5a46280f;border:1px dashed #c9b48a;border-radius:10px;padding:6px;text-align:center;line-height:1.25"><div style="height:58px;display:flex;align-items:center;justify-content:center;font:700 28px Fable,Georgia,serif;opacity:.3">?</div><b style="display:block">???</b><small style="display:block;opacity:.75;font-size:12px">${R.name}</small></div>`;
+    const P = SPECIES[q.sp], on = have.has(q.sp), mine = monAll().some(c => c && (SPECIES[c.sp].line || c.sp) === q.sp);
     const ch = chainOf(q.sp).slice(1), pips = ch.length ? `<small style="display:block;font-size:12px">${ch.map(([sp, lv]) => forms.has(sp) ? `→ ${SPECIES[sp].name}` : `→ ? (Lv ${lv})`).join(' ')}</small>` : '';
-    const where = R.where ? R.where(q) : on ? (mine ? 'Rescued' : 'Rescued once') : `Caged in ${q.kinds.map(k => DEX_ROOM[k] || k).join(' or ')} rooms, depth ${q.d0}-${q.d1}`;
+    const where = R.where ? R.where(q) : on ? (mine ? 'Rescued' : 'Rescued once') : R.later ? R.name : `Caged in ${q.kinds.map(k => DEX_ROOM[k] || k).join(' or ')} rooms, depth ${q.d0}-${q.d1}`;
     return `<div style="background:#5a46280f;border:1px solid #c9b48a;border-radius:10px;padding:6px;text-align:center;line-height:1.25"><div style="height:58px;display:flex;align-items:center;justify-content:center;${on ? '' : 'filter:brightness(0) opacity(.28)'}">${ASSETS['pt_' + q.sp] ? monPortrait(q.sp, 52) : monPic(q.sp, 52)}</div><b style="display:block">${on ? P.name : '???'}</b><small style="display:block">${q.rarity ? q.rarity + (on ? ' · ' : '') : ''}${on ? P.type : ''}</small><small style="display:block;opacity:.75;font-size:12px">${where}</small>${on ? pips : ''}</div>`; };
   const secs = DEX_REGS().map(R => { const got = R.list.filter(q => have.has(q.sp)).length, lock = R.lock && R.lock();
     return `<h3 class="jh3">${R.name} · ${got} of ${R.list.length}</h3>${lock ? `<p class="jp" style="opacity:.75">${lock}</p>` : ''}<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px">${R.list.map(q => card(q, R)).join('')}</div>`; }).join('');
   const rew = Object.keys(DEX_REWARD).map(Number).map(k => { const txt = dexGift(k).map(([id, v]) => id === 'gold' ? v + 'g' : `${v > 1 ? v + ' ' : 'a '}${itemName(id)}`).join(', ');
-    return `<div class="jcard" style="display:flex;gap:8px;align-items:center;padding:6px 8px"><div style="flex:1"><b style="display:block">${k} of the Rootwood's ${RW_CREATURES.length}</b><small>${txt}</small></div>${cl[k] ? '<small class="ok">✓ Claimed</small>' : `<button class="jbtn go sm" data-a="dexclaim" data-k="${k}"${n >= k ? '' : ' disabled'}>${n >= k ? 'Claim' : `${n}/${k}`}</button>`}</div>`; }).join('');
+    return `<div class="jcard" style="display:flex;gap:8px;align-items:center;padding:6px 8px"><div style="flex:1"><b style="display:block">${k} of the Rootwood's ${RW_CREATURES.length}</b><small>${txt}</small></div>${dexClaimed(k) ? '<small class="ok">✓ Claimed</small>' : `<button class="jbtn go sm" data-a="dexclaim" data-k="${k}"${n >= k ? '' : ' disabled'}>${n >= k ? 'Claim' : `${n}/${k}`}</button>`}</div>`; }).join('');
   const [all, tot] = dexAll();
   return jSheet(`Bloombeast collection · ${all} of ${tot}`, `<p class="jp">Every Bloombeast you've met or set free is written in here, by where it lives.</p>${secs}<h3 class="jh3">Rewards</h3>${rew}`); }
-function dexClaim(k) { const cl = S.dexClaim = S.dexClaim || {}; if (cl[k] || dexFound().length < k || !DEX_REWARD[k]) return;
+function dexClaim(k) { const cl = S.dexClaim = S.dexClaim || {}; if (dexClaimed(k) || dexFound().length < k || !DEX_REWARD[k]) return;
   const g = dexGift(k); if (g.some(([id, v]) => id !== 'gold' && !invRoom(id, v))) return toast('Your inventory is full!');
-  for (const [id, v] of g) { if (id === 'gold') S.gold += v; else addItem(id, v); } cl[k] = 1; save(); ui(); sfx('quest'); toast('Collection reward: ' + g.map(([id, v]) => id === 'gold' ? `+${v}g` : `+${v} ${itemName(id)}`).join(', '), 3000); dexSheet(); }
+  for (const [id, v] of g) { if (id === 'gold') S.gold += v; else addItem(id, v); } cl['n' + k] = 1; save(); ui(); sfx('quest'); toast('Collection reward: ' + g.map(([id, v]) => id === 'gold' ? `+${v}g` : `+${v} ${itemName(id)}`).join(', '), 3000); dexSheet(); }
 // a Bloombeast's line from its first form (any creature, not only the one beside you)
 const chainOf = sp0 => { const out = []; let sp = sp0 || 'emberkin', lv = 1; while (sp && SPECIES[sp] && out.length < 4) { out.push([sp, lv]); const e = SPECIES[sp].evo; if (!e) break; sp = e[0]; lv = e[1]; } return out; };
 // who travels with you and who rests at home, with the moves you can make from here (by id)
