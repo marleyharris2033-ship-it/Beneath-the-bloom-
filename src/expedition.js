@@ -1127,7 +1127,7 @@ function rwTick(sc, dt) {
   sc.grade.setSize(sc.scale.width, sc.scale.height);
   if (sc.fogIm) { const p = sc.p; sc.fogIm.setPosition(p.x + Math.sin(sc.rwT * .5) * 3, p.y - 10); sc.fogIm.setScale(3.5 + Math.sin(sc.rwT * .8) * .08); }   /* the fog breathes round you */
   const swamp = !!sc.wat || rwSwamp(), poison = sc.room.wtype === 'poison';
-  if (sc.wat) { const f = Math.floor(T0 * 3) % 4; if (f !== sc.watF) { sc.watF = f; sc.wat.('rww' + f); } }   /* the swamp's water ripples */
+  if (sc.wat) { const f = Math.floor(T0 * 3) % 4; if (f !== sc.watF) { sc.watF = f; sc.wat.setTexture('rww' + f); } }   /* the swamp's water ripples */
   for (const l of sc.lilies || []) if (l.by) l.im.y = l.by + Math.round(Math.sin(T0 * 1.2 + l.ph) * .6);
   for (const o of sc.rwdeco) if (inView(o.im.x, o.im.y)) o.im.x = o.bx + Math.round(Math.sin(T0 * 1.6 + o.ph) * wind * o.a);
   // falling leaves from the canopy, pollen, motes drifting in the light shafts, dust at your feet
