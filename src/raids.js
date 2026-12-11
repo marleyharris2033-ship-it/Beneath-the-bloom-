@@ -82,7 +82,16 @@ function raidUi(G) { let el = $('raidUI'); if (!G) { if (el) el.remove(); return
   const alive = window.scene ? scene.wilds.filter(w => w.raid && w.hp > 0).length + G.q.length : 0;
   el.innerHTML = `<b>${G.tut ? 'Defend the camp' : 'Night raid'}</b><span>Wave ${Math.max(1, G.wave)} of ${G.waves}${alive ? ` · ${alive} foe${alive === 1 ? '' : 's'}` : ''}</span>${G.tut ? '' : `<i><i style="width:${Math.round(100 * G.hp / G.max)}%"></i></i>`}`; }
 // the first raid and placing the crystal are the end of chapter 2's story, so they sit in the main quest box
-const raidMain = () => raidOpen() && (raidS().tut !== 'done' || (!raidCrystal() && !!invCount('raid_crystal'))) ? raidQuest() : '';
+// the crystal seed is owed from the moment the first raid is won (11 Dec 2026, the developer: the win was saved before Hollis's talk handed
+// the crystal over, so closing the game mid-talk, or a full inventory, could leave you without it and the chapter stuck). S.raid.seed (new
+// field): 'owed' at the win, 'got' once it's yours. Anywhere counts: placed, carried or in a chest. Older saves with the first raid won and no
+// crystal anywhere are owed it too. `crystalGive` hands it over when there's room; `placeTick` keeps trying on the farm.
+const crystalHave = () => !!(raidCrystal() || invCount('raid_crystal') || (typeof matHave === 'function' && matHave('raid_crystal')));
+const crystalOwed = () => { const R = raidS(); if (R.tut !== 'done' || R.seed === 'got') return false; if (crystalHave()) { R.seed = 'got'; return false; } return true; };
+function crystalGive() { const R = raidS(); if (crystalHave()) { R.seed = 'got'; return true; } if (!invRoom('raid_crystal', 1)) return false;
+  addItem('raid_crystal', 1); R.seed = 'got'; save(); ui(); return true; }
+const raidMain = () => !raidOpen() ? '' : crystalOwed() ? `<b>The Crystal Seed</b><div>Hollis found it at the Rootgate</div><small>• Make room in your inventory for the Settlement Crystal</small>`
+  : (raidS().tut !== 'done' || (!raidCrystal() && !!invCount('raid_crystal'))) ? raidQuest() : '';
 // every frame on the farm
 function raidTick(sc, dt) { if (sc.scene.key !== 'farm' || S.run) return; const G = sc.raid;
   if (!G) { if (raidDue() && S.time >= RAID_AT && S.time < RAID_TILL && !modalOpen() && !sc.sleeping && !document.body.classList.contains('talking') && !document.body.classList.contains('cine')) raidStart(sc); return; }
@@ -130,9 +139,9 @@ function raidEnd(sc, how) { const G = sc.raid, R = raidS(); if (!G || G.done) re
   const defXp = defEnd(sc, G, how === 'won'); raidUi(null); sc.raid = null; const tut = G.tut;
   if (G.practice) { if (how === 'won') { stat('pgraid'); S.gold += 50; toast('Practice done! +50g. The real thing comes at night.', 3000); } else if (how !== 'won') toast('Practice over.', 2000); save(); ui(); return; }
   if (how === 'won') { S.raidsWon = (S.raidsWon || 0) + 1; stat('raid'); R.chp = G.tut ? R.chp : G.hp / G.max; const got = raidReward(false); SND.jingle && SND.jingle('chief');
-    if (tut) { R.tut = 'done'; R.next = S.day + RAID_EVERY[0]; R.chp = 1; save(); questUi();
-      if (sc.guide) sc.guideTalk([["{happy}That's the last of them. Well fought, you two.", "{think}They came up out of the roots, didn't they. Same as that night.", "{idea}Wait. There was something glowing at the foot of the Rootgate when we ran past. Here.", "{happy}A crystal seed. The tree must have dropped it. Plant it on the town ground and it'll grow into something that keeps the valley safe. Or at least gives them something to aim at that isn't us.", "{wink}They'll be back, mind, and stronger. Build some defences round it. Bram can help with the metal.", "{idea}And the crystal can shelter one of your Bloombeasts to stand guard. Grow it and it'll shelter more."]], () => { addItem('raid_crystal', 1); toast(`+${got}. The Settlement Crystal is in your inventory: place it on the town ground.`, 4200); ui(); save(); });
-      else { addItem('raid_crystal', 1); toast(`Raid beaten! +${got}, and a Settlement Crystal.`, 3600); } }
+    if (tut) { R.tut = 'done'; R.seed = 'owed'; R.next = S.day + RAID_EVERY[0]; R.chp = 1; save(); questUi();
+      if (sc.guide) sc.guideTalk([["{happy}That's the last of them. Well fought, you two.", "{think}They came up out of the roots, didn't they. Same as that night.", "{idea}Wait. There was something glowing at the foot of the Rootgate when we ran past. Here.", "{happy}A crystal seed. The tree must have dropped it. Plant it on the town ground and it'll grow into something that keeps the valley safe. Or at least gives them something to aim at that isn't us.", "{wink}They'll be back, mind, and stronger. Build some defences round it. Bram can help with the metal.", "{idea}And the crystal can shelter one of your Bloombeasts to stand guard. Grow it and it'll shelter more."]], () => { toast(crystalGive() ? `+${got}. The Settlement Crystal is in your inventory: place it on the town ground.` : `+${got}. Your inventory is full: make room and the Settlement Crystal will be yours.`, 4200); ui(); save(); });
+      else toast(crystalGive() ? `Raid beaten! +${got}, and a Settlement Crystal.` : `Raid beaten! +${got}. Make room in your inventory for the Settlement Crystal.`, 3600); }
     else { R.next = S.day + RAID_EVERY[0] + Math.floor(Math.random() * (RAID_EVERY[1] - RAID_EVERY[0] + 1)); toast(`The raid is beaten! +${got}.${defXp}`, 3600); }
     ui(); save(); return; }
   if (how === 'lost') { R.chp = .25; R.next = S.day + RAID_EVERY[0]; save(); questUi(); toast('The crystal cracked and the raiders fled with the dawn. Mend it before the next raid (USE on it with a crystal).', 4600); return; }

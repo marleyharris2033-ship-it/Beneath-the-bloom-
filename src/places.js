@@ -14,6 +14,10 @@ const PLACE_IN = { west: [0, 69, 2, 4], south: [69, 109, 6, 3], east: [W - 2, 53
 const placeOf = (x, y) => Object.keys(PLACE_IN).find(id => { const [x0, y0, w, h] = PLACE_IN[id]; return x >= x0 && x < x0 + w && y >= y0 && y < y0 + h; });
 let placeHere = null;
 function placeTick(sc, dt) { if (sc.scene.key !== 'farm' || S.run) return; arenaTick(sc, dt);
+  // a crystal seed still owed (src/raids.js) is handed over as soon as there's room and nothing else is going on
+  if ((placeTick.cs = (placeTick.cs || 0) - dt) <= 0) { placeTick.cs = 3; if (crystalOwed() && !sc.raid && !modalOpen() && !document.body.classList.contains('talking')) {
+      if (crystalGive()) toast('Hollis left the crystal seed he found at the Rootgate with you: the Settlement Crystal is in your inventory.', 4200);
+      else if (!placeTick.told) { placeTick.told = 1; toast('Hollis has the crystal seed for you: make room in your inventory.', 3600); } } }
   // the end of chapter 2: the first raid beaten and the crystal planted (src/raids.js) brings the chapter's title card, once
   { const R = raidS(); if (R.tut === 'done' && !R.ch2 && raidCrystal() && !sc.raid && !sc.arena && !modalOpen() && !document.body.classList.contains('talking') && sc.titleCard) { R.ch2 = S.day; save();
       sc.titleCard(() => toast('Chapter 2 is done. Raids will keep coming; the ways out of the valley are opening. The next region comes in a later update.', 5200), 'THE HOLLOWS RESTORED', 'The valley stands through the night.'); } }
