@@ -2093,7 +2093,7 @@ class Farm extends Phaser.Scene {
     if (h && ROD[h.id] && fishWater(this, fx, fy)) return fishCast(this, fx, fy);
     if (h && h.id === 'toy_ball' && !this.room && partnerHere(this)) return ballThrow(this);
     if (fy === DOOR.y && fx >= DOOR.x - 1 && fx <= DOOR.x) return this.enterHouse();
-    if (this.scene.key === 'farm' && boardAt(fx, fy)) return openBoard();
+    if (this.scene.key === 'farm' && boardAt(fx, fy) && tool !== 'pickaxe' && tool !== 'axe') return openBoard();
     if (fy === BIN.y && fx >= BIN.x && fx <= BIN.x + 1) return openBin();
     if (fx === ROOTGATE.door[0] && fy === ROOTGATE.door[1]) return openRootgate();
     if (this.atBag && this.atBag(fx, fy)) return this.openBagScene();
@@ -3753,8 +3753,17 @@ const BOARD_REQ = {
 const BOARD_WHO = id => id === 'hollis' ? 'Hollis' : (RESIDENTS[id] || {}).first || id;
 const boardOn = () => Object.entries(S.res || {}).some(([id, r]) => r && r.state === 'resident');
 const boardAt = (x, y, all) => { if (!boardOn()) return false; const at = boardSpot(); return !!at && x >= at[0] && x < at[0] + 2 && (all ? y >= at[1] && y <= at[1] + 1 : y === at[1] + 1); };   /* the bottom row is solid; `all` = both rows (kept clear of buildings) */
-function boardSpot() { if (S.boardAt) return S.boardAt; if (!boardOn()) return null; const taken = (x, y) => Object.values(S.res || {}).some(r => { const B = r && r.x != null && TOWN_B[r.b]; return B && x >= r.x - 1 && x <= r.x + B.w && y >= r.y - 1 && y <= r.y + B.h + 1; });
-  for (const [x, y] of [[86, 57], [83, 57], [83, 52], [83, 62], [86, 48], [90, 57], [83, 44], [83, 68]]) { let ok = true; for (let j = 0; j <= 1 && ok; j++) for (let i = 0; i < 2 && ok; i++) if (taken(x + i, y + j) || solid[y + j][x + i] || debAt(x + i, y + j)) ok = false; if (ok) return S.boardAt = [x, y]; }   /* chosen once and kept (S.boardAt, new field) */
+// The town's notice board is an object you can move (11 Dec 2026, the developer: "I should be able to move this notice board the same as
+// anything else by hitting it with my pickaxe"): `town_board` in S.objs, picked up with the pickaxe or axe and placed like any 2-tile piece.
+// Older saves had it fixed at S.boardAt (kept, never removed); boardMigrate turns that spot into the object once (S.boardObj, new field).
+ITEMS.town_board = { name: 'Town Notice Board', icon: 'o_noticeboard', place: 'obj', w: 2, stack: 1, desc: "The valley's notice board: requests and bounties go up on it every morning. Place it anywhere; hit it with the pickaxe to move it." };
+const boardKey = () => Object.keys(S.objs || {}).find(k => S.objs[k] && S.objs[k].t === 'town_board');
+function boardMigrate() { if (S.boardObj || !boardOn()) return; const at = S.boardAt || boardAuto(); if (!at) return; S.boardObj = 1; const k = at[0] + ',' + (at[1] + 1), k2 = (at[0] + 1) + ',' + (at[1] + 1);
+  if (S.objs[k] || S.objs[k2]) { invAdd('town_board', 1); return; }   /* its spot was taken: it waits in the inventory */
+  S.objs[k] = { t: 'town_board', day: S.day, last: S.day }; S.objs[k2] = { part: k }; const sc = window.scene; if (sc && sc.drawObj && sc.objSpr) sc.drawObj(k); }
+function boardSpot() { if (!boardOn()) return null; boardMigrate(); const k = boardKey(); if (!k) return null; const [x, y] = k.split(',').map(Number); return [x, y - 1]; }
+function boardAuto() { if (!boardOn()) return null; const taken = (x, y) => Object.values(S.res || {}).some(r => { const B = r && r.x != null && TOWN_B[r.b]; return B && x >= r.x - 1 && x <= r.x + B.w && y >= r.y - 1 && y <= r.y + B.h + 1; });
+  for (const [x, y] of [[86, 57], [83, 57], [83, 52], [83, 62], [86, 48], [90, 57], [83, 44], [83, 68]]) { let ok = true; for (let j = 0; j <= 1 && ok; j++) for (let i = 0; i < 2 && ok; i++) if (taken(x + i, y + j) || solid[y + j][x + i] || debAt(x + i, y + j)) ok = false; if (ok) return S.boardAt = [x, y]; }   /* chosen once (S.boardAt), then made an object by boardMigrate */
   return null; }
 function boardToday() { const B = S.board; if (B && B.day === S.day) return B.list;
   const who = ['hollis', ...Object.keys(RESIDENTS).filter(id => (S.res || {})[id] && S.res[id].state === 'resident')], r = mulberry((S.day * 7919 + 17) >>> 0), list = [];
@@ -3768,8 +3777,7 @@ function openBoard() { if ((S.orderGift || []).length) orderGiftGive(); const li
       matTake(q.id, q.n); q.done = true; stat('board'); const tg = treatGet(0, 1); const pay = Math.round(q.gold * (regular('hollis') ? 1.25 : 1)); S.gold += pay; sfx('coin'); toast(`${BOARD_WHO(q.who)} paid you ${pay}g${tg ? ' and a Sprout Treat' : ''}.`, 2200);
       { const O = S.orders = S.orders || {}; O[q.who] = (O[q.who] || 0) + 1; orderGift(q.who, O[q.who]); hint('regular'); } ui(); save(); if (list.every(x => x.done)) SND.jingle && SND.jingle('quest'); draw(); }); });
   draw(); }
-function boardDraw(sc) { if (sc.boardSpr) { sc.boardSpr.destroy(); sc.boardSpr = null; } if (!boardOn() || !sc.textures.exists('o_noticeboard')) return; const at = boardSpot(); if (!at) return;
-  sc.boardSpr = sc.add.image((at[0] + 1) * T, (at[1] + 2) * T, 'o_noticeboard').setOrigin(.5, 1).setDepth((at[1] + 2) * T - 1); }
+function boardDraw(sc) { if (sc.boardSpr) { sc.boardSpr.destroy(); sc.boardSpr = null; } if (!boardOn()) return; boardSpot(); const k = boardKey(); if (k && sc.drawObj && sc.objSpr && !sc.objSpr[k]) sc.drawObj(k); }   /* drawn as an object now */
 // residents stand at their building once it is placed; before that they wait at Hollis's camp (where rwValley puts them)
 function townNpcs(sc) { for (const [id, R] of Object.entries(RESIDENTS)) { const v = sc[R.spr], r = resRec(id), B = r && r.x != null && TOWN_B[r.b]; if (!v || !B) continue;
     if (shopOf(id)) { v.setPosition(-999, -999).setVisible(false); if (r.fresh) { delete r.fresh; save(); toast(`${B.name} is open!`, 3200); } continue; }   /* indoors, at work */
@@ -4235,11 +4243,13 @@ Object.assign(Farm.prototype, {
         if (DISP[o.t] && dispN(o)) { toast('Take everything off it first'); return true; }
         if (o.t === 'farmstand' && standN(o)) { toast('Take everything off the stand first'); return true; }
         if (o.t === 'trough' && o.food) { toast('Empty the trough first'); return true; }
+        if (!invRoom(o.t, 1)) { toast('Your inventory is full!'); return true; }
         this.act(tool === 'axe' ? 'chop' : 'mine', 0, () => { const [ax, ay] = k.split(',').map(Number); for (let i = 0; i < objW(o.t); i++) { const q = (ax + i) + ',' + ay; if (!i || (S.objs[q] && S.objs[q].part === k)) delete S.objs[q]; } addItem(o.t, 1); this.drawObj(k); this.pop(fx, fy, { [o.t]: 1 }); toast('Picked up the ' + itemName(o.t).toLowerCase()); ui(); save(); }); return true; }
       if ((o.t === 'training_dummy' || o.t === 'archery_target') && held() && WEAPONS[held().id]) { this.drill(o, fx, fy); return true; }
       if (o.t === 'farmstand') { openStand(k); return true; }
       if (o.t === 'den' && held() && held().id === 'reed_bedding') { if (S.denBed) return toast('The Den already has fresh bedding.'), true; S.denBed = 1; invRemove('reed_bedding', 1); toast('Fresh reed bedding: Den workers learn their jobs a quarter faster.', 2600); ui(); save(); return true; }
       if (o.t === 'den') { openDen(); return true; }
+      if (o.t === 'town_board') { openBoard(); return true; }
       if (MACH[o.t]) { this.useMachine(k, o, fx, fy); return true; }
       if (isChest(o.t)) { openChest(k); return true; }
       if (DISP[o.t]) { openDisp(o); return true; }
