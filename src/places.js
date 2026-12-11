@@ -14,6 +14,9 @@ const PLACE_IN = { west: [0, 69, 2, 4], south: [69, 109, 6, 3], east: [W - 2, 53
 const placeOf = (x, y) => Object.keys(PLACE_IN).find(id => { const [x0, y0, w, h] = PLACE_IN[id]; return x >= x0 && x < x0 + w && y >= y0 && y < y0 + h; });
 let placeHere = null;
 function placeTick(sc, dt) { if (sc.scene.key !== 'farm' || S.run) return; arenaTick(sc, dt);
+  // the end of chapter 2: the first raid beaten and the crystal planted (src/raids.js) brings the chapter's title card, once
+  { const R = raidS(); if (R.tut === 'done' && !R.ch2 && raidCrystal() && !sc.raid && !sc.arena && !modalOpen() && !document.body.classList.contains('talking') && sc.titleCard) { R.ch2 = S.day; save();
+      sc.titleCard(() => toast('Chapter 2 is done. Raids will keep coming; the ways out of the valley are opening. The next region comes in a later update.', 5200), 'THE HOLLOWS RESTORED', 'The valley stands through the night.'); } }
   const id = placeOf(sc.p.tx, sc.p.ty); if (id === placeHere) return; placeHere = id;
   if (id && !exitShut(id) && !modalOpen() && !sc.raid && !sc.arena) openPlace(id); }
 function openPlace(id) { const F = { west: openLake, south: openProving, east: openSanct }[id]; if (F) { sfx('door'); F(); } else exitTalk(id); }

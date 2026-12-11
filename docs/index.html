@@ -1185,7 +1185,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 170, OW = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '11 Dec 10:12';
+const T = 16, W = 170, OW = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '11 Dec 10:13';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -2085,8 +2085,15 @@ const ACH = [
   ['lily10', 'Lily Grower', 'Harvest 10 Marshlilies.', () => cnt('marshlily') >= 10],
   ['bogtr5', 'Bog Champion', 'Beat 5 bog trainers.', () => cnt('bogtrainer') >= 5],
   ['shdex', 'Swamp Naturalist', 'Find all 5 of the Sunken Hollows\' Bloombeasts.', () => typeof dexIn === 'function' && dexIn(SH_CREATURES) >= SH_CREATURES.length],
-  ['shhomes', 'Swamp Neighbours', 'Build all four Sunken Hollows homes.', () => false] ];
-const ACH_SH = ['bogmother', 'willow50', 'lily10', 'bogtr5', 'shdex', 'shhomes'];   /* not counted in the demo's "every award" */
+  ['shhomes', 'Swamp Neighbours', 'Build all four Sunken Hollows homes.', () => ['pip', 'fern', 'arthur', 'hazel'].every(id => bTier(id) > 0)],
+  // chapter 2's end and the places beyond (11 Dec 2026; src/raids.js, src/places.js)
+  ['raid1', 'Hold the Line', 'Beat your first night raid.', () => (S.raidsWon || 0) >= 1],
+  ['raid5', 'Night Watch', 'Beat 5 night raids.', () => (S.raidsWon || 0) >= 5],
+  ['ladder10', 'Top of the Ladder', 'Clear rung 10 at the Proving Grounds.', () => ((S.pg || {}).top || 0) >= 10],
+  ['crab10', 'Pots and Pincers', 'Pull up 10 crab pots at the Lakeshore.', () => cnt('crab') >= 10],
+  ['bred', 'New Life', 'Find an egg in the Sanctuary\'s nesting grove.', () => cnt('bred') >= 1],
+  ['befriend', 'Wild at Heart', 'Befriend a wild Bloombeast visiting the Sanctuary.', () => cnt('befriend') >= 1] ];
+const ACH_SH = ['bogmother', 'willow50', 'lily10', 'bogtr5', 'shdex', 'shhomes', 'raid1', 'raid5', 'ladder10', 'crab10', 'bred', 'befriend'];   /* not counted in the demo's "every award" */
 let _achBusy = false;
 // one-time hints for the systems added on 8 Dec 2026 (polish pass): queued, then shown as a tutorial card when no fight, talk or window is on
 const HINTS = {
@@ -10006,6 +10013,9 @@ const PLACE_IN = { west: [0, 69, 2, 4], south: [69, 109, 6, 3], east: [W - 2, 53
 const placeOf = (x, y) => Object.keys(PLACE_IN).find(id => { const [x0, y0, w, h] = PLACE_IN[id]; return x >= x0 && x < x0 + w && y >= y0 && y < y0 + h; });
 let placeHere = null;
 function placeTick(sc, dt) { if (sc.scene.key !== 'farm' || S.run) return; arenaTick(sc, dt);
+  // the end of chapter 2: the first raid beaten and the crystal planted (src/raids.js) brings the chapter's title card, once
+  { const R = raidS(); if (R.tut === 'done' && !R.ch2 && raidCrystal() && !sc.raid && !sc.arena && !modalOpen() && !document.body.classList.contains('talking') && sc.titleCard) { R.ch2 = S.day; save();
+      sc.titleCard(() => toast('Chapter 2 is done. Raids will keep coming; the ways out of the valley are opening. The next region comes in a later update.', 5200), 'THE HOLLOWS RESTORED', 'The valley stands through the night.'); } }
   const id = placeOf(sc.p.tx, sc.p.ty); if (id === placeHere) return; placeHere = id;
   if (id && !exitShut(id) && !modalOpen() && !sc.raid && !sc.arena) openPlace(id); }
 function openPlace(id) { const F = { west: openLake, south: openProving, east: openSanct }[id]; if (F) { sfx('door'); F(); } else exitTalk(id); }

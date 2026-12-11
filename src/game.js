@@ -907,8 +907,15 @@ const ACH = [
   ['lily10', 'Lily Grower', 'Harvest 10 Marshlilies.', () => cnt('marshlily') >= 10],
   ['bogtr5', 'Bog Champion', 'Beat 5 bog trainers.', () => cnt('bogtrainer') >= 5],
   ['shdex', 'Swamp Naturalist', 'Find all 5 of the Sunken Hollows\' Bloombeasts.', () => typeof dexIn === 'function' && dexIn(SH_CREATURES) >= SH_CREATURES.length],
-  ['shhomes', 'Swamp Neighbours', 'Build all four Sunken Hollows homes.', () => false] ];
-const ACH_SH = ['bogmother', 'willow50', 'lily10', 'bogtr5', 'shdex', 'shhomes'];   /* not counted in the demo's "every award" */
+  ['shhomes', 'Swamp Neighbours', 'Build all four Sunken Hollows homes.', () => ['pip', 'fern', 'arthur', 'hazel'].every(id => bTier(id) > 0)],
+  // chapter 2's end and the places beyond (11 Dec 2026; src/raids.js, src/places.js)
+  ['raid1', 'Hold the Line', 'Beat your first night raid.', () => (S.raidsWon || 0) >= 1],
+  ['raid5', 'Night Watch', 'Beat 5 night raids.', () => (S.raidsWon || 0) >= 5],
+  ['ladder10', 'Top of the Ladder', 'Clear rung 10 at the Proving Grounds.', () => ((S.pg || {}).top || 0) >= 10],
+  ['crab10', 'Pots and Pincers', 'Pull up 10 crab pots at the Lakeshore.', () => cnt('crab') >= 10],
+  ['bred', 'New Life', 'Find an egg in the Sanctuary\'s nesting grove.', () => cnt('bred') >= 1],
+  ['befriend', 'Wild at Heart', 'Befriend a wild Bloombeast visiting the Sanctuary.', () => cnt('befriend') >= 1] ];
+const ACH_SH = ['bogmother', 'willow50', 'lily10', 'bogtr5', 'shdex', 'shhomes', 'raid1', 'raid5', 'ladder10', 'crab10', 'bred', 'befriend'];   /* not counted in the demo's "every award" */
 let _achBusy = false;
 // one-time hints for the systems added on 8 Dec 2026 (polish pass): queued, then shown as a tutorial card when no fight, talk or window is on
 const HINTS = {
