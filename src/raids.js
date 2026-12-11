@@ -41,16 +41,18 @@ function raidFoe(sc, k, tx, ty, lv, elite) { const E = EN[k], RL = WILD_ROLE[E.r
   if (elite) w.aura = sc.add.ellipse(x, y, 22, 7, 0xB07BE0, .35).setDepth(-2).setBlendMode(Phaser.BlendModes.ADD);
   sc.wilds.push(w); return w; }
 // starting a raid on the farm
-function raidStart(sc) { const R = raidS(), tut = R.tut !== 'done'; let tx, ty;
-  if (tut) { [tx, ty] = [76, 97]; }   /* Hollis's campfire */
+function raidStart(sc, P) { const R = raidS(), tut = !P && R.tut !== 'done'; let tx, ty;
+  if (P) [tx, ty] = P;   /* the Proving Grounds' practice (src/places.js) */
+  else if (tut) { [tx, ty] = [76, 97]; }   /* Hollis's campfire */
   else { const c = raidCrystal(); if (!c) { R.next = S.day + 1; save(); questUi(); toast('Something moved at the edge of the woods, then went away. Place the Settlement Crystal before the next raid.', 4200); return; } tx = c[0] + 1; ty = c[1]; }
-  rwAnims(sc); R.last = S.day; save();
+  rwAnims(sc); if (!P) { R.last = S.day; save(); }
   const won = S.raidsWon || 0, waves = tut ? 3 : Math.min(6, 3 + Math.floor(won / 2)), lv = Math.max(3, S.hero.lv - 1);
-  const max = tut ? 1e9 : Math.round(RAID_CRYSTAL_HP * (1 + won * .15)), hp = tut ? max : Math.max(1, Math.round(max * (R.chp == null ? 1 : R.chp)));
-  const G = sc.raid = { tut, wave: 0, waves, lv, q: [], qt: 0, pause: 2.5, tx, ty, x: tx * T + 8, y: ty * T + 8, hp, max, spawns: raidSpawns(sc, tx, ty, 17), cd: {}, temp: [], pool: raidPool(), kills: 0 };
-  if (tut) for (const [dx, dy] of [[-3, -1], [3, -1], [0, 3]]) { const x = (tx + dx) * T + 8, y = (ty + dy + 1) * T; G.temp.push({ k: 'tw_watch', x, y: y - 8, spr: sc.add.image(x, y, 'tw_watch').setOrigin(.5, 1).setDepth(y - 2) }); }
+  const max = tut || P ? 1e9 : Math.round(RAID_CRYSTAL_HP * (1 + won * .15)), hp = tut ? max : Math.max(1, Math.round(max * (R.chp == null ? 1 : R.chp)));
+  const G = sc.raid = { tut: tut || !!P, practice: !!P, wave: 0, waves, lv, q: [], qt: 0, pause: 2.5, tx, ty, x: tx * T + 8, y: ty * T + 8, hp, max, spawns: raidSpawns(sc, tx, ty, 17), cd: {}, temp: [], pool: raidPool(), kills: 0 };
+  if (tut || P) for (const [dx, dy] of [[-3, -1], [3, -1], [0, 3]]) { const x = (tx + dx) * T + 8, y = (ty + dy + 1) * T; G.temp.push({ k: 'tw_watch', x, y: y - 8, spr: sc.add.image(x, y, 'tw_watch').setOrigin(.5, 1).setDepth(y - 2) }); }
   raidUi(G); SND.jingle && SND.jingle('quest');
-  if (tut && sc.guide) sc.guideTalk([["{worried}There. Hear that? Out past the road. Something's coming for the camp.", "{idea}I've put up three old watchtowers round the fire. They'll shoot anything that comes close.", "{think}You and your Bloombeast catch whatever gets past them. Keep them off the fire!"]], null);
+  if (P) toast('Raid practice: three waves. Keep them off the training post!', 2600);
+  else if (tut && sc.guide) sc.guideTalk([["{worried}There. Hear that? Out past the road. Something's coming for the camp.", "{idea}I've put up three old watchtowers round the fire. They'll shoot anything that comes close.", "{think}You and your Bloombeast catch whatever gets past them. Keep them off the fire!"]], null);
   else toast('A night raid! Foes are coming for the crystal.', 3200); }
 function raidUi(G) { let el = $('raidUI'); if (!G) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'raidUI'; document.body.appendChild(el); }
@@ -61,6 +63,7 @@ function raidTick(sc, dt) { if (sc.scene.key !== 'farm' || S.run) return; const 
   if (!G) { if (raidDue() && S.time >= RAID_AT && S.time < RAID_TILL && !modalOpen() && !sc.sleeping && !document.body.classList.contains('talking') && !document.body.classList.contains('cine')) raidStart(sc); return; }
   if (G.done) return;
   if (sc.sleeping) return raidEnd(sc, 'ko');
+  if (G.practice && S.hero.hp <= 1) return raidEnd(sc, 'lost');
   // waves
   if (!G.q.length && !sc.wilds.some(w => w.raid && w.hp > 0)) { if (G.wave >= G.waves) return raidEnd(sc, 'won');
     G.pause -= dt; if (G.pause <= 0) { G.wave++; G.pause = 4; const n = 3 + G.wave * 2 + Math.floor((S.raidsWon || 0) / 2);
@@ -97,6 +100,7 @@ function raidReward(half) { const won = S.raidsWon || 0, g = Math.round((180 + 6
 function raidEnd(sc, how) { const G = sc.raid, R = raidS(); if (!G || G.done) return; G.done = true;
   for (const t of G.temp) t.spr.destroy(); for (const w of sc.wilds.filter(w => w.raid)) { w.hp = 0; if (w.aura) w.aura.destroy(); sc.tweens.add({ targets: w.spr, alpha: 0, duration: 600, onComplete: () => { w.spr.destroy(); const i = sc.wilds.indexOf(w); if (i >= 0) sc.wilds.splice(i, 1); } }); }
   raidUi(null); sc.raid = null; const tut = G.tut;
+  if (G.practice) { if (how === 'won') { stat('pgraid'); S.gold += 50; toast('Practice done! +50g. The real thing comes at night.', 3000); } else if (how !== 'won') toast('Practice over.', 2000); save(); ui(); return; }
   if (how === 'won') { S.raidsWon = (S.raidsWon || 0) + 1; stat('raid'); R.chp = G.tut ? R.chp : G.hp / G.max; const got = raidReward(false); SND.jingle && SND.jingle('chief');
     if (tut) { R.tut = 'done'; R.next = S.day + RAID_EVERY[0]; R.chp = 1; save(); questUi();
       if (sc.guide) sc.guideTalk([["{happy}That's the last of them. Well fought, you two.", "{think}They came up out of the roots, didn't they. Same as that night.", "{idea}Wait. There was something glowing at the foot of the Rootgate when we ran past. Here.", "{happy}A crystal seed. The tree must have dropped it. Plant it on the town ground and it'll grow into something that keeps the valley safe. Or at least gives them something to aim at that isn't us.", "{wink}They'll be back, mind. Build some defences round it. Bram can help with the metal."]], () => { addItem('raid_crystal', 1); toast(`+${got}. The Settlement Crystal is in your inventory: place it on the town ground.`, 4200); ui(); save(); });

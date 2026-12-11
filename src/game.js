@@ -1574,7 +1574,7 @@ const EXITS = {
 const exitOf = (x, y) => Object.entries(EXITS).find(([, E]) => { const [x0, y0, w, h] = E.block, [sx, sy] = E.sign; return (x >= x0 && x < x0 + w && y >= y0 && y < y0 + h) || (x === sx && y === sy); });
 const exitShut = id => !EXITS[id].open();
 const exitBlock = (x, y) => { const e = exitOf(x, y); if (!e) return false; const [x0, y0, w, h] = e[1].block; return (x === e[1].sign[0] && y === e[1].sign[1]) || (exitShut(e[0]) && x >= x0 && x < x0 + w && y >= y0 && y < y0 + h); };
-function exitTalk(id) { const E = EXITS[id], shut = exitShut(id); sfx('click');
+function exitTalk(id) { const E = EXITS[id], shut = exitShut(id); sfx('click'); if (!shut && typeof openPlace === 'function' && id !== 'north') return openPlace(id);
   modal(`<h2>${E.name}</h2><p>${E.what}</p><p><b>${shut ? 'Closed for now.' : 'The way is clear.'}</b> ${shut ? E.when : `${E.name} opens in a later update. Come back then.`}</p>`); }
 function exitsDraw(sc) { for (const o of sc.exitSpr || []) o.destroy(); sc.exitSpr = [];
   for (const [id, E] of Object.entries(EXITS)) { const [x0, y0, w, h] = E.block, [sx, sy] = E.sign, put = (k, x, y, ox = 0) => { if (!sc.textures.exists(k)) return; sc.exitSpr.push(sc.add.image(x * T + 8 + ox, (y + 1) * T, k).setOrigin(.5, 1).setDepth((y + 1) * T - 2)); };
@@ -1585,7 +1585,7 @@ function exitsDraw(sc) { for (const o of sc.exitSpr || []) o.destroy(); sc.exitS
       else if (E.look === 'gate') put('gate_c', x, y);
       else { const ferns = ['dc_fern_a', 'dc_fern_b', 'dc_fern_c', 'dc_fern_d'].filter(k => sc.textures.exists(k)), q = (x * 7 + y * 3) % 4;   /* a tangle you can't push through */
         if (E.look === 'brambles' && (x + y) % 2) put('stump', x, y); for (let i = 0; i < 3 && ferns.length; i++) put(ferns[(q + i) % ferns.length], x, y, i * 5 - 5); } } } }
-function exitsMorning() { const X = S.exits = S.exits || {}; for (const [id, E] of Object.entries(EXITS)) if (!X[id] && E.open()) { X[id] = 1; setTimeout(() => toast(`The way to ${E.name} is clear. It opens in a later update.`, 3600), 2400); } }
+function exitsMorning() { const X = S.exits = S.exits || {}; for (const [id, E] of Object.entries(EXITS)) if (!X[id] && E.open()) { X[id] = 1; setTimeout(() => toast(`The way to ${E.name} is clear. Follow the track out of the valley.`, 3600), 2400); } }
 const debAt = (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return null; const i = occ[y][x]; if (i < 0) return null; const d = DEB[i]; return d && !d.gone ? d : null; };
 const inR = (x, y, [a, b, w, h]) => x >= a && x < a + w && y >= b && y < b + h;
 const penFence = k => { const st = SITES[k], P = st.pen, out = new Set(); for (let x = P.x0; x <= P.x1; x++) for (const y of [P.y0, P.y1]) out.add(x + ',' + y);
@@ -2244,7 +2244,7 @@ class Farm extends Phaser.Scene {
     ui(); save();
   }
   newDay(passedOut) {
-    raidMorning();   /* a raid you slept through is settled; the crystal mends (src/raids.js) */
+    raidMorning(); sanctMorning();   /* a raid you slept through is settled; the crystal mends (src/raids.js) */
     let paid = 0; for (const [id, n] of Object.entries(S.ship)) paid += itemSell(id) * n; S.ship = {};
     for (const o of Object.values(S.objs)) if (o.t === 'farmstand' && o.items) { for (const [id, n] of Object.entries(o.items)) if (ITEMS[id]) paid += Math.round(itemSell(id) * STAND_PAY) * n; o.items = {}; }   /* the farm stand sells overnight (10 Dec 2026) */ S.gold += paid; if (paid) setTimeout(() => sfx('coin'), 900); if (paid) gainXP(Math.min(25, Math.ceil(paid / 50)), true);
     S.day++; S.time = 360; S.energy = passedOut ? Math.round(MAX_EN * .75) : MAX_EN; S.mon.hp = monMax(); S.hero.hp = heroMax(); S.mon.down = false;
@@ -2384,7 +2384,7 @@ class Farm extends Phaser.Scene {
       if (S.mon.job) this.workMon(dt);
       else if (!S.named) {} else if (this.tutHold) {} else if (!this.monFight(dt) && !fetchTick(this, dt)) this.followMon(dt);
       if (!this.tutHold) this.combat(dt);
-      raidTick(this, dt);
+      raidTick(this, dt); placeTick(this, dt);
     }
     for (const a of this.animals) this.animalWander(a, dt);
     this.rainG.clear(); if (S.rain || S.weather === 'snow') this.drawRain(dt);
@@ -3654,7 +3654,7 @@ function openBuildWork() {
 // mornings: finished upgrades, then the ranch's training
 function townMorning() {
   for (const r of Object.values(S.res || {})) if (r.up && S.day > r.upDay) { r.tier = r.up; delete r.up; delete r.upDay; }
-  const sh = (RANCH_REAR[bTier('rowan')] || 0) * (regular('rowan') ? 1.5 : 1); if (!sh) return; const cap = RANCH_CAP();
+  const sh = (RANCH_REAR[bTier('rowan')] || 0) * (regular('rowan') ? 1.5 : 1) * (typeof sanctOpen === 'function' && sanctOpen() ? 1 + SANCT_REAR : 1);   /* the herd roams the Sanctuary (src/places.js) */ if (!sh) return; const cap = RANCH_CAP();
   for (const c of [...(S.team || []), ...(S.ranch || [])]) { if (!c || c.lv >= cap) continue; monXpGive(c, Math.round(monNeedOf(c) * sh), cap); }
 }
 // a tier-3 building's owner has something for you once a day (R.gift), handed over when you speak to them (S.res[id].gift = the day)
@@ -4899,6 +4899,7 @@ Object.assign(Farm.prototype, {
     S.hero.hp = Math.max(0, S.hero.hp - dmg); this.floatNum(this.p.x, this.p.y - 34, dmg, '#ff8a8a'); this.cam.shake(80, .004); this.pspr.setTint(0xff9a9a); this.time.delayedCall(150, () => this.pspr.clearTint()); ui();
     if (S.hero.hp > 0 && !this.tutW) this.foeStatus('hero', wEl(from), dmg);
     if (S.hero.hp <= 0 && this.tutW) S.hero.hp = 1;   // nobody is knocked out in the opening fight
+    if (S.hero.hp <= 0 && (this.arena || (this.raid && this.raid.practice))) { S.hero.hp = 1; if (this.arena) arenaEnd(this, false); else raidEnd(this, 'lost'); return; }   /* the Proving Grounds: you yield instead (src/places.js) */
     if (S.hero.hp <= 0) { for (const w of this.wilds) { w.aggro = false; w.cool = 4; } this.sleeping = true;
       fadeThen(() => { S.hero.hp = Math.round(heroMax() / 2); S.mon.hp = Math.max(S.mon.hp, Math.round(monMax() / 2)); S.mon.down = false; window._spawn = 'bed'; save(); this.scene.start('house'); }, () => toast('You were knocked out and woke up at home.', 2800)); }
   },

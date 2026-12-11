@@ -67,11 +67,13 @@ The map is 26 tiles wider to the east and the town ground runs into it (x 80-158
 | North, up the river | The Old Quarry | Mine down floor by floor: deeper floors, better ore, worse company; a lantern that burns down | Dustfall Canyon's miners clear the rockfall (region 3) |
 | East, past the town | The Wildwood Sanctuary | The herd roams free, eggs hatch, wild Bloombeasts visit to be befriended, breeding | Rowan's ranch at tier 3 |
 
+Built 11 Dec 2026 as pages (src/places.js) until each place's own map is drawn: the Lakeshore (jetty fishing by hour and weather, the rowboat, crab pots), the Proving Grounds (weekly ladder, trainer rematches, raid practice, fought on the valley road) and the Wildwood Sanctuary (the herd rears faster, the nesting grove, a wild visitor each morning). The Old Quarry waits for chapter 3.
+
 ### Eggs, potential and breeding
 
 - **Potential** (in): every Bloombeast has 0-5 stars in each stat, rolled when it joins. 0 stars grows that stat at 0.8 of its species' rate, 5 stars at 1.2. Shown on its Growth page as Modest, Good, Great, Outstanding or Perfect.
 - **Eggs** (in): one egg a region, found in nests in run rooms and sometimes in treasure chests. Rowan's incubator at the ranch has a nest box a tier; an egg hatches in 3 days into one of its region's Bloombeasts, level 1, with at least 2 stars in every stat.
-- **Breeding** (planned for the Sanctuary): leave two Bloombeasts of the same element (or any two, at a lower chance) in the Sanctuary's nesting grove overnight for a chance of an egg of either parent's line. Each stat's stars come from one parent or the other at random, with a small chance of one more star. A Bloombeast can breed once every few days, and the grove grows with upgrades. Rare items (a Heartwood charm, a Moonpetal) could favour the better parent's stars or a rare colouring. Hatched in the Sanctuary's own incubator, which is bigger than Rowan's.
+- **Breeding** (in, 11 Dec 2026): leave two Bloombeasts of the same element (or any two, at a lower chance) in the Sanctuary's nesting grove overnight for a chance of an egg of either parent's line. Each stat's stars come from one parent or the other at random, with a small chance of one more star. A Bloombeast can breed once every few days, and the grove grows with upgrades. Rare items (a Heartwood charm, a Moonpetal) could favour the better parent's stars or a rare colouring. Hatched in the Sanctuary's own incubator, which is bigger than Rowan's.
 - **Still to decide**: whether rare colourings ("Fabled") can be bred, whether potential can be raised later (a rare treat, say), and how many eggs a day the grove can make.
 
 ## Build order

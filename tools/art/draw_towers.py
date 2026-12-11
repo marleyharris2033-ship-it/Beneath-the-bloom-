@@ -3,6 +3,7 @@ tw_watch.png   16x32  a timber watchtower with a shingle roof and an arrow slit 
 tw_brazier.png 16x24  a stone brazier on iron legs with a fire in it (bursts over foes near it)
 tw_trap.png    16x16  a coil of brambles with thorns (slows and scratches foes that cross it)
 raid_crystal.png 32x48 the settlement crystal: a cluster of pale cyan crystals on a mossy stone base
+i_lake_crab.png 16x16 a red lake crab (the Lakeshore's crab pots)
 build.py adds each under its own name (they are object pictures and their own inventory icons)."""
 import os
 from PIL import Image, ImageDraw
@@ -69,8 +70,20 @@ def crystal():
     return outline(im)
 
 
+def crab():
+    im = Image.new('RGBA', (16, 16), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    R0, R1, R2 = H('#6B383B'), H('#CB2A2A'), H('#E8705A')
+    for x in (3, 5, 10, 12):
+        d.line([(x, 11), (x - (1 if x < 8 else -1), 13)], fill=R0)
+    d.ellipse([3, 6, 12, 12], fill=R1); d.ellipse([5, 7, 10, 9], fill=R2)
+    d.rectangle([1, 3, 3, 5], fill=R1); d.rectangle([12, 3, 14, 5], fill=R1); d.point([(2, 3), (13, 3)], fill=R2)
+    d.line([(3, 6), (4, 7)], fill=R1); d.line([(12, 6), (11, 7)], fill=R1)
+    d.point([(6, 6), (9, 6)], fill=(255, 255, 255, 255)); d.point([(6, 5), (9, 5)], fill=LINE)
+    return outline(im)
+
+
 def main():
-    for name, f in (('tw_watch', watch), ('tw_brazier', brazier), ('tw_trap', trap), ('raid_crystal', crystal)):
+    for name, f in (('tw_watch', watch), ('tw_brazier', brazier), ('tw_trap', trap), ('raid_crystal', crystal), ('i_lake_crab', crab)):
         f().save(os.path.join(OUT, name + '.png'))
 
 
