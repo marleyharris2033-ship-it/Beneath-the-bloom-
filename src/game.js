@@ -2244,6 +2244,7 @@ class Farm extends Phaser.Scene {
     ui(); save();
   }
   newDay(passedOut) {
+    raidMorning();   /* a raid you slept through is settled; the crystal mends (src/raids.js) */
     let paid = 0; for (const [id, n] of Object.entries(S.ship)) paid += itemSell(id) * n; S.ship = {};
     for (const o of Object.values(S.objs)) if (o.t === 'farmstand' && o.items) { for (const [id, n] of Object.entries(o.items)) if (ITEMS[id]) paid += Math.round(itemSell(id) * STAND_PAY) * n; o.items = {}; }   /* the farm stand sells overnight (10 Dec 2026) */ S.gold += paid; if (paid) setTimeout(() => sfx('coin'), 900); if (paid) gainXP(Math.min(25, Math.ceil(paid / 50)), true);
     S.day++; S.time = 360; S.energy = passedOut ? Math.round(MAX_EN * .75) : MAX_EN; S.mon.hp = monMax(); S.hero.hp = heroMax(); S.mon.down = false;
@@ -2383,6 +2384,7 @@ class Farm extends Phaser.Scene {
       if (S.mon.job) this.workMon(dt);
       else if (!S.named) {} else if (this.tutHold) {} else if (!this.monFight(dt) && !fetchTick(this, dt)) this.followMon(dt);
       if (!this.tutHold) this.combat(dt);
+      raidTick(this, dt);
     }
     for (const a of this.animals) this.animalWander(a, dt);
     this.rainG.clear(); if (S.rain || S.weather === 'snow') this.drawRain(dt);
@@ -3333,7 +3335,7 @@ function questList() { const out = [], Q = QUESTS[S.intro], L = Q && S.quest && 
   for (const [id, h] of homeQuests()) add('home_' + id, h);
   if (S.runeQ === 'stone' || S.runeQ === 'socket') { const has = hasRune();
     add('rune', `<b>Power Within the Stone</b><div>Bram's Runestones</div><small class="${has ? 'ok' : ''}">${has ? '✓' : '•'} Find a Runestone (the Rootwood's Chief carries one)</small><small>• ${S.runeQ === 'socket' ? 'Set it in a weapon at Bram\'s smithy' : 'Bring it to Bram at his smithy'}</small>`); }
-  add('bounty', bountyQuest()); add('axe', axeQuest()); add('axe2', S.axeQ2 === 'need' ? `<b>Swamp Timber</b><div>Mirewillow needs an iron axe</div><small class="${hasTool('iron_axe') ? 'ok' : ''}">${hasTool('iron_axe') ? '✓' : '•'} Have Bram make you an iron axe <span style="opacity:.75">(your copper axe, 3 iron bars, 5 wood)</span></small><small>• Chop a Mirewillow</small>` : '');
+  add('raid', raidQuest()); add('bounty', bountyQuest()); add('axe', axeQuest()); add('axe2', S.axeQ2 === 'need' ? `<b>Swamp Timber</b><div>Mirewillow needs an iron axe</div><small class="${hasTool('iron_axe') ? 'ok' : ''}">${hasTool('iron_axe') ? '✓' : '•'} Have Bram make you an iron axe <span style="opacity:.75">(your copper axe, 3 iron bars, 5 wood)</span></small><small>• Chop a Mirewillow</small>` : '');
   return out; }
 const questTracked = (list = questList()) => S.qTrack === '-' ? null : list.find(e => e.id === S.qTrack) || list.find(e => e.main) || list[0] || null;   /* '-' = you unpinned it: the box stays empty until you pin one (journal, Quests) */
 function questUi() {
@@ -4320,6 +4322,7 @@ Object.assign(Farm.prototype, {
       if (o.t === 'den' && held() && held().id === 'reed_bedding') { if (S.denBed) return toast('The Den already has fresh bedding.'), true; S.denBed = 1; invRemove('reed_bedding', 1); toast('Fresh reed bedding: Den workers learn their jobs a quarter faster.', 2600); ui(); save(); return true; }
       if (o.t === 'den') { openDen(); return true; }
       if (o.t === 'town_board') { openBoard(); return true; }
+      if (o.t === 'raid_crystal') { openCrystal(); return true; }
       if (MACH[o.t]) { this.useMachine(k, o, fx, fy); return true; }
       if (isChest(o.t)) { openChest(k); return true; }
       if (DISP[o.t]) { openDisp(o); return true; }
@@ -4946,6 +4949,7 @@ Object.assign(Farm.prototype, {
       if (w.lunge) { const L = w.lunge, st = Math.min(L.left, 260 * dt); this.moveBy(w, L.ux * st, L.uy * st); L.left -= st; if (L.left <= 0) w.lunge = null; }
       if (stStun(w)) { if (w.act !== 'strike' && w.act !== 'hit') this.idleMon(w, w.spr); continue; }   /* stunned or frozen */
       const dp = Math.hypot(w.x - p.x, w.y - p.y);
+      if (w.raid && raidMove(this, w, dt, dp)) continue;   /* night raids (src/raids.js): march on the crystal */
       if (!w.aggro && w.cool <= 0 && dp < 56 && !this.sleeping) { w.aggro = true; w.target = 'hero'; }
       if (w.aggro && !w.en && (Math.hypot(w.x - w.home[0], w.y - w.home[1]) > 200 || dp > 220)) { w.aggro = false; w.hp = w.max; }
       if (!w.aggro) { if (w.en && w.en.root) this.idleMon(w, w.spr); else this.wander(w, dt, w.zone || MEADOW, 22); continue; }   /* a rooted foe (the Bog Hydra) stays put */
@@ -4978,7 +4982,7 @@ Object.assign(Farm.prototype, {
         continue; }
       const hitW = this.wilds.find(w => w.hp > 0 && w !== b.skip && !(b.hits && b.hits.includes(w)) && Math.hypot(w.x - b.x, w.y - 10 - b.y) < 10);
       if (hitW || b.life <= 0 || this.solidAt(Math.floor(b.x / T), Math.floor((b.y + 8) / T)) && !hitW && b.life < 1.3) {
-        const src = b.from === 'hero' ? p : m;
+        const src = b.from === 'hero' ? p : b.from === 'tower' ? b.src : m;   /* a raid tower's shot (src/raids.js) */
         let eo = null; if (b.efx) { if (b.ekind === 'burst') eo = this.elFx(b.efx, 'burst', hitW ? hitW.x : b.x, hitW ? hitW.y + 2 : b.y + 10); else this.elFx(b.efx, 'fizz', b.x, b.y, null, b.ang); }
         else if (b.fx) this.fx(hitW ? hitW.x : b.x, hitW ? hitW.y - 10 : b.y, b.fx);
         if (b.splash) { const cx = hitW ? hitW.x : b.x, cy = hitW ? hitW.y : b.y + 10;

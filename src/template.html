@@ -1150,7 +1150,7 @@ body.bagopen #hotbar{z-index:24}
 #fishUI .fzone{position:absolute;top:0;bottom:0;background:#49A92F;opacity:.75;transition:left .2s,width .2s}#fishUI img{position:absolute;top:1px;width:22px;height:22px;transform:translateX(-50%);filter:brightness(0) opacity(.75)}
 #fishUI .fpips{display:flex;justify-content:space-between;margin-top:5px}#fishUI .fpips i{display:inline-block;width:10px;height:10px;margin:0 2px;border-radius:50%;background:#46465E;border:1px solid #6C6E85}#fishUI .fpips i.on{background:#F2B22B}#fishUI .fpips i.x{background:#CB2A2A}
 #fishUI.hit .fbar{animation:fhit .25s}#fishUI.miss .fbar{animation:fmiss .3s}@keyframes fhit{50%{box-shadow:0 0 0 3px #F2B22B}}@keyframes fmiss{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
-</style>
+#raidUI{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translateX(-50%);z-index:60;background:rgba(36,30,40,.88);color:#F4E8CC;border:2px solid #3A3A50;border-radius:8px;padding:5px 12px;font-family:Fable,Georgia,serif;text-align:center;min-width:170px;pointer-events:none}#raidUI b{display:block;font-size:14px;color:#F2B22B}#raidUI span{font-size:12px}#raidUI>i{display:block;height:6px;background:#46465E;border-radius:3px;margin-top:4px;overflow:hidden}#raidUI>i>i{display:block;height:100%;background:#5BC9D2}#raidUI.hit{animation:raidHit .3s}@keyframes raidHit{0%{transform:translateX(-50%) scale(1.06)}100%{transform:translateX(-50%) scale(1)}}</style>
 </head>
 <body>
 <div id="top"><div id="clock">
