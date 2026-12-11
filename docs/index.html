@@ -1185,7 +1185,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 170, OW = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '11 Dec 10:07';
+const T = 16, W = 170, OW = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '11 Dec 10:12';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -4509,11 +4509,11 @@ function questList() { const out = [], Q = QUESTS[S.intro], L = Q && S.quest && 
   else if (S.intro === 'fight') add('story', `<b>An Unexpected Visitor</b><div>Defeat the corrupted wolf</div><small>• Stay near ${S.mon.name} while it fights</small><small>• Dodge when a foe shows a !</small>`, 1);
   else if (S.intro === 'gate') add('story', S.gateTold ? `<b>A Voice Beneath the Roots</b><div>The Rootgate is awake</div><small>• Enter the Rootgate: step into the hollow at its foot</small><small>• Find the source of the mysterious voice</small>` : `<b>Into the Unknown</b><div>The Rootgate</div><small>• Follow Hollis to the Rootgate</small>`, 1);
   else if (L) add('story', `<b>${L.title || QUEST_TITLE[S.intro] + (Q.length > 1 ? ` ${S.quest.i + 1}/${Q.length}` : '')}</b><div>${L.name}</div>${L.goals.map(g => `<small class="${questDone(g) ? 'ok' : ''}">${questDone(g) ? '✓' : '•'} ${g[2]}${g[1] > 1 ? ` (${Math.min(S.quest.n[g[0]] || 0, g[1])}/${g[1]})` : ''}</small>`).join('')}`, 1);
-  else add('story', vQuest() || restoreQuest() || (S.restored === 'done' ? (shQuest() || afterQuest()) : ''), 1);   /* shQuest: the Sunken Hollows story (src/hollows.js) */
+  else add('story', vQuest() || restoreQuest() || (S.restored === 'done' ? (shQuest() || raidMain() || afterQuest()) : ''), 1);   /* shQuest: the Sunken Hollows story (src/hollows.js) */
   for (const [id, h] of homeQuests()) add('home_' + id, h);
   if (S.runeQ === 'stone' || S.runeQ === 'socket') { const has = hasRune();
     add('rune', `<b>Power Within the Stone</b><div>Bram's Runestones</div><small class="${has ? 'ok' : ''}">${has ? '✓' : '•'} Find a Runestone (the Rootwood's Chief carries one)</small><small>• ${S.runeQ === 'socket' ? 'Set it in a weapon at Bram\'s smithy' : 'Bring it to Bram at his smithy'}</small>`); }
-  add('raid', raidQuest()); add('bounty', bountyQuest()); add('axe', axeQuest()); add('axe2', S.axeQ2 === 'need' ? `<b>Swamp Timber</b><div>Mirewillow needs an iron axe</div><small class="${hasTool('iron_axe') ? 'ok' : ''}">${hasTool('iron_axe') ? '✓' : '•'} Have Bram make you an iron axe <span style="opacity:.75">(your copper axe, 3 iron bars, 5 wood)</span></small><small>• Chop a Mirewillow</small>` : '');
+  if (!raidMain()) add('raid', raidQuest()); add('bounty', bountyQuest()); add('axe', axeQuest()); add('axe2', S.axeQ2 === 'need' ? `<b>Swamp Timber</b><div>Mirewillow needs an iron axe</div><small class="${hasTool('iron_axe') ? 'ok' : ''}">${hasTool('iron_axe') ? '✓' : '•'} Have Bram make you an iron axe <span style="opacity:.75">(your copper axe, 3 iron bars, 5 wood)</span></small><small>• Chop a Mirewillow</small>` : '');
   return out; }
 const questTracked = (list = questList()) => S.qTrack === '-' ? null : list.find(e => e.id === S.qTrack) || list.find(e => e.main) || list[0] || null;   /* '-' = you unpinned it: the box stays empty until you pin one (journal, Quests) */
 function questUi() {
@@ -9878,7 +9878,10 @@ const raidOpen = () => !!(S.sh && S.sh.end);
 const raidCrystal = () => { const k = Object.keys(S.objs || {}).find(k => S.objs[k] && S.objs[k].t === 'raid_crystal'); return k ? k.split(',').map(Number) : null; };
 function raidDue() { if (!raidOpen()) return false; const R = raidS(); if (R.last === S.day) return false;
   return R.tut !== 'done' ? S.day >= S.sh.end + RAID_FIRST : !!R.next && S.day >= R.next; }
-function raidQuest() { if (!raidDue()) return ''; const R = raidS(), tut = R.tut !== 'done', c = raidCrystal();
+function raidQuest() { const R0 = raidS();
+  if (raidOpen() && !raidDue()) { if (R0.tut !== 'done') { const d = S.sh.end + RAID_FIRST - S.day; return `<b>Something Stirs</b><div>Hollis has a bad feeling about the nights</div><small>• Be at Hollis's camp at 8 pm in ${d} day${d === 1 ? '' : 's'}</small>`; }
+    if (!raidCrystal() && invCount('raid_crystal')) return `<b>The Crystal Seed</b><div>Something to protect the valley</div><small>• Place the Settlement Crystal on the town ground</small><small>• Build defences round it (Recipes › Outdoors › Village)</small>`; return ''; }
+  if (!raidDue()) return ''; const R = raidS(), tut = R.tut !== 'done', c = raidCrystal();
   return `<b>${tut ? 'The First Night Raid' : 'Night Raid Tonight'}</b><div>${tut ? 'Hollis has a bad feeling' : 'Something is coming for the crystal'}</div>`
     + (tut ? `<small>• Be at Hollis's camp by 8 pm</small><small>• Keep the foes off his campfire</small>` : `<small class="${c ? 'ok' : ''}">${c ? '✓' : '•'} ${c ? 'The crystal stands' : 'Place the Settlement Crystal'}</small><small>• Be near the crystal at 8 pm</small><small>• Build defences round it (Recipes › Outdoors › Village)</small>`); }
 // where foes come from: passable tiles about `far` tiles out from the target, one in each direction that has room
@@ -9913,6 +9916,8 @@ function raidUi(G) { let el = $('raidUI'); if (!G) { if (el) el.remove(); return
   if (!el) { el = document.createElement('div'); el.id = 'raidUI'; document.body.appendChild(el); }
   const alive = window.scene ? scene.wilds.filter(w => w.raid && w.hp > 0).length + G.q.length : 0;
   el.innerHTML = `<b>${G.tut ? 'Defend the camp' : 'Night raid'}</b><span>Wave ${Math.max(1, G.wave)} of ${G.waves}${alive ? ` · ${alive} foe${alive === 1 ? '' : 's'}` : ''}</span>${G.tut ? '' : `<i><i style="width:${Math.round(100 * G.hp / G.max)}%"></i></i>`}`; }
+// the first raid and placing the crystal are the end of chapter 2's story, so they sit in the main quest box
+const raidMain = () => raidOpen() && (raidS().tut !== 'done' || (!raidCrystal() && !!invCount('raid_crystal'))) ? raidQuest() : '';
 // every frame on the farm
 function raidTick(sc, dt) { if (sc.scene.key !== 'farm' || S.run) return; const G = sc.raid;
   if (!G) { if (raidDue() && S.time >= RAID_AT && S.time < RAID_TILL && !modalOpen() && !sc.sleeping && !document.body.classList.contains('talking') && !document.body.classList.contains('cine')) raidStart(sc); return; }
