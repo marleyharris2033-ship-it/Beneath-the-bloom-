@@ -1185,7 +1185,7 @@ body.bagopen #hotbar{z-index:24}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 170, OW = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '11 Dec 12:00';
+const T = 16, W = 170, OW = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '11 Dec 12:43';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -1525,6 +1525,12 @@ const LUNGE = 32;   /* how far a melee foe lunges at you as it strikes (combat, 
 // seconds held and fills in `charge` seconds); melee swings chain three, the third x COMBO_MUL; a tap just before you're ready is kept
 // (BUFFER_MS); a hit you land freezes the moment (HITSTOP_MS, longer on a crit or heavy); a dodge just before a blow lands (PERFECT_MS)
 // slows the world to SLOWMO for SLOWMO_MS.
+// how foes take a blow (11 Dec 2026, the developer: "I have a lot of knockback so I can just stand still and attack and nothing can get near me";
+// after looking at Hades' armour, poise in Souls-likes and Hyper Light Drifter): a light blow nudges a foe (KB_PX.hit) instead of throwing it
+// back; it staggers a foe (stopping it and cancelling its wind-up) only once every STAGGER_GAP seconds, and never mid wind-up or strike, when
+// a foe is armoured (ARMOUR_KB of the push) and comes on through your blows: dodge the "!" or break it with a chain finisher or a charged blow,
+// which always stagger. Big foes (tanks) and elites are heavy (FOE_WEIGHT). A staggered foe strikes back soon after (STAGGER_BACK). Starting values.
+const KB_PX = { hit: 4, finisher: 10, heavy: 16, weapon: 4 }, STAGGER_GAP = .9, ARMOUR_KB = .25, STAGGER_BACK = .4, FOE_WEIGHT = { tank: .5, elite: .5 };
 const HEAVY = { mul: 2.2, after: .3, charge: .8 }, COMBO_MUL = 1.6, COMBO_GAP = 450, BUFFER_MS = 280, HITSTOP_MS = [40, 85], PERFECT_MS = 230, SLOWMO = .35, SLOWMO_MS = 700;
 const ST_CHANCE = .3, ST_CTL_REST = 6, ST_FOE_REST = 2;   // a Fablemon's attack has this chance to leave its element's status; seconds an elite or guardian can't be controlled again
 // how tall a sprite's drawing really is above its feet (its cell has empty space over it): measured once per sheet from its first frame
@@ -2925,7 +2931,7 @@ class Farm extends Phaser.Scene {
   herdMons() { for (const b of this.herdBeasts || []) b.spr.destroy(); this.herdBeasts = []; if (this.scene.key !== 'farm') return;
     for (const c of herdJobs()) { const sp = wSp(c); if (!this.textures.exists(monTex(sp))) continue; const x = c.job.x * T + 8, y = c.job.y * T + 12;
       const spr = this.add.sprite(x, y, monTex(sp), 1).setOrigin(.5, spOY(sp)).setDepth(y); spr.sp = sp; this.herdBeasts.push({ c, x, y, dir: 'down', t: Math.random() * 2, act: null, spr }); } }
-  herdTick(dt) { for (const b of this.herdBeasts || []) { const [lo, hi] = jobBox(b.c), j = b.c.job; this.wander(b, dt, { x0: j.x + lo, y0: j.y + lo, x1: j.x + hi, y1: j.y + hi }, 14, b.spr); b.spr.setPosition(b.x, b.y).setDepth(b.y); } }
+  herdTick(dt) { for (const b of this.herdBeasts || []) { const [lo, hi] = jobBox(b.c), j = b.c.job; this.wander(b, dt, { x0: j.x + lo, y0: j.y + lo, x1: j.x + hi, y1: j.y + hi }, 20, b.spr); b.spr.setPosition(b.x, b.y).setDepth(b.y); } }
   campMons() { for (const b of this.campBeasts || []) b.spr.destroy(); this.campBeasts = [];
     if (!S.named) return; const mine = starterOf(), [x0, y0, x1, y1] = CAMP.yard;
     STARTERS.filter(sp => sp !== mine).forEach((sp, i) => { if (!this.textures.exists(monTex(sp))) return; const x = (x0 + 2 + i * 6) * T + 8, y = (y0 + 2) * T + 8;
@@ -3637,8 +3643,9 @@ class Farm extends Phaser.Scene {
     a.t -= dt;
     if (a.t <= 0) { a.t = rnd(1.5, 4); a.goal = Math.random() < .55 ? [(rnd(R.x0, R.x1 + 1)) * T, (rnd(R.y0, R.y1 + 1)) * T] : null; }
     if (a.goal) { const dx = a.goal[0] - a.x, dy = a.goal[1] - a.y, d = Math.hypot(dx, dy);
-      if (d < 2) a.goal = null; else { const bx = a.x, by = a.y; this.moveBy(a, dx / d * speed * dt, dy / d * speed * dt); if (a.x === bx && a.y === by) a.goal = null; a.dir = this.dirOf(dx, dy, a.dir); spr.play(spr.sp + '_walk_' + a.dir, true); return; } }
-    this.idleMon(a, spr);
+      if (d < 2) a.goal = null; else { const bx = a.x, by = a.y; this.moveBy(a, dx / d * speed * dt, dy / d * speed * dt); if (a.x === bx && a.y === by) { a.goal = null; a.t = Math.max(a.t, .8); spr.anims.timeScale = 1; this.idleMon(a, spr); return; }   /* blocked: stand still a moment instead of jittering */
+        a.dir = this.dirOf(dx, dy, a.dir); spr.anims.timeScale = Math.max(.45, Math.min(1, speed / 45)); spr.play(spr.sp + '_walk_' + a.dir, true); return; } }   /* a slow amble plays its steps slower, so feet match the ground (11 Dec 2026: a herd Bloombeast looked like it was glitching) */
+    spr.anims.timeScale = 1; this.idleMon(a, spr);
   }
   light() {
     const t = S.time, a = t < 18 * 60 ? 0 : t < 20 * 60 ? (t - 18 * 60) / 120 * .42 : Math.min(.55, .42 + (t - 20 * 60) / 240 * .13);
@@ -5891,7 +5898,7 @@ Object.assign(Farm.prototype, {
     if (Wp.kind === 'melee') {
       const reach = Wp.reach * (1 + sk('melee_reach') / 100), style = Wp.style || 'sweep', ang = Math.atan2(d[1], d[0]) * 180 / Math.PI;
       const hit = (w, mul = 1) => { const c = (Wp.chainCrit && this.comboN === 3) || Math.random() < H.crit + (Wp.crit || 0); this.hitWild(w, dmgCalc(atk * mul * (c ? H.mul : 1), wDef(w) * (1 - H.pen - (heavy ? sk('heavy_pen') / 100 : 0))), p, c, { gem: gem ? { ...gem, add: gem.add * mul * big } : null, kb: kbx, heavy: !!heavy || big > 1 });
-        if (w.hp > 0 && !(w.en && w.en.boss)) { if (Wp.kb) { const kx = w.x - p.x, ky = w.y - p.y, kd = Math.hypot(kx, ky) || 1; for (let i = 0; i < Wp.kb * 3; i++) this.moveBy(w, kx / kd * 3, ky / kd * 3); }
+        if (w.hp > 0 && !(w.en && w.en.boss)) { if (Wp.kb) this.shove(w, p, Wp.kb * KB_PX.weapon, heavy);
           if (Wp.daze) { w.t = Math.max(w.t || 0, Wp.daze + .4); if (w.act === 'wind') w.act = null; this.dazeMark(w, Wp.daze); }
           if (Wp.pull) { const kx = p.x - w.x, ky = p.y - w.y, kd = Math.hypot(kx, ky) || 1; if (kd > 14) for (let i = 0; i < Math.round(3 * Wp.pull); i++) this.moveBy(w, kx / kd * 3, ky / kd * 3); } }
         if (Wp.bleed && w.hp > 0 && Math.random() < Wp.bleed) this.statusOn(w, 'bleeding', atk * mul); };
@@ -5990,6 +5997,10 @@ Object.assign(Farm.prototype, {
     else b.spr = this.add.circle(x, y, o.r, o.col).setStrokeStyle(1, 0x3A3A50).setDepth(9985);
     (this.shots = this.shots || []).push(b); },
   // hit a wild Fablemon (it turns on whoever hit it)
+  // push a foe away from a point: lighter for heavy foes, a quarter while it's winding up or striking (its armour) unless the blow is big
+  shove(w, from, px, big) { if (!from || !px) return; const SPw = w.en || SPECIES[w.sp] || {}, kx = w.x - from.x, ky = w.y - from.y, kd = Math.hypot(kx, ky) || 1;
+    px *= (SPw.role === 'tank' ? FOE_WEIGHT.tank : 1) * (w.elite ? FOE_WEIGHT.elite : 1) * ((w.act === 'wind' || w.act === 'strike') && !big ? ARMOUR_KB : 1);
+    for (let left = px; left > 0; left -= 3) { const st = Math.min(3, left); this.moveBy(w, kx / kd * st, ky / kd * st); } },
   hitWild(w, dmg, from, crit, o) {   // o: { el: the attack's element (the whole blow is elemental), st: chance of that element's status }
     if (from === this.p && from) { const h = held(), Wh = h && WEAPONS[h.id]; if (Wh) { mastHit(h.id); if (Wh.mend && S.mon && !S.mon.down && !S.mon.job && S.mon.hp < monMax()) { S.mon.hp = Math.min(monMax(), S.mon.hp + Math.max(1, Math.round(dmg * Wh.mend))); ui(); } } }   /* weapon mastery: every blow you land; Iris's staff mends your Bloombeast */
     if (from && from === this.p) { if (sk('prime')) w.prime = this.time.now + 2000;   /* Coordinated Strike */
@@ -6009,9 +6020,11 @@ Object.assign(Farm.prototype, {
     if (el && ch && Math.random() < ch) this.statusOn(w, EL.status[el], dmg);
     w.hp = Math.max(0, w.hp - dmg); w.aggro = true; w.target = from === this.p ? 'hero' : 'mon';
     if (w.en && w.en.boss && this.bossHit) { this.floatNum(w.x, w.y - 30, dmg, crit ? '#F8D239' : '#fff'); this.bossHit(w, dmg * (o && o.heavy && from === this.p ? 1 + sk('heavy_poise') / 100 : 1), from); }   /* a guardian doesn't flinch: it flashes, and its stagger bar fills */
-    else { const kx = w.x - from.x, ky = w.y - from.y, kd = Math.hypot(kx, ky) || 1, kb = (o && o.kb) || (crit ? 1.6 : 1); for (let i = 0; i < Math.round(3 * kb); i++) this.moveBy(w, kx / kd * 3, ky / kd * 3);
-    this.flashW(w.spr);
-    this.floatNum(w.x, w.y - 30, dmg, crit ? '#F8D239' : '#fff'); w.act = 'hit'; w.spr.play(w.spr.sp + '_hit'); w.spr.once('animationcomplete', () => { if (w.act === 'hit') w.act = null; }); }
+    else { const big = o && o.heavy, kb = (o && o.kb) || 1, armoured = w.act === 'wind' || w.act === 'strike', now = this.time.now;
+      this.shove(w, from, kb >= 3 ? KB_PX.heavy : kb >= 2 ? KB_PX.finisher : KB_PX.hit * (crit ? 1.5 : 1), big);
+      this.flashW(w.spr); this.floatNum(w.x, w.y - 30, dmg, crit ? '#F8D239' : '#fff');
+      if (big || (!armoured && (w.stagT || 0) <= now)) { w.stagT = now + STAGGER_GAP * 1000; w.act = 'hit'; w.t = Math.min(w.t, STAGGER_BACK); w.lunge = null;   /* a stagger: it stops (and drops a wind-up), then comes back at you */
+        if (armoured && w.wx) { w.wx.destroy(); w.wx = null; } w.spr.play(w.spr.sp + '_hit'); w.spr.once('animationcomplete', () => { if (w.act === 'hit') w.act = null; }); } }
     if (from === this.p) this.hitStop(crit || (o && o.heavy) ? HITSTOP_MS[1] : HITSTOP_MS[0]);   /* the moment freezes when your blow lands */
     if (w.hp <= 0) this.defeat(w);
   },
@@ -6139,6 +6152,7 @@ Object.assign(Farm.prototype, {
       if (!w.aggro && w.cool <= 0 && dp < 56 && !this.sleeping) { w.aggro = true; w.target = 'hero'; }
       if (w.aggro && !w.en && (Math.hypot(w.x - w.home[0], w.y - w.home[1]) > 200 || dp > 220)) { w.aggro = false; w.hp = w.max; }
       if (!w.aggro) { if (w.en && w.en.root) this.idleMon(w, w.spr); else this.wander(w, dt, w.zone || MEADOW, 22); continue; }   /* a rooted foe (the Bog Hydra) stays put */
+      if (w.spr.anims.timeScale !== 1) w.spr.anims.timeScale = 1;   /* back to full-speed steps once it's after you */
       if (w.act === 'hit' || w.act === 'stagger' || w.act === 'charge' || w.act === 'cast') continue;   /* a guardian busy with one of its moves (src/expedition.js) */
       const tgt = w.target === 'mon' && !S.mon.down && !S.mon.job ? m : p, dx = tgt.x - w.x, dy = tgt.y - w.y, d = Math.hypot(dx, dy) || 1;
       w.t -= dt * stMul(w, 'aspd');
@@ -6147,7 +6161,7 @@ Object.assign(Farm.prototype, {
         if (!far && !(w.en && w.en.boss)) { const L = Math.min(LUNGE, d - 14); if (L > 2) w.lunge = { ux: dx / d, uy: dy / d, left: L }; }   /* a melee foe lunges at where you are */
         if (far) this.time.delayedCall(170, () => { if (w.hp > 0) this.shoot(w.x, w.y - 12, tgt.x - w.x, tgt.y - 8 - (w.y - 12), SPw.role === 'magic' ? { spd: 95, col: 0x3A93B0, r: 3, dmg: wAtk(w), splash: 20, from: 'wild', src: w, fx: SPw.fx } : { spd: 150, col: 0x64B63B, r: 2, dmg: wAtk(w), from: 'wild', src: w, fx: 'pebble_hit' }); });
         else this.time.delayedCall(170, () => { if (w.tut && tgt === p && w.hp > 0 && this.time.now - ((this.dodgeCd || 0) - (this.dodgeLen || 0)) < 800 && (Math.hypot(tgt.x - w.x, tgt.y - w.y) >= 26 || (this.heroInv || 0) > this.time.now)) this.tutDodged();
-          if (w.hp > 0 && Math.hypot(tgt.x - w.x, tgt.y - w.y) < 26) { const dmg = dmgCalc(wAtk(w), tgt === p ? heroDef() : monStat('def')); this.fx(tgt.x, tgt.y - 12, SPw.fx, w.dir === 'left'); if (tgt === p) this.hurtHero(dmg, w); else this.hurtMon(dmg, wEl(w)); } });
+          if (w.hp > 0 && w.act === 'strike' && Math.hypot(tgt.x - w.x, tgt.y - w.y) < 26) { const dmg = dmgCalc(wAtk(w), tgt === p ? heroDef() : monStat('def')); this.fx(tgt.x, tgt.y - 12, SPw.fx, w.dir === 'left'); if (tgt === p) this.hurtHero(dmg, w); else this.hurtMon(dmg, wEl(w)); } });
         w.spr.once('animationcomplete', () => { if (w.act === 'strike') { w.act = null; w.t = rnd(.8, 1.3); } }); } continue; }
       if (w.act === 'strike') continue;
       w.dir = this.dirOf(dx, dy, w.dir);
@@ -6174,7 +6188,7 @@ Object.assign(Farm.prototype, {
         if (b.splash) { const cx = hitW ? hitW.x : b.x, cy = hitW ? hitW.y : b.y + 10;
           const d0 = b.dmg; for (const w of [...this.wilds]) if (w.hp > 0 && Math.hypot(w.x - cx, w.y - cy) < b.splash) { b.dmg = d0 * (w === hitW || !b.splashMul ? 1 : b.splashMul); this.shotHit(b, w, src);
             if (w.hp > 0 && b.burn) this.burnOn(w, d0, b.burn, src);
-            if (w.hp > 0 && b.kb) { const kx = w.x - cx, ky = w.y - cy, kd = Math.hypot(kx, ky) || 1; for (let i = 0; i < b.kb * 3; i++) this.moveBy(w, kx / kd * 3, ky / kd * 3); } } b.dmg = d0; }
+            if (w.hp > 0 && b.kb) this.shove(w, { x: cx, y: cy }, b.kb * KB_PX.weapon); } b.dmg = d0; }
         else if (hitW) { this.shotHit(b, hitW, src); if (b.chain) this.chainHit(b, hitW, src);
           if (b.pierce > 0) { b.pierce--; b.dmg *= .8; (b.hits = b.hits || []).push(hitW); this.fx(hitW.x, hitW.y - 10, 'pebble_hit'); continue; }   // an arrow flies on, a little weaker each time
           if (b.thru === 1) { b.thru = 2; b.skip = hitW; continue; } }
