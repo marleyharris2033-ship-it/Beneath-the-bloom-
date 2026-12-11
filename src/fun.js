@@ -39,7 +39,7 @@ function bountyHtml() { const B = bountyToday(); if (!B) return '';
 function bountyBind(redraw) { const B = bountyToday(); if (!B) return;
   document.querySelectorAll('#modal [data-bty]').forEach(el => el.onclick = () => { const b = B.list[+el.dataset.bty]; if (!b || !b.done || b.claimed) return;
     const rune = b.pay >= BOUNTY_RUNE ? bountyRune() : null; if (rune && !invRoom(rune)) return toast('Your inventory is full!');
-    b.claimed = 1; S.gold += b.pay; if (rune) addItem(rune, 1); stat('bounty'); sfx('coin'); toast(`Bounty paid: +${b.pay}g${rune ? ' and a ' + itemName(rune) : ''}.`, 2400); ui(); save(); redraw(); }); }
+    b.claimed = 1; S.gold += b.pay; if (rune) addItem(rune, 1); const tr = treatGet(1, 1); stat('bounty'); sfx('coin'); toast(`Bounty paid: +${b.pay}g${rune ? ', a ' + itemName(rune) : ''}${tr ? ' and a Bud Treat' : ''}.`, 2400); ui(); save(); redraw(); }); }
 function bountyQuest() { const B = bountyToday(); if (!B || B.list.every(b => b.claimed)) return '';
   return `<b>Run Bounties</b><div>From the notice board</div>` + B.list.map(b => `<small class="${b.done ? 'ok' : ''}">${b.done ? '✓' : '•'} ${bountyName(b)}${b.n > 1 && !b.done ? ` (${Math.min(b.got, b.n)}/${b.n})` : ''}${b.done && !b.claimed ? ': claim it' : ''}</small>`).join(''); }
 
@@ -61,7 +61,7 @@ function chalFoe(w) { if (!S.run || !S.run.chal) return;
   if (chalTw('swift')) w.fast = 1.25; }
 function chalWin() { const R = S.run; if (!R || !R.chal || R.chal.day !== S.day || chalWonToday()) return;
   S.chal = { day: S.day, won: 1 }; stat('chal'); S.gold += CHAL_PRIZE.gold; const els = Object.keys(RUNE_GEM), rune = runeId(els[Math.floor(Math.random() * els.length)], CHAL_PRIZE.rune);
-  const got = rwGain(rune, 1); setTimeout(() => toast(`Daily challenge beaten! +${CHAL_PRIZE.gold}g${got ? ' and a ' + itemName(rune) : ''}.`, 3200), 1800); save(); }
+  const got = rwGain(rune, 1), tr = treatGet(2, 1); setTimeout(() => toast(`Daily challenge beaten! +${CHAL_PRIZE.gold}g${got ? ', a ' + itemName(rune) : ''}${tr ? ' and a Bloom Treat' : ''}.`, 3200), 1800); save(); }
 const chalHungry = () => { if (!chalTw('hungry')) return false; toast("No snacks on today's challenge!", 1600); return true; };
 function chalCard() { const c = chalToday(), won = chalWonToday();
   return `<div class="jcard${gateOpen() ? ' on' : ' off'}"><b>Today's challenge: ${c.name}</b><small>${c.say} The same Rootwood rooms for everyone today.</small><small class="${won ? 'ok' : ''}">${won ? '✓ Beaten today' : `Beat its guardian: ${CHAL_PRIZE.gold}g and an Uncommon Runestone, the first time today`}</small>${gateOpen() && !gateBlock() && S.intro !== 'gate' ? '<button class="jbtn" data-a="chal">Take the challenge</button>' : ''}</div>`; }

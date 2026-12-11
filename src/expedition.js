@@ -183,6 +183,7 @@ const rwKey = (R, alcove) => rwNode(R).id + (alcove ? '~a' : '');
 // ---------- the run ----------
 // run surprises (7 Dec 2026, numbers the developer's to tune): a trainer's Bloombeast's health, attack and defence multipliers (it fights alone);
 // the trainer's reward; an elite's twists; the cursed shrine's bargain and its gift; the treasure chest; the trader's stock and prices
+const RESCUE_MAX = 10;   /* a rescued or recruited Bloombeast joins at most at this level and is trained up from there (the developer, 11 Dec 2026); a starting value */
 const TRAINER_MON = { hp: 2.6, atk: 1.15, def: 1.1 }, TRAINER_PAY = d => (30 + d * 15) * (rwRegK() === 'hollows' ? 2 : 1);
 const RW_TWIST = { burn: { name: 'Burning', col: 0xE8862A, say: 'leaves burning ground behind it' }, shield: { name: 'Shielding', col: 0x5BA8E0, say: 'shields the foes around it' }, split: { name: 'Splitting', col: 0x9BC246, say: 'splits in two when beaten' } }, RW_TWISTS = Object.keys(RW_TWIST);
 const CURSE = { rooms: 2, hp: 1.4, atk: 1.3, gold: 150 }, SHIELD_R = 70;
@@ -630,7 +631,7 @@ class Expedition extends Farm {
   trainerNext(w) { const tr = this.trainer;
     if (tr.left && tr.left.length) { const sp = tr.left.shift(); this.time.delayedCall(1100, () => { const f = this.addMonFoe(sp, tr.x, tr.y + 2); f.aggro = true; f.target = 'hero'; f.cool = 0; this.fx(f.x, f.y - 10, 'level_up'); this.trainerSay(rwSay('next', this, f, w)); rwHud(true, this); }); return; }
     // beaten: the trainer pays up
-    const d = S.run.depth, gold = TRAINER_PAY(d), got = {}; S.gold += gold; const gift = Math.random() < .5 ? ['kibble', 2] : ['veg_biscuit', 1]; const k = rwGain(gift[0], gift[1]); if (k) got[gift[0]] = k;
+    const d = S.run.depth, gold = TRAINER_PAY(d), got = {}; S.gold += gold; const gift = Math.random() < .5 ? ['kibble', 2] : ['veg_biscuit', 1]; const k = rwGain(gift[0], gift[1]); if (k) got[gift[0]] = k; { const t = treatGet(0, 1); if (t) got[treatId(0)] = t; }
     if (Math.random() < .25) { const id = runeId(EL.order[Math.floor(Math.random() * EL.order.length)], 0), k2 = rwGain(id, 1); if (k2) got[id] = k2; }
     (S.run.trainers = (S.run.trainers || 0) + 1); S.trainersBeat = (S.trainersBeat || 0) + 1; bountyEv('trainer'); if (rwRegK() === 'hollows') stat('bogtrainer'); if (S.trainersBeat >= 10) learnKind('katana', 'Ten trainers beaten');
     this.time.delayedCall(900, () => { this.trainerSay(rwSay('lose', this)); if (Object.keys(got).length) this.pop(this.trainer.x, this.trainer.y + 1, got); toast(`${this.trainer.name} gave you ${gold}g.`, 2200); sfx('coin'); ui(); save(); });
@@ -639,7 +640,7 @@ class Expedition extends Farm {
   // Like a rescued one it joins two levels under the room's foes, counts for Rowan's missing companions and for the collection.
   trainerRecruit(w) { const tr = this.trainer, sp = w && w.sp, P = SPECIES[sp], st = S.run && S.run.rooms[this.roomKey]; if (!P || !tr || !st || st.recruit) return;
     if (modalOpen()) return this.time.delayedCall(800, () => this.trainerRecruit(w));
-    st.recruit = 'asked'; save(); const lv = Math.max(1, rwLv(S.run.depth) - 2) + sk('free_lv'), at = [tr.x * T + 8, (tr.y + 2) * T + 12];
+    st.recruit = 'asked'; save(); const lv = Math.min(RESCUE_MAX, Math.max(1, rwLv(S.run.depth) - 2)) + sk('free_lv'), at = [tr.x * T + 8, (tr.y + 2) * T + 12];
     const pet = this.add.sprite(at[0], at[1], monTex(sp), 1).setOrigin(.5, spOY(sp)).setDepth(at[1]).setAlpha(0); pet.sp = sp; this.tweens.add({ targets: pet, alpha: 1, duration: 300 });
     if (this.anims.exists(sp + '_idle_down')) pet.play(sp + '_idle_down');
     modal(`<h2>${tr.name}'s ${P.name}</h2><div style="display:flex;gap:12px;align-items:center"><div>${monPic(sp, 64)}</div><p style="margin:0">${tr.name} turns away from ${P.name} without a word. It's thin, its coat is scuffed, and it looks up at you, then at ${S.mon.name}.<br><small>${P.type} · ${ROLES[P.role].name} · Level ${lv} · Farm job: ${JOBS[P.type].name}</small></p></div>
@@ -655,7 +656,7 @@ class Expedition extends Farm {
     toast('It split in two!', 1400); }
   openChest() { const c = this.chest; if (!c || c.open) return toast('Empty now.', 1200); if (!this.cleared) return toast('Deal with the foes first!', 1400);
     const d = S.run.depth, gold = Math.round(CHEST.gold(d) * (1 + sk('hidden_paths') / 100)), got = {}; c.open = true; stat('chest'); bountyEv('chest'); (S.run.rooms[this.roomKey] || {}).chest = 1; S.gold += gold; c.spr.setTint(0x9A8A7A); sfx('coin'); this.cam.flash(200, 255, 230, 160);
-    const el0 = rwRegK() === 'hollows' && Math.random() < 1 / 11 ? 'Tide' : EL.order[Math.floor(Math.random() * EL.order.length)], id = runeId(el0, Math.random() < CHEST.uncommon ? 1 : 0), k = rwGain(id, 1);   /* in the Hollows Tide comes up twice as often as any other */ if (k) got[id] = k; const a = rwGain('amber', 1); if (a) got.amber = a;
+    const el0 = rwRegK() === 'hollows' && Math.random() < 1 / 11 ? 'Tide' : EL.order[Math.floor(Math.random() * EL.order.length)], id = runeId(el0, Math.random() < CHEST.uncommon ? 1 : 0), k = rwGain(id, 1);   /* in the Hollows Tide comes up twice as often as any other */ if (k) got[id] = k; const a = rwGain('amber', 1); if (a) got.amber = a; { const r = Math.random() < .3 ? 1 : 0, t = treatGet(r, 1); if (t) got[treatId(r)] = t; }
     if (Math.random() < FOUND_ODDS.chest + sk('relic') / 100) { const f = foundPick('chest', d); if (f && rwGain(f, 1)) got[f] = 1; }   /* found gear (8 Dec 2026): a weapon from the region's metal */
     this.pop(this.room.chest[0], this.room.chest[1], got); toast(`Treasure! ${gold}g${k ? ' and ' + aOrAn(itemName(id)) : ''}.`, 2600); ui(); save(); rwHud(true, this); }
   openTrader() { const R = S.run, key = this.roomKey, stock = (R.trade = R.trade || {})[key] = R.trade[key] || TRADER.map(([id, p, n]) => [id === 'rune' ? runeId(EL.order[Math.floor(Math.random() * EL.order.length)], 0) : id, p, n]);
@@ -668,7 +669,7 @@ class Expedition extends Farm {
     modal(`<h2>A cursed shrine</h2><p>The stone is cold, and something purple moves in the carvings. ${used ? 'Its bargain is already struck.' : `Take its curse and the foes in your next ${CURSE.rooms} rooms will be much stronger. Clear them both and it will reward you.`}</p>
       <div class="row" style="justify-content:flex-end;gap:6px">${used ? '' : '<button class="mbtn go" id="mTake">Take the curse</button>'}<button class="mbtn" id="mClose">${used ? 'OK' : 'Leave it'}</button></div>`, () => {
       $('mClose').onclick = closeModal; if (!used) $('mTake').onclick = () => { R.shrines[k] = 1; R.curse = { left: CURSE.rooms }; closeModal(); save(); this.cam.flash(400, 150, 80, 200); sfx('seal'); toast(`Cursed! The next ${CURSE.rooms} rooms will be harder.`, 2400); }; }); }
-  curseGift() { const got = {}, id = runeId(EL.order[Math.floor(Math.random() * EL.order.length)], Math.random() < .5 ? 1 : 0), k = rwGain(id, 1); if (k) got[id] = k; if (Math.random() < FOUND_ODDS.curse) { const f = foundPick('curse', S.run.depth); if (f && rwGain(f, 1)) got[f] = 1; } const a = rwGain('amber', 2); if (a) got.amber = a; const cg = CURSE.gold * (rwRegK() === 'hollows' ? 2 : 1); S.gold += cg; S.run.curse = null;
+  curseGift() { const got = {}, id = runeId(EL.order[Math.floor(Math.random() * EL.order.length)], Math.random() < .5 ? 1 : 0), k = rwGain(id, 1); if (k) got[id] = k; if (Math.random() < FOUND_ODDS.curse) { const f = foundPick('curse', S.run.depth); if (f && rwGain(f, 1)) got[f] = 1; } const a = rwGain('amber', 2); if (a) got.amber = a; { const t = treatGet(1, 1); if (t) got[treatId(1)] = t; } const cg = CURSE.gold * (rwRegK() === 'hollows' ? 2 : 1); S.gold += cg; S.run.curse = null;
     this.pop(Math.floor(this.p.x / T), Math.floor(this.p.y / T) - 1, got); toast(`The curse lifts! The shrine pays ${cg}g${k ? ' and ' + aOrAn(itemName(id)) : ''}.`, 3000); sfx('coin'); ui(); save(); }
   shrine() {
     const R = S.run, sk0 = rwNode(R).id, used = R.shrines[sk0], lore = RW_LORE[(R.depth <= 3 ? 0 : 1) + (S.villagers && S.villagers.bram && R.depth >= 5 ? 1 : 0)];
@@ -688,7 +689,7 @@ class Expedition extends Farm {
   freeCreature() { const C = this.room.creature, c = this.crit, N = rwNode(S.run), P = SPECIES[C.sp];
     bountyEv('free');
     if (!this.cleared) return toast('Deal with its captors first!', 1200); if (!N.creature || N.creature.done) return;
-    c.free = true; N.creature.done = true; C.done = true; SND.jingle('befriend'); const lv = Math.max(1, rwLv(S.run.depth) - 2),   /* two levels under the foes at this depth */ mon = monNew(C.sp, lv + sk('free_lv'), C.fabled); (S.run.freed = S.run.freed || []).push({ sp: C.sp, name: mon.name, fabled: !!C.fabled }); stat('freed'); if (S.vq && typeof S.vq.rowan === 'number') { S.vq.rowan++; questUi(); }   /* Find the Missing Companions */
+    c.free = true; N.creature.done = true; C.done = true; SND.jingle('befriend'); const lv = Math.min(RESCUE_MAX, Math.max(1, rwLv(S.run.depth) - 2)),   /* two levels under the foes at this depth, at most RESCUE_MAX */ mon = monNew(C.sp, lv + sk('free_lv'), C.fabled); (S.run.freed = S.run.freed || []).push({ sp: C.sp, name: mon.name, fabled: !!C.fabled }); stat('freed'); if (S.vq && typeof S.vq.rowan === 'number') { S.vq.rowan++; questUi(); }   /* Find the Missing Companions */
     for (const im of c.cage) this.tweens.add({ targets: im, alpha: 0, y: im.y + 6, duration: 400, onComplete: () => im.destroy() }); this.room.grid[C.y][C.x] = 0; this.tweens.killTweensOf(c.spr);
     this.fx(c.spr.x, c.spr.y - 14, 'level_up'); this.tweens.add({ targets: c.spr, y: c.spr.y - 8, duration: 160, yoyo: true, repeat: 2, onComplete: () => this.tweens.add({ targets: c.spr, alpha: 0, duration: 500, delay: 300, onComplete: () => c.spr.destroy() }) });
     save(); rwHud(true, this); useBtn();
@@ -742,6 +743,9 @@ class Expedition extends Farm {
     else if (w.en.trainer) { }
     else if (SW) { if (r < .3) add('bog_reed', 1 + (Math.random() < .5 ? 1 : 0)); else if (r < .45) add(Math.random() < .5 ? 'herb' : 'wild_mushroom', 1); else if (r < .55) add('wild_feather', 1); else if (r < .58 || (this.room.flav === 'danger' && r < .67)) add('amber', 1); }
     else { if (r < .35) add('fiber', 1 + (Math.random() < .3 ? 1 : 0)); else if (r < .5) add(Math.random() < .5 ? 'acorn' : 'pine_cone', 1); else if (r < .6) add('wild_feather', 1); else if (r < .63 || (this.room.flav === 'danger' && r < .72)) add('amber', 1); }
+    // training treats (11 Dec 2026): elites sometimes a Bud, the guardian a Bloom every win and a Blossom the first time in each region (S.treatFirst, new field)
+    if (w.en.elite && !w.small && Math.random() < .3) add(treatId(1), 1);
+    if (w.en.boss) { add(treatId(2), 1); const TF = S.treatFirst = S.treatFirst || {}; if (!TF[rwRegK()]) { TF[rwRegK()] = 1; add(treatId(3), 1); } }
     // Runestones: the guardian's first defeat gives one of the region's element for sure (once ever), later defeats and elites a chance
     if (w.en.boss && SW) { if (!(S.runeFirst || {}).hollows) { (S.runeFirst = S.runeFirst || {}).hollows = 1; add(runeId(RUNE_REGION.hollows, RUNE_FIRST_R), 1); this.time.delayedCall(1600, () => toast(`${EN[rwR().boss].name} dropped ${aOrAn(itemName(runeId(RUNE_REGION.hollows, RUNE_FIRST_R)))}!`, 3200)); }
       else if (Math.random() < RUNE_REPEAT) add(runeId(RUNE_REGION.hollows, 0), 1); }

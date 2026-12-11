@@ -496,7 +496,7 @@ function rwCreaturePick(d, kind, rand) { const at = creaturePool().filter(q => d
 // ---------- your Fablemon: one beside you (S.mon), up to two more travelling with you (S.team), the rest at home (S.ranch) ----------
 const TEAM_MAX = 3;
 const monAll = () => [S.mon, ...(S.team || []), ...(S.ranch || [])];
-function monNew(sp, lv, fabled) { S.monSeq = (S.monSeq || 1) + 1; const P = SPECIES[sp]; return { id: S.monSeq, sp, name: P.name, lv, xp: 0, hp: 20 + (MON_BASE.vit + lv - 1) * 6, st: {}, pts: (lv - 1) * 3, bond: 0, ...(fabled ? { fabled: true } : {}) }; }
+function monNew(sp, lv, fabled) { S.monSeq = (S.monSeq || 1) + 1; const P = SPECIES[sp]; return { id: S.monSeq, sp, name: P.name, lv, xp: 0, hp: monMaxOf({ sp, lv }), st: {}, pts: (lv - 1) * 3, bond: 0, ...(fabled ? { fabled: true } : {}) }; }
 // a rescued Fablemon joins the team if there's room; otherwise you choose who goes home (called once per rescue)
 function monGrant(c, done) { S.team = S.team || []; S.ranch = S.ranch || []; const newRW = !(S.seen || {})[c.sp] && [...RW_CREATURES, ...SH_CREATURES].some(q => q.sp === c.sp); (S.seen = S.seen || {})[c.sp] = 1;
   if (newRW) setTimeout(() => toast(`New in your collection: ${dexAll()[0]} of ${dexAll()[1]} Bloombeasts${dexDue() ? '. A reward is waiting in your journal' : ''}.`, 3200), 2600);
@@ -521,6 +521,35 @@ const HERO_STATS = { str: ['Strength', 'More damage with melee weapons.'], dex: 
 const MON_STATS = { pow: ['Power', 'Stronger attacks and spells.'], vit: ['Vitality', 'More health.'], def: ['Defence', 'Takes less damage.'], spd: ['Speed', 'Attacks more often.'] };
 const HSK = { str: 'st_strength', dex: 'st_agility', int: 'st_magic', vit: 'st_vitality', end: 'st_defence', luck: 'ic_bloom', aff: 'st_bond' }, MSK = { pow: 'power', vit: 'vitality', def: 'defence', spd: 'speed' };
 const HERO_BASE = { str: 5, dex: 5, int: 5, vit: 5, end: 5, luck: 0, aff: 0 }, MON_BASE = { pow: 6, vit: 5, def: 4, spd: 5 }, PTS_PER_LV = 3;
+// Each species grows its own way (11 Dec 2026, the developer: "different stats for different species, they should all feel unique and have
+// their roles to play"). A profile is how much of each stat it gains a level (always 4 in all, as every Bloombeast had before) and sets its
+// starting stats in the same shape; points you spend come on top. Kept by the base form (a record's sp), so grown forms keep it. A species
+// with no profile of its own uses its role's. Every number a starting value, the developer's to tune.
+const MON_ROLE_GROW = { tank: { pow: .7, vit: 1.3, def: 1.4, spd: .6 }, melee: { pow: 1.2, vit: 1, def: 1, spd: .8 }, ranged: { pow: 1.1, vit: .8, def: .7, spd: 1.4 }, magic: { pow: 1.4, vit: .9, def: .7, spd: 1 } };
+const MON_GROW = {
+  flickit: [1.3, .9, .7, 1.1, 'Hits hard and quick, but goes down easily.'], knellum: [1.2, 1.1, 1, .7, 'Slow and steady: sturdy for a spell-caster.'],
+  skimble: [.9, .9, .7, 1.5, 'Skips a stone very often; each one stings a little.'],
+  acorrel: [.9, .8, .6, 1.7, 'The quickest shot in the Rootwood, but fragile.'], timberusk: [1, 1.3, 1.2, .5, 'A tank that bites back: charges in and hits harder than most guards.'],
+  brookdart: [1.5, .7, .6, 1.2, 'A sharpshooter: fewer darts, each one heavy.'], joltpick: [.9, .8, .6, 1.7, 'Pecks so fast its foes barely see it.'],
+  fernhart: [1.2, 1.2, .9, .7, 'Gentle and hardy: outlasts the fights it starts.'], cragbadger: [.6, 1.3, 1.6, .5, 'The hardest shell of all. Hits like a pillow.'],
+  sootander: [1.8, .9, .7, .6, 'Lazy and slow, but its bursts are the biggest.'], duskowl: [1.4, .8, .6, 1.2, 'Quick shadow bursts from a fragile little owl.'],
+  whisperlynx: [1.2, .8, .7, 1.3, 'Fast gusts that never let up.'], quartzstag: [1.3, 1, 1.3, .4, 'Heavy pincers and a tough shell, but slow to swing.'],
+  lilyshell: [1, 1.3, 1.2, .5, 'A spell-caster with a shell: hard to knock down.'], croakle: [1.4, 1, .7, .9, 'Big fireballs and a round, sturdy body.'],
+  snapjaw: [1.6, 1, .9, .5, 'Its bite is the hardest-hitting in the swamp.'], eelspark: [1.1, .7, .6, 1.6, 'Crackles off bolt after bolt.'],
+  glimmerfly: [1.1, 1, .8, 1.1, 'Even all round: a steady glow.'], skimwing: [1, .7, .6, 1.7, 'Darts in and out faster than anything.'],
+  murkheron: [1.5, .8, .7, 1, 'Each shadow feather lands hard.'], bogwhisk: [1.2, 1, .8, 1, 'Cheerful and dependable, with a strong swirl.'],
+};
+const monGrow = sp => { const g = MON_GROW[sp]; if (g) return { pow: g[0], vit: g[1], def: g[2], spd: g[3] }; const P = SPECIES[sp] || SPECIES.emberkin; return MON_ROLE_GROW[P.role] || MON_ROLE_GROW.melee; };
+const monNote = sp => (MON_GROW[sp] || [])[4] || '';
+// a stat of any Bloombeast record (the partner, the party, the herd): its species' start and growth, plus the points spent on it
+const monStatOf = (c, k) => { const g = monGrow(c.sp || 'emberkin')[k]; return Math.round(MON_BASE[k] * g) + ((c.st || {})[k] || 0) + Math.floor((c.lv - 1) * g); };
+const monMaxOf = c => Math.round(20 + monStatOf(c, 'vit') * 6);
+// time between its attacks in ms: Speed now keeps counting at every level (11 Dec 2026; it used to stop at 600 ms by about level 15, which
+// would have wasted the fast species' growth). A starting value, the developer's to tune.
+const monCd = (role, spd = monStat('spd')) => Math.max(320, (role === 'tank' ? 1300 : 1100) * 16 / (16 + spd));
+// how it grows, for the journal: a grade a stat (A fastest) and the species' one line
+const monGrade = g => g >= 1.5 ? 'A' : g >= 1.2 ? 'B' : g >= .9 ? 'C' : g >= .6 ? 'D' : 'E';
+const monGrowHtml = sp => { const g = monGrow(sp), n = monNote(sp); return `<div class="jgrow"><small>${Object.keys(MON_STATS).map(k => `${MON_STATS[k][0]} <b>${monGrade(g[k])}</b>`).join(' · ')}</small>${n ? `<small class="dim">${n}</small>` : ''}</div>`; };
 const WEAPONS = {
   wood_sword: { name: 'Wooden Sword', atk: 6, kind: 'melee', cd: .45, reach: 22, need: { wood: 15 }, desc: 'A sturdy practice sword.' },
   stone_sword: { name: 'Stone Sword', atk: 12, kind: 'melee', cd: .5, reach: 22, need: { stone: 20, wood: 5 }, desc: 'A heavy blade of sharpened stone.' },
@@ -1111,10 +1140,11 @@ const RUN_XP = .4, RUN_GOLD = 1.25;   /* RUN_GOLD 1.25 (was 2): the economy chec
 const foeXP = (foeLv, myLv) => { const gap = myLv - foeLv, m = gap > 3 ? Math.max(.1, 1 - (gap - 3) * .15) : gap < 0 ? Math.min(1.5, 1 - gap * .1) : 1; return Math.max(1, Math.round((8 + 4 * foeLv) * m)); };
 const foeStats = (lv, RL, E = {}) => ({ max: Math.round((24 + 5.5 * lv) * RL.hp * (E.hp || 1)), atk: (13 + .9 * lv) * RL.atk * (E.atk || 1), def: Math.round(.4 * lv * RL.def * (E.def || 1)) });
 const monNext = () => Math.round(xpNext(S.mon.lv) * .9), heroNext = () => xpNext(S.hero.lv);
-const monStat = k => MON_BASE[k] + ((S.mon.st || {})[k] || 0) + S.mon.lv - 1;
+const monStat = k => monStatOf(S.mon, k);   /* by species since 11 Dec 2026 (MON_GROW) */
 // bond hearts (10 Dec 2026, the farm items check: the feeding trough's bond did nothing): each heart (BOND_HEART bond) gives your partner BOND_PCT % more damage and health
 const TROUGH_BOND = 25, BOND_HEART = 200, BOND_PCT = 2, bondPct = () => Math.min(5, Math.floor(((S.mon && S.mon.bond) || 0) / BOND_HEART)) * BOND_PCT;
 const monMax = () => Math.round((20 + monStat('vit') * 6) * (1 + (sk('mon_hp') + bondPct()) / 100));
+setTimeout(() => { try { if (S.mon && S.mon.hp > monMax()) S.mon.hp = monMax(); } catch (e) { } }, 0);   /* species stats (11 Dec 2026) can lower an older save's health */
 // gear upgrades at Bram's smithy (7 Dec 2026, the master design: "upgrade up to +5, always successful"): S.gup (new field) = { item id: level }.
 // A weapon hits GUP.atk harder a level; armour gains GUP.def of its defence a level (at least 1). Every copy of that item counts it.
 const GUP = { atk: .1, def: .2, cost: [null, { gold: 100, copper_bar: 1 }, { gold: 200, copper_bar: 2 }, { gold: 300, iron_bar: 1 }, { gold: 400, iron_bar: 2 }, { gold: 600, iron_bar: 3 }], cap: [0, 2, 4, 5] };
@@ -2943,7 +2973,7 @@ function openParty() { monIds(); const keep = modalOpen() && $('mbox').querySele
       <div class="pibtn"><button class="mbtn" data-pa="prof">Levelling${sel.pts ? ' •' : ''}</button>${sAt[0] === 'slot' && !run ? '<button class="mbtn" data-pa="home">Send home</button>' : ''}</div></div>` : '';
   const chips = `<div class="pchips"><button class="pchip${partyF === 'all' ? ' on' : ''}" data-pf="all">All ${box.length}</button>${els.map(e => `<button class="pchip${partyF === e ? ' on' : ''}" data-pf="${e}" style="--ec:#${(EL.col[e] || 0).toString(16).padStart(6, '0')}">${ASSETS['gem_' + e.toLowerCase()] ? `<img src="${ASSETS['gem_' + e.toLowerCase()]}" alt="">` : ''}${e}</button>`).join('')}</div>
     <div class="psort">Sort: ${[['lv', 'Level'], ['name', 'Name'], ['el', 'Element']].map(([k, n]) => `<button class="${partySort === k ? 'on' : ''}" data-ps="${k}">${n}</button>`).join('')}</div>`;
-  modal(`<div class="party${sel ? (sAt[0] === 'box' ? ' pickbox' : ' pickslot') : ''}"><div class="pleft"><h2>Your party</h2><div class="ptools"><button class="ptool" data-pa="lvl">${ASSETS.bl_st_power ? `<img src="${ASSETS.bl_st_power}" alt="">` : ''}Levelling${monAll().some(m => m.pts) ? '<i class="pdot"></i>' : ''}</button><button class="ptool" data-pa="types">${gem(S.mon)}Type chart</button><button class="ptool" data-pa="dex">${ASSETS.bu_icon_paw ? `<img src="${ASSETS.bu_icon_paw}" alt="">` : ''}Collection ${dexLabel()}${dexDue() ? '<i class="pdot"></i>' : ''}</button></div>
+  modal(`<div class="party${sel ? (sAt[0] === 'box' ? ' pickbox' : ' pickslot') : ''}"><div class="pleft"><h2>Your party</h2><div class="ptools"><button class="ptool" data-pa="lvl">${ASSETS.bl_st_power ? `<img src="${ASSETS.bl_st_power}" alt="">` : ''}Levelling${monAll().some(m => m.pts) ? '<i class="pdot"></i>' : ''}</button><button class="ptool" data-pa="types">${gem(S.mon)}Type chart</button><button class="ptool" data-pa="dex">${ASSETS.bu_icon_paw ? `<img src="${ASSETS.bu_icon_paw}" alt="">` : ''}Collection ${dexLabel()}${dexDue() ? '<i class="pdot"></i>' : ''}</button><button class="ptool" data-pa="treat">${ASSETS.i_xp_treat_2 ? `<img src="${ASSETS.i_xp_treat_2}" alt="">` : ''}Treats</button></div>
     <p class="pintro">Drag from the box onto a slot, or tap one then tap where it goes.</p>
     <div class="pslots">${[0, 1, 2].map(slotH).join('')}</div>${info}</div>
     <div class="pright"><div class="pboxh"><h3>At home · ${box.length}</h3>${run ? '<small>Back in the valley to swap with home</small>' : ''}</div>${box.length ? chips : ''}
@@ -2961,7 +2991,7 @@ function partyWire() { const root = $('mbox').querySelector('.party'); if (!root
   const act = (id, to) => { const m = partyMove(id, to); if (!m) { sfx('click'); partySel = null; } redraw(m, id); };
   root.onclick = e => { if (d && d.done) return; const pa = e.target.closest('[data-pa]'), pf = e.target.closest('[data-pf]'), ps = e.target.closest('[data-ps]');
     if (pf) { partyF = pf.dataset.pf; sfx('click'); return openParty(); } if (ps) { partySort = ps.dataset.ps; sfx('click'); return openParty(); }
-    if (pa) { const k = pa.dataset.pa, back = () => openParty(); sfx('click');
+    if (pa) { const k = pa.dataset.pa, back = () => openParty(); sfx('click'); if (k === 'treat') return openTreats();
       if (k === 'lvl' || k === 'types' || k === 'dex') { const c0 = monById(partySel) || S.mon; closeModal(); partySel = null;
         if (k === 'lvl') return openJournal('mon', { id: c0.id, back }); if (k === 'types') return openJournal('types', { back }); openJournal('mon', { back }); return setTimeout(() => J && dexSheet(), 60); }
       const c = monById(partySel); if (!c) return; if (k === 'prof') { closeModal(); partySel = null; return openJournal('mon', { id: c.id, back }); } if (pa.dataset.pa === 'home') return act(c.id, ['box']); }
@@ -3019,7 +3049,7 @@ function openIrisSeeds() { const c = 'herb', d = CROPS[c], id = 'seed_' + c, max
 // ---------- the backpack: the satchel flies out of its button and opens, then the inventory grows out of it ----------
 const BAG_TABS = [['all', 'All', 'ui_ic_all'], ['equip', 'Gear and tools', 'ui_ic_equip'], ['items', 'Items', 'ui_ic_items'], ['mats', 'Materials', 'ui_ic_mats'], ['food', 'Food', 'ui_ic_food']];
 const MAT_IDS = new Set(['ironbark_log', 'wood', 'stone', 'fiber', 'hay', 'grain', 'coal', 'crystal', 'copper_ore', 'iron_ore', 'gold_ore', 'copper_bar', 'iron_bar', 'gold_bar', 'wool', 'yarn', 'cloth', 'feather', 'fertiliser', 'wild_feather', 'pine_cone', 'acorn', 'amber', 'sea_shell', 'holly', 'daffodil', 'dandelion', 'snowdrop', 'seaweed', 'old_boot']);
-const itemTab = id => { const t = ITEMS[id]; if (t.weapon || t.armour || t.tool) return 'equip'; if (MAT_IDS.has(id)) return 'mats'; if (t.eat || t.mfood || CROPS[id] || FISH[id] || /milk|egg|cheese|butter|mayonnaise|honey|preserved_/.test(id)) return 'food'; return 'items'; };
+const itemTab = id => { const t = ITEMS[id]; if (t.weapon || t.armour || t.tool) return 'equip'; if (MAT_IDS.has(id)) return 'mats'; if (t.eat || t.mfood || t.mxp || CROPS[id] || FISH[id] || /milk|egg|cheese|butter|mayonnaise|honey|preserved_/.test(id)) return 'food'; return 'items'; };
 const rarity = id => FOUND[id] ? FOUND[id].r : /^bw_|bramble_crown|_medal$|champion_horns|laurel_wreath|swiftstep_boots|rootwood_crest/.test(id) || KEEP_W[id] || id === 'hollis_coat' ? 'epic' : id === 'brambleheart' ? 'legend' : /golden|^gold_|glowfin|treasure/.test(id) ? 'legend' : /crystal|ember_staff|ember_amulet|amber|lucky_charm/.test(id) ? 'epic' : /iron|chanterelle|silver/.test(id) ? 'rare' : /copper|leather|bark|stone_helm|wool_cloak|leaf_ring|flower_crown/.test(id) ? 'uncommon' : '';
 const EQ_SLOTS = [['head', 'Head'], ['body', 'Body'], ['legs', 'Legs'], ['feet', 'Feet'], ['hand', 'Shield'], ['charm', 'Necklace'], ['ring1', 'Ring I'], ['ring2', 'Ring II']];
 // which slot a piece of gear goes in. Rings (slot 'ring') go on Ring I or Ring II: the one asked for, else the first that's free.
@@ -3526,11 +3556,15 @@ function clinicTreat() { const en = bTier('iris') >= 2, hurt = S.hero.hp < heroM
 // effects are starting values, the developer's to tune.
 const bupCost = nx => B_UP[nx] && regular('abel') ? { ...B_UP[nx], gold: Math.round(B_UP[nx].gold * .8) } : B_UP[nx];
 const B_UP = { 2: { gold: 300, wood: 40, ironbark_log: 10, copper_bar: 2 }, 3: { gold: 600, wood: 60, ironbark_log: 20, iron_bar: 3 } };
-const RANCH_XP = [0, 0, 50, 120];   // a morning's XP at the ranch for each Bloombeast not with you, by tier (never past the one with you)
+const RANCH_XP = [0, 0, 50, 120];   // (before 11 Dec 2026) a flat morning's XP by tier; kept for reference, no longer read
+// Rearing (11 Dec 2026, the developer: rescues start low and are trained up "with xp treats ... or rearing at the ranch which can give more
+// xp if we level up the actual ranch"): each morning every Bloombeast not beside you gains this share of what its next level needs, by the
+// ranch's tier, up to your own level (RANCH_CAP). Starting values, the developer's to tune.
+const RANCH_REAR = [0, .15, .3, .5], RANCH_CAP = () => Math.max(RESCUE_MAX, S.hero.lv);
 const B_UP_FX = {
   bram: ['Gear upgrades up to +2. Copper bars and coal in his shop', 'Gear upgrades up to +4. Iron bars in his shop too', 'Gear upgrades up to +5. Crystal and gold bars in his shop too'],
   iris: ['Treatment: you and your Bloombeast back to full health', 'Treatment restores your energy too', 'And a remedy each morning: a Garden Soup and a Veggie Biscuit'],
-  rowan: ['The herd: look over your Bloombeasts', `Bloombeasts not with you train: ${RANCH_XP[2]} XP each morning`, `They train harder: ${RANCH_XP[3]} XP each morning`],
+  rowan: ['The herd: Bloombeasts not with you rear 15% of a level each morning; Training treats', `They rear ${RANCH_REAR[2] * 100}% of a level each morning; Bud Treats in the shop`, `They rear ${RANCH_REAR[3] * 100}% of a level each morning; Bloom Treats in the shop`],
   abel: ['Woodwork: lights and decor', 'Offcuts each morning: 5 wood and an Ironbark log', 'More offcuts: 10 wood and 2 Ironbark logs'],   /* tier 2 was shared storage until 9 Dec 2026, when your chests became usable everywhere at home (a starting value) */
 };
 function bTier(id) { const r = resRec(id); return r && r.state === 'resident' ? r.tier || 1 : 0; }
@@ -3548,9 +3582,8 @@ function openBuildWork() {
 // mornings: finished upgrades, then the ranch's training
 function townMorning() {
   for (const r of Object.values(S.res || {})) if (r.up && S.day > r.upDay) { r.tier = r.up; delete r.up; delete r.upDay; }
-  const xp = Math.round((RANCH_XP[bTier('rowan')] || 0) * (regular('rowan') ? 1.5 : 1)); if (!xp) return;
-  for (const c of [...(S.team || []), ...(S.ranch || [])]) { if (!c || c.lv >= S.mon.lv) continue; c.xp = (c.xp || 0) + xp;
-    while (c.lv < S.mon.lv && c.xp >= Math.round(xpNext(c.lv) * .9)) { c.xp -= Math.round(xpNext(c.lv) * .9); c.lv++; c.pts = (c.pts || 0) + PTS_PER_LV; } if (c.lv >= S.mon.lv) c.xp = 0; }
+  const sh = (RANCH_REAR[bTier('rowan')] || 0) * (regular('rowan') ? 1.5 : 1); if (!sh) return; const cap = RANCH_CAP();
+  for (const c of [...(S.team || []), ...(S.ranch || [])]) { if (!c || c.lv >= cap) continue; monXpGive(c, Math.round(monNeedOf(c) * sh), cap); }
 }
 // a tier-3 building's owner has something for you once a day (R.gift), handed over when you speak to them (S.res[id].gift = the day)
 const GIFT2 = { abel: { wood: 5, ironbark_log: 1 } };   // a smaller morning gift at tier 2 (Abel, since 9 Dec 2026)
@@ -3732,7 +3765,7 @@ function openBoard() { if ((S.orderGift || []).length) orderGiftGive(); const li
   const card = (q, i) => { const have = matHave(q.id), ok = !q.done && have >= q.n; return `<div class="row shop"><img src="${ASSETS[itemIcon(q.id)] || ''}" style="width:28px;image-rendering:pixelated"><span><b>${BOARD_WHO(q.who)}</b> needs ${q.n} ${itemName(q.id)}<br><small>${q.done ? '✓ Delivered' : `You have ${have} · pays ${q.gold}g`}</small></span>${q.done ? '' : `<button class="mbtn${ok ? ' go' : ''}" data-q="${i}" ${ok ? '' : 'disabled'}>Deliver</button>`}</div>`; };
   const draw = () => modal(`<h2>Notice board</h2><p>Requests from the valley. New ones go up every morning.</p>${orderLine()}${list.length ? list.map(card).join('') : '<p><i>Nothing pinned up today.</i></p>'}${bountyHtml()}<div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Close</button></div>`, () => {
     $('mClose').onclick = closeModal; bountyBind(draw); document.querySelectorAll('#modal [data-q]').forEach(b => b.onclick = () => { const q = list[+b.dataset.q]; if (!q || q.done || matHave(q.id) < q.n) return;
-      matTake(q.id, q.n); q.done = true; stat('board'); const pay = Math.round(q.gold * (regular('hollis') ? 1.25 : 1)); S.gold += pay; sfx('coin'); toast(`${BOARD_WHO(q.who)} paid you ${pay}g.`, 2000);
+      matTake(q.id, q.n); q.done = true; stat('board'); const tg = treatGet(0, 1); const pay = Math.round(q.gold * (regular('hollis') ? 1.25 : 1)); S.gold += pay; sfx('coin'); toast(`${BOARD_WHO(q.who)} paid you ${pay}g${tg ? ' and a Sprout Treat' : ''}.`, 2200);
       { const O = S.orders = S.orders || {}; O[q.who] = (O[q.who] || 0) + 1; orderGift(q.who, O[q.who]); hint('regular'); } ui(); save(); if (list.every(x => x.done)) SND.jingle && SND.jingle('quest'); draw(); }); });
   draw(); }
 function boardDraw(sc) { if (sc.boardSpr) { sc.boardSpr.destroy(); sc.boardSpr = null; } if (!boardOn() || !sc.textures.exists('o_noticeboard')) return; const at = boardSpot(); if (!at) return;
@@ -3891,7 +3924,7 @@ function openBag() { sfx('open');
     if (tab !== 'all' && !cells) cells = '<div style="grid-column:1/-1;opacity:.7;font-size:calc(5.5px*var(--k));padding:calc(4px*var(--k))">Nothing here yet.</div>';
     const eq = EQ_SLOTS.map(([sl, nm]) => { const id = S.equip[sl]; return `<div class="islot" data-eq="${sl}" title="${nm}" style="--slot:${cssUrl(eqPick === sl ? 'ui_slot_sel' : id ? (rarity(id) ? 'ui_slot_' + rarity(id) : 'ui_slot') : ASSETS['ui_eq_' + sl] ? 'ui_eq_' + sl : 'ui_slot')}">${id ? `<img class="px" src="${ASSETS[ITEMS[id].icon]}">` : ''}</div>`; }).join('');
     const s = pick >= 0 ? S.inv[pick] : null, it = s ? ITEMS[s.id] : eqPick ? ITEMS[S.equip[eqPick]] : null;
-    const info = it ? `<span><b>${it.name}</b>: ${it.desc || ''}${it.weapon && s && sockOf(s.id) ? ` <b>Runestone:</b> ${itemName(sockOf(s.id))} (+${runeOf(sockOf(s.id)).pct * 100}% ${runeOf(sockOf(s.id)).el}).` : ''}${it.sell ? ` (sells for ${it.sell}g)` : ''}</span>${s && it.eat ? '<button class="ib go" data-act="eat">Eat</button>' : ''}${s && it.mfood ? '<button class="ib go" data-act="eat">Feed</button>' : ''}${s && (it.eat || it.mfood) ? `<button class="ib" data-act="qheal">${S.quickHeal === s.id ? 'Off heal button' : 'Heal button'}</button>` : ''}${s && it.armour ? '<button class="ib go" data-act="wear">Wear</button>' : ''}${eqPick ? '<button class="ib" data-act="off">Take off</button>' : ''}`
+    const info = it ? `<span><b>${it.name}</b>: ${it.desc || ''}${it.weapon && s && sockOf(s.id) ? ` <b>Runestone:</b> ${itemName(sockOf(s.id))} (+${runeOf(sockOf(s.id)).pct * 100}% ${runeOf(sockOf(s.id)).el}).` : ''}${it.sell ? ` (sells for ${it.sell}g)` : ''}</span>${s && it.eat ? '<button class="ib go" data-act="eat">Eat</button>' : ''}${s && it.mfood ? '<button class="ib go" data-act="eat">Feed</button>' : ''}${s && it.mxp ? '<button class="ib go" data-act="eat">Give</button>' : ''}${s && (it.eat || it.mfood) ? `<button class="ib" data-act="qheal">${S.quickHeal === s.id ? 'Off heal button' : 'Heal button'}</button>` : ''}${s && it.armour ? '<button class="ib go" data-act="wear">Wear</button>' : ''}${eqPick ? '<button class="ib" data-act="off">Take off</button>' : ''}`
       : `<span style="opacity:.8">Tap an item, then tap another slot to move it, or drag it. ${tab === 'all' ? 'The row above the line is your hotbar. ' : ''} Drop things on the bin to throw them away.</span><button class="ib" data-act="sort">↕ Sort</button>`;
     pan.innerHTML = `<div class="top"><div class="plq">Inventory</div><div class="tabs">${BAG_TABS.map(([t, nm, ic]) => `<button class="tab${t === tab ? ' on' : ''}" data-tab="${t}" title="${nm}"><img class="px" src="${ASSETS[ic]}" alt="${nm}"></button>`).join('')}</div><button class="x" data-act="close" title="Close"></button></div>
       <div class="body"><div class="side"><div class="eq">${eq}</div><div class="gb"><div class="gold"><img class="px" src="${ASSETS.ui_pouch}" style="width:calc(16px*var(--k));height:calc(16px*var(--k))"><div class="gbar">${S.gold.toLocaleString()}g</div></div><div class="bin" data-trash="1" title="Throw away"></div></div></div>
@@ -4238,7 +4271,7 @@ Object.assign(Farm.prototype, {
     if (S.paths[fk] && tool === 'pickaxe') { const id = S.paths[fk] === 3 ? 'path' : 'dirt_path'; this.act('mine', 0, () => { delete S.paths[fk]; ter[fy][fx] = 0; this.repaint(fx, fy);
       if (S.pathPair) delete S.pathPair[fk];   // one tile at a time now; older pairs and squares come up tile by tile too
       addItem(id, 1); ui(); save(); }); return true; }
-    if (tool === 'item' && (ITEMS[held().id].eat || ITEMS[held().id].mfood)) { eatHeld(); return true; }
+    if (tool === 'item' && (ITEMS[held().id].eat || ITEMS[held().id].mfood || ITEMS[held().id].mxp)) { eatHeld(); return true; }
     if (tool === 'item' && (ITEMS[held().id].place || ITEMS[held().id].use) && !(S.soil[fk] && cropRipe(S.soil[fk].c))) return this.useHand(fx, fy) || true;
     return false;
   },
@@ -4532,7 +4565,7 @@ function fedFx(fx) { const id = typeof S !== 'undefined' && S && S.run && S.run.
   if (F[fx]) return F[fx]; const m = /^(melee|ranged|magic)_(dmg|crit)$/.exec(fx); return m && F[m[2]] ? F[m[2]] : 0; }
 const EAT_FIGHT_CD = 4;
 function eatHeld(slot = S.sel) {
-  const s = S.inv[slot], it = s && ITEMS[s.id]; if (it && it.mfood) return feedMon(slot); if (!it || !it.eat) return false; if (chalHungry()) return true;
+  const s = S.inv[slot], it = s && ITEMS[s.id]; if (it && it.mxp) { openTreats(s.id); return true; } if (it && it.mfood) return feedMon(slot); if (!it || !it.eat) return false; if (chalHungry()) return true;
   const fedNow = !S.run && FED[s.id];   /* a meal at home sets up your Well Fed bonus for the next run, even on a full stomach */
   if (S.energy >= MAX_EN && S.hero.hp >= heroMax() && !fedNow) { toast("You're not hungry right now."); return true; }
   const sc = window.scene, now = performance.now(), fight = !!(sc && sc.wasFighting);
@@ -4812,7 +4845,7 @@ Object.assign(Farm.prototype, {
       else if (d < want - 14 && role !== 'melee' && role !== 'tank') { this.moveBy(m, -dx / d * sp, -dy / d * sp); this.mspr.play(this.mspr.sp + '_walk_' + m.dir, true); }
       else this.idleMon(m, this.mspr); }
     if (role === 'tank') for (const w of foes) if (Math.hypot(w.x - m.x, w.y - m.y) < 60) w.target = 'mon';
-    const now = this.time.now, cd = Math.max(600, (role === 'tank' ? 1300 : 1100) - monStat('spd') * 30) / stMul(m, 'aspd') * (1 - Math.min(40, sk('mon_aspd')) / 100) * (skHas('accord') ? .75 : 1);
+    const now = this.time.now, cd = monCd(role) / stMul(m, 'aspd') * (1 - Math.min(40, sk('mon_aspd')) / 100) * (skHas('accord') ? .75 : 1);
     if (!m.act && (this.monCd || 0) < now && d <= want + 8) {
       this.monCd = now + cd; m.act = 'atk'; this.mspr.play(this.mspr.sp + '_atk_' + m.dir); this.time.delayedCall(420, () => { if (m.act === 'atk') m.act = null; });
       const pow = monStat('pow') * monMul() * stMul(m, 'out');
