@@ -203,6 +203,7 @@ function rwStart(reg, chal) {   /* chal: today's challenge (src/fun.js): a fixed
   if (chal && !S.run.tut) { S.run.chal = { day: chal.day, tw: chal.tw }; setTimeout(() => toast(`Today's challenge: ${chal.name}. ${chal.say}`, 3000), 1600); }
   if (reg === 'hollows') S.run.reg = 'hollows';   /* the region (new field, 10 Dec 2026): only the swamp preview sets it; its rooms are the Rootwood's, dressed as the swamp */
   S.run.cage = reg === 'hollows' ? shCaged() : rwCaged(); S.run.graph = rwGraph(S.run.seed, { tut: S.run.tut, rescue: RW_CAGED_IN_WORKSHOP.includes(rwCage(S.run)) }); S.run.node = S.run.graph.start; S.run.path = [S.run.node]; S.run.from = {}; if (reg === 'hollows') shFindPlan(S.run);   // shFindPlan: where this run hides a story find (src/hollows.js); new fields: the planned web of rooms, where you are, the rooms you've found, and which room you entered each one from
+  rwDiscoveries(S.run);
   save(); fadeThen(() => { window._rwArrive = 'start'; rwScene(); });
 }
 function rwScene() { if (!game.scene.getScene('rootwood')) game.scene.add('rootwood', Expedition); scene.scene.start('rootwood'); }
@@ -244,7 +245,7 @@ function rwHud(on, sc) {
   if (!on) { $('boss').style.display = 'none'; if (q.dataset.rw) { q.dataset.rw = ''; q.style.display = 'none'; } if (window.scene) scene.facing = false; useBtn(); return; }
   const R = S.run, room = sc.room, left = sc.wilds.filter(w => w.hp > 0 && w.en && !w.en.ambient).length;
   const cb = sc.bram, caged = cb && !cb.free && cb.who !== 'bram' ? VILLAGER[cb.who].split(' ')[0] : '';
-  const goal = caged && (sc.cleared || sc.won) ? (cb.met ? `Free ${caged}` : 'Someone is in the cage') : room.kind === 'alcove' ? ({ trader: 'A wandering trader', cursed: 'A cursed shrine' }[room.alc] || 'A quiet shrine') : sc.trainer && !sc.cleared ? (sc.sealed ? `Beat ${sc.trainer.name}'s Bloombeast` : `${sc.trainer.name} wants to battle`) : sc.chest && sc.cleared && !sc.chest.open ? 'Open the treasure chest' : room.kind === 'guardian' ? (sc.won ? 'Step into the light to go home' : `Defeat ${EN[rwR().boss].name}`) : sc.cleared ? (sc.crit && !sc.crit.free ? 'Free the trapped Bloombeast' : room.dead ? 'A dead end: head back' : 'Find the way on') : room.creature && !room.creature.done ? 'Beat the captors' : sc.sealed ? 'Defeat every foe' : rwSwamp() ? 'Explore the swamp' : 'Explore the forest';
+  const goal = sc.discovery ? discoveryHint(sc) : caged && (sc.cleared || sc.won) ? (cb.met ? `Free ${caged}` : 'Someone is in the cage') : room.kind === 'alcove' ? ({ trader: 'A wandering trader', cursed: 'A cursed shrine' }[room.alc] || 'A quiet shrine') : sc.trainer && !sc.cleared ? (sc.sealed ? `Beat ${sc.trainer.name}'s Bloombeast` : `${sc.trainer.name} wants to battle`) : sc.chest && sc.cleared && !sc.chest.open ? 'Open the treasure chest' : room.kind === 'guardian' ? (sc.won ? 'Step into the light to go home' : `Defeat ${EN[rwR().boss].name}`) : sc.cleared ? (sc.crit && !sc.crit.free ? 'Free the trapped Bloombeast' : room.dead ? 'A dead end: head back' : 'Find the way on') : room.creature && !room.creature.done ? 'Beat the captors' : sc.sealed ? 'Defeat every foe' : rwSwamp() ? 'Explore the swamp' : 'Explore the forest';
   q.dataset.rw = 1; q.style.display = 'block';
   { const tot = R.tut ? 3 : RW_DEPTHS; $('rwR').textContent = rwSwamp() ? 'SUNKEN HOLLOWS' : 'ROOTWOOD'; $('rwD').textContent = `Room ${R.depth} / ${tot}`;   /* the clock's place on a run: region, room, a pip per room */
     $('rwP').innerHTML = Array.from({ length: tot }, (_, i) => `<i class="${i + 1 < R.depth ? 'on' : i + 1 === R.depth ? 'here' : ''}"></i>`).join(''); }
@@ -452,7 +453,7 @@ class Expedition extends Farm {
     rwAnims(this);
     const R = S.run, arrive = window._rwArrive || 'start'; window._rwArrive = null;
     const alcove = arrive === 'alcove', room = this.room = rwRoom(R, R.depth, alcove), RW = room.w, RH = room.h, key = rwKey(R, alcove), backG = arrive === 'back' ? room.exits.find(q => q.to === window._rwFrom) : null;
-    const st = R.rooms[key] = R.rooms[key] || { taken: [] }; this.roomKey = key; this.cleared = !!st.cleared || room.kind === 'alcove';
+    const st = R.rooms[key] = R.rooms[key] || { taken: [] }; this.roomKey = key; this.discovery = null; this.cleared = !!st.cleared || room.kind === 'alcove';
     this.cameras.main.setBackgroundColor('#0e2a22');
     rwGround(this, room); rwDress(this, room);
     this.dyn = new Set();
@@ -483,7 +484,7 @@ class Expedition extends Farm {
       () => this.tutCard('Expedition combat', ['Defeat enemies to clear rooms and unlock the way forward.', `Your Bloombeast will fight alongside you.`, 'Use your equipped weapon to attack (hold the attack button to keep swinging as you move) and <b>dodge</b> to avoid dangerous strikes.'])));
     if (!R.tut && room.rescue && this.bram && !this.bram.free && RW_FREE[this.bram.who]) RW_FREE[this.bram.who].shout.forEach((t, i) => this.time.delayedCall(900 + i * 2300, () => this.cageSay(t)));
     if (R.tut && room.rescue && this.bram && !this.cleared) ["Hello?! Is someone out there?", "Mind the goblins!", "And if you've come to rescue me, I'd appreciate you making it quick!"].forEach((t, i) => this.time.delayedCall(900 + i * 2300, () => this.cageSay(t)));
-    if (arrive === 'start' && !R.tut) toast('Rootwood · depth 1', 2000); else if (!alcove && arrive !== 'side') toast(this.cleared ? `Back at depth ${R.depth}` : `Depth ${R.depth}${room.flav ? ' · ' + RW_FLAV[room.flav].name : ''}`, 1600);
+    if (arrive === 'start' && !R.tut) toast((rwRegK()==='hollows'?'Sunken Hollows':'Rootwood')+' · depth 1', 2000); else if (!alcove && arrive !== 'side') toast(this.cleared ? `Back at depth ${R.depth}` : `Depth ${R.depth}${room.flav ? ' · ' + RW_FLAV[room.flav].name : ''}`, 1600);
     save();
   }
   addFoe(k, tx, ty) {
@@ -564,6 +565,7 @@ class Expedition extends Farm {
     if (this.room.extract && !this.stone) this.makeStone();
     if (S.mon.down && !S.mon.job) { S.mon.down = false; S.mon.hp = Math.max(S.mon.hp, Math.round(monMax() * (.3 + sk('mon_revive') / 100))); this.mspr.setAlpha(1); if (this.mon) this.mon.act = null; ui();   /* a knocked-out Bloombeast gets back up once the room is clear (balance check, 5 Dec 2026) */
       if (!quiet) this.time.delayedCall(2300, () => toast(`${S.mon.name} is back on its feet.`, 2000)); }
+    rwDiscover(this,st,quiet);
     if (!quiet) { this.cam.flash(200, 220, 255, 220); sfx('clear'); toast(this.room.kind === 'guardian' ? `${EN[rwR().boss].name} falls!` : 'Clear! The thorns pull back.', 2200); save(); }
     if (!quiet && this.cursedRoom && R.curse && R.curse.left > 0) { R.curse.left--; this.cursedRoom = false; if (!R.curse.left) this.time.delayedCall(2600, () => this.curseGift()); }
     if (this.room.kind !== 'guardian' && this.room.kind !== 'alcove' && RWM.en.wl_deer && Math.random() < .7) this.time.delayedCall(quiet ? 0 : 1500, () => rwWildlife(this));
@@ -588,7 +590,9 @@ class Expedition extends Farm {
       S.vq.abel = 'got'; this.plans.destroy(); this.plans = null; if (this.plansTag) this.plansTag.destroy(); room.grid[room.plans[1]][room.plans[0]] = 0; this.fx(fx * T + 8, fy * T, 'level_up');
       save(); questUi(); return toast("Found Abel's building plans! Take them to him at Hollis's camp.", 3000); }
     if (this.crit && !this.crit.free && at(room.creature.x, room.creature.y)) return this.freeCreature();
+    if (discoveryNear(this)) return discoveryUse(this);
     const nd = this.nodes.find(q => !q.gone && q.x === fx && q.y === fy);
+    if (nd && this.discovery?.mode === 'fight') return this.attack();
     if (nd) { const h = held(), D = rwND(nd.k), kind = D.anim === 'chop' ? 'axe' : D.anim === 'mine' ? 'pickaxe' : null;   /* a weapon in hand: the axe or pickaxe comes out and stays out, so holding the button keeps working (the developer, 9 Dec 2026); the weapon comes back when foes close in */
       if (kind && h && ITEMS[h.id] && ITEMS[h.id].weapon && !nd.lock && !this.wasFighting) { const i = toolSlot(kind, D.need); if (i >= 0) { drawWeapon.last = h.id; drawWeapon.back = null; S.sel = i; ui(); } }
       return this.harvest(nd); }
@@ -615,7 +619,7 @@ class Expedition extends Farm {
   goBack() { const R = S.run, N = rwNode(R), prev = (R.from || {})[N.id]; if (R.tut) return toast('No turning back now', 1400); if (!prev || !R.graph.nodes[prev]) return toast('The Rootgate has closed behind you', 1600);
     window._rwFrom = N.id; R.node = prev; R.depth = R.graph.nodes[prev].d; save(); this.go('back'); }
   harvest(nd) {
-    if (nd.lock) return toast('Deal with the foes first!', 1200);
+    if (nd.lock || this.discovery?.mode === 'fight') return toast('Deal with the foes first!', 1200);
     const D = rwND(nd.k), anim = D.anim;
     if (D.need && !hasTool(D.need)) return toughWood(D.need);   /* Ironbark: the copper axe or better; Mirewillow: the iron axe */
     this.p.act = anim; this.pspr.play('f_' + anim + '_' + this.p.dir);
@@ -810,9 +814,10 @@ class Expedition extends Farm {
         if (d >= min) continue; const k = (min - d) / 2 * Math.min(1, dt * 12), ux = d > .01 ? dx / d : Math.cos(i * 2.4 + j), uy = d > .01 ? dy / d : Math.sin(i * 2.4 + j);
         if (!a.en.boss) this.moveBy(a, -ux * k, -uy * k); if (!b.en.boss) this.moveBy(b, ux * k, uy * k); } }
     { const m = this.mon; if (!S.mon.job && S.named && !this.free(m.x, m.y) && !this.going) { m.x = p.x; m.y = p.y; } }
+    discoveryTick(this,dt);
     // the main button shows a hand when you face something to use, otherwise your attack
     { const [fx, fy] = this.front(p), room = this.room, at = (b) => b && fx >= b[0] && fx < b[0] + (b[2] || 1) && fy >= b[1] && fy < b[1] + (b[3] || 1);
-      const f = !!(at(room.shrine) || (this.trader && at(room.trader)) || (this.chest && !this.chest.open && at(room.chest)) || (this.trainer && at([this.trainer.x, this.trainer.y])) || (this.stone && room.extract && at(room.extract)) || (this.bram && !this.bram.free && at(room.rescue)) || (this.plans && room.plans && at(room.plans)) || (this.crit && !this.crit.free && at([room.creature.x, room.creature.y])) || (this.portal && Math.hypot(this.portal[0] - (fx * T + 8), this.portal[1] - (fy * T + 8)) < 20) || this.nodes.some(q => !q.gone && !q.lock && q.x === fx && q.y === fy));
+      const f = !!(discoveryNear(this) || at(room.shrine) || (this.trader && at(room.trader)) || (this.chest && !this.chest.open && at(room.chest)) || (this.trainer && at([this.trainer.x, this.trainer.y])) || (this.stone && room.extract && at(room.extract)) || (this.bram && !this.bram.free && at(room.rescue)) || (this.plans && room.plans && at(room.plans)) || (this.crit && !this.crit.free && at([room.creature.x, room.creature.y])) || (this.portal && Math.hypot(this.portal[0] - (fx * T + 8), this.portal[1] - (fy * T + 8)) < 20) || this.nodes.some(q => !q.gone && !q.lock && q.x === fx && q.y === fy));
       if (f !== this.facing) { this.facing = f; useBtn(); } }
     { const b = this.wilds.find(w => w.en && w.en.boss), el = $('boss'), show = !!b && b.aggro && b.hp > 0;
       if (show !== this.bossShown) { this.bossShown = show; el.style.display = show ? 'block' : 'none'; $('bossN').textContent = b ? b.en.name : ''; }
@@ -1242,4 +1247,268 @@ function rwGateMenu() {
   const weapon = S.inv.some(q => q && ITEMS[q.id] && ITEMS[q.id].weapon);
   if (S.intro === 'start' || S.intro === 'fight' || S.intro === 'weapon') return modal(`<h2>The Rootgate</h2><p>The oldest tree in the valley. Light moves in the hollow at its foot, and from somewhere deep inside it a voice is calling for help.</p><p>${S.intro === 'weapon' ? `Hollis is right: you're not going in there empty-handed. ${weapon ? 'Hold your weapon and talk to him.' : 'Make a weapon first (journal, Crafting).'}` : 'Hollis wants a word first.'}</p>${closeBtn}`, () => { $('mClose').onclick = closeModal; });
   openJournal('gate', { btn: 'bJournal' });   /* the regions, whether you're ready, and Step through (the menu brief, 9 Dec 2026); the first trip too */
+}
+
+// Optional discoveries. Use a separate random stream so none of the original
+// rooms, exits, quest placements or resource indices change for a given seed.
+const RW_DISCOVERY = {
+  camp: ['Abandoned camp','Camp','camp_worktable'],
+  hurt: ['An injured Bloombeast','Aid','rw_nest'],
+  spring: ['Hidden spring','Spring','site_runestone_small'],
+  vault: ['The keeper’s vault','Vault','site_runestone_big'],
+  thief: ['Treasure goblin','Goblin','chest'],
+  curse: ['Whispering chest','Ambush','chest'],
+  nest: ['Corrupted nest','Nest','rw_nest'],
+  rubble: ['Cracked wall','Cache','rw_rock_a']
+};
+function rwDiscoveries(R) {
+  if (R.tut || R.chal) return;
+  const random = mulberry(R.seed ^ 0x3457ab1);
+  const draw = list => list.splice(Math.floor(random()*list.length),1)[0];
+  // One quieter discovery and one riskier one. Alternate which comes first.
+  const pair = [draw(['camp','hurt','spring','vault']),draw(['thief','curse','nest','rubble'])];
+  if (random()<.5) pair.reverse();
+  R.discoveries = pair.map((kind,i)=>({kind,depth:(i ? 4 : 2)+Math.floor(random()*2)}));
+}
+
+// Flood from the player, never across water or sealed exits. Keep markers
+// walkable and leave interaction space beside resources and waystones.
+function rwDiscoveryTiles(sc,x,y) {
+  const room=sc.room, queue=[[x,y,0]], tiles=[], seen=new Set([x+','+y]);
+  const avoid=room.nodes.map(n=>[n.x,n.y]);
+  if (room.extract) avoid.push(room.extract);
+  for (let i=0;i<queue.length;i++) {
+    const [tx,ty,d]=queue[i];
+    if (tx>=3 && ty>=4 && tx<room.w-3 && ty<room.h-3 &&
+        !avoid.some(([a,b])=>Math.abs(a-tx)+Math.abs(b-ty)<=1)) tiles.push([tx,ty,d]);
+    for (const [a,b] of [[tx-1,ty],[tx+1,ty],[tx,ty-1],[tx,ty+1]]) {
+      const key=a+','+b;
+      if (seen.has(key) || a<1 || b<1 || a>=room.w-1 || b>=room.h-1 || !sc.passable(a,b)) continue;
+      seen.add(key); queue.push([a,b,d+1]);
+    }
+  }
+  return tiles;
+}
+function rwDiscover(sc,st,quiet) {
+  const R=S.run;
+  if (!R.discoveries || R.tut || R.chal || sc.discovery) return;
+  let e=st.discovery;
+  if (!e) {
+    const n=rwNode(R), room=sc.room;
+    if (quiet || n.ev || n.creature || room.rescue || room.plans || room.qfind ||
+        ['guardian','alcove','workshop'].includes(room.kind)) return;
+    const slot=R.discoveries.find(q=>!q.room && R.depth>=q.depth);
+    if (!slot) return;
+    const tiles=rwDiscoveryTiles(sc,sc.p.tx,sc.p.ty).filter(t=>t[2]>=3);
+    if (!tiles.length) return;
+    const random=mulberry(n.seed ^ 0x55b8);
+    let picks=tiles.filter(t=>t[2]<=10);
+    if (slot.kind==='rubble') picks=tiles.filter(([x,y])=>room.grid[y-1][x]===1 || room.grid[y][x-1]===1 || room.grid[y][x+1]===1);
+    if (!picks.length) picks=tiles;
+    const [x,y]=picks[Math.floor(random()*picks.length)];
+    slot.room=sc.roomKey;
+    e=st.discovery={kind:slot.kind,x,y,state:'waiting',gold:Math.round(CHEST.gold(R.depth)*.8)};
+    if (e.kind==='hurt') {
+      e.sp=rwCreaturePick(R.depth,room.kind,random);
+      if (!e.sp) e.kind='camp';
+    }
+    if (e.kind==='vault') {
+      const signs=['Rain','Seed','Bloom'];
+      e.order=Array.from({length:3},()=>signs.splice(Math.floor(random()*signs.length),1)[0]);
+    }
+  }
+  if (e.state==='done' || e.state==='lost') return;
+  const x=e.x*T+8,y=e.y*T+14;
+  const key=e.sp ? monTex(e.sp) : e.kind==='thief' ? (rwRegK()==='hollows' ? 'en_sh_gob' : 'en_gob_thief') : RW_DISCOVERY[e.kind][2];
+  const obj=sc.add.sprite(x,y,sc.textures.exists(key)?key:'chest',0).setOrigin(.5,1).setDepth(y);
+  const scale=Math.min(1,32/obj.width,32/obj.height);
+  obj.setScale(scale);
+  if (e.kind==='thief' && sc.anims.exists(key+'_idle_down')) obj.play(key+'_idle_down');
+  if (e.kind==='curse' || e.kind==='nest') obj.setTint(0xD49BFF);
+  const mark=sc.add.text(x,y-obj.displayHeight-7,e.kind==='hurt' ? '♥' : '?',
+    {fontFamily:'Fable, Georgia, serif',fontSize:'13px',fontStyle:'bold',color:e.kind==='hurt'?'#FF9393':'#F8D239',stroke:'#3A3A50',strokeThickness:3})
+    .setOrigin(.5).setDepth(9501).setResolution(4);
+  sc.discovery={e,obj,mark,key};
+}
+function discoveryNear(sc) {
+  const a=sc.discovery;
+  if (!a || a.mode || !sc.cleared || sc.going) return false;
+  const [x,y]=sc.front(sc.p);
+  return (x===a.e.x && y===a.e.y) || (sc.p.tx===a.e.x && sc.p.ty===a.e.y);
+}
+function discoveryHint(sc) {
+  const a=sc.discovery;
+  if (!a) return '';
+  if (a.mode==='fight') return 'Ambushers left · '+a.foes.filter(w=>w.hp>0).length;
+  const dx=a.obj.x-sc.p.x, dy=a.obj.y-sc.p.y;
+  const dir=Math.hypot(dx,dy)<12 ? '' : ['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8];
+  if (a.mode==='race') return (a.e.kind==='thief'?'Catch the goblin':'Reach the cache')+' '+dir+' · '+Math.ceil(a.left)+'s';
+  return (a.e.state==='prize'?'Collect your reward':RW_DISCOVERY[a.e.kind][0])+' '+(discoveryNear(sc)?'· Use':dir);
+}
+function discoveryFinish(sc,a,amount,message) {
+  if (sc.discovery!==a) return;
+  sc.discovery=null;
+  a.e.state='done'; a.mark.destroy(); a.obj.destroy();
+  S.gold+=amount;
+  if (amount) sfx('coin');
+  if (message) toast(message+(amount?' +'+amount+'g':''),2300);
+  ui(); rwHud(true,sc); save();
+}
+function discoveryChoice(sc,a,body,actions) {
+  const buttons=actions.map(([label],i)=>'<button class="mbtn go" id="discover'+i+'">'+label+'</button>').join('');
+  modal('<h2>'+RW_DISCOVERY[a.e.kind][0]+'</h2><p>'+body+'</p><div class="row" style="flex-direction:column;align-items:stretch;gap:6px">'+buttons+
+    '<button class="mbtn" id="mClose">Leave for now</button></div>',()=>{
+    actions.forEach(([,act],i)=>{
+      const button=$('discover'+i);
+      button.onclick=()=>{
+        if (sc.discovery!==a || a.mode || $('discover'+i)!==button) return;
+        closeModal(); act();
+      };
+    });
+  });
+}
+function discoveryVault(sc,a,step=0,miss=false) {
+  const e=a.e, clues={Rain:'falls from clouds',Seed:'sleeps in the soil',Bloom:'opens its petals'};
+  const verse=e.order.map(k=>clues[k]).join(' · ');
+  discoveryChoice(sc,a,(miss?'The stones reset. ':'')+'The inscription reads “'+verse+'”. Match the carvings in order for '+e.gold+'g. '+step+'/3 lit.',
+    ['Bloom','Rain','Seed'].map(k=>[k,()=>{
+      if (e.order[step]!==k) return discoveryVault(sc,a,0,true);
+      sfx('sparkle');
+      if (step===2) discoveryFinish(sc,a,e.gold,'The stone door opens.');
+      else discoveryVault(sc,a,step+1);
+    }]));
+}
+function discoveryUse(sc) {
+  const a=sc.discovery,e=a.e, choose=(body,actions)=>discoveryChoice(sc,a,body,actions);
+  const finish=(n,msg)=>discoveryFinish(sc,a,n,msg);
+  if (e.state==='prize') {
+    const id=e.kind==='nest'?eggOf():null;
+    if (id && (!invRoom(id) || !rwGain(id,1))) return toast('Make space for the egg, then come back.');
+    if (e.kind==='curse') { stat('chest'); bountyEv('chest'); }
+    return finish(id?0:e.gold,id?'You rescued a '+itemName(id)+'.':'The curse lifts.');
+  }
+  switch (e.kind) {
+    case 'vault': return discoveryVault(sc,a);
+    case 'camp': {
+      const seed=rwRegK()==='hollows'?'seed_marshlily':'seed_glowroot';
+      const cash=Math.ceil(e.gold/2);
+      return choose('Someone left a dry seed pouch and a purse beside a cold fire. Take one and leave the other for the next traveller.',
+        [[itemName(seed)+' × 2',()=>{
+          if (!invRoom(seed,2)) return toast('Make room in your pack first.');
+          if (rwGain(seed,2)) finish(0,'Seeds packed for home.');
+        }],['Take '+cash+'g',()=>finish(cash,'You tuck the purse away.')]]);
+    }
+    case 'spring': {
+      const options=[];
+      if (S.hero.hp<heroMax()) options.push(['Drink · restore 40% health',()=>{
+        S.hero.hp=Math.min(heroMax(),S.hero.hp+Math.ceil(heroMax()*.4)); sfx('heal'); finish(0,'The spring runs dry.');
+      }]);
+      if (!S.mon.job && !S.mon.down && S.mon.hp<monMax()) options.push(['Let your companion drink · full health',()=>{
+        S.mon.hp=monMax(); sfx('heal'); finish(0,'Your companion perks up.');
+      }]);
+      return choose(options.length?'A single cup of clear water wells up between the stones.':'Everyone is healthy. You can return later.',options);
+    }
+    case 'hurt': {
+      const name=SPECIES[e.sp].name;
+      const foods=['kibble','veg_biscuit','herb'].filter(id=>ITEMS[id] && invCount(id)>0);
+      return choose(monPic(e.sp,56)+' A hurt '+name+' is hiding in the roots. Offer kibble, a veggie biscuit or a medicinal herb to bring it home.',
+        foods.map(id=>['Give one '+itemName(id),()=>{
+          if (invCount(id)<1) return toast('That item is no longer in your pack.');
+          invRemove(id,1);
+          const c=monNew(e.sp,Math.min(RESCUE_MAX,Math.max(1,rwLv(S.run.depth)-2)),false);
+          // Complete the rescue and its cost in one save, even with a full team.
+          const team=S.team ||= [], ranch=S.ranch ||= [];
+          const dest=team.length+1<TEAM_MAX?team:ranch;
+          dest.push(c); (S.seen ||= {})[c.sp]=1;
+          SND.jingle('befriend'); finish(0,name+(dest===team?' joins your team!':' is safe at the ranch.'));
+        }]));
+    }
+    case 'curse': case 'nest': {
+      const nest=e.kind==='nest';
+      return choose((nest?'A regional egg is tangled in thorns.':'Two voices whisper under the lid. The chest holds '+e.gold+'g.')+
+        ' Two foes will attack. Leaving or reloading during the fight forfeits the prize.',
+        [[nest?'Defend the egg':'Open the chest',()=>discoveryBegin(sc,a,true)]]);
+    }
+    default: {
+      const chase=e.kind==='thief';
+      return choose((chase?'Catch the goblin by running up to it within 12 seconds.':'Break the cracked stones and reach the exposed cache within 9 seconds before it collapses.')+
+        ' Worth '+e.gold+'g. Leaving or reloading ends the attempt.',
+        [[chase?'Give chase':'Break through',()=>discoveryBegin(sc,a,false)]]);
+    }
+  }
+}
+
+// Spend the attempt before spawning anything. A retreat cannot reroll a fight
+// or farm its drops. A cleared nest stays claimable until the player has space.
+function discoveryBegin(sc,a,fight) {
+  if (a.mode || a.e.state!=='waiting') return;
+  const e=a.e, tiles=rwDiscoveryTiles(sc,e.x,e.y);
+  const far=tiles.filter(([x,y,d])=>d>=5 && d<=14 && Math.hypot(x-sc.p.tx,y-sc.p.ty)>=4);
+  if (far.length<2) return toast('There is too little room here. Move to the other side and try again.');
+  const last=far[far.length-1];
+  if (fight) {
+    const first=far.find(([x,y])=>Math.hypot(x-last[0],y-last[1])>=3) || far[0];
+    const foes=rwRegK()==='hollows'?['en_sh_gob','en_sh_fly']:['en_gob_mace','en_gob_archer'];
+    a.mode='fight'; e.state='lost'; save();
+    a.foes=[first,last].map(([x,y],i)=>{
+      const w=sc.addFoe(foes[i],x,y);
+      Object.assign(w,{aggro:true,target:'hero',cool:0,t:1.2+i*.45});
+      popNum(sc,w.x,w.y-28,'!','#F8D239',8,850);
+      return w;
+    });
+    a.mark.setText('!');
+    sfx('growl');
+  } else {
+    const chase=e.kind==='thief';
+    const path=sc.findPath(e.x,e.y,new Set([last[0]+','+last[1]]));
+    if (!path?.length) return toast('The trail is blocked.');
+    a.mode='race'; a.start=[sc.p.x,sc.p.y]; a.left=chase?12:9; a.path=path; e.state='lost'; save();
+    a.mark.setText('!');
+    if (chase) {
+      const [x,y]=path.shift();
+      a.obj.setPosition(x*T+8,y*T+14);
+      sfx('swing');
+    } else {
+      sc.chips(a.obj.x,a.obj.y-6,0xB69C85); sfx('mine');
+      a.obj.setTexture('chest').setScale(1).setPosition(last[0]*T+8,last[1]*T+14);
+    }
+    a.obj.setDepth(a.obj.y);
+    a.mark.setPosition(a.obj.x,a.obj.y-a.obj.displayHeight-7);
+  }
+  rwHud(true,sc);
+}
+function discoveryTick(sc,dt) {
+  const a=sc.discovery;
+  if (!a || sc.going || sc.sleeping || modalOpen() || !S.run) return;
+  if (a.mode==='fight' && !a.foes.some(w=>w.hp>0)) {
+    a.e.state='prize'; a.mode=null; a.mark.setText('★'); a.obj.clearTint();
+    save(); sfx('clear'); toast('Safe now. Collect your reward at the star.');
+  }
+  if (a.mode==='race') {
+    a.left-=dt;
+    if (a.left<=0) return discoveryFinish(sc,a,0,a.e.kind==='thief'?'The goblin slipped away.':'The cache is buried.');
+    const o=a.obj, e=a.e;
+    if (e.kind==='thief' && a.path.length) {
+      const [x,y]=a.path[0], dx=x*T+8-o.x, dy=y*T+14-o.y, d=Math.hypot(dx,dy);
+      const dir=sc.dirOf(dx,dy,'down');
+      o.play(a.key+'_walk_'+dir,true);
+      if (dx) o.setFlipX(dx<0);
+      const step=Math.min(1,dt*52/(d||1));
+      o.setPosition(o.x+dx*step,o.y+dy*step).setDepth(o.y);
+      a.mark.setPosition(o.x,o.y-o.displayHeight-7);
+      if (step===1) {
+        a.path.shift();
+        if (!a.path.length) {
+          const back=sc.findPath(x,y,new Set([e.x+','+e.y]));
+          if (back?.length) a.path=back;
+        }
+      }
+    }
+    if (Math.hypot(sc.p.x-a.start[0],sc.p.y-a.start[1])>=22) a.moved=true;
+    if (a.moved && Math.hypot(sc.p.x-o.x,sc.p.y-o.y)<17 && sc.passable(sc.p.tx,sc.p.ty))
+      return discoveryFinish(sc,a,e.gold,e.kind==='thief'?'You caught the goblin!':'You saved the cache!');
+  }
+  // Only refresh the HUD when the clock, direction or available action changes.
+  const hint=discoveryHint(sc);
+  if (a.hint!==hint) { a.hint=hint; rwHud(true,sc); }
 }

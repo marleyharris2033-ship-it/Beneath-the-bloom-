@@ -740,14 +740,18 @@ function rwMapRender() { const R = S.run, G = R.graph, N = G.nodes, here = rwNod
   o += `<g>${img('gate', gate[0], gate[1], 20)}<text x="${gate[0]}" y="${gate[1] + (wide ? 22 : 20)}" class="jmpn">Rootgate</text></g>`;
   // rooms
   for (const id of ids) { const n = N[id], st = R.rooms[id] || {}, vis = seen.has(id) || sk('cartographer') > 0 || (n.ev === 'treasure' && sk('hidden_paths') > 0), cur = id === here.id, x = X(n), y = Y(n), boss = n.kind === 'guardian', r = boss ? 17 : 14;
-    const tags = []; if (vis) { if (RW_EXTRACT.includes(n.d) && !R.tut) tags.push('Waystone'); if (n.shrine) tags.push({ trader: 'Trader', cursed: 'Cursed shrine' }[n.alc] || 'Shrine'); if (n.ev === 'treasure') tags.push(st.chest ? 'Opened' : 'Treasure'); if (n.ev === 'trainer') tags.push('Trainer'); if (n.creature) tags.push(n.creature.done ? 'Freed' : 'Rescue'); if (n.dead) tags.push('Dead end'); if (n.flav && st.cleared) tags.push(RW_FLAV[n.flav].name); }
+    const tags = []; if (vis) {
+      const event = st.discovery;
+      if (event && RW_DISCOVERY[event.kind] && (event.state==='waiting' || event.state==='prize' || (cur && window.scene?.discovery?.mode)))
+        tags.push(event.state==='prize' ? 'Reward' : RW_DISCOVERY[event.kind][1]);
+      if (RW_EXTRACT.includes(n.d) && !R.tut) tags.push('Waystone'); if (n.shrine) tags.push({ trader: 'Trader', cursed: 'Cursed shrine' }[n.alc] || 'Shrine'); if (n.ev === 'treasure') tags.push(st.chest ? 'Opened' : 'Treasure'); if (n.ev === 'trainer') tags.push('Trainer'); if (n.creature) tags.push(n.creature.done ? 'Freed' : 'Rescue'); if (n.dead) tags.push('Dead end'); if (n.flav && st.cleared) tags.push(RW_FLAV[n.flav].name); }
     const pic = boss ? 'rw_guardian' : RW_MAP_EXTRA[n.ev] && vis ? RW_MAP_EXTRA[n.ev] : MAPGLYPH['rw_' + n.kind] ? 'rw_' + n.kind : MAPGLYPH[n.kind] ? n.kind : 'rw_clearing';
     o += `<g class="jmpr${vis || boss ? ' vis' : ''}${cur ? ' cur' : ''}${st.cleared ? ' done' : ''}">`;
     if (cur) o += `<circle cx="${x}" cy="${y}" r="${r + 5}" class="jmpy"/>`;
     o += `<circle cx="${x}" cy="${y}" r="${r}" class="jmpm"/>`;
     o += vis || boss ? img(pic, x, y, boss ? 24 : 20) : `<text x="${x}" y="${y + 5}" class="jmpq">?</text>`;
     if (st.cleared && !cur) o += `<g transform="translate(${x + r - 3} ${y - r + 3})"><circle r="5.5" class="jmpk"/><path d="M-2.6 0l1.8 1.9 3.4-3.8" class="jmpc"/></g>`;
-    const lab = vis ? (boss ? 'The Chief' : short(n.kind)) : boss ? 'The Chief' : '';
+    const lab = boss ? (rwRegK()==='hollows' ? 'Bog Mother' : 'The Chief') : vis ? short(n.kind) : '';
     if (lab) o += `<text x="${x}" y="${y + r + 11}" class="jmpn">${lab}</text>`;
     if (tags.length) o += `<text x="${x}" y="${y + r + 20}" class="jmpg">${tags.slice(0, 2).join(' · ')}</text>`;
     if (cur) o += `<g transform="translate(${x} ${y - r - 12})"><path d="M0 9L-6 0A6 6 0 1 1 6 0Z" class="jmpp"/><circle cy="-1" r="2.3" fill="#F3E7C6"/></g><text x="${x + r + 8}" y="${y - r - 4}" class="jmpu" style="text-anchor:start">${inAlc ? 'You (side path)' : 'You'}</text>`;
