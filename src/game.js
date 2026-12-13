@@ -1705,7 +1705,7 @@ for (const id of Object.keys(SITES)) if (S[id] && S[id].at) shiftSite(id, ...S[i
 const PEN_FENCE = { coop: penFence('coop'), barn: penFence('barn') };
 const fenceAt = (x, y) => !!((S.fences[x + ',' + y] && S.fences[x + ',' + y] !== 'o') || Object.keys(SITES).some(k => S[k] && S[k].built && PEN_FENCE[k].has(x + ',' + y)));
 function dynBlock(x, y) {
-  const k = x + ',' + y; if (S.objs[k] || fenceAt(x, y)) return true;
+  const k = x + ',' + y; if ((S.objs[k] && !ITEMS[S.objs[k].t]?.floorTrap) || fenceAt(x, y)) return true;
   for (const r of Object.values(S.res || {})) { const B = r.x != null && TOWN_B[r.b]; if (B && x >= r.x && x < r.x + B.w && y >= r.y && y < r.y + B.h) return true; }   /* a resident's building in the town */
   if (boardAt(x, y)) return true;   /* the notice board */
   if (exitBlock(x, y)) return true;   /* the ways out of the valley (EXITS) */
@@ -2215,6 +2215,7 @@ class Farm extends Phaser.Scene {
     for (const q of Object.keys(S.objs)) if (q === k || S.objs[q].part === k) delete S.objs[q];
     addItem('den', 1); setTimeout(() => toast('The Den is bigger now and didn\'t fit where it stood: it\'s back in your inventory to place again.', 4200), 1500); }
   canPlace(fx, fy, it) {
+    if (S.objs[fx + ',' + fy]) return false; // walkable traps still occupy their tile
     if ((it.w || 1) > 1) { for (let i = 1; i < it.w; i++) if (!this.canPlace(fx + i, fy, { ...it, w: 1 })) return false; }
     if (it.grows && S.paths[fx + ',' + fy]) return false;
     if (blocked(fx, fy) || ter[fy][fx] || S.soil[fx + ',' + fy] || inCamp(fx, fy)) return false;
@@ -4461,6 +4462,7 @@ Object.assign(Farm.prototype, {
     const o = S.objs[k], [x, y] = k.split(',').map(Number); if (this.objSpr[k]) { this.objSpr[k].destroy(); delete this.objSpr[k]; } if (!o || o.part) return;
     const w = objW(o.t), tex = o.t === 'trough' && !o.food ? 'trough_e' : o.t === 'cheese_press' && o.out ? 'cheese_mf' : OBJ_TEX[o.t];
     const im = this.add.image(x * T + w * 8, (y + 1) * T, isChest(o.t) ? chestTex(this, tex, o.col) : tex).setOrigin(.5, 1).setDepth((y + 1) * T - 2);
+    if (ITEMS[o.t].floorTrap) im.setDepth(-1);
     if (isChest(o.t)) chestLabel(this, o, im, x * T + w * 8); if (DISP[o.t]) dispDraw(this, o, im, o.t);   /* chest labels and colours, displays (src/displays.js) */
     if (ITEMS[o.t].light) { const g = this.add.ellipse(x * T + 8, y * T - (o.t === 'lamp' ? 22 : 10), 44, 32, 0xFFD27A, .3).setBlendMode(Phaser.BlendModes.ADD).setDepth(9002); g.setVisible(this.nightA > .05); im.on('destroy', () => g.destroy()); (this.glows = this.glows || []).push(g); }
     const ready = machReady(o) || (o.t === 'compost' && o.n && S.day >= o.done) || (o.t === 'beehive' && o.honey) || (o.t === 'fishing_hut' && Object.values(o.fish || {}).some(Boolean)) || (o.t === 'mailbox' && o.mail && o.mail.length);
