@@ -1654,6 +1654,7 @@ class Farm extends Phaser.Scene {
   }
   create() {
     if (S.intro === 'wake' && this.scene.key === 'farm') { this.redirect = true; window._spawn = 'bed'; return this.scene.start('house'); }
+    this.valleyLife = null; this.porchLights = []; this.tagReady = 0;
     this._resume = null;
     if (!window._resumed && this.scene.key === 'farm') { window._resumed = 1; const a = S.at;
       if (S.run) { if (!window._spawn) window._spawn = 'rootgate'; }
@@ -1753,13 +1754,14 @@ class Farm extends Phaser.Scene {
   herdMons() { for (const b of this.herdBeasts || []) b.spr.destroy(); this.herdBeasts = []; if (this.scene.key !== 'farm') return;
     for (const c of herdJobs()) { const sp = wSp(c); if (!this.textures.exists(monTex(sp))) continue; const x = c.job.x * T + 8, y = c.job.y * T + 12;
       const spr = this.add.sprite(x, y, monTex(sp), 1).setOrigin(.5, spOY(sp)).setDepth(y); spr.sp = sp; this.herdBeasts.push({ c, x, y, dir: 'down', t: Math.random() * 2, act: null, spr }); } }
-  herdTick(dt) { for (const b of this.herdBeasts || []) { const [lo, hi] = jobBox(b.c), j = b.c.job; this.wander(b, dt, { x0: j.x + lo, y0: j.y + lo, x1: j.x + hi, y1: j.y + hi }, 20, b.spr); b.spr.setPosition(b.x, b.y).setDepth(b.y); } }
+  herdTick(dt) { for (const b of this.herdBeasts || []) { if (offShift(this,b,b.spr,dt,wType(b.c))) continue; const [lo, hi] = jobBox(b.c), j = b.c.job; this.wander(b, dt, { x0: j.x + lo, y0: j.y + lo, x1: j.x + hi, y1: j.y + hi }, 20, b.spr); b.spr.setPosition(b.x, b.y).setDepth(b.y); } }
   campMons() { for (const b of this.campBeasts || []) b.spr.destroy(); this.campBeasts = [];
     if (!S.named) return; const mine = starterOf(), [x0, y0, x1, y1] = CAMP.yard;
     STARTERS.filter(sp => sp !== mine).forEach((sp, i) => { if (!this.textures.exists(monTex(sp))) return; const x = (x0 + 2 + i * 6) * T + 8, y = (y0 + 2) * T + 8;
       this.campBeasts.push({ sp, x, y, dir: 'down', t: 1 + i, to: null, spr: this.add.sprite(x, y, monTex(sp), 1).setOrigin(.5, spOY(sp)).setDepth(y) }); }); }
   campTick(dt) { if (!this.campBeasts || !this.campBeasts.length) return; const [x0, y0, x1, y1] = CAMP.yard;
     for (const b of this.campBeasts) {
+      if (campMoment(this,b,dt)) continue;
       if (!b.to) { b.t -= dt; if (b.t <= 0) { const tx = x0 + Math.floor(Math.random() * (x1 - x0 + 1)), ty = y0 + Math.floor(Math.random() * (y1 - y0 + 1)), px = tx * T + 8, py = ty * T + 12;
           let ok = !blocked(tx, ty); for (let k = 1; ok && k < 8; k++) { const ix = Math.floor((b.x + (px - b.x) * k / 8) / T), iy = Math.floor((b.y - 2 + (py - b.y) * k / 8) / T); if (solid[iy][ix]) ok = false; }   /* only somewhere it can walk straight to */
           if (ok) b.to = [px, py]; else b.t = .3; }
@@ -2010,7 +2012,7 @@ class Farm extends Phaser.Scene {
   // A Fablemon that plays with something while it stands idle (toy in its species record: Skimble bounces its stone on its tail). The idle
   // frames are drawn without the stone (tools/art/cut_rootwood_sheets.py lifts it off); here it hops up from where it rests and lands again.
   monToy(m) { const sp = this.mspr, Y = SPECIES[sp.sp] && SPECIES[sp.sp].toy, an = sp.anims && sp.anims.currentAnim, idle = an && an.key.includes('_idle_');
-    if (!Y || !idle || !sp.visible || S.mon.down || !this.textures.exists(Y.tex) || !Y.at[m.dir]) {   /* a direction with no spot: the toy is part of that view's picture (Skimble from behind) */ if (this.mtoy && this.mtoy.scene) this.mtoy.setVisible(false); return; }
+    if (m.nap || !Y || !idle || !sp.visible || S.mon.down || !this.textures.exists(Y.tex) || !Y.at[m.dir]) {   /* a direction with no spot: the toy is part of that view's picture (Skimble from behind) */ if (this.mtoy && this.mtoy.scene) this.mtoy.setVisible(false); return; }
     if (!this.mtoy || !this.mtoy.scene) this.mtoy = this.add.image(0, 0, Y.tex);
     const at = Y.at[m.dir] || Y.at.down, ph = (this.time.now % 620) / 620, up = 4 * ph * (1 - ph);   // one hop every 0.62 s: quick up, hang, quick down
     this.mtoy.setTexture(Y.tex).setVisible(true).setAlpha(sp.alpha).setPosition(sp.x + at[0], Math.round(sp.y + at[1] - Y.hop * up)).setDepth(m.y + .4).setAngle(up * 40 * (at[0] < 0 ? -1 : 1)); }
@@ -2058,7 +2060,7 @@ class Farm extends Phaser.Scene {
   // villager who is following you to the town ground, so nobody can shut you in.
   npcBlock(x, y) { const at = []; const g = this.guide;
     if (g && g.spr && g.spr.visible && !(g.path && g.path.length) && !g.follow && S.intro !== 'weapon') at.push([g.x, g.y]);
-    for (const k of ['bramV', 'v_iris', 'v_rowan', 'v_abel']) { const v = this[k]; if (!v || !v.visible || v.x < 0 || (this.resFollow && RESIDENTS[this.resFollow] && RESIDENTS[this.resFollow].spr === k)) continue; at.push([v.x, v.y]); }
+    for (const k of ['bramV', 'v_iris', 'v_rowan', 'v_abel']) { const v = this[k]; if (!v || !v.visible || v.onWalk || v.x < 0 || (this.resFollow && RESIDENTS[this.resFollow] && RESIDENTS[this.resFollow].spr === k)) continue; at.push([v.x, v.y]); }
     return at.some(([px, py]) => y === Math.floor((py - 2) / T) && x >= Math.floor((px - 4) / T) && x <= Math.floor((px + 4) / T)); }
   // nearest open tile to a pixel spot (after a battle the farmer stands beside the Fablemon)
   snapNear(px, py) { const cx = Math.floor(px / T), cy = Math.floor((py - 2) / T); for (let r = 0; r < 6; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if ((Math.abs(dx) === r || Math.abs(dy) === r) && this.passable(cx + dx, cy + dy)) return this.setTile(cx + dx, cy + dy); }
@@ -2395,15 +2397,16 @@ class Farm extends Phaser.Scene {
       const last = this.trail[this.trail.length - 1];
       if (!last || Math.hypot(p.x - last[0], p.y - last[1]) >= 1) { this.trail.push([p.x, p.y]); if (this.trail.length > 120) this.trail.shift(); }
       if (this.tutW) this.tutUpdate(dt);
-      if (S.mon.job) this.workMon(dt);
-      else if (!S.named) {} else if (this.tutHold) {} else if (!this.monFight(dt) && !fetchTick(this, dt)) this.followMon(dt);
+      if (S.mon.job) { if (!offShift(this,this.mon,this.mspr,dt,wType(S.mon))) this.workMon(dt); }
+      else if (!S.named) {} else if (this.tutHold) {} else if (this.monFight(dt) || fetchTick(this, dt)) { this.mon.nap = null; this.mon.restTime = 0; }
+      else if (!partnerMoment(this,dt)) this.followMon(dt);
       if (!this.tutHold) this.combat(dt);
       raidTick(this, dt); placeTick(this, dt);
     }
     for (const a of this.animals) this.animalWander(a, dt);
     this.rainG.clear(); if (S.rain || S.weather === 'snow') this.drawRain(dt);
     if (S.weather === 'storm' && Math.random() < dt * .25) { const f = $('flash'); f.style.opacity = .55; setTimeout(() => f.style.opacity = 0, 90); }
-    this.guideUpdate(dt); this.campTick(dt); this.herdTick && this.herdTick(dt); resFollowTick(this, dt); this.prologueCheck(); this.restoredCheck(); this.placeAll(); valleyTick(this, dt);
+    this.guideUpdate(dt); this.campTick(dt); this.herdTick && this.herdTick(dt); resFollowTick(this, dt); valleyTickLife(this, dt); this.prologueCheck(); this.restoredCheck(); this.placeAll(); valleyTick(this, dt);
   }
   followMon(dt) {
     // walk the farmer's own path and stay about 32px behind it (the developer asked for 10px more room, 4 Dec 2026), so it never lands on top of the farmer
@@ -2474,6 +2477,9 @@ class Farm extends Phaser.Scene {
     const t = S.time, a = t < 18 * 60 ? 0 : t < 20 * 60 ? (t - 18 * 60) / 120 * .42 : Math.min(.55, .42 + (t - 20 * 60) / 240 * .13);
     this.night.setAlpha(a + (S.weather === 'storm' ? .22 : S.rain ? .12 : S.weather === 'snow' ? .06 : 0)); this.nightA = a;
     for (const g of this.glows || []) if (g.active) g.setVisible(a > .05);
+    for (const lamp of this.porchLights || []) {
+      for (const part of [lamp, lamp.heart, lamp.night]) part.setVisible(t >= 1080 || t < 360);
+    }
   }
   drawRain(dt) {
     // the rain layer ignores scrolling but is still zoomed about the screen centre, so draw in that space
@@ -3933,8 +3939,18 @@ function shopOf(id) { const r = resRec(id), B = r && TOWN_B[r.b]; return r && r.
 function enterShop(sc, id) { if (sc.going || sc.sleeping || !shopOf(id)) return false; sc.going = true; fadeThen(() => { sc.going = false; window._shop = id; save(); sc.scene.start('shop'); }); return true; }
 function townDoorOf(x, y) { for (const [id, r] of Object.entries(S.res || {})) { const B = r.x != null && TOWN_B[r.b]; if (B && x === r.x + B.door && y === r.y + B.h - 1) return id; } return null; }
 // the buildings: drawn with the farm's own sites, so they fade when you walk behind them. One still being built is drawn dim and blue.
-function townDraw(sc) { for (const r of Object.values(S.res || {})) { const B = r.x != null && TOWN_B[r.b]; if (!B || !sc.textures.exists(B.img)) continue;
-    const im = sc.add.image(r.x * T, (r.y + B.h) * T, B.img).setOrigin(0, 1).setDepth((r.y + B.h) * T - 1); if (r.state === 'construction') im.setTint(0x8798C4); sc.siteSpr.push(im); } }
+function townDraw(sc) {
+  for (const g of sc.porchLights || []) glowOff(sc, g);
+  sc.porchLights = [];
+  for (const r of Object.values(S.res || {})) { const B = r.x != null && TOWN_B[r.b]; if (!B || !sc.textures.exists(B.img)) continue;
+    const im = sc.add.image(r.x * T, (r.y + B.h) * T, B.img).setOrigin(0, 1).setDepth((r.y + B.h) * T - 1); if (r.state === 'construction') im.setTint(0x8798C4); sc.siteSpr.push(im);
+    if (r.state === 'resident') {
+      const lamp = softGlow(sc, (r.x+B.door+.5)*T, (r.y+B.h)*T-21, 0xFFD27A, (r.y+B.h)*T);
+      sc.porchLights.push(lamp);
+      for (const part of [lamp, lamp.heart, lamp.night]) part.setVisible(S.time >= 1080 || S.time < 360);
+    }
+  }
+}
 // The notice board (7 Dec 2026, the developer's ask; no friendship): once a villager lives in town, a board stands where the road's spur
 // meets the town ground (or the nearest clear spot). Each morning it holds up to BOARD_N requests, one from each of Hollis and the
 // villagers who've moved in, picked from BOARD_REQ; delivering pays BOARD_PAY of the items' sell price in gold. S.board (new field):
@@ -3992,8 +4008,11 @@ function openBoard() { if ((S.orderGift || []).length) orderGiftGive(); const li
       { const O = S.orders = S.orders || {}; O[q.who] = (O[q.who] || 0) + 1; orderGift(q.who, O[q.who]); hint('regular'); } ui(); save(); if (list.every(x => x.done)) SND.jingle && SND.jingle('quest'); draw(); }); });
   draw(); }
 function boardDraw(sc) { if (sc.boardSpr) { sc.boardSpr.destroy(); sc.boardSpr = null; } if (!boardOn()) return; boardSpot(); const k = boardKey(); if (k && sc.drawObj && sc.objSpr && !sc.objSpr[k]) sc.drawObj(k); }   /* drawn as an object now */
-// residents stand at their building once it is placed; before that they wait at Hollis's camp (where rwValley puts them)
-function townNpcs(sc) { for (const [id, R] of Object.entries(RESIDENTS)) { const v = sc[R.spr], r = resRec(id), B = r && r.x != null && TOWN_B[r.b]; if (!v || !B) continue;
+// Establish each resident's starting position before valleyTickLife schedules visits.
+function townNpcs(sc) {
+  sc.valleyLife = null;
+  for (const [id, R] of Object.entries(RESIDENTS)) { const v = sc[R.spr], r = resRec(id), B = r && r.x != null && TOWN_B[r.b]; if (!v || !B) continue;
+    v.onWalk = false;
     if (shopOf(id)) { v.setPosition(-999, -999).setVisible(false); if (r.fresh) { delete r.fresh; save(); toast(`${B.name} is open!`, 3200); } continue; }   /* indoors, at work */
     const x = (r.x + B.stand[0]) * T + 8, y = (r.y + B.stand[1]) * T + 14; v.setPosition(x, y).setDepth(y); if (sc.anims.exists(R.anim + 'idle_down')) v.play(R.anim + 'idle_down', true);
     if (r.fresh) { delete r.fresh; save(); toast(`${B.name} is open!`, 3200); } } }
@@ -4020,7 +4039,7 @@ function resTalk(sc, id) { if (sc.resFollow !== id && keepsake(sc, id)) return t
       $('rBack').onclick = () => { closeModal(); resHome(sc, id); questUi(); toast(`${R.first} heads back to camp. The offer stands.`, 2600); }; }); return true; }
   if (st === 'construction') { say(R.building, `<button class="mbtn" id="rTell">Tell me about ${R.service[0].toLowerCase()}</button><button class="mbtn go" id="mClose">OK</button>`, () => { $('rTell').onclick = tell; $('mClose').onclick = closeModal; }); return true; }
   if (st === 'resident') { if (R.runes && runeQuestTalk(sc)) return true; const rn = R.runes && (S.runeQ === 'socket' || S.runeQ === 'done'), gift = resGift(id), ex = R.extra || [];
-    say(gift || (typeof R.open === 'function' ? R.open() : R.open), `<button class="mbtn go" id="rShop">${R.service[0]}</button>${ex.map((e, i) => `<button class="mbtn go" data-ex="${i}">${e[0]}</button>`).join('')}${rn ? '<button class="mbtn go" id="rRune">Runestones</button>' : ''}<button class="mbtn" id="rTell">Tell me about ${R.service[0].toLowerCase()}</button><button class="mbtn" id="mClose">Goodbye</button>`, () => {
+    say(gift || residentGreeting(sc, id) || (typeof R.open === 'function' ? R.open() : R.open), `<button class="mbtn go" id="rShop">${R.service[0]}</button>${ex.map((e, i) => `<button class="mbtn go" data-ex="${i}">${e[0]}</button>`).join('')}${rn ? '<button class="mbtn go" id="rRune">Runestones</button>' : ''}<button class="mbtn" id="rTell">Tell me about ${R.service[0].toLowerCase()}</button><button class="mbtn" id="mClose">Goodbye</button>`, () => {
       $('rShop').onclick = () => { closeModal(); R.service[1](); }; for (const b of document.querySelectorAll('[data-ex]')) b.onclick = () => { closeModal(); ex[+b.dataset.ex][1](); }; if ($('rRune')) $('rRune').onclick = () => { closeModal(); openRunes('socket'); }; $('rTell').onclick = tell; $('mClose').onclick = closeModal; }); return true; }
   return false; }
 // back to where rwValley stands them at camp (cancelling, or leaving the farm, costs nothing and builds nothing)
@@ -4430,7 +4449,8 @@ Object.assign(Farm.prototype, {
     if (fx === ROOTGATE.door[0] && fy === ROOTGATE.door[1]) return true;
     if (this.atBag(fx, fy)) return true;
     if (townDoorOf(fx, fy)) return true;
-    if (near(this.bramV, 2, 18) || (S.intro !== 'start' && S.intro !== 'fight' && near(this.guide, 2, 18))) return true;
+    if (this.scene.key === 'farm' && !this.wasFighting && partnerHere(this) && near(this.mon, -2, 14)) return true;
+    if (Object.keys(CAMP_SPOT).some(id => near(this['v_' + id], 2, 18)) || near(this.bramV, 2, 18) || (S.intro !== 'start' && S.intro !== 'fight' && near(this.guide, 2, 18))) return true;
     if (objAt(k)[1]) return true;
     for (const [id, st] of Object.entries(SITES)) { const b = S[id] && S[id].built;
       if ((b && (inR(fx, fy, st.solid) || (fy === st.manger[1] && (fx === st.manger[0] || fx === st.manger[0] + 1))))) return true; }
@@ -4812,7 +4832,9 @@ function feedMon(slot = S.sel) {
   const sc = window.scene, now = performance.now(), fight = !!(sc && sc.wasFighting);
   if (fight && (feedMon.t || 0) > now) { toast(`${S.mon.name} is still eating: ready again in ${Math.ceil((feedMon.t - now) / 1000)}s`, 1200); return true; }
   if (fight) feedMon.t = now + EAT_FIGHT_CD * 1000;
-  sfx('eat'); setTimeout(() => sfx('heal'), 180); const hp0 = S.mon.hp; S.mon.hp = Math.min(monMax(), S.mon.hp + it.mfood); s.n--; if (!s.n) S.inv[slot] = null; save(); ui();
+  sfx('eat'); setTimeout(() => sfx('heal'), 180); const hp0 = S.mon.hp; S.mon.hp = Math.min(monMax(), S.mon.hp + it.mfood);
+  if (S.mon.mealDay !== S.day) { S.mon.mealDay = S.day; bondEarn(S.mon, MEAL_BOND); }
+  s.n--; if (!s.n) S.inv[slot] = null; save(); ui();
   if (sc && sc.mon && sc.floatNum) sc.floatNum(sc.mon.x, sc.mon.y - 34, '+' + Math.round(S.mon.hp - hp0), '#9BE07A');   /* just a + over its head (the developer, 5 Dec 2026) */
   return true; }
 function openTrough(k) {   // a pick menu (9 Dec 2026, the menu review): choose how many of a crop go in
@@ -5588,7 +5610,7 @@ class House extends Farm {
     const useDown = actHeld || controls.pad.use || this.keys.SPACE.isDown || this.keys.E.isDown;
     if (!useDown) this.useLock = false; else if (!this.useLock && !p.act && !p.step && !modalOpen() && !this.sleeping) { this.use(); if (!p.act) this.useLock = true; }
     const last = this.trail[this.trail.length - 1]; if (!last || Math.hypot(p.x - last[0], p.y - last[1]) >= 1) { this.trail.push([p.x, p.y]); if (this.trail.length > 120) this.trail.shift(); }
-    if (!S.mon.job) this.followMon(dt);
+    if (!S.mon.job && !partnerMoment(this,dt)) this.followMon(dt);
     for (const q of this.pets || []) this.petWander(q, dt);
     this.updateGhost(); this.placeAll();
     for (const q of this.pets || []) q.spr.setPosition(Math.round(q.x), Math.round(q.y)).setDepth(q.y);

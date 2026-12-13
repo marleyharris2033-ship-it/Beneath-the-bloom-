@@ -222,7 +222,7 @@ JP.idx = {
 // ---- Town: who lives here, what they do for you and where to find them ----
 const TOWN_SVC = id => { const R = RESIDENTS[id]; return [R.service && R.service[0], R.runes ? 'Runestones' : '', ...(R.extra || []).map(e => e[0])].filter(Boolean); };
 function townLine(id) { const R = RESIDENTS[id], B = TOWN_B[R.b], st = resState(id), r = resRec(id) || {}, t = bTier(id);
-  if (st === 'resident') return { state: 'open', now: `${B.name} · tier ${t} of 3${r.up ? ' · being extended tonight' : ''}`, where: `Inside ${B.name} on the town ground`, open: true };
+  if (st === 'resident') return { state: 'open', now: `${B.name} · tier ${t} of 3${r.up ? ' · being extended tonight' : ''}`, where: residentWhere(window.scene, id, B.name), open: true };
   if (st === 'construction') return { state: 'build', now: `${B.name} is being built · ready tomorrow`, where: 'At the building site on the town ground', open: false };
   if (st === 'ready') return { state: 'ready', now: `Ready to set up shop: talk to ${R.first}`, where: "At Hollis's camp, east of the valley road", open: false };
   return { state: 'help', now: `Settling in: finish ${R.first}'s first task`, where: "At Hollis's camp, east of the valley road", open: false }; }
@@ -233,8 +233,8 @@ JP.town = {
         <small class="${L.open ? 'ok' : 'dim'}">${L.open ? '✓ ' + svc.join(', ') : 'Services open once ' + B.name + ' stands'}</small><small class="dim">${L.where}</small></span>${SVGI.chev}</button>`; };
     const hollis = S.intro === 'done' || S.intro === 'loop' ? `<button class="jtown" data-a="who" data-k="hollis"><span class="ji">${buIcon('camp') || glyphImg('camp')}</span><span class="jt"><b>Hollis</b><small class="tr">Guide and seller</small><small class="ok">✓ Shop, animals and feed</small><small class="dim">At his camp, east of the valley road</small></span>${SVGI.chev}</button>` : '';
     const board = boardOn() ? (() => { const L = boardToday(), done = L.filter(q => q.done).length; return `<button class="jtown" data-a="sec" data-s="quest" data-o='{"sel":"board"}'><span class="ji">${glyphImg('board')}</span><span class="jt"><b>Notice board</b><small>${L.length ? `${plural(L.length, 'request')} today · ${done} delivered` : 'Nothing pinned up today'}</small><small class="dim">Where the road meets the town ground</small></span>${SVGI.chev}</button>`; })() : '';
-    const main = (ids.length || hollis ? `<div class="jgrid2 town">${hollis}${ids.map(card).join('')}${board}</div>` : '<p class="jhint">Nobody has moved in yet. The valley\'s people are lost in the Rootwood.</p>')
-      + (lost && ids.length ? `<p class="jhint">${plural(lost, 'more villager')} still lost in the Rootwood.</p>` : '')
+    const main = (ids.length || hollis ? `<div class="jgrid2 town">${hollis}${ids.map(card).join('')}${board}</div>` : '<p class="jhint">Nobody has moved in yet. Rescue villagers on expeditions to bring them home.</p>')
+      + (lost && ids.length ? `<p class="jhint">${plural(lost, 'more villager')} still waiting to be rescued.</p>` : '')
       + `<div class="row" style="display:flex;margin-top:8px"><button class="jbtn" data-a="sec" data-s="map" style="flex:1">Show the valley map</button></div>`;
     return { title: 'Town', sub: `${RESTORE_WHO.filter(id => bTier(id)).length} of ${RESTORE_WHO.length} homes open`, main }; },
   act(a, el, st) {
@@ -537,7 +537,7 @@ JP.mon = {
       main = `<h3 class="jh3">How it grows</h3>${monGrowHtml(S.mon.sp)}${potHtml(S.mon)}<div class="jpts">${pts ? `<b>${left}</b> point${left === 1 ? '' : 's'} to spend` : 'No points to spend. It gets 3 each level.'}</div>${Object.keys(MON_STATS).map(k => jStatRow(jIcon('st_' + MSK[k]), MON_STATS[k][0], monStat(k), p[k] || 0, pts ? left > 0 : null, k, 'm')).join('')}`;
       const evo = P.evo, bond = S.mon.bond || 0, hearts = Math.floor(bond / 200);
       main += `<h3 class="jh3">Evolution</h3>${evo ? `<p class="jp">Stage ${P.stage}. Evolves into <b>${SPECIES[evo[0]].name}</b> at level ${evo[1]}.</p>${jMeter('Lv', S.mon.lv, evo[1], 'xp', `${S.mon.lv}/${evo[1]}`)}` : `<p class="jp">Stage ${P.stage}: its final form.</p>`}
-        <h3 class="jh3">Bond</h3><p class="jp">${hearts ? '♥'.repeat(Math.min(5, hearts)) + ' ' : ''}Grows each night it eats from a feeding trough. Each heart gives it 2% more damage and health (up to 5 hearts)${bondPct() ? `: +${bondPct()}% now` : ''}.</p>${jMeter('', bond % 200, 200, 'bond', `${Math.floor((bond % 200) / 2)}%`)}`;
+        <h3 class="jh3">Bond</h3><p class="jp">${hearts ? '♥'.repeat(Math.min(5, hearts)) + ' ' : ''}Pet, play fetch or feed your companion. A full trough also helps overnight. Each heart gives it 2% more damage and health (up to 5 hearts)${bondPct() ? `: +${bondPct()}% now` : ''}.</p>${jMeter('', hearts >= 5 ? 200 : bond % 200, 200, 'bond', hearts >= 5 ? 'Max' : `${Math.floor((bond % 200) / 2)}%`)}<p class="jhint">${careSummary(S.mon)}</p>`;
       if (pendSum(p)) foot = `<button class="jbtn" data-a="mundo">Undo</button><button class="jbtn go" data-a="mok">Confirm +${pendSum(p)}</button>`; }
     if (st.t === 'abil') { const role = monRole(), mult = { ...MON_ROLE_MUL, tank: 1 }[role] || 1, cd = monCd(role) / 1000;
       main = monChain().map(([s, lv]) => { const Q = SPECIES[s], on = S.mon.lv >= lv, m = { melee: 1.3, tank: 1, ranged: 1.1, magic: 1.3 }[Q.role] || 1;
