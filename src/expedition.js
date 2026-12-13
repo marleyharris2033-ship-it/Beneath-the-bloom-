@@ -249,7 +249,7 @@ function rwHud(on, sc) {
   { const tot = R.tut ? 3 : RW_DEPTHS; $('rwR').textContent = rwSwamp() ? 'SUNKEN HOLLOWS' : 'ROOTWOOD'; $('rwD').textContent = `Room ${R.depth} / ${tot}`;   /* the clock's place on a run: region, room, a pip per room */
     $('rwP').innerHTML = Array.from({ length: tot }, (_, i) => `<i class="${i + 1 < R.depth ? 'on' : i + 1 === R.depth ? 'here' : ''}"></i>`).join(''); }
   if (R.tut) { const b = sc.bram, tip = sc.cleared ? (room.rescue ? (b && b.free ? 'Bram is free!' : b && b.met ? 'Face the cage and press the button to open it' : 'Face the cage and press the button') : 'Go on through the gap to the north')
-      : ['Hold attack to swing as you run', 'Tap dodge to roll clear', "Someone's shouting from a cage!"][Math.min(2, R.depth - 1)];
+      : ['Tap to swing or hold and release for a heavy hit', 'Tap dodge to roll clear', "Someone's shouting from a cage!"][Math.min(2, R.depth - 1)];
     q.innerHTML = `<b>${sc.cleared ? (room.rescue ? (b && b.met && !b.free ? 'Free Bram' : 'The voice is coming from the cage') : 'Room clear') : room.rescue ? 'Defeat the goblins' : 'Defeat every foe'}</b>${left && !sc.cleared ? `<small>• Foes left: ${left}</small>` : ''}<small>• ${tip}</small>`; return; }
   q.innerHTML = `<b>${goal}</b>${left && !sc.cleared ? `<small>• Foes left: ${left}</small>` : ''}${sc.cleared && room.extract ? '<small class="ok">• An extraction stone can take you home</small>' : ''}`;
 }
@@ -542,8 +542,13 @@ class Expedition extends Farm {
   seal() {
     this.sealed = true; const gi = this.room.gaps.find(q => q.role === 'in'); if (gi && gi.open) this.closeGap(gi);
     { const m = this.mon, p = this.p; if (this.solidAt(Math.floor(m.x / T), Math.floor((m.y - 2) / T)) || !this.free(m.x, m.y)) { m.x = p.x; m.y = p.y - 6; for (const [dx, dy] of [[14, 0], [-14, 0], [0, -16], [0, 0]]) if (this.free(p.x + dx, p.y + dy)) { m.x = p.x + dx; m.y = p.y + dy; break; } this.trail = Array.from({ length: 20 }, () => [p.x, p.y]); this.fx(m.x, m.y - 12, 'leaf_whirl'); } }
-    this.cam.shake(180, .003); sfx('seal'); if (this.room.kind === 'guardian') this.time.delayedCall(250, () => sfx('growl')); toast(this.room.kind === 'guardian' ? `${EN[rwR().boss].name} rises from its throne of thorns!` : 'Thorns close the way behind you!', 2000);
-    this.wilds.forEach((w, i) => this.time.delayedCall(150 + i * 120, () => { if (w.hp <= 0) return; w.cool = 0; w.aggro = true; w.target = 'hero'; w.t = rnd(.6, 1.4);
+    this.cam.shake(180, .003); sfx('seal');
+    const guardian = this.room.kind === 'guardian';
+    if (guardian) {
+      guardianArrival(this, EN[rwR().boss].name, rwRegK() === 'hollows');
+      this.time.delayedCall(250, () => sfx('growl'));
+    } else toast('Thorns close the way behind you!', 2000);
+    this.wilds.forEach((w, i) => this.time.delayedCall((guardian ? 1400 : 150) + i * 120, () => { if (w.hp <= 0) return; w.cool = 0; w.aggro = true; w.target = 'hero'; w.t = rnd(.6, 1.4);
       const ex = this.add.text(w.x, w.y - 34, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '14px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setDepth(9999).setResolution(4); this.time.delayedCall(600, () => ex.destroy()); }));
     drawWeapon(true);   /* the weapon you last fought with, or your best */
     rwHud(true, this); battleUi(true);
@@ -726,9 +731,11 @@ class Expedition extends Farm {
       if (this.anims.exists(npcAnim(who) + 'walk_up')) b.spr.play(npcAnim(who) + 'walk_up'); this.tweens.add({ targets: b.spr, y: b.spr.y - 40, alpha: 0, duration: 1600, delay: 500, onComplete: () => b.spr.destroy() }); rwHud(true, this); }, first)); }
 
   // ---- fighting: the run's own settlement on a knock-out, drops, and the room clearing ----
-  hurtHero(dmg, from) {
+  hurtHero(dmg, from, hazard = false) {
     if ((this.heroInv || 0) > this.time.now && this.dodgeAt && this.time.now - this.dodgeAt < perfMs()) this.perfectDodge();
-    if ((this.heroInv || 0) > this.time.now || this.sleeping) return; this.heroInv = this.time.now + 500; sfx('hurt'); if (stHas(this.p, 'exposed')) dmg *= STATUS.exposed.inc; dmg = heroTaken(dmg * armRes(wEl(from))) * (chalTw('glass') ? 1.5 : 1); this.roomHit = true;
+    if ((this.heroInv || 0) > this.time.now || this.sleeping) return;
+    if (!hazard && this.blocking) { dmg = shieldDamage(this, from, dmg); if (!dmg) return; }
+    this.heroInv = this.time.now + 500; sfx('hurt'); if (stHas(this.p, 'exposed')) dmg *= STATUS.exposed.inc; dmg = heroTaken(dmg * armRes(wEl(from))) * (chalTw('glass') ? 1.5 : 1); this.roomHit = true;
     S.hero.hp = Math.max(0, S.hero.hp - dmg); this.floatNum(this.p.x, this.p.y - 34, dmg, '#ff8a8a'); this.cam.shake(80, .004); this.pspr.setTint(0xff9a9a); this.time.delayedCall(150, () => this.pspr.clearTint()); ui();
     if (S.hero.hp > 0) this.foeStatus('hero', wEl(from), dmg);
     if (S.hero.hp <= 0) { this.sleeping = true; for (const w of this.wilds) { w.aggro = false; w.cool = 1e9; }
@@ -796,7 +803,7 @@ class Expedition extends Farm {
         if (w.twist === 'shield') for (const o of this.wilds) if (o !== w && o.hp > 0 && o.en && Math.hypot(o.x - w.x, o.y - w.y) < SHIELD_R) { g.lineStyle(1.5, 0x8FD3F4, .8 + .2 * Math.sin(now / 120)).strokeEllipse(o.x, o.y - 1, 22, 9); } }
       this.patches = this.patches.filter(f => (f.t -= dt) > 0);
       for (const f of this.patches) { const a = Math.min(1, f.t / 1.2); g.fillStyle(0xE8862A, .35 * a).fillEllipse(f.x, f.y, 22, 9); g.fillStyle(0xF8D239, .35 * a).fillEllipse(f.x, f.y, 11, 4);
-        if (Math.hypot((p.x - f.x) / 11, (p.y - f.y) / 5) < 1 && (this.fireHurtT || 0) < now) { this.fireHurtT = now + 650; const src = this.wilds.find(w => w.twist === 'burn') || null; this.hurtHero(Math.max(2, Math.round(dmgCalc(src ? wAtk(src) * .35 : 6, heroDef()))), src); } } }
+        if (Math.hypot((p.x - f.x) / 11, (p.y - f.y) / 5) < 1 && (this.fireHurtT || 0) < now) { this.fireHurtT = now + 650; const src = this.wilds.find(w => w.twist === 'burn') || null; this.hurtHero(Math.max(2, Math.round(dmgCalc(src ? wAtk(src) * .35 : 6, heroDef()))), src, true); } } }
     // foes keep their distance from each other instead of piling onto one spot
     { const L = this.wilds.filter(w => w.hp > 0 && w.en);
       for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), min = (a.en.boss || b.en.boss) ? 22 : (a.en.elite || b.en.elite) ? 18 : 14;

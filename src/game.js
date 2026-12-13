@@ -1309,7 +1309,7 @@ function skHud() { const K = skS(), box = $('ults'); if (!box) return; const key
   if (box.dataset.k !== key) { box.dataset.k = key; box.innerHTML = K.ults.map((id, k) => id && SK_ULT[id] ? `<div class="ult" data-u="${k}" title="${SKILLS[id].name}" style="--c:${SK_TREES[SKILLS[id].tree].col}">${bl(SK_TREES[SKILLS[id].tree].icon, '1px', 'act')}<i class="cd"></i></div>` : '').join(''); }
   for (const el of box.children) { const id = K.ults[+el.dataset.u]; el.style.setProperty('--cd', Math.min(1, (K.cd[id] || 0) / (SK_ULT[id].cd * 1000)).toFixed(3)); } }
 // where a bow or staff points: a drag on the attack button first, then the way you last moved (any angle), then the way you face
-function heroAim(sc) { const a = aimPad || sc.aim || DV[sc.p.dir]; const n = Math.hypot(a[0], a[1]) || 1; return [a[0] / n, a[1] / n]; }
+function heroAim(sc) { const a = aimPad || controls.pad.aim || sc.aim || DV[sc.p.dir]; const n = Math.hypot(a[0], a[1]) || 1; return [a[0] / n, a[1] / n]; }
 // a small arrow at your feet shows where your attack will go while you hold any weapon (4 Dec 2026: melee too, not only bows, slings and staffs)
 // ---------- memory and effects in big fights (4 Dec 2026) ----------
 // ---------- worn gear (8 Dec 2026, the developer: "Put all of these in the game") ----------
@@ -1448,7 +1448,7 @@ function popNum(sc, x, y, str, col, rise = 10, dur = 700) {
   t.tw = sc.tweens.add({ targets: t, y: y - rise, alpha: 0, duration: dur, onComplete: () => { t.busy = false; t.tw = null; t.setVisible(false); } }); return t; }
 function aimMark(sc) { const h = held(), Wp = h && WEAPONS[h.id], on = !!Wp && !sc.sleeping && !modalOpen();
   if (!sc.aimG || !sc.aimG.scene) sc.aimG = sc.add.graphics().setDepth(9990);   /* a new room rebuilds the scene and takes the old arrow with it */ const g = sc.aimG; g.clear(); if (!on) return;
-  const [ax, ay] = heroAim(sc), cx = sc.p.x, cy = sc.p.y - 8, px = -ay, py = ax, r0 = 13, r1 = 21, hot = !!aimPad;
+  const [ax, ay] = heroAim(sc), cx = sc.p.x, cy = sc.p.y - 8, px = -ay, py = ax, r0 = 13, r1 = 21, hot = !!(aimPad || controls.pad.aim);
   g.fillStyle(0x3A3A50, .55); g.fillTriangle(cx + ax * (r1 + 1.5), cy + ay * (r1 + 1.5), cx + ax * r0 + px * 5, cy + ay * r0 + py * 5, cx + ax * r0 - px * 5, cy + ay * r0 - py * 5);
   g.fillStyle(hot ? 0xF8D239 : 0xFFF6DC, hot ? .95 : .7); g.fillTriangle(cx + ax * r1, cy + ay * r1, cx + ax * (r0 + 1) + px * 3.5, cy + ay * (r0 + 1) + py * 3.5, cx + ax * (r0 + 1) - px * 3.5, cy + ay * (r0 + 1) - py * 3.5); }
 function skTick(dt) { const K = skS(); let any = false; for (const id of Object.keys(K.cd)) { if (K.cd[id] > 0) { K.cd[id] = Math.max(0, K.cd[id] - dt * 1000); any = true; } else delete K.cd[id]; } if (any || !$('ults').dataset.k) skHud(); }
@@ -2371,13 +2371,14 @@ class Farm extends Phaser.Scene {
   // ---------- frame ----------
   update(_, ms) { if ((this.musT = (this.musT || 0) - ms / 1000) <= 0) { this.musT = .5; SND.music(musicNow()); }   /* the music follows where you are */
     if (this.redirect || this._hs) return;
+    controls.poll(this);
     const dt = Math.min(.05, ms / 1000), p = this.p, m = this.mon, b = this.battle;
     const [vx, vy] = this.moveVec();
     this.tickClock(dt);
     if (this.scene.key === 'farm') { const hw = held(), f = !p.act && !!((hw && ITEMS[hw.id] && ITEMS[hw.id].weapon && this.facingThing()) || (this.bagT && this.atBag(...this.front(p)))); if (f !== !!this.facing) { this.facing = f; useBtn(); } }
     {
       if (!p.act) { const moving = this.walk(dt, vx, vy); if (moving && (this.stepT = (this.stepT || 0) - dt) <= 0) { this.stepT = .23; sfx('step'); } if (!(p.shootT > this.time.now)) this.pspr.play((moving ? 'f_walk_' : 'f_idle_') + p.dir, true); }
-      const useDown = actHeld || this.keys.SPACE.isDown || this.keys.E.isDown, armed = wpnHeld();
+      const useDown = !this.blocking && (actHeld || controls.pad.use || this.keys.SPACE.isDown || this.keys.E.isDown), armed = wpnHeld();
       if (armed && !modalOpen() && !this.sleeping) {   // a weapon: tap to swing (a tap just early is kept), hold to charge a heavy blow, let go to strike
         const tn = this.time.now;
         if (useDown && !this.useWas) { this.holdAt = tn; if (!p.act) this.use(); }
@@ -2494,21 +2495,142 @@ class Farm extends Phaser.Scene {
     this.tweens.add({ targets: r, alpha: 0, delay: 1400, duration: 600, onComplete: () => r.destroy() }); }
 }
 
+// Combat inputs share the same simulation clock, regardless of the device.
+const controls = (() => {
+  const guard = $('guard'), shield = () => !!S.equip?.hand;
+  const pad = { x: 0, y: 0, aim: null, use: false };
+  let pointer = null, key = false, bumper = false, previous = [], owner = null;
+  const active = sc => sc && sc.p && !sc.sleeping && !sc.redirect && !sc.picking &&
+    !document.hidden && !modalOpen() && !document.body.matches('.cine,.titling,.dreaming');
+  function refresh(sc) {
+    const down = !!(active(sc) && shield() && (key || bumper || pointer !== null));
+    if (down && !sc.blocking) {
+      const now = sc.time.now;
+      sc.parryUntil = now >= (sc.guardReady || 0) ? now + 160 : 0;
+      sc.guardReady = now + 550;
+      sc.atkBuf = 0;
+      sc.heavyEnd(false);
+    }
+    if (sc) sc.blocking = down;
+    if (guard.classList.contains('held') === down) return;
+    guard.classList.toggle('held', down);
+    guard.setAttribute('aria-pressed', String(down));
+  }
+  guard.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (pointer !== null || !active(window.scene)) return;
+    guard.setPointerCapture(e.pointerId);
+    pointer = e.pointerId;
+    refresh(scene);
+  });
+  for (const ev of ['pointerup','pointercancel','lostpointercapture']) guard.addEventListener(ev, e => {
+    if (e.pointerId === pointer) { pointer = null; refresh(window.scene); }
+  });
+  addEventListener('keydown', e => {
+    if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && active(window.scene)) {
+      key = true; refresh(scene);
+    }
+  });
+  addEventListener('keyup', e => {
+    if (e.code === 'KeyF') { key = false; refresh(window.scene); }
+  });
+  function reset() {
+    pointer = null; key = bumper = false; previous = [];
+    pad.x = pad.y = 0; pad.aim = null; pad.use = false;
+    if (owner) { owner.blocking = false; owner.atkBuf = 0; owner.heavyEnd(false); }
+    guard.classList.remove('held'); guard.setAttribute('aria-pressed','false');
+  }
+  const axis = n => Math.abs(n) > .22 ? Math.sign(n) * (Math.abs(n) - .22) / .78 : 0;
+  function poll(sc, indoors = false) {
+    if (owner !== sc) {
+      if (owner) reset();
+      owner = sc;
+      sc.events.once('shutdown', () => {
+        if (owner !== sc) return;
+        owner = null; reset(); guard.hidden = true;
+        sc.counterUntil = sc.guardReady = sc.parryUntil = 0;
+        sc.blocking = false;
+      });
+    }
+    const visible = !indoors && shield() && (sc.scene.key === 'rootwood' || sc.wasFighting || wpnHeld());
+    if (visible === guard.hidden) { guard.hidden = !visible; if (visible) applyHud(); }
+    if (!active(sc)) { if (sc.blocking || previous.length || pointer !== null || key) reset(); return; }
+    let gp;
+    try { gp = Array.from(navigator.getGamepads?.() || []).find(g => g?.connected && g.mapping === 'standard'); }
+    catch (_) { /* Gamepad access may be disabled in an embedded browser. */ }
+    if (!gp) {
+      if (previous.length) { if (pad.use) sc.heavyEnd(false); previous = []; }
+      bumper = pad.use = false; pad.x = pad.y = 0; pad.aim = null;
+    } else {
+      const b = gp.buttons.map(v => v.pressed), tap = i => b[i] && !previous[i];
+      pad.x = (+b[15] - +b[14]) || axis(gp.axes[0]);
+      pad.y = (+b[13] - +b[12]) || axis(gp.axes[1]);
+      const u = axis(gp.axes[2]), v = axis(gp.axes[3]);
+      pad.aim = u || v ? [u,v] : null;
+      bumper = !indoors && b[4]; pad.use = b[0] || b[2];
+      if (!indoors && tap(1)) sc.heroDodge();
+      if (!indoors && tap(3)) quickHeal();
+      if (tap(6) || tap(7)) select(S.sel + (tap(7) ? 1 : -1));
+      previous = b;
+    }
+    if (sc.blocking || key || bumper || pointer !== null) refresh(sc);
+  }
+  return { pad, poll, reset };
+})();
+
+// Only direct enemy blows can be guarded. Keep invulnerability and perfect dodges first.
+function shieldDamage(sc, from, dmg) {
+  if (!sc.blocking || modalOpen() || !S.equip?.hand || !from || stStun(sc.p) || sc.p.act) return dmg;
+  const now = sc.time.now, parry = sc.parryUntil > now;
+  sc.parryUntil = 0;
+  popNum(sc, sc.p.x, sc.p.y - 50, parry ? 'Parry!' : 'Block', parry ? '#F8D239' : '#8FD3F4', 9, 650);
+  sfx(parry ? 'parry' : 'guard');
+  if (!parry) return Math.max(1, Math.round(dmg * .4));
+  sc.heroInv = now + 300;
+  sc.counterUntil = now + 1500;
+  sc.hitStop(65);
+  return 0;
+}
+
+function guardianArrival(sc, name, swamp) {
+  const card = document.createElement('div');
+  card.className = 'guardianArrival';
+  const title = document.createElement('strong');
+  title.textContent = name;
+  card.append(swamp ? 'Sunken Hollows' : 'Rootwood', title);
+  document.body.append(card);
+  if (!opts.reduceMotion) card.animate?.([{opacity:0, transform:'translateY(-6px)'},{opacity:1,offset:.16},{opacity:1,offset:.8},{opacity:0}], 1400);
+  const remove = () => card.remove();
+  sc.events.once('shutdown', remove);
+  setTimeout(remove, 1400);
+}
+
 // ---------- input ----------
 const stick = { x: 0, y: 0, id: null };
 (() => {
   const el = $('stick'), knob = $('knob');
   const set = (cx, cy) => { const r = el.getBoundingClientRect(), dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2), d = Math.hypot(dx, dy), m = r.width / 2 - 10, k = d > m ? m / d : 1;
     stick.x = dx * k / m; stick.y = dy * k / m; knob.style.transform = `translate(${dx * k}px,${dy * k}px)`; };
-  el.addEventListener('pointerdown', e => { stick.id = e.pointerId; el.setPointerCapture(e.pointerId); set(e.clientX, e.clientY); });
+  el.addEventListener('pointerdown', e => { if (stick.id !== null || modalOpen()) return; stick.id = e.pointerId; el.setPointerCapture(e.pointerId); set(e.clientX, e.clientY); });
   el.addEventListener('pointermove', e => { if (e.pointerId === stick.id) set(e.clientX, e.clientY); });
   const up = e => { if (e.pointerId !== stick.id) return; stick.id = null; stick.x = stick.y = 0; knob.style.transform = ''; };
-  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
   const tap = (id, f) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); if (window.scene && !modalOpen()) f(); });
   // the attack button doubles as an aim pad: press and drag it the way you want a bow or staff to fire (tap it to fire the way you last walked)
-  let ub0 = null; const ub = $('use'); ub.addEventListener('pointerdown', e => { e.preventDefault(); actHeld = true; ub0 = [e.clientX, e.clientY]; aimPad = null; try { ub.setPointerCapture(e.pointerId); } catch (_) {} });
-  ub.addEventListener('pointermove', e => { if (!ub0 || !actHeld) return; const dx = e.clientX - ub0[0], dy = e.clientY - ub0[1], d = Math.hypot(dx, dy); if (d > 14) aimPad = [dx / d, dy / d]; });
-  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) ub.addEventListener(ev, () => { actHeld = false; ub0 = null; aimPad = null; });
+  let ub0 = null; const ub = $('use'); ub.addEventListener('pointerdown', e => { e.preventDefault(); if (ub0 || modalOpen()) return; actHeld = true; ub0 = [e.clientX, e.clientY, e.pointerId]; aimPad = null; try { ub.setPointerCapture(e.pointerId); } catch (_) {} });
+  ub.addEventListener('pointermove', e => { if (!ub0 || ub0[2] !== e.pointerId || !actHeld) return; const dx = e.clientX - ub0[0], dy = e.clientY - ub0[1], d = Math.hypot(dx, dy); if (d > 14) aimPad = [dx / d, dy / d]; });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) ub.addEventListener(ev, e => {
+    if (!ub0 || e.pointerId !== ub0[2]) return;
+    if (ev !== 'pointerup') window.scene?.heavyEnd?.(false);
+    actHeld = false; ub0 = null; aimPad = null;
+  });
+  const release = () => {
+    controls.reset(); actHeld = false; ub0 = aimPad = stick.id = null;
+    stick.x = stick.y = 0; knob.style.transform = '';
+    window.scene?.heavyEnd?.(false);
+  };
+  addEventListener('blur', release);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
   tap('dodge', () => scene.heroDodge && scene.heroDodge());
   { const hb = $('heal'); let ht = null, held = false;   /* tap: eat; the swap badge or a long press: choose the food (9 Dec 2026) */
     hb.addEventListener('pointerdown', e => { e.preventDefault(); if (!window.scene || modalOpen()) return; if (e.target.closest('.hsw')) { held = true; return openHealPick(); } held = false; clearTimeout(ht); ht = setTimeout(() => { held = true; openHealPick(); }, 450); });
@@ -2533,7 +2655,7 @@ const stick = { x: 0, y: 0, id: null };
   new MutationObserver(() => { const M = $('modal'); document.body.classList.toggle('talking', M.style.display === 'flex' && (M.classList.contains('dlgm') || M.classList.contains('talk'))); }).observe($('modal'), { attributes: true, attributeFilter: ['style', 'class'] });   
 })();
 function stickVec(sc) {
-  let x = stick.x, y = stick.y; const k = sc.keys;
+  let x = stick.x, y = stick.y; if (sc === window.scene && stick.id === null && !x && !y) { x = controls.pad.x; y = controls.pad.y; } const k = sc.keys;
   if (k) { if (k.LEFT.isDown || k.A.isDown) x = -1; if (k.RIGHT.isDown || k.D.isDown) x = 1; if (k.UP.isDown || k.W.isDown) y = -1; if (k.DOWN.isDown || k.S.isDown) y = 1; }
   const n = Math.hypot(x, y); if (n < .2) return [0, 0]; return n > 1 ? [x / n, y / n] : [x, y];
 }
@@ -2549,6 +2671,12 @@ const saveOpts = () => { try { localStorage.setItem(OPTS_KEY, JSON.stringify(opt
 // and is simply silent when they aren't. Volumes are opts.vol = { all, sfx, mus } (0-1, Settings > Display). Browsers only allow
 // sound after a tap, so every tap wakes it (iPhone: it plays even with the silent switch on, where Safari allows that).
 const SFX = {
+  guard: { v: [{ w:'triangle', f:370, f2:95, d:.13, v:.4 }] },
+  parry: { v: [{ w:'triangle', f:970, d:.16, v:.38 }, { w:'sine', f:1455, d:.22, at:.035, v:.23 }] },
+  steelHit: { vary:.06, v:[{w:'noise',d:.055,v:.24,bp:2600},{w:'triangle',f:840,f2:250,d:.11,v:.22}] },
+  bluntHit: { vary:.08, v:[{w:'noise',d:.09,v:.38,lp:950},{w:'triangle',f:155,f2:44,d:.17,v:.55}] },
+  arrowHit: { vary:.1, v:[{w:'noise',d:.045,v:.35,bp:1700},{w:'square',f:310,f2:110,d:.045,v:.1}] },
+  spellHit: { vary:.07, v:[{w:'sine',f:470,f2:1040,d:.13,v:.24},{w:'triangle',f:705,f2:1560,d:.11,v:.14}] },
   swing: { vary: .12, v: [{ w: 'noise', d: .09, v: .5, bp: 1800, bp2: 500, q: 1.2 }] },
   shot: { vary: .1, v: [{ w: 'triangle', f: 1200, f2: 320, d: .1, v: .14 }, { w: 'noise', d: .05, v: .08, hp: 3000 }] },
   magic: { vary: .1, v: [{ w: 'sine', f: 300, f2: 1200, d: .22, v: .13 }, { w: 'triangle', f: 600, f2: 2400, d: .18, v: .05, at: .04 }] },
@@ -2662,8 +2790,8 @@ const hudDef = () => ({ s: 1, sx: null, sy: null, bx: null, by: null });
 // ---- your own HUD (4 Dec 2026): every part of the screen can be moved, resized, hidden or shown, and the layout is kept
 // separately for portrait and landscape. opts.hud2 = { p: { part: { x, y, s, hide } }, l: { ... } }; x and y are how far
 // the part has been moved from its usual place, as fractions of the screen, so a layout survives a different screen size.
-const HUD_PARTS = [['stick', 'Joystick'], ['use', 'Action button'], ['dodge', 'Dodge button'], ['heal', 'Heal button'], ['ults', 'Skill buttons'], ['hotbar', 'Hotbar'], ['clock', 'Clock and bars'], ['quest', 'Quest box'], ['topR', 'Buttons, gold and level'], ['team', 'Team switcher']];
-const HUD_ORIGIN = { stick: 'left bottom', use: 'right bottom', dodge: 'right bottom', heal: 'right bottom', ults: 'right bottom', hotbar: 'center bottom', clock: 'left top', quest: 'left top', topR: 'right top', team: 'right top' };
+const HUD_PARTS = [['stick', 'Joystick'], ['use', 'Action button'], ['dodge', 'Dodge button'], ['guard', 'Shield button'], ['heal', 'Heal button'], ['ults', 'Skill buttons'], ['hotbar', 'Hotbar'], ['clock', 'Clock and bars'], ['quest', 'Quest box'], ['topR', 'Buttons, gold and level'], ['team', 'Team switcher']];
+const HUD_ORIGIN = { stick: 'left bottom', use: 'right bottom', dodge: 'right bottom', guard: 'right bottom', heal: 'right bottom', ults: 'right bottom', hotbar: 'center bottom', clock: 'left top', quest: 'left top', topR: 'right top', team: 'right top' };
 const HUD_ZOOM = { clock: 1, topR: 1 };   // the quest box scales instead: zooming it would widen the clock above it
 const hudKey = () => innerWidth > innerHeight ? 'l' : 'p';
 const hudCfg = (id, make) => { if (make) { opts.hud2 = opts.hud2 || {}; const o = opts.hud2[hudKey()] = opts.hud2[hudKey()] || {}; return o[id] = o[id] || {}; } return ((opts.hud2 || {})[hudKey()] || {})[id] || {}; };
@@ -2734,7 +2862,7 @@ function hudEdit(on) {
   el.addEventListener('pointerdown', e => { if (document.body.classList.contains('hudEdit')) return; id = e.pointerId; el.setPointerCapture(id); set(e.clientX, e.clientY); });
   el.addEventListener('pointermove', e => { if (e.pointerId === id) set(e.clientX, e.clientY); });
   const up = e => { if (e.pointerId !== id) return; id = null; stick.x = stick.y = 0; el.dataset.d = ''; };
-  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
   applyHud();
 })();
 // the right tool for what's in front of you (only tools on your hotbar)
@@ -4703,8 +4831,10 @@ Object.assign(Farm.prototype, {
   startBattle() {}, endBattle() {}, attack() {}, dodge() {},
   // the farmer's weapons: swords hit in front, the slingshot fires a pebble, the staff a bolt that bursts
   heroAttack(Wp, heavy) {
-    const p = this.p, now = this.time.now; if (p.act || stStun(p)) return;
+    const p = this.p, now = this.time.now; if (this.blocking || p.act || stStun(p)) return;
     if (!heavy && (this.heroCd || 0) > now) { if (this.heroCd - now < BUFFER_MS) this.atkBuf = now; return; }   /* a tap just early is kept for when you're ready */
+    const impact = Wp.kind === 'magic' ? 'spellHit' : Wp.kind === 'ranged' ? 'arrowHit' :
+      ['mace','hammer','battleaxe'].includes(wKind(wpnId(Wp))) ? 'bluntHit' : 'steelHit';
     const slam0 = (Wp.style || 'sweep') === 'slam';
     if (Wp.kind === 'melee' && !heavy && !slam0) { this.comboN = now - (this.comboT || 0) < Wp.cd * 1000 + COMBO_GAP ? (this.comboN || 0) % 3 + 1 : 1; this.comboT = now; } else this.comboN = 0;
     const big = heavy ? HEAVY.mul * (1 + mastFx(wKind(Wp.id), 'heavy') / 100) : this.comboN === 3 ? COMBO_MUL : 1;   /* the third swing of a chain, or a charged blow */
@@ -4719,7 +4849,7 @@ Object.assign(Farm.prototype, {
     { const A = this.anims.get(anim); p.shootT = now + Math.min(360, A ? A.duration : 320); this.pspr.play(anim); }   // the swing or draw shows even while you run
     if (Wp.kind === 'melee') {
       const reach = Wp.reach * (1 + sk('melee_reach') / 100), style = Wp.style || 'sweep', ang = Math.atan2(d[1], d[0]) * 180 / Math.PI;
-      const hit = (w, mul = 1) => { const c = (Wp.chainCrit && this.comboN === 3) || Math.random() < H.crit + (Wp.crit || 0); this.hitWild(w, dmgCalc(atk * mul * (c ? H.mul : 1), wDef(w) * (1 - H.pen - (heavy ? sk('heavy_pen') / 100 : 0))), p, c, { gem: gem ? { ...gem, add: gem.add * mul * big } : null, kb: kbx, heavy: !!heavy || big > 1 });
+      const hit = (w, mul = 1) => { const c = (Wp.chainCrit && this.comboN === 3) || Math.random() < H.crit + (Wp.crit || 0); this.hitWild(w, dmgCalc(atk * mul * (c ? H.mul : 1), wDef(w) * (1 - H.pen - (heavy ? sk('heavy_pen') / 100 : 0))), p, c, { impact, gem: gem ? { ...gem, add: gem.add * mul * big } : null, kb: kbx, heavy: !!heavy || big > 1 });
         if (w.hp > 0 && !(w.en && w.en.boss)) { if (Wp.kb) this.shove(w, p, Wp.kb * KB_PX.weapon, heavy);
           if (Wp.daze) { w.t = Math.max(w.t || 0, Wp.daze + .4); if (w.act === 'wind') w.act = null; this.dazeMark(w, Wp.daze); }
           if (Wp.pull) { const kx = p.x - w.x, ky = p.y - w.y, kd = Math.hypot(kx, ky) || 1; if (kd > 14) for (let i = 0; i < Math.round(3 * Wp.pull); i++) this.moveBy(w, kx / kd * 3, ky / kd * 3); } }
@@ -4742,8 +4872,8 @@ Object.assign(Farm.prototype, {
         let any = false; for (const w of [...this.wilds]) if (w.hp > 0 && Math.hypot(w.x - cx, w.y - 8 - cy) < r) { hit(w); any = true; }
         if (style === 'smash' && any) { this.fx(cx, cy, 'rock_smash'); this.cam.shake(70, .004); } }
     } else this.time.delayedCall(140, () => { const x = p.x + d[0] * 8, y = p.y - 10 + d[1] * 6, img = 'pj_' + (Wp.proj || (Wp.kind === 'magic' ? 'leaf' : 'pebble')), tex = this.textures.exists(img) ? img : Wp.kind === 'magic' ? 'bolt' : 'fx_pebble';
-      if (Wp.kind === 'magic') this.shoot(x, y, d[0], d[1], { spd: (Wp.pspd || 110) * (heavy ? 1.2 : 1), col: 0x9C7BE0, r: heavy ? 5 : 3, dmg: atk * 1.2, splash: (Wp.splash == null ? 22 : Wp.splash) * (1 + sk('magic_area') / 100) * (heavy ? 1.6 : 1), big: heavy ? 1.6 : 0, from: 'hero', img: tex, rot: 1, fx: Wp.fx || (Wp.proj === 'fire' ? 'fire_claw' : Wp.proj === 'shard' ? 'spark_zap' : 'magic_burst'), H, gem, kind: 'magic', chain: Wp.chain || 0, burn: Wp.burn || 0, trail: Wp.proj === 'fire' ? 0xF2B22B : Wp.proj === 'shard' ? 0x5BC9D2 : 0x7FBF40 });
-      else this.shoot(x, y, d[0], d[1], { spd: (Wp.pspd || 200) * (1 + sk('proj_speed') / 100), col: 0x978072, r: 2, dmg: atk, from: 'hero', img: tex, rot: 1, fx: Wp.proj === 'arrow' ? null : 'pebble_hit', H, gem, kind: 'ranged', basic: 1, life: (Wp.range || 1.4) * (1 + sk('proj_range') / 100) * (heavy ? 1.3 : 1), splash: Wp.splash || 0, splashMul: .5, pierce: (Wp.pierce || 0) + (heavy ? 3 + sk('heavy_pierce') : 0), kb: (Wp.kb || 0) + (heavy ? 2 : 0), big: heavy ? 1.6 : 0, trail: heavy ? 0xF8D239 : undefined }); });
+      if (Wp.kind === 'magic') this.shoot(x, y, d[0], d[1], { spd: (Wp.pspd || 110) * (heavy ? 1.2 : 1), col: 0x9C7BE0, r: heavy ? 5 : 3, dmg: atk * 1.2, splash: (Wp.splash == null ? 22 : Wp.splash) * (1 + sk('magic_area') / 100) * (heavy ? 1.6 : 1), big: heavy ? 1.6 : 0, from: 'hero', img: tex, rot: 1, fx: Wp.fx || (Wp.proj === 'fire' ? 'fire_claw' : Wp.proj === 'shard' ? 'spark_zap' : 'magic_burst'), H, gem, impact, kind: 'magic', chain: Wp.chain || 0, burn: Wp.burn || 0, trail: Wp.proj === 'fire' ? 0xF2B22B : Wp.proj === 'shard' ? 0x5BC9D2 : 0x7FBF40 });
+      else this.shoot(x, y, d[0], d[1], { spd: (Wp.pspd || 200) * (1 + sk('proj_speed') / 100), col: 0x978072, r: 2, dmg: atk, from: 'hero', img: tex, rot: 1, fx: Wp.proj === 'arrow' ? null : 'pebble_hit', H, gem, impact, kind: 'ranged', basic: 1, life: (Wp.range || 1.4) * (1 + sk('proj_range') / 100) * (heavy ? 1.3 : 1), splash: Wp.splash || 0, splashMul: .5, pierce: (Wp.pierce || 0) + (heavy ? 3 + sk('heavy_pierce') : 0), kb: (Wp.kb || 0) + (heavy ? 2 : 0), big: heavy ? 1.6 : 0, trail: heavy ? 0xF8D239 : undefined }); });
   },
   // ---- bespoke weapon effects: drawn shots (arrow, iron shot, leaf bolt, crystal shard, fireball), the spear's streak, the hammer's ring, a daze mark ----
   weaponFx() { if (this.textures.exists('pj_arrow')) return;
@@ -4774,7 +4904,7 @@ Object.assign(Farm.prototype, {
     if (!b.H) return this.hitWild(w, dmgCalc(b.dmg, wDef(w)), src, false, b.el ? { el: b.el, st: b.st } : null);
     const H = b.H, c = Math.random() < H.crit, far = b.kind === 'ranged' && Math.hypot(w.x - b.x0, w.y - b.y0) >= 5 * T ? 1 + sk('ranged_far') / 100 : 1;
     if (b.dmg0 == null) b.dmg0 = b.dmg;   /* a splash or a chain hits for less, and so does its stone */
-    this.hitWild(w, dmgCalc(b.dmg * far * (c ? H.mul : 1), wDef(w) * (1 - H.pen)), src, c, b.gem ? { gem: { ...b.gem, add: b.gem.add * (b.dmg / (b.dmg0 || 1)) } } : null);
+    this.hitWild(w, dmgCalc(b.dmg * far * (c ? H.mul : 1), wDef(w) * (1 - H.pen)), src, c, { impact: b.impact, gem: b.gem && { ...b.gem, add: b.gem.add * (b.dmg / (b.dmg0 || 1)) } });
     if (b.basic && sk('unerring')) { this.rangedHits = (this.rangedHits || 0) + 1; if (this.rangedHits % 4 === 0 && !b.thru) b.thru = 1; }
   },
   // a white flash on a sprite that's been hit, keeping any tint it had (a burn's orange, say)
@@ -4787,7 +4917,7 @@ Object.assign(Farm.prototype, {
       try { this.anims.resumeAll(); const k = this._slow || 1; this.tweens.timeScale = k; this.time.timeScale = k; } catch (e) {} };
     setTimeout(go, ms); },
   // a dodge just before a blow lands: the world slows for a moment
-  perfectDodge() { if (this.perfDone) return; this.perfDone = true; stat('perfect'); skPerfect(this); popNum(this, this.p.x, this.p.y - 48, 'Perfect!', '#8FD3F4', 10, 900); sfx('sparkle'); this.cam.flash(120, 190, 230, 255);
+  perfectDodge() { if (this.perfDone) return; this.perfDone = true; stat('perfect'); skPerfect(this); popNum(this, this.p.x, this.p.y - 48, 'Perfect!', '#8FD3F4', 10, 900); sfx('sparkle'); if (!opts.reduceMotion) this.cam.flash(120, 190, 230, 255);
     this._slow = SLOWMO; try { this.time.timeScale = SLOWMO; this.tweens.timeScale = SLOWMO; this.anims.globalTimeScale = SLOWMO; } catch (e) {}
     clearTimeout(this._slowT); this._slowT = setTimeout(() => { this._slow = 0; try { if (!this._hs) { this.time.timeScale = 1; this.tweens.timeScale = 1; } this.anims.globalTimeScale = 1; } catch (e) {} }, SLOWMO_MS); },
   // holding attack with a weapon: a ring fills round your feet; let go when it's full for a heavy blow
@@ -4829,7 +4959,24 @@ Object.assign(Farm.prototype, {
       if (o && sk('el_prec')) { const h = held(), Wh = h && WEAPONS[h.id], e = o.el || (o.gem && o.gem.el); if (Wh && Wh.kind === 'magic' && e && elMult(e, wEl(w)) > 1) dmg = Math.round(dmg * (1 + sk('el_prec') / 100)); } }
     if (from && from === this.mon) { if ((w.prime || 0) > this.time.now) { dmg = Math.round(dmg * (1 + sk('prime') / 100)); w.prime = 0; } if (skHas('accord')) dmg = Math.round(dmg * 1.4);
       if (sk('pack')) { this.packN = (this.packN || 0) + 1; if (this.packN % 5 === 0 && skOnce('pack', 12000)) skBuf('pack', 5000); } }
-    if (w.hp <= 0 || !w.spr || !w.spr.active) return; sfx(crit ? 'crit' : 'hit');
+    if (w.hp <= 0 || !w.spr || !w.spr.active) return;
+    sfx(o?.impact || 'hit');
+    if (crit) {
+      sfx('crit');
+      if (!opts.reduceMotion) {
+        const burst = this.add.graphics().setPosition(w.x, w.y - 12).setDepth(9998);
+        burst.lineStyle(2, 0xF8D239, 1);
+        for (let i = 0; i < 6; i++) {
+          const a = i * Math.PI / 3, x = Math.cos(a), y = Math.sin(a);
+          burst.lineBetween(x * 6, y * 6, x * 12, y * 12);
+        }
+        this.tweens.add({ targets: burst, scale: 1.7, alpha: 0, duration: 175, onComplete: () => burst.destroy() });
+      }
+    }
+    if (from === this.p && o?.impact && this.counterUntil > this.time.now) {
+      this.counterUntil = 0; dmg = Math.round(dmg * 1.5);
+      popNum(this, w.x, w.y - 54, 'Counter!', '#8FD3F4', 10, 680);
+    }
     // o.el: the whole blow is that element (a Fablemon's attack). o.gem: a weapon's Runestone adds o.gem.add of its element on top of the
     // physical blow, and only that part meets the type chart.
     const say = k => { if (k !== 1 && (w.elSaid || 0) < this.time.now) { w.elSaid = this.time.now + 1200; popNum(this, w.x, w.y - 42, k > 1 ? 'Strong!' : 'Resisted', k > 1 ? '#F8D239' : '#B9BCC8', 8, 800); } };
@@ -4841,10 +4988,10 @@ Object.assign(Farm.prototype, {
     if (w.en && !w.twist && typeof SHIELD_R !== 'undefined' && this.wilds.some(o => o !== w && o.twist === 'shield' && o.hp > 0 && Math.hypot(o.x - w.x, o.y - w.y) < SHIELD_R)) { dmg = Math.max(1, Math.round(dmg * .5)); if ((w.shSaid || 0) < this.time.now) { w.shSaid = this.time.now + 1500; popNum(this, w.x, w.y - 42, 'Shielded', '#8FD3F4', 8, 700); } }   /* a Shielding elite halves the damage to foes near it */
     if (el && ch && Math.random() < ch) this.statusOn(w, EL.status[el], dmg);
     w.hp = Math.max(0, w.hp - dmg); w.aggro = true; w.target = from === this.p ? 'hero' : 'mon';
-    if (w.en && w.en.boss && this.bossHit) { this.floatNum(w.x, w.y - 30, dmg, crit ? '#F8D239' : '#fff'); this.bossHit(w, dmg * (o && o.heavy && from === this.p ? 1 + sk('heavy_poise') / 100 : 1), from); }   /* a guardian doesn't flinch: it flashes, and its stagger bar fills */
+    if (w.en && w.en.boss && this.bossHit) { this.floatNum(w.x, w.y - 30, crit ? '✦ ' + dmg + '!' : dmg, crit ? '#F8D239' : '#fff'); this.bossHit(w, dmg * (o && o.heavy && from === this.p ? 1 + sk('heavy_poise') / 100 : 1), from); }   /* a guardian doesn't flinch: it flashes, and its stagger bar fills */
     else { const big = o && o.heavy, kb = (o && o.kb) || 1, armoured = w.act === 'wind' || w.act === 'strike', now = this.time.now;
       this.shove(w, from, kb >= 3 ? KB_PX.heavy : kb >= 2 ? KB_PX.finisher : KB_PX.hit * (crit ? 1.5 : 1), big);
-      this.flashW(w.spr); this.floatNum(w.x, w.y - 30, dmg, crit ? '#F8D239' : '#fff');
+      this.flashW(w.spr); this.floatNum(w.x, w.y - 30, crit ? '✦ ' + dmg + '!' : dmg, crit ? '#F8D239' : '#fff');
       if (big || (!armoured && (w.stagT || 0) <= now)) { w.stagT = now + STAGGER_GAP * 1000; w.act = 'hit'; w.t = Math.min(w.t, STAGGER_BACK); w.lunge = null;   /* a stagger: it stops (and drops a wind-up), then comes back at you */
         if (armoured && w.wx) { w.wx.destroy(); w.wx = null; } w.spr.play(w.spr.sp + '_hit'); w.spr.once('animationcomplete', () => { if (w.act === 'hit') w.act = null; }); } }
     if (from === this.p) this.hitStop(crit || (o && o.heavy) ? HITSTOP_MS[1] : HITSTOP_MS[0]);   /* the moment freezes when your blow lands */
@@ -4913,9 +5060,11 @@ Object.assign(Farm.prototype, {
     toast(msg, 2400); ui(); save(); if (monSp() !== form0) this.time.delayedCall(900, () => this.evolve(form0));
   },
   // you or your Fablemon take a hit
-  hurtHero(dmg, from) {
+  hurtHero(dmg, from, hazard = false) {
     if ((this.heroInv || 0) > this.time.now && this.dodgeAt && this.time.now - this.dodgeAt < perfMs()) this.perfectDodge();
-    if ((this.heroInv || 0) > this.time.now || this.sleeping) return; this.heroInv = this.time.now + 500; sfx('hurt'); if (stHas(this.p, 'exposed')) dmg *= STATUS.exposed.inc; dmg = heroTaken(dmg * armRes(wEl(from)));
+    if ((this.heroInv || 0) > this.time.now || this.sleeping) return;
+    if (!hazard && this.blocking) { dmg = shieldDamage(this, from, dmg); if (!dmg) return; }
+    this.heroInv = this.time.now + 500; sfx('hurt'); if (stHas(this.p, 'exposed')) dmg *= STATUS.exposed.inc; dmg = heroTaken(dmg * armRes(wEl(from)));
     S.hero.hp = Math.max(0, S.hero.hp - dmg); this.floatNum(this.p.x, this.p.y - 34, dmg, '#ff8a8a'); this.cam.shake(80, .004); this.pspr.setTint(0xff9a9a); this.time.delayedCall(150, () => this.pspr.clearTint()); ui();
     if (S.hero.hp > 0 && !this.tutW) this.foeStatus('hero', wEl(from), dmg);
     if (S.hero.hp <= 0 && this.tutW) S.hero.hp = 1;   // nobody is knocked out in the opening fight
@@ -5431,11 +5580,12 @@ class House extends Farm {
   }
   sleep(passedOut) { Farm.prototype.sleep.call(this, passedOut); }
   update(_, ms) { if ((this.musT = (this.musT || 0) - ms / 1000) <= 0) { this.musT = .5; SND.music(musicNow()); }   /* the music follows where you are */
+    controls.poll(this, true);
     const dt = Math.min(.05, ms / 1000), p = this.p;
     const [vx, vy] = this.moveVec();
     this.tickClock(dt);
     if (!p.act) { const moving = this.walk(dt, vx, vy); if (moving && (this.stepT = (this.stepT || 0) - dt) <= 0) { this.stepT = .23; sfx('step'); } this.pspr.play((moving ? 'f_walk_' : 'f_idle_') + p.dir, true); }
-    const useDown = actHeld || this.keys.SPACE.isDown || this.keys.E.isDown;
+    const useDown = actHeld || controls.pad.use || this.keys.SPACE.isDown || this.keys.E.isDown;
     if (!useDown) this.useLock = false; else if (!this.useLock && !p.act && !p.step && !modalOpen() && !this.sleeping) { this.use(); if (!p.act) this.useLock = true; }
     const last = this.trail[this.trail.length - 1]; if (!last || Math.hypot(p.x - last[0], p.y - last[1]) >= 1) { this.trail.push([p.x, p.y]); if (this.trail.length > 120) this.trail.shift(); }
     if (!S.mon.job) this.followMon(dt);
@@ -5487,9 +5637,10 @@ class Shop extends House {
     if (h && (ITEMS[h.id].eat || ITEMS[h.id].mfood)) return eatHeld();
   }
   update(_, ms) { if ((this.musT = (this.musT || 0) - ms / 1000) <= 0) { this.musT = .5; SND.music(musicNow()); }   /* the music follows where you are */
+    controls.poll(this, true);
     const dt = Math.min(.05, ms / 1000), p = this.p, [vx, vy] = this.moveVec(); this.tickClock(dt);
     if (!p.act) { const moving = this.walk(dt, vx, vy); if (moving && (this.stepT = (this.stepT || 0) - dt) <= 0) { this.stepT = .23; sfx('step'); } this.pspr.play((moving ? 'f_walk_' : 'f_idle_') + p.dir, true); }
-    const useDown = actHeld || this.keys.SPACE.isDown || this.keys.E.isDown;
+    const useDown = actHeld || controls.pad.use || this.keys.SPACE.isDown || this.keys.E.isDown;
     if (!useDown) this.useLock = false; else if (!this.useLock && !p.act && !p.step && !modalOpen() && !this.sleeping) { this.use(); if (!p.act) this.useLock = true; }
     const last = this.trail[this.trail.length - 1]; if (!last || Math.hypot(p.x - last[0], p.y - last[1]) >= 1) { this.trail.push([p.x, p.y]); if (this.trail.length > 120) this.trail.shift(); }
     if (!S.mon.job) this.followMon(dt); this.ghostRect.setVisible(false); this.ghostImg.setVisible(false); this.sprinkRect.setVisible(false); this.placeAll();

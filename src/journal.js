@@ -770,7 +770,10 @@ JP.set = {
       ${jRow(SVGI.trash, 'Start over', `Wipes slot ${SLOT + 1} for good.`, btn('wipe', 'Start over', 'danger'))}
       <h3 class="jh3">Developer</h3>${jRow('', 'Unlimited materials', 'Testing only: endless wood, stone, fiber and money, and every skill point.', jTog('free', S.freeMats))}`;
     if (st.t === 'ctl') { const h = opts.hud || hudDef();
-      main = `<h3 class="jh3">Movement</h3>${jRow('', 'Joystick', 'Walk with the joystick. Hold attack to keep attacking; drag it to aim.', '')}
+      main = `<h3 class="jh3">Movement</h3>${jRow('', 'Joystick', 'Walk with the joystick. Drag attack to aim. Tap to strike or hold and release for a heavy attack.', '')}
+      <h3 class="jh3">Combat</h3>
+      <p class="jp">Equip a shield and hold the shield button or F to block 60% of a direct hit. Raise it just before impact to parry, then land a weapon hit within 1.5 seconds for 50% more damage.</p>
+      <p class="jp">Standard controller · Left stick or D-pad to move, right stick to aim, A or X to use or attack, B to dodge, LB to guard, Y to heal and triggers to cycle slots.</p>
       <h3 class="jh3">Touch controls</h3>
       <div class="jslide"><span>Opacity</span><input type="range" min="35" max="100" step="5" value="${Math.round((opts.ctlOp || 1) * 100)}" data-in="cop" aria-label="Control opacity"><b>${Math.round((opts.ctlOp || 1) * 100)}%</b></div>
       ${jRow(SVGI.frame, 'Customise the HUD', 'Move, resize, hide or show every part of the screen: joystick, action and dodge buttons, skills, hotbar, clock, quest box. Portrait and landscape are set separately.', btn('hud', 'Customise'))}

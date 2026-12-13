@@ -1150,7 +1150,13 @@ body.bagopen #hotbar{z-index:24}
 #fishUI .fzone{position:absolute;top:0;bottom:0;background:#49A92F;opacity:.75;transition:left .2s,width .2s}#fishUI img{position:absolute;top:1px;width:22px;height:22px;transform:translateX(-50%);filter:brightness(0) opacity(.75)}
 #fishUI .fpips{display:flex;justify-content:space-between;margin-top:5px}#fishUI .fpips i{display:inline-block;width:10px;height:10px;margin:0 2px;border-radius:50%;background:#46465E;border:1px solid #6C6E85}#fishUI .fpips i.on{background:#F2B22B}#fishUI .fpips i.x{background:#CB2A2A}
 #fishUI.hit .fbar{animation:fhit .25s}#fishUI.miss .fbar{animation:fmiss .3s}@keyframes fhit{50%{box-shadow:0 0 0 3px #F2B22B}}@keyframes fmiss{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
-#raidUI{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translateX(-50%);z-index:60;background:rgba(36,30,40,.88);color:#F4E8CC;border:2px solid #3A3A50;border-radius:8px;padding:5px 12px;font-family:Fable,Georgia,serif;text-align:center;min-width:170px;pointer-events:none}#raidUI b{display:block;font-size:14px;color:#F2B22B}#raidUI span{font-size:12px}#raidUI>i{display:block;height:6px;background:#46465E;border-radius:3px;margin-top:4px;overflow:hidden}#raidUI>i>i{display:block;height:100%;background:#5BC9D2}#raidUI.hit{animation:raidHit .3s}@keyframes raidHit{0%{transform:translateX(-50%) scale(1.06)}100%{transform:translateX(-50%) scale(1)}}</style>
+#raidUI{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translateX(-50%);z-index:60;background:rgba(36,30,40,.88);color:#F4E8CC;border:2px solid #3A3A50;border-radius:8px;padding:5px 12px;font-family:Fable,Georgia,serif;text-align:center;min-width:170px;pointer-events:none}#raidUI b{display:block;font-size:14px;color:#F2B22B}#raidUI span{font-size:12px}#raidUI>i{display:block;height:6px;background:#46465E;border-radius:3px;margin-top:4px;overflow:hidden}#raidUI>i>i{display:block;height:100%;background:#5BC9D2}#raidUI.hit{animation:raidHit .3s}@keyframes raidHit{0%{transform:translateX(-50%) scale(1.06)}100%{transform:translateX(-50%) scale(1)}}#guard.btn{position:absolute;right:96px;bottom:86px;width:58px;min-width:58px;height:58px;padding:0;background:#565972;touch-action:none;place-items:center}
+#guard[hidden]{display:none}
+body.hudEdit #guard.btn{display:grid!important}
+#guard.held{background:#17704B;outline:3px solid #F8D239}
+.guardianArrival{pointer-events:none;position:fixed;z-index:6;top:21%;left:50%;translate:-50% 0;background:#252439eb;color:#F8D239;text-align:center;padding:6px 22px;font:14px Fable,serif;white-space:nowrap;border-block:2px solid #E0B870}
+.guardianArrival strong{display:block;color:#F2E6CA;font-size:clamp(18px,4vw,25px)}
+</style>
 </head>
 <body>
 <div id="top"><div id="clock">
@@ -1165,7 +1171,7 @@ body.bagopen #hotbar{z-index:24}
 <div id="battle"><div class="panel hp"><div id="myName">You</div><div class="bar"><i id="myHp"></i></div><div class="bar x"><i id="myXp"></i></div></div><div class="panel hp"><div id="foeName">Wild</div><div class="bar"><i id="foeHp"></i></div></div></div>
 <div id="hotbar" class="panel"></div>
 <div id="stick"><div id="knob"></div></div><div id="dpad"><i class="u">▲</i><i class="l">◀</i><i class="r">▶</i><i class="d">▼</i></div>
-<div id="btns"><div id="ults"></div><div id="run" class="btn" style="display:none">RUN</div><div id="heal" class="btn" style="display:none" title="Heal"></div><div id="dodge" class="btn" style="display:none">DODGE</div><div id="atk" class="btn" style="display:none">ATTACK</div><div id="use" class="btn">USE</div></div>
+<div id="btns"><button id="guard" class="btn" hidden aria-label="Hold to block or tap to parry" aria-pressed="false"><svg width="30" height="32" viewBox="0 0 30 32" aria-hidden="true"><path fill="#F2E6CA" stroke="#3A3A50" stroke-width="2" d="M2 6L15 2L28 6V16Q26 25 15 30Q4 25 2 16Z"/><path fill="#3A93B0" d="M7 10L15 7V24Q7 19 7 14Z"/></svg></button><div id="ults"></div><div id="run" class="btn" style="display:none">RUN</div><div id="heal" class="btn" style="display:none" title="Heal"></div><div id="dodge" class="btn" style="display:none">DODGE</div><div id="atk" class="btn" style="display:none">ATTACK</div><div id="use" class="btn">USE</div></div>
 <div id="toast"></div><div id="quest"></div>
 <div id="hudBar"><span>Drag the controls where you want them.</span><label>Size <input type="range" id="hudSize" min=".85" max="1.4" step=".05"></label><button id="hudReset">Reset</button><button class="go" id="hudDone">Done</button></div>
 <div id="pick"><span id="pickT"></span><button id="pickNo">Cancel</button><button class="go" id="pickGo">Place here</button></div>
