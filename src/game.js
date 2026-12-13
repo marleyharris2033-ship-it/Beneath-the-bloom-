@@ -881,6 +881,96 @@ Object.assign(ARMOUR, {
   rootwood_crest: { name: 'Rootwood Crest', slot: 'hand', def: 8, res: 'Leaf', desc: 'For beating the Bramble Chief 5 times. Carried in your other hand.' } });
 for (const id of ['bronze_medal', 'silver_medal', 'gold_medal', 'diamond_medal', 'champion_horns', 'laurel_wreath', 'swiftstep_boots', 'rootwood_crest']) { const Ar = ARMOUR[id];
   ITEMS[id] = { name: Ar.name, icon: 'i_' + id, armour: Ar.slot, stack: 1, desc: `${Ar.desc}${Ar.res ? ` Takes ${EL_RES * 100}% less from ${Ar.res} foes.` : ''} Defence +${Ar.def}. Wear it from your inventory or your page.` }; }
+// Guardian relics are registered after the recipe and shop lists. Only the Rootgate grants them.
+const RELICS = {
+  thorn_oath: {name:'Thornsworn Signet', slot:'ring', def:2, icon:'leaf_ring', desc:'Land a parry counter to recover 5% health.'},
+  reed_echo: {name:'Stillwater Band', slot:'ring', def:2, icon:'lucky_charm', desc:'A perfect dodge halves the remaining dodge cooldown.'},
+  hollow_star: {name:'Hollow Star', slot:'charm', def:3, icon:'ember_amulet', desc:'Every sixth expedition kill restores 10% health.'},
+  dawn_bell: {name:'Marigold’s Last Bell', slot:'charm', def:4, icon:'diamond_medal', desc:'Survive one fatal expedition hit per run with 30% health.'}
+};
+for (const [id,A] of Object.entries(RELICS)) {
+  ARMOUR[id]=A;
+  ITEMS[id]={name:A.name,icon:ITEMS[A.icon].icon,armour:A.slot,stack:1,desc:A.desc+' Defence +'+A.def+'.'};
+}
+function relicWorn(id) {
+  return S.relics?.claimed?.[id] && Object.values(S.equip || {}).includes(id);
+}
+function relicHeal(fraction) {
+  const max=heroMax();
+  S.hero.hp=Math.min(max,S.hero.hp+Math.ceil(max*fraction));
+  ui();
+}
+function relicStrike() {
+  if (relicWorn('thorn_oath') && S.hero.hp>0) relicHeal(.05);
+}
+function relicDodge(sc) {
+  if (relicWorn('reed_echo') && sc.dodgeCd>sc.time.now)
+    sc.dodgeCd=(sc.dodgeCd+sc.time.now)/2;
+}
+function relicKill(R) {
+  if (relicWorn('hollow_star') && S.hero.hp>0 && (R.starKills=(R.starKills||0)+1)%6===0) relicHeal(.1);
+}
+function relicRescue(R) {
+  if (S.hero.hp>0 || !R || R.bellUsed || !relicWorn('dawn_bell')) return;
+  R.bellUsed=true;
+  S.hero.hp=Math.ceil(heroMax()*.3);
+  sfx('sparkle'); toast('Marigold’s bell rings. You’re still standing!',2400);
+}
+// Pairs always count Rootwood first and the Sunken Hollows second.
+function relicLedger() {
+  return S.relics ||= {hard:[0,0],find:[0,0],final:[0,0],claimed:{}};
+}
+function relicReady(L) {
+  const root=L.hard[0]>=2, bog=L.hard[1]>=2, star=root && bog && L.find.every(n=>n>=1);
+  return {thorn_oath:root,reed_echo:bog,hollow_star:star,dawn_bell:star && L.final.every(n=>n>=2)};
+}
+function relicVictory(R) {
+  if (!R.relicRun || R.relicScored || R.tut || R.chal || !diffOpen('hard') ||
+      !['hard','nightmare'].includes(R.diff)) return '';
+  const region=rwRegK();
+  if (!['rootwood','hollows'].includes(region)) return '';
+  R.relicScored=true;
+  const i=region==='rootwood'?0:1, L=relicLedger(), before=relicReady(L);
+  let note='';
+  if (!before.thorn_oath || !before.reed_echo) {
+    if (L.hard[i]<2) note='Guardian victories here · '+(++L.hard[i])+'/2';
+  } else if (R.diff==='nightmare') {
+    if (!before.hollow_star) {
+      if (R.relicFind && !L.find[i]) {
+        L.find[i]=1; note='Star fragment recovered · '+(L.find[0]+L.find[1])+'/2';
+      }
+    } else if (L.final[i]<2) note='Bell victories here · '+(++L.final[i])+'/2';
+  }
+  const unlocked=Object.keys(RELICS).find(id=>!before[id] && relicReady(L)[id]);
+  if (!unlocked) return note?'<p>✦ '+note+'</p>':'';
+  const A=RELICS[unlocked];
+  return `<div style="border:2px solid #c58a36;padding:10px;text-align:center;border-radius:10px;background:#fff1c9;color:#493148">
+    <b>✦ LEGENDARY ✦</b><br><img width="40" style="image-rendering:pixelated" src="${ASSETS[itemIcon(unlocked)]}"><br>
+    <b>${A.name}</b><br>${A.desc}<br>Claim at the Rootgate.</div>`;
+}
+function relicClaim(id) {
+  const L=relicLedger();
+  if (S.run || !Object.hasOwn(RELICS,id) || !relicReady(L)[id] || L.claimed[id]) return;
+  if (invAdd(id,1)) return toast('Make a free slot. Your relic will wait here.');
+  L.claimed[id]=true;
+  save(); ui(); sfx('sparkle'); toast(RELICS[id].name+' claimed!');
+}
+function relicCards() {
+  const L=relicLedger(), ready=relicReady(L);
+  const goals={
+    thorn_oath:'Bramble Chief · Hard or higher '+L.hard[0]+'/2',
+    reed_echo:'Bog Mother · Hard or higher '+L.hard[1]+'/2',
+    hollow_star:'After both rings unlock, finish a cursed chest, guarded nest, goblin chase or collapsing passage and win on Nightmare in the same run in each region. Rootwood '+L.find[0]+'/1 · Hollows '+L.find[1]+'/1',
+    dawn_bell:'After the Star unlocks, win twice more on Nightmare in each region. Rootwood '+L.final[0]+'/2 · Hollows '+L.final[1]+'/2'
+  };
+  return '<h3 class="jh3">Guardian relics</h3><p class="jhint">Only new victories through the guardian portal count. Hard opens after the Bog Mother.</p>'+
+    Object.entries(RELICS).map(([id,A])=>{
+      const claim=ready[id] && !L.claimed[id];
+      return `<div class="jcard"><b>${L.claimed[id]?'✓ ':claim?'✦ ':'Locked · '}${A.name}</b><small>${ready[id]?A.desc:goals[id]}</small>
+        ${claim?'<button class="jbtn go" data-a="relic" data-k="'+id+'">Claim legendary</button>':''}</div>`;
+    }).join('');
+}
+// End guardian relics
 const ACH = [
   ['home', 'Home Again', 'Finish Hollis\'s first lessons.', () => S.intro === 'done'],
   ['smithy', 'The Forge Is Lit', 'Build Bram\'s smithy.', () => bTier('bram') > 0],
@@ -3270,7 +3360,7 @@ function openIrisSeeds() { const c = 'herb', d = CROPS[c], id = 'seed_' + c, max
 const BAG_TABS = [['all', 'All', 'ui_ic_all'], ['equip', 'Gear and tools', 'ui_ic_equip'], ['items', 'Items', 'ui_ic_items'], ['mats', 'Materials', 'ui_ic_mats'], ['food', 'Food', 'ui_ic_food']];
 const MAT_IDS = new Set(['ironbark_log', 'wood', 'stone', 'fiber', 'hay', 'grain', 'coal', 'crystal', 'copper_ore', 'iron_ore', 'gold_ore', 'copper_bar', 'iron_bar', 'gold_bar', 'wool', 'yarn', 'cloth', 'feather', 'fertiliser', 'wild_feather', 'pine_cone', 'acorn', 'amber', 'sea_shell', 'holly', 'daffodil', 'dandelion', 'snowdrop', 'seaweed', 'old_boot']);
 const itemTab = id => { const t = ITEMS[id]; if (t.weapon || t.armour || t.tool) return 'equip'; if (MAT_IDS.has(id)) return 'mats'; if (t.eat || t.mfood || t.mxp || CROPS[id] || FISH[id] || /milk|egg|cheese|butter|mayonnaise|honey|preserved_/.test(id)) return 'food'; return 'items'; };
-const rarity = id => FOUND[id] ? FOUND[id].r : /^bw_|bramble_crown|_medal$|champion_horns|laurel_wreath|swiftstep_boots|rootwood_crest/.test(id) || KEEP_W[id] || id === 'hollis_coat' ? 'epic' : id === 'brambleheart' ? 'legend' : /golden|^gold_|glowfin|treasure/.test(id) ? 'legend' : /crystal|ember_staff|ember_amulet|amber|lucky_charm/.test(id) ? 'epic' : /iron|chanterelle|silver/.test(id) ? 'rare' : /copper|leather|bark|stone_helm|wool_cloak|leaf_ring|flower_crown/.test(id) ? 'uncommon' : '';
+const rarity = id => RELICS[id] ? 'legend' : FOUND[id] ? FOUND[id].r : /^bw_|bramble_crown|_medal$|champion_horns|laurel_wreath|swiftstep_boots|rootwood_crest/.test(id) || KEEP_W[id] || id === 'hollis_coat' ? 'epic' : id === 'brambleheart' ? 'legend' : /golden|^gold_|glowfin|treasure/.test(id) ? 'legend' : /crystal|ember_staff|ember_amulet|amber|lucky_charm/.test(id) ? 'epic' : /iron|chanterelle|silver/.test(id) ? 'rare' : /copper|leather|bark|stone_helm|wool_cloak|leaf_ring|flower_crown/.test(id) ? 'uncommon' : '';
 const EQ_SLOTS = [['head', 'Head'], ['body', 'Body'], ['legs', 'Legs'], ['feet', 'Feet'], ['hand', 'Shield'], ['charm', 'Necklace'], ['ring1', 'Ring I'], ['ring2', 'Ring II']];
 // which slot a piece of gear goes in. Rings (slot 'ring') go on Ring I or Ring II: the one asked for, else the first that's free.
 const wearSlot = (id, want) => { const sl = ARMOUR[id].slot; if (sl !== 'ring') return sl; if (want === 'ring1' || want === 'ring2') return want; return !S.equip.ring1 ? 'ring1' : !S.equip.ring2 ? 'ring2' : 'ring1'; };
@@ -3817,7 +3907,7 @@ const BSHOP = [['copper_bar', 150, 5, 1], ['coal', 40, 10, 1], ['iron_bar', 300,
 // He pays BUYBACK of what the materials it was made from are worth (a found weapon its own price), +25% for each upgrade level; gifts
 // (the keepsakes) and weapons with a Runestone set aren't bought. Numbers are starting values, the developer's to tune.
 const BUYBACK = .5, BUY_GUP = .25;
-const bramWill = id => (WEAPONS[id] || ARMOUR[id]) && !KEEP_W[id] && id !== 'hollis_coat' && !sockOf(id);
+const bramWill = id => !RELICS[id] && (WEAPONS[id] || ARMOUR[id]) && !KEEP_W[id] && id !== 'hollis_coat' && !sockOf(id);
 function bramPrice(id) { const up = 1 + BUY_GUP * ((S.gup || {})[id] || 0); if (itemSell(id)) return Math.round(itemSell(id) * up);
   const r = RECIPES.find(q => q.out === id); let v = 0; if (r) for (const [m, k] of Object.entries(r.need)) v += (ITEMS[m] ? itemSell(m) : 0) * k;
   if (!v) v = { legend: 800, epic: 400, rare: 160, uncommon: 60 }[rarity(id)] || 20;
@@ -4174,7 +4264,7 @@ function openBag() { sfx('open');
   const draw = () => { render(); ui(); };
   const move = (a, b) => { if (a === b) return; const A = S.inv[a], B = S.inv[b];
     if (A && B && A.id === B.id) { const k = Math.min(A.n, ITEMS[B.id].stack - B.n); B.n += k; A.n -= k; if (!A.n) S.inv[a] = null; } else { S.inv[a] = B; S.inv[b] = A; } save(); };
-  const trash = i => { const s = S.inv[i]; if (!s) return; if (ITEMS[s.id].tool) return toast("You'll need that. Tools can't be thrown away."); S.inv[i] = null; toast(`Threw away ${s.n} ${itemName(s.id)}`); save(); };
+  const trash = i => { const s = S.inv[i]; if (!s) return; if (RELICS[s.id]) return toast('Keep your guardian relic.'); if (ITEMS[s.id].tool) return toast("You'll need that. Tools can't be thrown away."); S.inv[i] = null; toast(`Threw away ${s.n} ${itemName(s.id)}`); save(); };
   const fits = (id, sl) => ITEMS[id].armour === sl || (ITEMS[id].armour === 'ring' && (sl === 'ring1' || sl === 'ring2'));
   const wear = (i, want) => { const s = S.inv[i]; if (!s || !ITEMS[s.id].armour) return; const sl = wearSlot(s.id, want), old = S.equip[sl]; S.inv[i] = old ? { id: old, n: 1 } : null; S.equip[sl] = s.id; S.hero.hp = Math.min(S.hero.hp, heroMax()); toast(`Wearing ${itemName(s.id)}`); save(); };
   const takeOff = sl => { const id = S.equip[sl]; if (!id) return; if (!invRoom(id)) return toast('Your inventory is full!'); addItem(id, 1); S.equip[sl] = null; S.hero.hp = Math.min(S.hero.hp, heroMax()); save(); };
@@ -4939,7 +5029,7 @@ Object.assign(Farm.prototype, {
       try { this.anims.resumeAll(); const k = this._slow || 1; this.tweens.timeScale = k; this.time.timeScale = k; } catch (e) {} };
     setTimeout(go, ms); },
   // a dodge just before a blow lands: the world slows for a moment
-  perfectDodge() { if (this.perfDone) return; this.perfDone = true; stat('perfect'); skPerfect(this); popNum(this, this.p.x, this.p.y - 48, 'Perfect!', '#8FD3F4', 10, 900); sfx('sparkle'); if (!opts.reduceMotion) this.cam.flash(120, 190, 230, 255);
+  perfectDodge() { if (this.perfDone) return; this.perfDone = true; relicDodge(this); stat('perfect'); skPerfect(this); popNum(this, this.p.x, this.p.y - 48, 'Perfect!', '#8FD3F4', 10, 900); sfx('sparkle'); if (!opts.reduceMotion) this.cam.flash(120, 190, 230, 255);
     this._slow = SLOWMO; try { this.time.timeScale = SLOWMO; this.tweens.timeScale = SLOWMO; this.anims.globalTimeScale = SLOWMO; } catch (e) {}
     clearTimeout(this._slowT); this._slowT = setTimeout(() => { this._slow = 0; try { if (!this._hs) { this.time.timeScale = 1; this.tweens.timeScale = 1; } this.anims.globalTimeScale = 1; } catch (e) {} }, SLOWMO_MS); },
   // holding attack with a weapon: a ring fills round your feet; let go when it's full for a heavy blow
@@ -4996,7 +5086,7 @@ Object.assign(Farm.prototype, {
       }
     }
     if (from === this.p && o?.impact && this.counterUntil > this.time.now) {
-      this.counterUntil = 0; dmg = Math.round(dmg * 1.5);
+      this.counterUntil = 0; relicStrike(); dmg = Math.round(dmg * 1.5);
       popNum(this, w.x, w.y - 54, 'Counter!', '#8FD3F4', 10, 680);
     }
     // o.el: the whole blow is that element (a Fablemon's attack). o.gem: a weapon's Runestone adds o.gem.add of its element on top of the

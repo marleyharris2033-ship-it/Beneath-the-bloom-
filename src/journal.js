@@ -48,7 +48,7 @@ const jRow = (ic, title, sub, ctl, extra = '') => `<div class="jrow" ${extra}>${
 const jIcon = (n, unit) => bl(n, unit || (/^(ic_|leaf|flower)/.test(n) ? '3px' : /^nav_/.test(n) ? '2px' : '1px'));
 const elBadge = t => BL['el_' + String(t).toLowerCase()] ? 'el_' + String(t).toLowerCase() : 'el_wild';
 const RAR = { '': 'Common', uncommon: 'Uncommon', rare: 'Rare', epic: 'Epic', legend: 'Legendary' };
-const tierOf = id => /iron/.test(id) ? 'Iron' : /copper/.test(id) ? 'Copper' : /crystal|ember/.test(id) ? 'Crystal' : /stone/.test(id) ? 'Stone' : /leather|wool/.test(id) ? 'Leather' : /bark|wood|oak|club/.test(id) ? 'Wood' : /fiber|straw|flower/.test(id) ? 'Plant fiber' : /gold/.test(id) ? 'Gold' : 'Basic';
+const tierOf = id => RELICS[id] ? 'Guardian relic' : /iron/.test(id) ? 'Iron' : /copper/.test(id) ? 'Copper' : /crystal|ember/.test(id) ? 'Crystal' : /stone/.test(id) ? 'Stone' : /leather|wool/.test(id) ? 'Leather' : /bark|wood|oak|club/.test(id) ? 'Wood' : /fiber|straw|flower/.test(id) ? 'Plant fiber' : /gold/.test(id) ? 'Gold' : 'Basic';
 // screen shake can be switched off in Display settings
 { const C = Phaser.Cameras.Scene2D.Camera.prototype, sh = C.shake; C.shake = function (...a) { return opts.noShake ? this : sh.apply(this, a); }; }
 
@@ -305,10 +305,11 @@ JP.gate = {
       <div class="jcard${gateOpen() ? ' on' : ' off'}"><b>The Rootwood</b><small>${RW_DEPTHS} depths, a new forest every visit. Guardian: the Bramble Chief${rw ? ` · beaten ${plural(rw, 'time')}` : ''}.</small><small>Bloombeasts found: ${dex} of ${RW_CREATURES.length}</small><small class="${gateOpen() ? 'ok' : 'dim'}">${gateOpen() ? '✓ Open' : 'Opens once Hollis has shown you the way'}</small></div>
       <div class="jcard${shOpen() ? ' on' : ' off'}"><b>The Sunken Hollows</b><small>A swamp beyond the blossom. Guardian: the Bog Mother${cnt('bog') ? ` · beaten ${plural(cnt('bog'), 'time')}` : ''}.</small><small class="${shOpen() ? 'ok' : 'dim'}">${shOpen() ? '✓ Open' : S.restored === 'done' ? 'The path is open under the blossom: talk to Hollis' : `Restore the Rootwood first: ${homes} of ${RESTORE_WHO.length} homes built`}</small>${(shOpen() || SH_PREVIEW()) && !block ? `<button class="jbtn${shOpen() ? ' go' : ''}" data-a="hollows">${shOpen() ? 'Step through to the Sunken Hollows' : 'Preview its rooms (developer)'}</button>` : ''}</div>
       ${chalCard()}
-      <h3 class="jh3">Difficulty</h3>${diffHtml()}
+      <h3 class="jh3">Difficulty</h3>${diffHtml()}${relicCards()}
       <h3 class="jh3">Ready?</h3>${ready}<p class="jhint">${S.intro === 'gate' ? 'Your first trip is short: find the voice.' : `The valley's clock stands still while you're away, but a trip takes your day: you'll be home about ${clockStr(home)}.`}</p>`;
     return { title: 'Rootgate', sub: gateNear() ? 'At the tree' : 'Away from the tree', main, foot: block ? `<button class="jbtn wide" disabled>${block}</button>` : `<button class="jbtn go wide" data-a="depart">Step through</button>` }; },
-  act(a, el) { if (a === 'diff') { if (diffOpen(el.dataset.k)) { S.diff = el.dataset.k; save(); sfx('click'); } return J.draw('content'); }
+  act(a, el) { if (a === 'relic') { relicClaim(el.dataset.k); return J.draw('content'); }
+    if (a === 'diff') { if (diffOpen(el.dataset.k)) { S.diff = el.dataset.k; save(); sfx('click'); } return J.draw('content'); }
     if (a !== 'depart' && a !== 'hollows' && a !== 'chal') return; const why = gateBlock(); if (why) { toast(why, 2200); return J.draw('content'); }   /* asked again: you may have walked off or started a fight */
     J.close(() => { if (!gateBlock()) a === 'chal' ? chalStart() : rwStart(a === 'hollows' ? 'hollows' : undefined); }); },   /* 'hollows': the swamp preview (open the game with #hollows once; SH_PREVIEW) */
 };
@@ -379,8 +380,8 @@ function eqSheet(sl) {
     return jSheet('Weapon', body, `<button class="jbtn" data-a="tocraft">Make weapons</button>`); }
   const id = S.equip[sl], cur = id ? ARMOUR[id] : null, cand = [...new Set(S.inv.filter(s => s && ITEMS[s.id].armour === (sl === 'ring1' || sl === 'ring2' ? 'ring' : sl)).map(s => s.id))];
   const bonus = A => Object.entries(A).filter(([k, v]) => ['vit', 'agi', 'str', 'luck'].includes(k) && v).map(([k, v]) => `+${v} ${k === 'agi' ? 'Dexterity' : HERO_STATS[k] ? HERO_STATS[k][0] : k}`).join(', ');
-  const body = `${cur ? `<div class="jcur"><img src="${ASSETS[itemIcon(id)]}" alt=""><div><b>${itemName(id)}</b><small>Wearing · ${RAR[rarity(id) || '']} · ${tierOf(id)} · Defence ${cur.def + gupDef(id)}${bonus(cur) ? ' · ' + bonus(cur) : ''}</small></div><button class="jbtn sm" data-a="unequip" data-s="${sl}">Take off</button></div>` : ''}
-    ${cand.map(c => { const A = ARMOUR[c], d = A.def + gupDef(c) - (cur ? cur.def + gupDef(id) : 0); return `<div class="jpick"><img src="${ASSETS[itemIcon(c)]}" alt=""><div><b>${itemName(c)}</b><small>${RAR[rarity(c) || '']} · ${tierOf(c)} · Defence ${A.def + gupDef(c)} <span class="${d > 0 ? 'ok' : d < 0 ? 'lack' : ''}">${d > 0 ? '+' + d : d < 0 ? d : '='}</span>${bonus(A) ? ' · ' + bonus(A) : ''}</small></div><button class="jbtn go sm" data-a="equip" data-id="${c}" data-s="${sl}">Wear</button></div>`; }).join('')}
+  const body = `${cur ? `<div class="jcur"><img src="${ASSETS[itemIcon(id)]}" alt=""><div><b>${itemName(id)}</b><small>Wearing · ${RAR[rarity(id) || '']} · ${tierOf(id)} · Defence ${cur.def + gupDef(id)}${bonus(cur) ? ' · ' + bonus(cur) : ''}${RELICS[id] ? ' · '+cur.desc : ''}</small></div><button class="jbtn sm" data-a="unequip" data-s="${sl}">Take off</button></div>` : ''}
+    ${cand.map(c => { const A = ARMOUR[c], d = A.def + gupDef(c) - (cur ? cur.def + gupDef(id) : 0); return `<div class="jpick"><img src="${ASSETS[itemIcon(c)]}" alt=""><div><b>${itemName(c)}</b><small>${RAR[rarity(c) || '']} · ${tierOf(c)} · Defence ${A.def + gupDef(c)} <span class="${d > 0 ? 'ok' : d < 0 ? 'lack' : ''}">${d > 0 ? '+' + d : d < 0 ? d : '='}</span>${bonus(A) ? ' · ' + bonus(A) : ''}${RELICS[c] ? ' · '+A.desc : ''}</small></div><button class="jbtn go sm" data-a="equip" data-id="${c}" data-s="${sl}">Wear</button></div>`; }).join('')}
     ${!cur && !cand.length ? `<p class="jp dim">${sl === 'ring1' || sl === 'ring2' ? "You don't have a ring to put on. You can make a Leaf Ring in Crafting." : "You don't have anything for this slot."}</p>` : ''}`;
   jSheet(nm, body, `<button class="jbtn" data-a="tocraft" data-k="arm">Make armour</button>`);
 }

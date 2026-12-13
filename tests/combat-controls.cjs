@@ -24,6 +24,7 @@ const ctx = vm.createContext({window,document,scene,S,$,navigator:{getGamepads:(
   applyHud:nothing,modalOpen:()=>modal,stStun:()=>false,stHas:()=>false,chalTw:()=>false,wEl:nothing,armRes:()=>1,
   heroTaken:n=>n,ui:nothing,popNum:nothing,sfx:n=>sounds.push(n),held:nothing,sk:()=>0,opts:{reduceMotion:true},HITSTOP_MS:[40,85]});
 const run = s => vm.runInContext(s,ctx);
+run(part(game,'function relicWorn(', 'function relicDodge('));
 run('let actHeld=false,aimPad=null;'+part(game,'const controls = (','  { const hb = $(\'heal\')')+'})();');
 const controls=run('controls');
 controls.poll(scene);

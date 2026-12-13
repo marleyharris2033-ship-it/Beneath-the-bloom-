@@ -203,6 +203,7 @@ function rwStart(reg, chal) {   /* chal: today's challenge (src/fun.js): a fixed
   if (chal && !S.run.tut) { S.run.chal = { day: chal.day, tw: chal.tw }; setTimeout(() => toast(`Today's challenge: ${chal.name}. ${chal.say}`, 3000), 1600); }
   if (reg === 'hollows') S.run.reg = 'hollows';   /* the region (new field, 10 Dec 2026): only the swamp preview sets it; its rooms are the Rootwood's, dressed as the swamp */
   S.run.cage = reg === 'hollows' ? shCaged() : rwCaged(); S.run.graph = rwGraph(S.run.seed, { tut: S.run.tut, rescue: RW_CAGED_IN_WORKSHOP.includes(rwCage(S.run)) }); S.run.node = S.run.graph.start; S.run.path = [S.run.node]; S.run.from = {}; if (reg === 'hollows') shFindPlan(S.run);   // shFindPlan: where this run hides a story find (src/hollows.js); new fields: the planned web of rooms, where you are, the rooms you've found, and which room you entered each one from
+  S.run.relicRun = true;
   rwDiscoveries(S.run);
   save(); fadeThen(() => { window._rwArrive = 'start'; rwScene(); });
 }
@@ -214,12 +215,12 @@ const RUN_CUT = .2, rwCutOk = id => { const it = ITEMS[id]; return it && it.stac
 function rwCut(id, n) { const R = S.run; if (!R || R.tut || !rwCutOk(id)) return n; const C = R.cut = R.cut || {}; C[id] = (C[id] || 0) + n * RUN_CUT;
   const k = Math.min(Math.floor(C[id]), n); if (k > 0) C[id] -= k; return n - k; }
 function rwGain(id, n) { if (!ITEMS[id] || n <= 0) return 0; n = rwCut(id, n); const left = addItem(id, n) || 0, got = n - left; if (got && FOUND[id]) hint('found'); if (got && FOUND[id] && /epic|legend/.test(FOUND[id].r)) stat('epic'); if (S.run && got) S.run.got[id] = (S.run.got[id] || 0) + got; return got; }
-function rwSummary(kind) {
+function rwSummary(kind, relic = '') {
   const R = S.run, got = Object.entries(R.got).filter(([, n]) => n > 0), gold = Math.max(0, S.gold - R.gold0);
-  const head = { victory: 'Rootwood cleared!', extract: 'Back in the valley', defeat: 'Knocked out in Rootwood' }[kind];
+  const head = { victory: 'Region cleared!', extract: 'Back in the valley', defeat: 'Knocked out in Rootwood' }[kind];
   const lead = R.tut && R.rescued ? { extract: 'You came home through the Rootgate, and Bram came with you.' }[kind] || '' : { victory: `You beat ${EN[rwR().boss].name} and came home through the Rootgate.`, extract: `You came home from depth ${R.depth} of ${RW_DEPTHS}.`, defeat: `You woke up at home. You kept half of what you'd gathered (rounded up) and half the gold you'd earned, plus your gear and XP.${R.tut ? ' Step into the Rootgate again when you\'re ready.' : ''}` }[kind];
   const list = got.length ? got.map(([id, n]) => `<span class="rwi"><img src="${ASSETS[itemIcon(id)]}">${n} ${itemName(id)}</span>`).join('') : '<i>Nothing gathered this time.</i>';
-  return `<h2>${head}</h2><p>${lead}</p><p style="font-size:13px">Foes beaten: <b>${R.kills}</b> · Gold: <b>+${gold}g</b>${R.rescued ? ` · Rescued: <b>${VILLAGER[R.rescued === 1 ? 'bram' : R.rescued].split(' ')[0]}</b>` : ''}${(R.freed || []).length ? ` · Bloombeasts freed: <b>${R.freed.map(f => f.name).join(', ')}</b>` : ''}</p><div class="rwlist">${list}</div>`;
+  return `<h2>${head}</h2>${relic}<p>${lead}</p><p style="font-size:13px">Foes beaten: <b>${R.kills}</b> · Gold: <b>+${gold}g</b>${R.rescued ? ` · Rescued: <b>${VILLAGER[R.rescued === 1 ? 'bram' : R.rescued].split(' ')[0]}</b>` : ''}${(R.freed || []).length ? ` · Bloombeasts freed: <b>${R.freed.map(f => f.name).join(', ')}</b>` : ''}</p><div class="rwlist">${list}</div>`;
 }
 // end the run: 'victory' or 'extract' keep everything; 'defeat' keeps half the gathered things; 'lost' = the page closed mid-run
 const RUN_HOME = 18 * 60, RUN_HOURS = 4;
@@ -230,7 +231,7 @@ function rwEnd(kind) {
   // a run takes your day (7 Dec 2026 audit, the developer's yes): the valley's clock still stands still while you're away, but you come home
   // at 6 pm, or RUN_HOURS later than you left if that's later (never past 1:30 am). Not on the first trip, which is part of the opening.
   if (!R.tut && kind !== 'lost') S.time = Math.min(25 * 60 + 30, Math.max(RUN_HOME, (R.time0 != null ? R.time0 : S.time) + RUN_HOURS * 60));
-  const html = kind === 'lost' ? null : rwSummary(kind); S.run = null; S.hero.hp = Math.min(S.hero.hp, heroMax()); save();   /* a Well Fed health bonus ends with the run */
+  const html = kind === 'lost' ? null : rwSummary(kind,kind === 'victory' ? relicVictory(R) : ''); S.run = null; S.hero.hp = Math.min(S.hero.hp, heroMax()); save();   /* a Well Fed health bonus ends with the run */
   return html;
 }
 function rwShowSummary(html) { if (html) modal(html + closeBtn, () => { $('mClose').onclick = closeModal; }); }
@@ -741,12 +742,13 @@ class Expedition extends Farm {
     if (!hazard && this.blocking) { dmg = shieldDamage(this, from, dmg); if (!dmg) return; }
     this.heroInv = this.time.now + 500; sfx('hurt'); if (stHas(this.p, 'exposed')) dmg *= STATUS.exposed.inc; dmg = heroTaken(dmg * armRes(wEl(from))) * (chalTw('glass') ? 1.5 : 1); this.roomHit = true;
     S.hero.hp = Math.max(0, S.hero.hp - dmg); this.floatNum(this.p.x, this.p.y - 34, dmg, '#ff8a8a'); this.cam.shake(80, .004); this.pspr.setTint(0xff9a9a); this.time.delayedCall(150, () => this.pspr.clearTint()); ui();
-    if (S.hero.hp > 0) this.foeStatus('hero', wEl(from), dmg);
+    if (S.hero.hp <= 0) relicRescue(S.run);
+    else this.foeStatus('hero', wEl(from), dmg);
     if (S.hero.hp <= 0) { this.sleeping = true; for (const w of this.wilds) { w.aggro = false; w.cool = 1e9; }
       S.hero.hp = Math.round(heroMax() / 2); S.mon.hp = Math.max(S.mon.hp, Math.round(monMax() / 2)); S.mon.down = false; rwGoHome('defeat'); }
   }
   defeat(w) {
-    Farm.prototype.defeat.call(this, w); if (!w.en) return; S.run.kills++; if (w.aura) this.tweens.add({ targets: w.aura, alpha: 0, duration: 500, onComplete: () => w.aura.destroy() });
+    Farm.prototype.defeat.call(this, w); if (!w.en) return; S.run.kills++; relicKill(S.run); if (w.aura) this.tweens.add({ targets: w.aura, alpha: 0, duration: 500, onComplete: () => w.aura.destroy() });
     const drops = {}, r = Math.random(), add = (id, n) => { if (ITEMS[id]) drops[id] = (drops[id] || 0) + n; };
     const SW = rwRegK() === 'hollows', RG = rwRegK();   /* the Sunken Hollows' loot (the loot plan, 10 Dec 2026) */
     if (w.en.boss && SW) { add('amber', 4); add('iron_ore', 8); add('crystal', 3); add('gold_ore', 2); S.gold += 300; }
@@ -1348,6 +1350,8 @@ function discoveryHint(sc) {
 function discoveryFinish(sc,a,amount,message) {
   if (sc.discovery!==a) return;
   sc.discovery=null;
+  if (S.run.diff==='nightmare' && ['curse','nest','thief','rubble'].includes(a.e.kind) &&
+      (a.e.state==='prize' || amount>0)) S.run.relicFind=true;
   a.e.state='done'; a.mark.destroy(); a.obj.destroy();
   S.gold+=amount;
   if (amount) sfx('coin');
