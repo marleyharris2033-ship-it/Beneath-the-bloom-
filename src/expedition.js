@@ -205,6 +205,7 @@ function rwStart(reg, chal) {   /* chal: today's challenge (src/fun.js): a fixed
   S.run.cage = reg === 'hollows' ? shCaged() : rwCaged(); S.run.graph = rwGraph(S.run.seed, { tut: S.run.tut, rescue: RW_CAGED_IN_WORKSHOP.includes(rwCage(S.run)) }); S.run.node = S.run.graph.start; S.run.path = [S.run.node]; S.run.from = {}; if (reg === 'hollows') shFindPlan(S.run);   // shFindPlan: where this run hides a story find (src/hollows.js); new fields: the planned web of rooms, where you are, the rooms you've found, and which room you entered each one from
   S.run.relicRun = true;
   rwDiscoveries(S.run);
+  if(window.scene?.scene?.key==='farm') bloomBurst(scene,ROOTGATE.door[0]*T+8,ROOTGATE.door[1]*T,0xb9ffe6,'crown',18);
   save(); fadeThen(() => { window._rwArrive = 'start'; rwScene(); });
 }
 function rwScene() { if (!game.scene.getScene('rootwood')) game.scene.add('rootwood', Expedition); scene.scene.start('rootwood'); }
@@ -479,7 +480,7 @@ class Expedition extends Farm {
     // gaps: the way in closes behind you once you're inside; ways on open when the room is clear
     for (const gp of room.gaps) { gp.open = gp.role === 'back' || gp.role === 'in' || this.cleared;   /* the way back is open until the thorns close it for a fight, and again afterwards */ if (!gp.open) this.closeGap(gp, true); }
     if (this.cleared) this.afterClear(true);
-    this.clockAcc = 0; this.placeAll(); battleUi(false); ui(); this.light(); rwHud(true, this);
+    this.clockAcc = 0; this.placeAll(); bloomBurst(this,this.p.x,this.p.y,0x92f7d9,'ring'); battleUi(false); ui(); this.light(); rwHud(true, this);
     this.cam.fadeIn(500, 0, 0, 0);
     if (R.tut && R.depth === 1 && arrive === 'start') this.time.delayedCall(700, () => this.tutCard('ROOTWOOD', ['<i>Beyond the ancient roots lies a forest reclaimed by the wild.</i>'],
       () => this.tutCard('Expedition combat', ['Defeat enemies to clear rooms and unlock the way forward.', `Your Bloombeast will fight alongside you.`, 'Use your equipped weapon to attack (hold the attack button to keep swinging as you move) and <b>dodge</b> to avoid dangerous strikes.'])));
@@ -547,7 +548,7 @@ class Expedition extends Farm {
     this.cam.shake(180, .003); sfx('seal');
     const guardian = this.room.kind === 'guardian';
     if (guardian) {
-      guardianArrival(this, EN[rwR().boss].name, rwRegK() === 'hollows');
+      bloomFocus(this); guardianArrival(this, EN[rwR().boss].name, rwRegK() === 'hollows');
       this.time.delayedCall(250, () => sfx('growl'));
     } else toast('Thorns close the way behind you!', 2000);
     this.wilds.forEach((w, i) => this.time.delayedCall((guardian ? 1400 : 150) + i * 120, () => { if (w.hp <= 0) return; w.cool = 0; w.aggro = true; w.target = 'hero'; w.t = rnd(.6, 1.4);
@@ -567,7 +568,7 @@ class Expedition extends Farm {
     if (S.mon.down && !S.mon.job) { S.mon.down = false; S.mon.hp = Math.max(S.mon.hp, Math.round(monMax() * (.3 + sk('mon_revive') / 100))); this.mspr.setAlpha(1); if (this.mon) this.mon.act = null; ui();   /* a knocked-out Bloombeast gets back up once the room is clear (balance check, 5 Dec 2026) */
       if (!quiet) this.time.delayedCall(2300, () => toast(`${S.mon.name} is back on its feet.`, 2000)); }
     rwDiscover(this,st,quiet);
-    if (!quiet) { this.cam.flash(200, 220, 255, 220); sfx('clear'); toast(this.room.kind === 'guardian' ? `${EN[rwR().boss].name} falls!` : 'Clear! The thorns pull back.', 2200); save(); }
+    if (!quiet) { bloomBurst(this,this.p.x,this.p.y-8,0xa9edac,'crown',16); if(!calmBloom()) this.cam.flash(200, 220, 255, 220); sfx('clear'); toast(this.room.kind === 'guardian' ? `${EN[rwR().boss].name} falls!` : 'Clear! The thorns pull back.', 2200); save(); }
     if (!quiet && this.cursedRoom && R.curse && R.curse.left > 0) { R.curse.left--; this.cursedRoom = false; if (!R.curse.left) this.time.delayedCall(2600, () => this.curseGift()); }
     if (this.room.kind !== 'guardian' && this.room.kind !== 'alcove' && RWM.en.wl_deer && Math.random() < .7) this.time.delayedCall(quiet ? 0 : 1500, () => rwWildlife(this));
     rwHud(true, this);
@@ -667,7 +668,7 @@ class Expedition extends Farm {
     for (const dx of [-1, 1]) { const f = this.addFoe(w.sp, tx + dx, ty); f.small = true; f.twist = null; if (f.aura) { f.aura.destroy(); f.aura = null; } f.max = f.hp = Math.max(10, Math.round(w.max * .35)); f.lv = w.lv; f.spr.setScale(.75); f.aggro = true; f.target = 'hero'; f.cool = 0; f.t = .6; this.fx(f.x, f.y - 8, 'leaf_whirl'); }
     toast('It split in two!', 1400); }
   openChest() { const c = this.chest; if (!c || c.open) return toast('Empty now.', 1200); if (!this.cleared) return toast('Deal with the foes first!', 1400);
-    const d = S.run.depth, gold = Math.round(CHEST.gold(d) * (1 + sk('hidden_paths') / 100)), got = {}; c.open = true; stat('chest'); bountyEv('chest'); (S.run.rooms[this.roomKey] || {}).chest = 1; S.gold += gold; c.spr.setTint(0x9A8A7A); sfx('coin'); this.cam.flash(200, 255, 230, 160);
+    const d = S.run.depth, gold = Math.round(CHEST.gold(d) * (1 + sk('hidden_paths') / 100)), got = {}; c.open = true; bloomBurst(this,c.spr.x,c.spr.y-9,0xffcf70,'crown',15); stat('chest'); bountyEv('chest'); (S.run.rooms[this.roomKey] || {}).chest = 1; S.gold += gold; c.spr.setTint(0x9A8A7A); sfx('coin'); if(!calmBloom()) this.cam.flash(200, 255, 230, 160);
     const el0 = rwRegK() === 'hollows' && Math.random() < 1 / 11 ? 'Tide' : EL.order[Math.floor(Math.random() * EL.order.length)], id = runeId(el0, Math.random() < CHEST.uncommon ? 1 : 0), k = rwGain(id, 1);   /* in the Hollows Tide comes up twice as often as any other */ if (k) got[id] = k; const a = rwGain('amber', 1); if (a) got.amber = a; { const r = Math.random() < .3 ? 1 : 0, t = treatGet(r, 1); if (t) got[treatId(r)] = t; } if (Math.random() < EGG_CHEST) { const e = eggOf(), k3 = rwGain(e, 1); if (k3) got[e] = k3; } diffTreat(got);
     if (Math.random() < FOUND_ODDS.chest + sk('relic') / 100) { const f = foundPick('chest', d); if (f && rwGain(f, 1)) got[f] = 1; }   /* found gear (8 Dec 2026): a weapon from the region's metal */
     this.pop(this.room.chest[0], this.room.chest[1], got); toast(`Treasure! ${gold}g${k ? ' and ' + aOrAn(itemName(id)) : ''}.`, 2600); ui(); save(); rwHud(true, this); }
@@ -680,7 +681,7 @@ class Expedition extends Farm {
   cursedShrine() { const R = S.run, k = rwNode(R).id + 'c', used = R.shrines[k];
     modal(`<h2>A cursed shrine</h2><p>The stone is cold, and something purple moves in the carvings. ${used ? 'Its bargain is already struck.' : `Take its curse and the foes in your next ${CURSE.rooms} rooms will be much stronger. Clear them both and it will reward you.`}</p>
       <div class="row" style="justify-content:flex-end;gap:6px">${used ? '' : '<button class="mbtn go" id="mTake">Take the curse</button>'}<button class="mbtn" id="mClose">${used ? 'OK' : 'Leave it'}</button></div>`, () => {
-      $('mClose').onclick = closeModal; if (!used) $('mTake').onclick = () => { R.shrines[k] = 1; R.curse = { left: CURSE.rooms }; closeModal(); save(); this.cam.flash(400, 150, 80, 200); sfx('seal'); toast(`Cursed! The next ${CURSE.rooms} rooms will be harder.`, 2400); }; }); }
+      $('mClose').onclick = closeModal; if (!used) $('mTake').onclick = () => { R.shrines[k] = 1; R.curse = { left: CURSE.rooms }; closeModal(); save(); if(!calmBloom()) this.cam.flash(400, 150, 80, 200); sfx('seal'); toast(`Cursed! The next ${CURSE.rooms} rooms will be harder.`, 2400); }; }); }
   curseGift() { const got = {}, id = runeId(EL.order[Math.floor(Math.random() * EL.order.length)], Math.random() < .5 ? 1 : 0), k = rwGain(id, 1); if (k) got[id] = k; if (Math.random() < FOUND_ODDS.curse) { const f = foundPick('curse', S.run.depth); if (f && rwGain(f, 1)) got[f] = 1; } const a = rwGain('amber', 2); if (a) got.amber = a; { const t = treatGet(1, 1); if (t) got[treatId(1)] = t; } const cg = CURSE.gold * (rwRegK() === 'hollows' ? 2 : 1); S.gold += cg; S.run.curse = null;
     this.pop(Math.floor(this.p.x / T), Math.floor(this.p.y / T) - 1, got); toast(`The curse lifts! The shrine pays ${cg}g${k ? ' and ' + aOrAn(itemName(id)) : ''}.`, 3000); sfx('coin'); ui(); save(); }
   shrine() {
@@ -689,7 +690,7 @@ class Expedition extends Farm {
       <div class="row" style="justify-content:flex-end;flex-wrap:wrap;gap:6px">${used ? '' : '<button class="mbtn go" id="mRest">Rest</button>'}<button class="mbtn" id="mHome">Go home</button><button class="mbtn" id="mClose">Stay</button></div>`, () => {
       $('mClose').onclick = closeModal; $('mHome').onclick = () => this.extractAsk();
       if (!used) $('mRest').onclick = () => { R.shrines[sk0] = 1; S.hero.hp = heroMax(); S.mon.hp = monMax(); if (S.mon.down) { S.mon.down = false; this.mspr.setAlpha(1); }
-        closeModal(); ui(); save(); this.fx(this.p.x, this.p.y - 14, 'heal_sparkles'); this.fx(this.mon.x, this.mon.y - 12, 'heal_sparkles'); this.cam.flash(300, 150, 240, 230); toast('You feel rested. Health restored.', 2000); };
+        closeModal(); ui(); save(); this.fx(this.p.x, this.p.y - 14, 'heal_sparkles'); this.fx(this.mon.x, this.mon.y - 12, 'heal_sparkles'); if(!calmBloom()) this.cam.flash(300, 150, 240, 230); toast('You feel rested. Health restored.', 2000); };
     });
   }
   extractAsk() { modal(`<h2>Go home?</h2><p>The stone's light can carry you back through the Rootgate. You'll keep everything you've found${S.run.depth < RW_DEPTHS ? ', but the forest will be new next time' : ''}.</p>
@@ -781,7 +782,7 @@ class Expedition extends Farm {
   }
   checkClear() { if (this.sealed && !this.wilds.some(w => w.hp > 0 && w.en)) this.afterClear(); rwHud(true, this); }
   victory() { this.won = true; SND.jingle('victory'); for (const w of this.wilds) if (w.hp > 0) { w.hp = 0; this.defeat(w); } this.afterClear();
-    const n = this.room.w; this.portal = [n / 2 * T, 7 * T]; this.cam.flash(500, 230, 255, 240); this.fx(this.portal[0], this.portal[1] - 10, 'level_up');
+    const n = this.room.w; this.portal = [n / 2 * T, 7 * T]; if(!calmBloom()) this.cam.flash(500, 230, 255, 240); this.fx(this.portal[0], this.portal[1] - 10, 'level_up');
     toast(`The Rootgate's light opens where ${rwR().short} fell. Step into it to go home.`, 3200); rwHud(true, this); bountyEv('guardian'); chalWin(); save(); if (rwRegK() === 'hollows') shVictory(this); }
   update(t, ms) {
     if (this.redirect || this._hs) return;
@@ -835,7 +836,7 @@ class Expedition extends Farm {
     if (w.poise >= w.max * BOSS_POISE) this.bossStagger(w, BOSS_DAZE, 'Staggered!'); }
   bossStagger(w, secs, say) { if (w.move) { w.move.cancel(); w.move = null; } w.act = 'stagger'; w.stT = secs; w.poise = 0; w.slam = Math.max(w.slam, 1.5);
     w.spr.anims.timeScale = 1; w.spr.play(w.sp + '_hit');   /* it holds the last frame of its hurt pose while dazed */
-    this.dazeMark(w, secs); popNum(this, w.x, w.y - 46, say, '#F8D239', 9, 900); this.cam.shake(120, .005); sfx('crit'); }
+    this.dazeMark(w, secs); bloomBurst(this,w.x,w.y-29,0xffda6a,'spark',10); popNum(this, w.x, w.y - 46, say, '#F8D239', 9, 900); this.cam.shake(120, .005); sfx('crit'); }
   // the slam: a red ring under you fills, then bursts (quicker at half health)
   bossSlam(w, ph2) { const p = this.p, tx = p.x, ty = p.y - 4, ring = this.add.graphics().setDepth(-1), N = ph2 ? 24 : 33; let k = 0;
     const tick = this.time.addEvent({ delay: 30, repeat: N, callback: () => { k++; ring.clear(); ring.fillStyle(0xCB2A2A, .12 + k / N * .2).fillEllipse(tx, ty, 76 * k / N, 30 * k / N); ring.lineStyle(1, 0xFCE7A8, .8).strokeEllipse(tx, ty, 76, 30);
@@ -1135,15 +1136,16 @@ function rwWildlife(sc) { if (!sc.scene.isActive()) return; const n = sc.room.w,
 // ---------- every frame: the forest's light and life, the way-on markers and arrows to foes off screen ----------
 function rwTick(sc, dt) {
   if (!sc.rwfx) return;
+  if(calmBloom()){dt=0;sc.rwp.length=0;}
   sc.rwT += dt; const T0 = sc.rwT, cam = sc.cam.worldView, g = sc.rwfx, gl = sc.rwglow, n = sc.room.w, nh = sc.room.h, P = sc.rwp, wind = Math.sin(T0 * .3) * .6 + .4;
   const L = cam.x - 40, Rt = cam.right + 40, Tp = cam.y - 60, B = cam.bottom + 60, inView = (x, y) => x > L && x < Rt && y > Tp && y < B;
-  const emit = p => { if (P.length < 400) P.push(p); };
+  const emit = p => { if (P.length < [0,32,84,160][bloomQuality(sc)]) P.push(p); };
   sc.grade.setSize(sc.scale.width, sc.scale.height);
   if (sc.fogIm) { const p = sc.p; sc.fogIm.setPosition(p.x + Math.sin(sc.rwT * .5) * 3, p.y - 10); sc.fogIm.setScale(3.5 + Math.sin(sc.rwT * .8) * .08); }   /* the fog breathes round you */
   const swamp = !!sc.wat || rwSwamp(), poison = sc.room.wtype === 'poison';
   if (sc.wat) { const f = Math.floor(T0 * 3) % 4; if (f !== sc.watF) { sc.watF = f; sc.wat.setTexture('rww' + f); } }   /* the swamp's water ripples */
   for (const l of sc.lilies || []) if (l.by) l.im.y = l.by + Math.round(Math.sin(T0 * 1.2 + l.ph) * .6);
-  for (const o of sc.rwdeco) if (inView(o.im.x, o.im.y)) o.im.x = o.bx + Math.round(Math.sin(T0 * 1.6 + o.ph) * wind * o.a);
+  for (const o of sc.rwdeco) if (inView(o.im.x, o.im.y)) bloomBend(sc,o,T0,wind,o.a);
   // falling leaves from the canopy, pollen, motes drifting in the light shafts, dust at your feet
   if (Math.random() < dt * 5) { const tr = sc.tallProps[Math.floor(Math.random() * sc.tallProps.length)]; if (tr && inView(tr.x, tr.y)) emit({ k: 1, x: tr.x + rnd(-20, 20), y: tr.y - rnd(0, 10), z: rnd(30, 80), vx: rnd(3, 10), vy: rnd(8, 14), life: rnd(4, 7), t: 0, ph: rnd(0, 6),
     c: sc.room.kind === 'guardian' ? [0x6B5052, 0x978072, 0x5C4A44][Math.floor(Math.random() * 3)] : swamp ? [0x9BC246, 0x64B63B, 0xC8D070, 0x479757][Math.floor(Math.random() * 4)] : [0x64B63B, 0x9BC246, 0x479757, 0xE8BB5B, 0xCA8854][Math.floor(Math.random() * 5)] }); }
@@ -1352,6 +1354,7 @@ function discoveryFinish(sc,a,amount,message) {
   sc.discovery=null;
   if (S.run.diff==='nightmare' && ['curse','nest','thief','rubble'].includes(a.e.kind) &&
       (a.e.state==='prize' || amount>0)) S.run.relicFind=true;
+  if(amount) bloomBurst(sc,a.obj.x,a.obj.y,0xf7c460,'crown');
   a.e.state='done'; a.mark.destroy(); a.obj.destroy();
   S.gold+=amount;
   if (amount) sfx('coin');

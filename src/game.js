@@ -1031,7 +1031,7 @@ setInterval(() => { try { if (typeof S !== 'undefined' && S && S.named && typeof
 function achCheck() { if (!S || _achBusy || !S.named) return; _achBusy = true; try { const first = !S.ach; S.ach = S.ach || {}; let quiet = 0;   /* a save from before awards: one summary, not a burst of messages */
   for (const [id, name, , test, prize] of ACH) { if (S.ach[id]) continue; let ok = false; try { ok = test(); } catch (e) {} if (!ok) continue;
     S.ach[id] = S.day || 1; if (prize) { if (invRoom(prize, 1)) addItem(prize, 1); else S.ach[id + '_p'] = 1; }
-    if (first) quiet++; else setTimeout(() => { sfx('level'); toast(`Achievement: ${name}${prize ? ` · ${itemName(prize)}` : ''}`, 3000); hint('awards'); }, 300); save(); }
+    if (first) quiet++; else setTimeout(() => { sfx('level'); bloomReward(0xffdb76); toast(`Achievement: ${name}${prize ? ` · ${itemName(prize)}` : ''}`, 3000); hint('awards'); }, 300); save(); }
   if (quiet) setTimeout(() => { sfx('level'); toast(`${quiet} award${quiet > 1 ? 's' : ''} already earned: see your journal, Character › Awards`, 3600); hint('awards'); }, 1200);
   for (const [id, , , , prize] of ACH) if (S.ach[id + '_p'] && invRoom(prize, 1)) { addItem(prize, 1); delete S.ach[id + '_p']; toast(`+ ${itemName(prize)}`, 2200); }
   } finally { _achBusy = false; } }
@@ -1337,7 +1337,7 @@ function skWhy(id) { const n = SKILLS[id], r = skRank(id);
   if (S.run) return 'Skills can only be learned at home.';
   if (skFree() < n.cost) return n.cost > 1 ? `Needs ${n.cost} skill points.` : 'No skill points to spend.';
   return null; }
-function skBuy(id) { if (skWhy(id)) return false; const hm = heroMax(), mm = monMax(); skS().ranks[id] = skRank(id) + 1; SKC = null;
+function skBuy(id) { if (skWhy(id)) return false; const hm = heroMax(), mm = monMax(); skS().ranks[id] = skRank(id) + 1; bloomReward(0xa7ecff); SKC = null;
   S.hero.hp += heroMax() - hm; S.mon.hp += monMax() - mm;   // a bigger health bar keeps the health you were missing
   if (SKILLS[id].type === 'ultimate') hint('ultimate');
   if (SKILLS[id].type === 'ultimate') { const u = skS().ults, k = u.indexOf(null); if (k >= 0 && !u.includes(id)) u[k] = id; }
@@ -2217,13 +2217,15 @@ class Farm extends Phaser.Scene {
     if (kind === 'melee') { if (dir === 'left') o.setFlipX(true); else if (dir === 'down') o.setAngle(90); else if (dir === 'up') o.setAngle(-90); }
     else if (kind === 'burst') o.setOrigin(.5, 30 / 32); else { o.setOrigin(.75, .5); if (ang != null) o.setRotation(ang); }
     o.play(k + '_' + kind); o.once('animationcomplete', () => o.destroy()); return o; }
-  fx(x, y, name, flip) { if (name === 'level_up') sfx('sparkle'); if (!this.anims.exists('fx_' + name)) return; this._fxn = this._fxn || 0; if (this._fxn > 36) return; this._fxn++;   // at most 36 sparks at once
+  fx(x, y, name, flip) { if (name === 'level_up') { sfx('sparkle'); bloomBurst(this,x,y,0xffdb79,'crown',14); }
+    if(name==='heal_sparkles') bloomBurst(this,x,y,0x92f6a9,'heal');
+    if (!this.anims.exists('fx_' + name)) return; this._fxn = this._fxn || 0; if (this._fxn >= [8,14,24,36][bloomQuality(this)]) return; this._fxn++;   // at most 36 sparks at once
      const o = this.add.sprite(x, y, 'fx', 0).setDepth(9987).setFlipX(!!flip); o.play('fx_' + name); o.once('destroy', () => this._fxn--); o.once('animationcomplete', () => o.destroy()); return o; }
   // Emberkin's line grows into its next form when it reaches the level
   evolve(from) {
     const to = monSp(); if (to === from) return; const m = this.mon, spr = this.mspr;
     if (S.mon.name === SPECIES[from].name) S.mon.name = SPECIES[to].name;
-    spr.anims.stop(); spr.setTexture(monTex(to), 1).setOrigin(.5, spOY(to)); spr.sp = to; m.act = null;
+    spr.anims.stop(); spr.setTexture(monTex(to), 1).setOrigin(.5, spOY(to)); spr.sp = to; m.act = null; bloomBurst(this,m.x,m.y-8,EL.col[SPECIES[to].type],'crown',20);
     this.fx(m.x, m.y - 14, 'level_up'); spr.setTint(0xfff3c0); this.time.delayedCall(260, () => spr.clearTint());
     toast(`What? ${SPECIES[from].name} evolved into ${SPECIES[to].name}! Its work area is now ${jobSize()}×${jobSize()}.`, 3600);
   }
@@ -2353,9 +2355,11 @@ class Farm extends Phaser.Scene {
       o.setAlpha(behind ? .35 : 1); }
   }
   pop(x, y, items) { sfx('get'); let i = 0; for (const id of Object.keys(items)) {
+    const tint=({uncommon:0x88e791,rare:0x81caff,epic:0xcf9aff,legend:0xffc555})[rarity(id)];
+    if(tint) bloomBurst(this,x*T+8+i*9,y*T,tint,'crown',rarity(id)==='legend'?18:6);
     const im = this.add.image(x * T + 8 + (i - .5) * 9, y * T + 4, itemIcon(id)).setDisplaySize(10, 10).setDepth(9990);
     this.tweens.add({ targets: im, y: im.y - 14, alpha: 0, duration: 900, delay: i * 80, onComplete: () => im.destroy() }); i++; } }
-  chips(x, y, col) { for (let i = 0; i < 5; i++) { const c = this.add.rectangle(x, y, 2, 2, col).setDepth(9990); this.tweens.add({ targets: c, x: x + rnd(-10, 10), y: y + rnd(-12, 2), alpha: 0, duration: 380, onComplete: () => c.destroy() }); } }
+  chips(x, y, col) { bloomBurst(this,x,y,col,'chip',7); }
 
   // ---------- actions ----------
   use() {
@@ -2600,7 +2604,7 @@ class Farm extends Phaser.Scene {
     }
     for (const a of this.animals) this.animalWander(a, dt);
     this.rainG.clear(); if (S.rain || S.weather === 'snow') this.drawRain(dt);
-    if (S.weather === 'storm' && Math.random() < dt * .25) { const f = $('flash'); f.style.opacity = .55; setTimeout(() => f.style.opacity = 0, 90); }
+    if (!calmBloom() && this.scene.key==='farm' && S.weather === 'storm' && Math.random() < dt * .25) { const f = $('flash'); f.style.opacity = .55; setTimeout(() => f.style.opacity = 0, 90); }
     this.guideUpdate(dt); this.campTick(dt); this.herdTick && this.herdTick(dt); resFollowTick(this, dt); valleyTickLife(this, dt); this.prologueCheck(); this.restoredCheck(); this.placeAll(); valleyTick(this, dt);
   }
   followMon(dt) {
@@ -2697,10 +2701,13 @@ class Farm extends Phaser.Scene {
     const g = this.rainG, w = this.scale.width, h = this.scale.height, z = this.cam.zoom, cx = w / 2, cy = h / 2;
     const snow = S.weather === 'snow', storm = S.weather === 'storm';
     g.lineStyle(1, 0x9DB8D8, storm ? .7 : .55); g.fillStyle(0xF4F4FA, .85);
-    for (const d of this.drops) { d[1] += dt * (snow ? .25 : storm ? 2.4 : 1.6); d[0] -= dt * (snow ? .05 + Math.sin(d[1] * 9) * .05 : storm ? .6 : .25); if (d[1] > 1) { d[1] -= 1; d[0] = Math.random() * 1.2; } if (d[0] < 0) d[0] += 1.2;
+    const quality=bloomQuality(this),stride=[6,3,2,1][quality];
+    if(!quality) dt=0;
+    for (let i=0;i<this.drops.length;i+=stride) { const d=this.drops[i]; d[1] += dt * (snow ? .25 : storm ? 2.4 : 1.6); d[0] -= dt * (snow ? .05 + Math.sin(d[1] * 9) * .05 : storm ? .6 : .25); if (d[1] > 1) { d[1] -= 1; d[0] = Math.random() * 1.2; } if (d[0] < 0) d[0] += 1.2;
       const X = cx + (d[0] * w - cx) / z, Y = cy + (d[1] * h - cy) / z; if (snow) g.fillRect(X, Y, 1.5, 1.5); else g.lineBetween(X, Y, X - (storm ? 6 : 3), Y + 8); }
   }
   placeAll() {
+    bloomFrame(this);
     const p = this.p, m = this.mon;
     this.pspr.setPosition(Math.round(p.x), Math.round(p.y) + 1).setDepth(p.y);
     this.mspr.setPosition(Math.round(m.x), Math.round(m.y)).setDepth(m.y); this.monGlow(m); this.monToy(m);
@@ -2802,6 +2809,7 @@ function shieldDamage(sc, from, dmg) {
   sc.parryUntil = 0;
   popNum(sc, sc.p.x, sc.p.y - 50, parry ? 'Parry!' : 'Block', parry ? '#F8D239' : '#8FD3F4', 9, 650);
   sfx(parry ? 'parry' : 'guard');
+  bloomBurst(sc,sc.p.x,sc.p.y-10,parry?0xffe295:0x9fdcff,parry?'ring':'spark',parry?12:4);
   if (!parry) return Math.max(1, Math.round(dmg * .4));
   sc.heroInv = now + 300;
   sc.counterUntil = now + 1500;
@@ -2816,7 +2824,7 @@ function guardianArrival(sc, name, swamp) {
   title.textContent = name;
   card.append(swamp ? 'Sunken Hollows' : 'Rootwood', title);
   document.body.append(card);
-  if (!opts.reduceMotion) card.animate?.([{opacity:0, transform:'translateY(-6px)'},{opacity:1,offset:.16},{opacity:1,offset:.8},{opacity:0}], 1400);
+  if (!calmBloom()) card.animate?.([{opacity:0, transform:'translateY(-6px)'},{opacity:1,offset:.16},{opacity:1,offset:.8},{opacity:0}], 1400);
   const remove = () => card.remove();
   sc.events.once('shutdown', remove);
   setTimeout(remove, 1400);
@@ -3818,7 +3826,7 @@ Object.assign(Farm.prototype, {
       ppl.forEach((o, i) => { play(o, 'walk_up'); this.tweens.add({ targets: o.s, alpha: 1, duration: 400 });
         this.tweens.add({ targets: o.s, y: p.y + 2.2 * T, duration: 1900 + i * 150, onUpdate: () => o.s.setDepth(o.s.y), onComplete: () => { play(o, 'idle_up'); if (!--left) next(); } }); }); };
     const hollisIn = next => { g.x = (p.tx + 2) * T; g.y = (p.ty + 6) * T; g.spr.setPosition(g.x, g.y); this.guideWalk([[p.tx + 2, p.ty]], () => { g.dir = 'left'; next(); }); };
-    const bloom = next => camLook(this, dx * T + 8, (dy - 4) * T, 2200, () => { sfx('sparkle'); SND.jingle('opened'); this.cam.flash(500, 255, 240, 250);
+    const bloom = next => camLook(this, dx * T + 8, (dy - 4) * T, 2200, () => { sfx('sparkle'); SND.jingle('opened'); if(!calmBloom()) this.cam.flash(500, 255, 240, 250);
       rootBloom(this, false); for (let i = 0; i < 10; i++) this.time.delayedCall(i * 260, () => this.fx(dx * T + 8 + rnd(-48, 48), (dy - 5) * T + rnd(-24, 24), 'leaf_whirl'));
       this.time.delayedCall(3200, next); });
     talkSeq(this, [
@@ -5042,7 +5050,7 @@ function eatHeld(slot = S.sel) {
   if (fight) eatHeld.t = now + EAT_FIGHT_CD * 1000;
   const gain = Math.min(it.eat, MAX_EN - S.energy), hp0 = S.hero.hp; S.energy += gain; S.hero.hp = Math.min(heroMax(), S.hero.hp + Math.round(it.eat / 2 * (fight && it.meal ? 2 : 1) * (1 + sk('heal_food') / 100 + (regular('iris') ? .15 : 0) + eqChef()))); s.n--; if (!s.n) S.inv[slot] = null;   /* a cooked meal heals double in a fight (10 Dec 2026) */
   if (fedNow) { S.fed = s.id; S.fedDay = S.day; toast(`Well Fed for your next run: ${fedSay(s.id)}.`, 2600); } save(); ui();
-  sfx('eat'); setTimeout(() => sfx('heal'), 180);
+  sfx('eat'); bloomReward(0x9dedaa,'heal'); setTimeout(() => sfx('heal'), 180);
   const healed = Math.round(S.hero.hp - hp0);   /* just a + over your head: health in green, and energy in yellow when that's all it gave (the developer, 5 Dec 2026) */
   if (sc && sc.p && sc.floatNum) { if (healed > 0) sc.floatNum(sc.p.x, sc.p.y - 38, '+' + healed, '#9BE07A'); else if (gain > 0) sc.floatNum(sc.p.x, sc.p.y - 38, '+' + gain, '#F8D239'); }
   return true;
@@ -5056,7 +5064,7 @@ function feedMon(slot = S.sel) {
   const sc = window.scene, now = performance.now(), fight = !!(sc && sc.wasFighting);
   if (fight && (feedMon.t || 0) > now) { toast(`${S.mon.name} is still eating: ready again in ${Math.ceil((feedMon.t - now) / 1000)}s`, 1200); return true; }
   if (fight) feedMon.t = now + EAT_FIGHT_CD * 1000;
-  sfx('eat'); setTimeout(() => sfx('heal'), 180); const hp0 = S.mon.hp; S.mon.hp = Math.min(monMax(), S.mon.hp + it.mfood);
+  sfx('eat'); if(window.scene?.mon) bloomBurst(scene,scene.mon.x,scene.mon.y-9,0x9dedaa,'heal'); setTimeout(() => sfx('heal'), 180); const hp0 = S.mon.hp; S.mon.hp = Math.min(monMax(), S.mon.hp + it.mfood);
   if (S.mon.mealDay !== S.day) { S.mon.mealDay = S.day; bondEarn(S.mon, MEAL_BOND); }
   s.n--; if (!s.n) S.inv[slot] = null; save(); ui();
   if (sc && sc.mon && sc.floatNum) sc.floatNum(sc.mon.x, sc.mon.y - 34, '+' + Math.round(S.mon.hp - hp0), '#9BE07A');   /* just a + over its head (the developer, 5 Dec 2026) */
@@ -5091,6 +5099,7 @@ Object.assign(Farm.prototype, {
     // every weapon works on the move and any way you aim: nothing here stops you walking. Standing still you see the swing or draw; running, you keep running.
     if (mastLv(wKind(Wp.id)) >= 50) { this.mstroke = (this.mstroke || 0) + 1; if (this.mstroke % 5 === 0) H.crit = 1; }   /* Masterstroke */
     const atk = H.atk * stMul(p, 'out') * big * skAtkMul(this, Wp, heavy), d = heroAim(this), kbx = heavy ? 3 : big > 1 ? 2 : 1; p.dir = this.dirOf(d[0], d[1], p.dir);
+    bloomSwing(this,wKind(wpnId(Wp)),d,Wp.reach,gem?.el,heavy);
     const anim = 'f_' + (Wp.anim || { melee: 'sword', ranged: 'sling', magic: 'staff' }[Wp.kind]) + '_' + p.dir;
     { const A = this.anims.get(anim); p.shootT = now + Math.min(360, A ? A.duration : 320); this.pspr.play(anim); }   // the swing or draw shows even while you run
     if (Wp.kind === 'melee') {
@@ -5163,7 +5172,7 @@ Object.assign(Farm.prototype, {
       try { this.anims.resumeAll(); const k = this._slow || 1; this.tweens.timeScale = k; this.time.timeScale = k; } catch (e) {} };
     setTimeout(go, ms); },
   // a dodge just before a blow lands: the world slows for a moment
-  perfectDodge() { if (this.perfDone) return; this.perfDone = true; relicDodge(this); stat('perfect'); skPerfect(this); popNum(this, this.p.x, this.p.y - 48, 'Perfect!', '#8FD3F4', 10, 900); sfx('sparkle'); if (!opts.reduceMotion) this.cam.flash(120, 190, 230, 255);
+  perfectDodge() { if (this.perfDone) return; this.perfDone = true; relicDodge(this); stat('perfect'); skPerfect(this); bloomBurst(this,this.p.x,this.p.y,0x99edff,'ring'); popNum(this, this.p.x, this.p.y - 48, 'Perfect!', '#8FD3F4', 10, 900); sfx('sparkle'); if (!calmBloom()) this.cam.flash(120, 190, 230, 255);
     this._slow = SLOWMO; try { this.time.timeScale = SLOWMO; this.tweens.timeScale = SLOWMO; this.anims.globalTimeScale = SLOWMO; } catch (e) {}
     clearTimeout(this._slowT); this._slowT = setTimeout(() => { this._slow = 0; try { if (!this._hs) { this.time.timeScale = 1; this.tweens.timeScale = 1; } this.anims.globalTimeScale = 1; } catch (e) {} }, SLOWMO_MS); },
   // holding attack with a weapon: a ring fills round your feet; let go when it's full for a heavy blow
@@ -5176,7 +5185,7 @@ Object.assign(Farm.prototype, {
     if (fire && full) { const h = held(); if (h && ITEMS[h.id].weapon && WEAPONS[h.id]) { this.p.act = null; this.heroAttack(WEAPONS[h.id], true); } } },
   heroDodge() {
     const p = this.p, now = this.time.now; if ((p.act && !p.atk) || (this.dodgeCd || 0) > now || modalOpen() || this.sleeping || stStun(p)) return;
-    sfx('dodge'); if (stHas(p, 'rooted')) { p.st.rooted.t = 0; popNum(this, p.x, p.y - 48, 'Broke free!', '#9BC246', 8, 800); }   /* a dodge tears free of roots */
+    sfx('dodge'); this.dashTrailUntil=now+185; bloomBurst(this,p.x,p.y,0xa0d8ea,'Gale',5); if (stHas(p, 'rooted')) { p.st.rooted.t = 0; popNum(this, p.x, p.y - 48, 'Broke free!', '#9BC246', 8, 800); }   /* a dodge tears free of roots */
     if (p.atk) { p.act = null; p.atk = false; this.pspr.off('animationcomplete'); }   // a dodge cancels a swing
     { const v = stickVec(this); if (v[0] || v[1]) p.dir = this.dirOf(v[0], v[1], p.dir); }   // dive the way you're pushing
     this.dodgeLen = Math.max(500, 1200 - heroStat('dex') * 20) * (1 - Math.min(40, sk('dodge_cd')) / 100); this.dodgeCd = now + this.dodgeLen; this.heroInv = now + 400 + sk('dodge_safe'); this.dodgeAt = now; this.perfDone = false; if (this.charging) this.heavyEnd(false);
@@ -5209,7 +5218,7 @@ Object.assign(Farm.prototype, {
     sfx(o?.impact || 'hit');
     if (crit) {
       sfx('crit');
-      if (!opts.reduceMotion) {
+      if (!calmBloom()) {
         const burst = this.add.graphics().setPosition(w.x, w.y - 12).setDepth(9998);
         burst.lineStyle(2, 0xF8D239, 1);
         for (let i = 0; i < 6; i++) {
@@ -5233,7 +5242,9 @@ Object.assign(Farm.prototype, {
     if (stHas(w, 'exposed')) dmg = Math.max(1, Math.round(dmg * STATUS.exposed.inc));
     if (w.en && !w.twist && typeof SHIELD_R !== 'undefined' && this.wilds.some(o => o !== w && o.twist === 'shield' && o.hp > 0 && Math.hypot(o.x - w.x, o.y - w.y) < SHIELD_R)) { dmg = Math.max(1, Math.round(dmg * .5)); if ((w.shSaid || 0) < this.time.now) { w.shSaid = this.time.now + 1500; popNum(this, w.x, w.y - 42, 'Shielded', '#8FD3F4', 8, 700); } }   /* a Shielding elite halves the damage to foes near it */
     if (el && ch && Math.random() < ch) this.statusOn(w, EL.status[el], dmg);
-    w.hp = Math.max(0, w.hp - dmg); w.aggro = true; w.target = from === this.p ? 'hero' : 'mon';
+    w.hp = Math.max(0, w.hp - dmg);
+    bloomBurst(this,w.x,w.y-11,crit?0xffd867:(el && EL.col[el])||0xffe8c1,w.hp<=0?'ring':crit?'spark':el||'chip',w.hp<=0?13:crit?8:4);
+    w.aggro = true; w.target = from === this.p ? 'hero' : 'mon';
     if (w.en && w.en.boss && this.bossHit) { this.floatNum(w.x, w.y - 30, crit ? '✦ ' + dmg + '!' : dmg, crit ? '#F8D239' : '#fff'); this.bossHit(w, dmg * (o && o.heavy && from === this.p ? 1 + sk('heavy_poise') / 100 : 1), from); }   /* a guardian doesn't flinch: it flashes, and its stagger bar fills */
     else { const big = o && o.heavy, kb = (o && o.kb) || 1, armoured = w.act === 'wind' || w.act === 'strike', now = this.time.now;
       this.shove(w, from, kb >= 3 ? KB_PX.heavy : kb >= 2 ? KB_PX.finisher : KB_PX.hit * (crit ? 1.5 : 1), big);

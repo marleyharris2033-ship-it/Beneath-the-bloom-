@@ -331,6 +331,8 @@ function adoptCare(s) {
 }
 adoptCare(S);
 function bondEarn(c, points) {
+  const sc=globalThis.scene;
+  if(c===S.mon && points>0 && sc?.mspr?.visible && sc.mon && !sc.mon.rejoin) bloomBurst(sc,sc.mon.x,sc.mon.y-18,0xff91aa,'heart',3);
   c.bond = Math.min(5 * BOND_HEART, (c.bond || 0) + points);
 }
 function careSummary(c) {

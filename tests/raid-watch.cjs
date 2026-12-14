@@ -4,7 +4,7 @@ const part=(a,b)=>raids.slice(raids.indexOf(a),raids.indexOf(b,raids.indexOf(a))
 const noop=()=>{}, S={day:8,sh:{end:7},hero:{hp:50},gold:0,objs:{},res:{},raid:{}};
 const buttons={}, messages=[],bag={},sc={wilds:[],drawObj:noop};
 let slots=0, panel='';
-const ctx=vm.createContext({S,document:{body:{classList:{contains:()=>false}}},scene:null,
+const ctx=vm.createContext({bloomBurst(){},S,document:{body:{classList:{contains:()=>false}}},scene:null,
  modalOpen:()=>false,modal:(html,wire)=>{panel=html;wire()},closeBtn:'',closeModal:noop,$:k=>buttons[k]||={},
  toast:x=>messages.push(x),heroMax:()=>100,ui:noop,save:noop,questUi:noop,setTimeout:noop,
  invAdd:(id,n)=>{const got=Math.min(n,slots);slots-=got;bag[id]=(bag[id]||0)+got;return n-got},

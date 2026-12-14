@@ -143,7 +143,7 @@ function shVictory(sc) { const H = shS(); stat('bog'); if (H.reunion) return; H.
   sc.time.delayedCall(1600, () => {
     if (boss && boss.spr) boss.spr.setVisible(false);
     const m = sc.mariV = sc.add.sprite(bx, by, 'wl_marigold', 0).setOrigin(.5, 56 / 64).setDepth(by).setAlpha(0); mariAnims(sc);
-    m.play('mari_idle'); sc.tweens.add({ targets: m, alpha: 1, duration: 900 }); sc.fx(bx, by - 16, 'level_up'); sc.cam.flash(400, 200, 255, 200);
+    m.play('mari_idle'); sc.tweens.add({ targets: m, alpha: 1, duration: 900 }); sc.fx(bx, by - 16, 'level_up'); bloomBurst(sc,bx,by-12,0xbff3c4,'Leaf',20); if(!calmBloom()) sc.cam.flash(400, 200, 255, 200);
     toast('The black wax cracks off her shell and sinks. The water clears.', 3000);
     const ex = sc.room.w / 2 * T, ey = (sc.room.h - 3) * T, g = sc.textures.exists('npc_guide') ? sc.add.sprite(ex, ey, 'npc_guide', 112 + 6).setOrigin(.5, 1).setDepth(ey) : null;
     sc.time.delayedCall(2600, () => {

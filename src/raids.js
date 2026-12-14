@@ -112,7 +112,7 @@ function fortTick(sc,G,foes,dt) {
       f.wait=6;
       const heal=(u,max,pos)=>{
         if (!near(pos,64)||u.hp<=0||u.hp>=max) return;
-        const n=Math.min(max-u.hp,Math.ceil(max*.04*f.tier)); u.hp+=n;
+        const n=Math.min(max-u.hp,Math.ceil(max*.04*f.tier)); u.hp+=n; bloomBurst(sc,pos.x,pos.y-9,0x8be785,'heal');
         popNum(sc,pos.x,pos.y-34,'+'+n,'#8be785',9,700);
       };
       heal(S.hero,heroMax(),sc.p);
@@ -211,7 +211,7 @@ function strikeFort(sc,G,w,dt) {
   w.windFort=1.6;
   w.spr.play(w.sp+'_atk_'+w.dir,true);
   o.wear=Math.min(defenceLimit(o),(o.wear||0)+1);
-  sc.fx(x,y,'rock_smash');
+  bloomBurst(sc,x,y-6,0xc39164,'chip'); sc.fx(x,y,'rock_smash');
   sc.drawObj(key);
   if (brokenFort(o)) {
     G.forts=G.forts.filter(f=>f.key!==key);
@@ -298,7 +298,7 @@ function seedTick(sc,dt) {
     sc.seedFull=true; return;
   }
   if (invAdd('tree_seed',1)) return;
-  R.seed='got'; sc.seedDrop.destroy(); save(); ui(); questUi(); sfx('sparkle');
+  R.seed='got'; bloomBurst(sc,sc.seedDrop.x,sc.seedDrop.y,0xaeffeb,'crown',18); sc.seedDrop.destroy(); save(); ui(); questUi(); sfx('sparkle');
   toast('The Rootgate gave you a Crystal Seed. Plant it on two clear tiles.',4200);
 }
 const raidMain=()=>!raidOpen()?'':crystalOwed()?'<b>The Crystal Seed</b><div>Walk to the glowing hollow of the Rootgate to collect its seed.</div>'
@@ -335,6 +335,7 @@ function raidTick(sc, dt) { if (sc.scene.key !== 'farm' || S.run) return; const 
   for (const t of towers) { const D = TOWER[t.k]; if ((G.cd[t.key] = (G.cd[t.key] || 0) - dt) > 0) continue;
     const distance = w => Math.hypot(w.x - t.x, w.y - 8 - t.y);
     const near = foes.filter(w => w.hp > 0 && distance(w) < D.r); if (!near.length) continue; G.cd[t.key] = D.cd;
+    bloomBurst(sc,t.x,t.y-(D.floor?0:14),D.tint||(D.burst?0xff874c:0xffdc93),D.floor?'ring':'spark',5);
     if (D.status) {
       const targets = D.cloud ? foes.filter(w => w.hp > 0 && distance(w) <= D.cloud)
         : D.count ? near.sort((a,b) => distance(a)-distance(b)).slice(0,D.count) : near;
@@ -378,7 +379,8 @@ function raidAid(sc,G) {
   const actions=[], note=msg=>{actions.push(msg); G.help[msg]=(G.help[msg]||0)+1;};
   function mend(unit,max,portion) {
     if (!unit || unit.hp<=0 || unit.hp>=max) return false;
-    unit.hp=Math.min(max,unit.hp+Math.ceil(max*portion)); return true;
+    unit.hp=Math.min(max,unit.hp+Math.ceil(max*portion));
+    const pos=unit===S.hero?sc.p:unit; if(pos) bloomBurst(sc,pos.x,pos.y-10,0x8be785,'heal'); return true;
   }
   if (G.crew.includes('bram')) {
     const b=G.targets.filter(b=>b.o.wear && !brokenFort(b.o) && S.objs[b.key]===b.o)
@@ -465,6 +467,7 @@ function raidEnd(sc, how) { const G = sc.raid, R = raidS(); if (!G || G.done) re
   for (const t of G.temp) t.spr.destroy(); for (const w of sc.wilds.filter(w => w.raid)) { w.hp = 0; if (w.aura) w.aura.destroy(); sc.tweens.add({ targets: w.spr, alpha: 0, duration: 600, onComplete: () => { w.spr.destroy(); const i = sc.wilds.indexOf(w); if (i >= 0) sc.wilds.splice(i, 1); } }); }
   const damage=(G.targets||[]).filter(b=>b.o.wear).length;
   if (damage) setTimeout(()=>toast(`${damage} damaged. Use a marked defence to repair it.`,3000),4000);
+  if(how==='won') bloomBurst(sc,G.x,G.y-12,0x9bffe7,'crown',24);
   const defXp = defEnd(sc, G, how === 'won'); raidUi(null); sc.raid = null; const tut = G.tut;
   if (G.practice) { if (how === 'won') { stat('pgraid'); S.gold += 50; toast('Practice done! +50g. The real thing comes at night.', 3000); } else if (how !== 'won') toast('Practice over.', 2000); save(); ui(); return; }
   if (how === 'won') { S.raidsWon = (S.raidsWon || 0) + 1; stat('raid'); R.chp = G.tut ? R.chp : G.hp / G.max; const got = raidReward(false); SND.jingle && SND.jingle('chief');

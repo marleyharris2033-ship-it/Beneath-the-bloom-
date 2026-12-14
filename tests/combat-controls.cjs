@@ -20,7 +20,7 @@ let pad, modal=false, rolls=0;
 const scene = window.scene = {p:{x:10,y:10},scene:{key:'rootwood'},events:{once:nothing},time:{now:1000,delayedCall:nothing},
   heavyEnd:nothing,hitStop:nothing,heroDodge(){rolls++},cam:{shake:nothing},pspr:{setTint:nothing},
   floatNum:nothing,foeStatus:nothing,bossHit:nothing,wilds:[]};
-const ctx = vm.createContext({window,document,scene,S,$,navigator:{getGamepads:()=>[pad]},addEventListener:window.addEventListener,
+const ctx = vm.createContext({calmBloom:()=>ctx.opts.reduceMotion,bloomBurst(){},window,document,scene,S,$,navigator:{getGamepads:()=>[pad]},addEventListener:window.addEventListener,
   applyHud:nothing,modalOpen:()=>modal,stStun:()=>false,stHas:()=>false,chalTw:()=>false,wEl:nothing,armRes:()=>1,
   heroTaken:n=>n,ui:nothing,popNum:nothing,sfx:n=>sounds.push(n),held:nothing,sk:()=>0,opts:{reduceMotion:true},HITSTOP_MS:[40,85]});
 const run = s => vm.runInContext(s,ctx);

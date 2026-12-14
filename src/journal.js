@@ -50,7 +50,7 @@ const elBadge = t => BL['el_' + String(t).toLowerCase()] ? 'el_' + String(t).toL
 const RAR = { '': 'Common', uncommon: 'Uncommon', rare: 'Rare', epic: 'Epic', legend: 'Legendary' };
 const tierOf = id => RELICS[id] ? 'Guardian relic' : /iron/.test(id) ? 'Iron' : /copper/.test(id) ? 'Copper' : /crystal|ember/.test(id) ? 'Crystal' : /stone/.test(id) ? 'Stone' : /leather|wool/.test(id) ? 'Leather' : /bark|wood|oak|club/.test(id) ? 'Wood' : /fiber|straw|flower/.test(id) ? 'Plant fiber' : /gold/.test(id) ? 'Gold' : 'Basic';
 // screen shake can be switched off in Display settings
-{ const C = Phaser.Cameras.Scene2D.Camera.prototype, sh = C.shake; C.shake = function (...a) { return opts.noShake ? this : sh.apply(this, a); }; }
+{ const C = Phaser.Cameras.Scene2D.Camera.prototype, sh = C.shake; C.shake = function (...a) { return opts.noShake || calmBloom() ? this : sh.apply(this, a); }; }
 
 // ---- the shell ----
 // The journal's index and history (the menu brief, 9 Dec 2026). The book opens on an index (Character, Bloombeasts, Town, Recipes,
@@ -630,7 +630,7 @@ JP.craft = {
     if (a === 'qty') { const r = RECIPES[st.pick], m = Math.max(1, craftMax(r)); st.n = el.dataset.d === 'max' ? m : jClamp(st.n + +el.dataset.d, 1, Math.max(1, m)); return recSheet(st); }
     if (a === 'make') { const r = RECIPES[st.pick], n = st.n; if (!craftCan(r, n)) return toast('Not enough materials'); if (r.site) return J.close(() => buildAsk(r.site));   /* a coop or barn: choose its spot on the farm */ const old = toolKind(r.out) && Object.keys(r.need).find(id => toolKind(id) === toolKind(r.out)), slot = old ? S.inv.findIndex(q => q && q.id === old) : -1;   /* a better tool takes the old one's place in your hotbar */
       if (!invRoom(r.out, r.n * n) && slot < 0) return toast('Your inventory is full!');
-      for (let k = 0; k < n; k++) { for (const [id, c] of Object.entries(r.need)) matTake(id, c); if (r.gold) S.gold -= r.gold; addItem(r.out, r.n); questEv('craft', r.out); } gainXP(2 * n);   /* a recipe with gold (a second forge) costs it too */
+      for (let k = 0; k < n; k++) { for (const [id, c] of Object.entries(r.need)) matTake(id, c); if (r.gold) S.gold -= r.gold; addItem(r.out, r.n); questEv('craft', r.out); } bloomReward(0xffbd73,'spark'); gainXP(2 * n);   /* a recipe with gold (a second forge) costs it too */
       if (slot >= 0 && !S.inv[slot]) { const j = S.inv.findIndex(q => q && q.id === r.out); if (j >= 0) { S.inv[slot] = S.inv[j]; S.inv[j] = null; } }
       else if (ITEMS[r.out] && (ITEMS[r.out].weapon || ITEMS[r.out].tool || ITEMS[r.out].place || MACH[r.out])) toHotbar(r.out);   /* what you make to use or place goes where you can tap it */
       save(); ui(); toast(`Made ${itemName(r.out)}${r.n * n > 1 ? ' ×' + r.n * n : ''}`, 1400); st.n = 1;
@@ -784,8 +784,9 @@ JP.set = {
       ${jRow(SVGI.frame, 'Customise the HUD', 'Move, resize, hide or show every part of the screen: joystick, action and dodge buttons, skills, hotbar, clock, quest box. Portrait and landscape are set separately.', btn('hud', 'Customise'))}
       ${jRow(SVGI.reset, 'Reset layout', 'Put the controls back where they started.', btn('hudreset', 'Reset'))}
       ${fine ? `<details class="jdet"><summary>Keyboard</summary><p class="jp">WASD or arrows to walk · Space to use · J attack · K dodge · 1–0 hotbar · Tab the journal · I the inventory · M the map · Esc closes menus</p></details>` : ''}`; }
-    if (st.t === 'disp') main = `<h3 class="jh3">Motion</h3>${jRow('', 'Reduce motion', 'Calmer menus: no page turns or sliding sheets.', jTog('rm', opts.reduceMotion))}
+    if (st.t === 'disp') main = `<h3 class="jh3">Motion</h3>${jRow('', 'Reduce motion', 'Calmer menus and scenery, fewer flashes and no camera shake.', jTog('rm', opts.reduceMotion))}
       ${jRow('', 'Screen shake', 'The camera shakes on big hits.', jTog('shake', !opts.noShake))}
+      ${jRow('', 'Visual effects', 'Tap to cycle detail. Busy scenes automatically use fewer particles.', '<button class="jbtn" data-a="effects">'+({low:'Low',medium:'Medium',high:'High'}[opts.effects]||'High')+'</button>')}
       <h3 class="jh3">Sound</h3>${[['vall', 'Volume', 'all'], ['vsfx', 'Sound effects', 'sfx'], ['vmus', 'Music', 'mus']].map(([k, n, f]) => { const v = Math.round(((opts.vol || {})[f] ?? (f === 'mus' ? .5 : .8)) * 100);
         return `<div class="jslide"><span>${n}</span><input type="range" min="0" max="100" step="5" value="${v}" data-in="${k}" aria-label="${n}"><b>${v}%</b></div>`; }).join('')}
       <p class="jhint">On iPhone, if you hear nothing, check the silent switch on the side of the phone.</p>`;
@@ -816,6 +817,7 @@ JP.set = {
       else { const had = typeof S.freeGold0 === 'number'; S.gold = had ? S.freeGold0 : 500; delete S.freeGold0; note = `Back to normal: ${S.gold.toLocaleString()}g${had ? '' : ' (your gold from before was not recorded, so you have the starting purse)'}`; }
       save(); ui(); toast(note, 3200); return J.draw(); }
     if (a === 'auto') { opts.autoTool = !opts.autoTool; saveOpts(); return J.draw(); }
+    if (a === 'effects') { opts.effects = ({low:'medium',medium:'high',high:'low'})[opts.effects] || 'low'; saveOpts(); return J.draw(); }
     if (a === 'rm') { opts.reduceMotion = !opts.reduceMotion; saveOpts(); return J.draw(); }
     if (a === 'shake') { opts.noShake = !opts.noShake; saveOpts(); return J.draw(); }
     if (a === 'hud') return later(() => hudEdit(true));
