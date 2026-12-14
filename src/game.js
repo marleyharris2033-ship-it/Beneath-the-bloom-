@@ -4462,9 +4462,14 @@ Object.assign(Farm.prototype, {
     const o = S.objs[k], [x, y] = k.split(',').map(Number); if (this.objSpr[k]) { this.objSpr[k].destroy(); delete this.objSpr[k]; } if (!o || o.part) return;
     const w = objW(o.t), tex = S.raid?.growing===k && o.t==='raid_crystal' ? 'tree_bud' : o.t === 'trough' && !o.food ? 'trough_e' : o.t === 'cheese_press' && o.out ? 'cheese_mf' : OBJ_TEX[o.t];
     const im = this.add.image(x * T + w * 8, (y + 1) * T, isChest(o.t) ? chestTex(this, tex, o.col) : tex).setOrigin(.5, 1).setDepth((y + 1) * T - 2);
+    if (o.wear && DEFENCE[o.t]) {
+      im.setTint(brokenFort(o)?0x987479:0xffbe88);
+      const badge=this.add.text(x*T+w*8,y*T-im.height+10,brokenFort(o)?'×':'!',{fontSize:'12px',color:'#ffdf82',stroke:'#3a3a50',strokeThickness:3}).setOrigin(.5).setDepth(9970);
+      im.on('destroy',()=>badge.destroy());
+    }
     if (ITEMS[o.t].floorTrap) im.setDepth(-1);
     if (isChest(o.t)) chestLabel(this, o, im, x * T + w * 8); if (DISP[o.t]) dispDraw(this, o, im, o.t);   /* chest labels and colours, displays (src/displays.js) */
-    if (ITEMS[o.t].light) { const g = this.add.ellipse(x * T + 8, y * T - (o.t === 'lamp' ? 22 : 10), 44, 32, 0xFFD27A, .3).setBlendMode(Phaser.BlendModes.ADD).setDepth(9002); g.setVisible(this.nightA > .05); im.on('destroy', () => g.destroy()); (this.glows = this.glows || []).push(g); }
+    if (ITEMS[o.t].light && !brokenFort(o)) { const g = this.add.ellipse(x * T + 8, y * T - (o.t === 'lamp' ? 22 : 10), 44, 32, 0xFFD27A, .3).setBlendMode(Phaser.BlendModes.ADD).setDepth(9002); g.setVisible(this.nightA > .05); im.on('destroy', () => g.destroy()); (this.glows = this.glows || []).push(g); }
     const ready = machReady(o) || (o.t === 'compost' && o.n && S.day >= o.done) || (o.t === 'beehive' && o.honey) || (o.t === 'fishing_hut' && Object.values(o.fish || {}).some(Boolean)) || (o.t === 'mailbox' && o.mail && o.mail.length);
     if (ready) { const b = this.add.text(x * T + 8, y * T - im.height + 14, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '11px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9970);
       im.on('destroy', () => b.destroy()); }
@@ -4560,6 +4565,7 @@ Object.assign(Farm.prototype, {
     if (b) { this.tendAnimal(b); return true; }
     if (o) {
       if (S.raid?.growing===k) { toast('The Crystal Seed is taking root.'); return true; }
+      if (o.wear && DEFENCE[o.t]) { repairFort(this,k,o); return true; }
       if (this.raid && (DEFENCE[o.t] || o.t==='raid_crystal') && (tool==='axe'||tool==='pickaxe')) { toast('Move defences after the raid.'); return true; }
       if (o.t === 'mine' && tool === 'pickaxe') { if (S.energy < 2) { toast("You're exhausted. Go to bed to recover."); return true; }
         this.act('mine', 2, () => { o.dig = (o.dig || 0) + 1; const [ax, ay] = k.split(',').map(Number); this.chips(fx * T + 8, fy * T + 4, 0x978072);

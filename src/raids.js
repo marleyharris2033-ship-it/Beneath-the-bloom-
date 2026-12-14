@@ -83,7 +83,7 @@ function inspectDefence(sc,k,o) {
 function villageForts() {
   const list=[];
   for (const [key,o] of Object.entries(S.objs||{})) {
-    const d=DEFENCE[o?.t]; if (!d || !FORT[d.kind]) continue;
+    const d=DEFENCE[o?.t]; if (!d || !FORT[d.kind] || brokenFort(o)) continue;
     const [x,y]=key.split(',').map(Number);
     list.push({...d,key,x:x*T+ITEMS[o.t].w*8,y:y*T+8});
   }
@@ -140,7 +140,85 @@ function raidSpawns(sc, tx, ty, far) { const out = [];
   return out.length ? out : [[tx + 8, ty]]; }
 function raidPool() { const P = RW_REG.hollows.pool, keys = [...new Set([...(P[4] || []), ...(P[5] || []), ...(P[6] || []), ...(P[7] || [])])].filter(k => EN[k] && !EN[k].root && ASSETS[k]);
   return keys.length ? keys : [...new Set([...(RW_POOL[5] || []), ...(RW_POOL[7] || [])])].filter(k => EN[k] && ASSETS[k]); }
-const raidElite = () => EN[RW_REG.hollows.elite] && ASSETS[RW_REG.hollows.elite] ? RW_REG.hollows.elite : RW_REG.rootwood.elite;
+// Only the two released regions participate. Leave the Proving Grounds ladder pool alone.
+const NIGHT_PACKS = [
+  ['Running pack',['en_wolf','en_sh_hound','en_gob_thief','en_sh_gob']],
+  ['Hunters',['en_gob_archer','en_sh_hunter','en_gob_spear','en_sh_spear','en_sh_fly']],
+  ['Wall breakers',['en_boar','en_sh_turtle','en_bear','en_gob_mace']],
+  ['Marsh lights',['en_slime_b','en_sh_eye','en_sh_slime','en_stag']],
+  ['Last stand',['en_bear','en_sh_turtle','en_orc_archer','en_sh_eye','en_wolf','en_sh_hound']]
+];
+function nightPlan(sc) {
+  const loaded=k=>EN[k] && !EN[k].boss && !EN[k].root && ASSETS[k] && sc.textures.exists(k);
+  const packs=NIGHT_PACKS.map(([name,ids])=>({name,ids:ids.filter(loaded)}));
+  const available=packs.filter(p=>p.ids.length);
+  if (!available.length) return null;
+  return {packs:packs.map(p=>p.ids.length?p:available[0]), elites:['en_orc_grunt','en_sh_brute'].filter(loaded)};
+}
+function wavePack(G,n) {
+  return G.plan.packs[n===G.waves?4:(n-1)%4];
+}
+function queueNightWave(G) {
+  const {ids}=wavePack(G,G.wave), won=Math.min(8,S.raidsWon||0);
+  const count=3+2*G.wave+(G.tut?0:2+won+Math.floor(won/2));
+  const offset=Math.floor(Math.random()*ids.length);
+  for (let i=0;i<count;i++) G.q.push(ids[(offset+i)%ids.length]);
+  const final=G.wave===G.waves;
+  const extra=final?(G.tut?1:2):!G.tut && G.wave>=3?1:0;
+  const leaders=G.plan.elites.length?G.plan.elites:ids;
+  for (let i=0;i<extra;i++) G.q.push('elite:'+leaders[(G.wave+i)%leaders.length]);
+}
+// Damage stays on the placed object. No crops, homes, traps or inventory items qualify.
+function defenceLimit(o) {
+  const d=DEFENCE[o.t];
+  return 2+d.tier+(d.kind==='stone'?2:0);
+}
+function brokenFort(o) { return !!(o?.wear && DEFENCE[o.t] && o.wear>=defenceLimit(o)); }
+function repairFort(sc,k,o) {
+  const cost={wood:o.wear*2,stone:o.wear}, wear=o.wear;
+  modal(`<h2>${itemName(o.t)}</h2><p>${brokenFort(o)?'Out of service':'Damaged'} · ${defenceLimit(o)-wear}/${defenceLimit(o)} integrity</p>
+    <p>Recovers one point each morning. Full repair costs ${cost.wood} wood and ${cost.stone} stone.</p>
+    <button id="fixFort" class="mbtn go" ${sc.raid||costLack(cost).length?'disabled':''}>Repair</button>${closeBtn}`,()=>{
+    $('mClose').onclick=closeModal;
+    $('fixFort').onclick=()=>{
+      if (sc.raid || S.objs[k]!==o || o.wear!==wear || costLack(cost).length) return;
+      costPay(cost); delete o.wear; sc.drawObj(k); save(); ui(); closeModal(); sfx('heal');
+    };
+  });
+}
+function raidBuildings() {
+  const targets=[];
+  for (const [key,o] of Object.entries(S.objs||{})) {
+    if (!DEFENCE[o?.t] || brokenFort(o)) continue;
+    const [x,y]=key.split(',').map(Number);
+    targets.push({key,o,x:x*T+ITEMS[o.t].w*8,y:y*T+8});
+  }
+  return targets;
+}
+function strikeFort(sc,G,w,dt) {
+  if (G.tut || G.practice || !(w.elite || w.en.role==='tank')) return false;
+  const target=G.targets?.find(b=>S.objs[b.key]===b.o && !brokenFort(b.o) &&
+    Math.hypot(w.x-b.x,w.y-5-b.y)<=24);
+  if (!target) { w.siege=null; return false; }
+  const {key,o,x,y}=target;
+  if (w.siege!==key) {
+    w.siege=key; w.windFort=.95;
+    popNum(sc,x,y-20,'!', '#ffad5a',12,900);
+  }
+  w.dir=sc.dirOf(x-w.x,y-w.y,w.dir);
+  if ((w.windFort-=dt)>0) { sc.idleMon(w,w.spr); return true; }
+  w.windFort=1.6;
+  w.spr.play(w.sp+'_atk_'+w.dir,true);
+  o.wear=Math.min(defenceLimit(o),(o.wear||0)+1);
+  sc.fx(x,y,'rock_smash');
+  sc.drawObj(key);
+  if (brokenFort(o)) {
+    G.forts=G.forts.filter(f=>f.key!==key);
+    G.extraPause=fortStats().bell*2;
+    toast(itemName(o.t)+' needs repairs!',1800);
+  }
+  return true;
+}
 function raidFoe(sc, k, tx, ty, lv, elite) { const E = EN[k], RL = WILD_ROLE[E.role] || WILD_ROLE.melee, x = tx * T + 8, y = ty * T + 12;
   const w = { sp: k, en: E, x, y, dir: 'down', t: 1, lv, cool: 0, act: null, aggro: false, ...foeStats(lv, RL, E), home: [x, y], zone: { x0: tx - 1, y0: ty - 1, x1: tx + 1, y1: ty + 1 }, raid: true };
   const D = DIFF[S.diff] && diffOpen(S.diff) ? DIFF[S.diff] : DIFF.normal; if (D.lv) { w.lv += D.lv; Object.assign(w, foeStats(w.lv, RL, E)); w.max = Math.round(w.max * D.hp); w.atk *= D.atk; }
@@ -161,11 +239,13 @@ function raidStart(sc, P) { const R = raidS(), tut = !P && R.tut !== 'done'; let
   if (P) [tx, ty] = P;   /* the Proving Grounds' practice (src/places.js) */
   else if (tut) { [tx, ty] = [76, 97]; }   /* Hollis's campfire */
   else { const c = raidCrystal(); if (!c) { R.next = S.day + 1; save(); questUi(); toast('Something moved at the edge of the woods, then went away. Place the Settlement Crystal before the next raid.', 4200); return; } tx = c[0] + 1; ty = c[1]; }
+  const plan=nightPlan(sc);
+  if (!plan) { toast('Raid sprites unavailable. Reopen the game.'); return; }
   rwAnims(sc); if (!P) { R.last = S.day; save(); }
   const won = S.raidsWon || 0, waves = tut || P ? 3 : Math.min(7, 4 + Math.floor(won / 2)), lv = raidLv(tut || P);
   const max = tut || P ? 1e9 : crystalHp(), hp = tut || P ? max : Math.max(1, Math.round(max * (R.chp == null ? 1 : R.chp)));
-  const G = sc.raid = { tut: tut || !!P, practice: !!P, wave: 0, waves, lv, q: [], qt: 0, pause: 2.5, tx, ty, x: tx * T + 8, y: ty * T + 8, hp, max, spawns: null, cd: {}, temp: [], pool: raidPool(), kills: 0 };
-  if (!G.tut) { G.forts=villageForts(); G.extraPause=fortStats().bell*2; }
+  const G = sc.raid = { tut: tut || !!P, practice: !!P, wave: 0, waves, lv, q: [], qt: 0, pause: 2.5, tx, ty, x: tx * T + 8, y: ty * T + 8, hp, max, spawns: null, cd: {}, temp: [], plan, kills: 0 };
+  if (!G.tut) { G.targets=raidBuildings(); G.forts=villageForts(); G.extraPause=fortStats().bell*2; }
   G.flow = raidFlow(sc, tx, ty); { const far = [...G.flow.entries()].filter(([, d]) => d >= 16 && d <= 22).map(([k]) => k.split(',').map(Number));   /* foes come from open ground 16-22 steps away */
     G.spawns = far.length ? Array.from({ length: 6 }, (_, i) => far[Math.floor((i + Math.random()) * far.length / 6)]) : raidSpawns(sc, tx, ty, 17); }
   if (tut || P) for (const [dx, dy] of [[-3, -1], [3, -1], [0, 3]]) { const x = (tx + dx) * T + 8, y = (ty + dy + 1) * T; G.temp.push({ k: 'tw_watch', x, y: y - 8, spr: sc.add.image(x, y, 'tw_watch').setOrigin(.5, 1).setDepth(y - 2) }); }
@@ -177,7 +257,7 @@ function raidStart(sc, P) { const R = raidS(), tut = !P && R.tut !== 'done'; let
 function raidUi(G) { let el = $('raidUI'); if (!G) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'raidUI'; document.body.appendChild(el); }
   const alive = window.scene ? scene.wilds.filter(w => w.raid && w.hp > 0).length + G.q.length : 0;
-  el.innerHTML = `<b>${G.tut ? 'Defend the camp' : 'Night raid'}</b><span>Wave ${Math.max(1, G.wave)} of ${G.waves}${alive ? ` · ${alive} foe${alive === 1 ? '' : 's'}` : ''}</span>${G.tut ? '' : `<i><i style="width:${Math.round(100 * G.hp / G.max)}%"></i></i>`}`; }
+  el.innerHTML = `<b>${G.tut ? 'Defend the camp' : wavePack(G,G.wave||1).name}</b><span>Wave ${Math.max(1, G.wave)} of ${G.waves}${alive ? ` · ${alive} foe${alive === 1 ? '' : 's'}` : ''}</span>${G.tut ? '' : `<i><i style="width:${Math.round(100 * G.hp / G.max)}%"></i></i>`}`; }
 // the first raid and placing the crystal are the end of chapter 2's story, so they sit in the main quest box
 // A seed stays on the tree until collected. Existing crystals keep their original ID.
 ITEMS.tree_seed={name:'Crystal Seed',icon:'tree_seed',place:'obj',w:2,stack:1,desc:'A gift from the Rootgate. Plant on two clear tiles to grow a Settlement Crystal.'};
@@ -230,15 +310,24 @@ function raidTick(sc, dt) { if (sc.scene.key !== 'farm' || S.run) return; const 
   if (G.practice && S.hero.hp <= 1) return raidEnd(sc, 'lost');
   // waves
   if (!G.q.length && !sc.wilds.some(w => w.raid && w.hp > 0)) { if (G.wave >= G.waves) return raidEnd(sc, 'won');
-    G.pause -= dt; if (G.pause <= 0) { G.wave++; G.pause = 4 + (G.extraPause||0); if (G.extraPause) sfx('sparkle'); const n = 3 + G.wave * 2 + Math.floor((S.raidsWon || 0) / 2);
-      for (let i = 0; i < n + (G.tut ? 0 : 2 + (S.raidsWon || 0)); i++) G.q.push(G.pool[Math.floor(Math.random() * G.pool.length)] || 'en_wolf');
-      if (G.wave === G.waves || (!G.tut && G.wave >= 3)) G.q.push('elite:' + raidElite()); if (!G.tut && G.wave === G.waves) G.q.push('elite:' + raidElite());
-      toast(`Wave ${G.wave} of ${G.waves}!`, 1800); raidUi(G); } }
-  if (G.q.length && (G.qt -= dt) <= 0) { G.qt = .7; let k = G.q.shift(), el = false; if (k.startsWith('elite:')) { k = k.slice(6); el = true; } if (!EN[k] || !sc.textures.exists(k)) k = 'en_wolf';
+    if (G.warned!==G.wave+1) {
+      G.warned=G.wave+1;
+      toast(`Next wave · ${wavePack(G,G.warned).name}${!G.tut && G.warned>=3?' · Heavy foes damage defences':''}`,2200);
+    }
+    G.pause-=dt;
+    if (G.pause<=0) {
+      G.wave++; G.pause=4+(G.extraPause||0);
+      if (G.extraPause) sfx('sparkle');
+      queueNightWave(G); raidUi(G);
+    }
+  }
+  if (G.q.length && (G.qt-=dt)<=0) {
+    G.qt=.7;
+    const entry=G.q.shift(), el=entry.startsWith('elite:'), k=el?entry.slice(6):entry;
     const [sx, sy] = G.spawns[Math.floor(Math.random() * G.spawns.length)]; raidFoe(sc, k, sx, sy, G.lv + G.wave - 1, el); raidUi(G); }
   // defences: Hollis's temporary towers in the first raid, your own placed ones after
   const towers = G.temp.map(t => ({ k: t.k, x: t.x, y: t.y, key: 'tmp' + t.x + ',' + t.y }));
-  if (!G.tut) for (const [k, o] of Object.entries(S.objs)) if (o && TOWER[o.t]) { const [x, y] = k.split(',').map(Number); towers.push({ k: o.t, x: x * T + 8, y: y * T + (TOWER[o.t].floor ? 8 : -4), key: k }); }
+  if (!G.tut) for (const [k, o] of Object.entries(S.objs)) if (o && TOWER[o.t] && !brokenFort(o)) { const [x, y] = k.split(',').map(Number); towers.push({ k: o.t, x: x * T + 8, y: y * T + (TOWER[o.t].floor ? 8 : -4), key: k }); }
   const foes = sc.wilds.filter(w => w.raid && w.hp > 0), tDmg = 6 + G.lv * 1.8;
   if (G.forts) fortTick(sc,G,foes,dt);
   for (const t of towers) { const D = TOWER[t.k]; if ((G.cd[t.key] = (G.cd[t.key] || 0) - dt) > 0) continue;
@@ -265,6 +354,7 @@ function raidMove(sc, w, dt, dp) { const G = sc.raid; if (!G || G.done) return f
   const dm = sc.mon && !S.mon.down ? Math.hypot(w.x - sc.mon.x, w.y - sc.mon.y) : 1e9; if (w.aggro && dp > 120 && dm > 120) w.aggro = false;   /* hit by a tower or a defender: it doesn't chase you across the valley, it keeps on for the crystal */
   if (w.aggro || dp < 60 || dm < 46) { if (!w.aggro) { w.aggro = true; w.target = dm < dp ? 'mon' : 'hero'; } return false; }
   if (raidFoeDef(sc, G, w, dt)) return true;   /* a defender in its way: it fights that first */
+  if (strikeFort(sc,G,w,dt)) return true;
   const dx = G.x - w.x, dy = G.y + 6 - w.y, d = Math.hypot(dx, dy) || 1, RL = WILD_ROLE[w.en.role] || WILD_ROLE.melee, spd = RL.spd * (w.en.spd || 1) * (w.slowT > 0 ? .45 : 1) * stMul(w, 'move');
   w.dir = sc.dirOf(dx, dy, w.dir);
   if (d > 20) { const st = flowStep(G, w), mx = st ? st[0] - w.x : dx, my = st ? st[1] - w.y : dy, md = Math.hypot(mx, my) || 1; w.dir = sc.dirOf(mx, my, w.dir); sc.moveBy(w, mx / md * spd * dt, my / md * spd * dt); w.spr.play(w.spr.sp + '_walk_' + w.dir, true); if (w.aura) w.aura.setPosition(w.x, w.y); return true; }
@@ -277,6 +367,8 @@ function raidReward(half) { const won = S.raidsWon || 0, g = Math.round((180 + 6
   return got.join(', '); }
 function raidEnd(sc, how) { const G = sc.raid, R = raidS(); if (!G || G.done) return; G.done = true;
   for (const t of G.temp) t.spr.destroy(); for (const w of sc.wilds.filter(w => w.raid)) { w.hp = 0; if (w.aura) w.aura.destroy(); sc.tweens.add({ targets: w.spr, alpha: 0, duration: 600, onComplete: () => { w.spr.destroy(); const i = sc.wilds.indexOf(w); if (i >= 0) sc.wilds.splice(i, 1); } }); }
+  const damage=(G.targets||[]).filter(b=>b.o.wear).length;
+  if (damage) setTimeout(()=>toast(`${damage} damaged. Use a marked defence to repair it.`,3000),4000);
   const defXp = defEnd(sc, G, how === 'won'); raidUi(null); sc.raid = null; const tut = G.tut;
   if (G.practice) { if (how === 'won') { stat('pgraid'); S.gold += 50; toast('Practice done! +50g. The real thing comes at night.', 3000); } else if (how !== 'won') toast('Practice over.', 2000); save(); ui(); return; }
   if (how === 'won') { S.raidsWon = (S.raidsWon || 0) + 1; stat('raid'); R.chp = G.tut ? R.chp : G.hp / G.max; const got = raidReward(false); SND.jingle && SND.jingle('chief');
@@ -292,7 +384,7 @@ function raidEnd(sc, how) { const G = sc.raid, R = raidS(); if (!G || G.done) re
   raidAuto(); }
 // a raid you weren't there for (asleep, away, knocked out): enough defences hold it
 function raidAuto() { const R = raidS(); if (!raidOpen() || R.tut !== 'done') return;
-  let pow = defList().length * 1.5 + fortStats().wall/20 + fortStats().bell*.4 + villageForts().filter(f=>['shrine','decoy','gate'].includes(f.kind)).reduce((a,f)=>a+f.tier*.4,0); for (const o of Object.values(S.objs || {})) if (o && TOWER[o.t]) pow += o.t === 'tw_brazier' ? 1.5 : o.t === 'tw_trap' ? .5 : (TOWER[o.t].power || 1);
+  let pow = defList().length * 1.5 + fortStats().wall/20 + fortStats().bell*.4 + villageForts().filter(f=>['shrine','decoy','gate'].includes(f.kind)).reduce((a,f)=>a+f.tier*.4,0); for (const o of Object.values(S.objs || {})) if (o && TOWER[o.t] && !brokenFort(o)) pow += o.t === 'tw_brazier' ? 1.5 : o.t === 'tw_trap' ? .5 : (TOWER[o.t].power || 1);
   const need = 5 + (S.raidsWon || 0); R.last = S.day; R.next = S.day + RAID_EVERY[0] + 1;
   if (raidCrystal() && pow >= need) { S.raidsWon = (S.raidsWon || 0) + 1; const got = raidReward(true); R.chp = Math.max(.4, (R.chp == null ? 1 : R.chp) - .15); setTimeout(() => toast(`A raid came in the night and your defences held. +${got}.`, 4200), 2600); }
   else { R.chp = Math.max(.1, (R.chp == null ? 1 : R.chp) - .4); setTimeout(() => toast(`A raid came in the night. With ${pow ? 'too few defences' : 'no defences'} the crystal took a beating. Build more round it.`, 4400), 2600); }
@@ -300,6 +392,11 @@ function raidAuto() { const R = raidS(); if (!raidOpen() || R.tut !== 'done') re
 // the morning: a missed raid is settled, the crystal mends a little
 function raidMorning() { const R = raidS(); if (!raidOpen()) return;
   if (raidDue() && R.tut === 'done' && S.time >= RAID_AT) raidAuto();   /* the raid night passed without you */
+  for (const [key,o] of Object.entries(S.objs||{})) {
+    if (!o?.wear || !DEFENCE[o.t]) continue;
+    if (--o.wear<=0) delete o.wear;
+    if (scene?.scene?.key==='farm' && scene.objSpr?.[key]) scene.drawObj(key);
+  }
   if (R.chp != null) R.chp = Math.min(1, R.chp + RAID_MEND); }
 // ---- Bloombeast defenders (11 Dec 2026, the developer: "I want to be able to assign bloombeasts to fight, maybe 1 to begin with but then as we
 // go through the game and upgrade our crystal we can use more"). S.raid.def (new field): the ids of the Bloombeasts sheltered at the crystal, one
