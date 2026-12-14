@@ -27,6 +27,8 @@ body>canvas{position:fixed;left:0;top:0}   /* the game never moves with the page
 .tm{width:46px;height:46px;border-radius:50%;padding:0;border:3px solid #3A3A50;background:#EFE3C8;overflow:hidden;display:grid;place-items:center;cursor:pointer;opacity:.82;box-shadow:0 2px 0 rgba(0,0,0,.35);font:700 18px Lora,serif;color:#3A3A50;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .tm img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;pointer-events:none}.tm.on{opacity:1;border-color:#E8B341;box-shadow:0 0 0 2px #3A3A50,0 0 10px 2px rgba(232,179,65,.8)}.tm.dn img{filter:grayscale(1) brightness(.7)}.tm:active{filter:brightness(.9)}
 @media(orientation:landscape) and (max-height:520px){#team{top:calc(70px + env(safe-area-inset-top));gap:6px}.tm{width:38px;height:38px}}
+.tm{position:relative}.tm .tmf{display:block;position:absolute;left:50%;top:50%;background-repeat:no-repeat;image-rendering:pixelated;transform:scale(var(--z)) translate(var(--dx),var(--dy));pointer-events:none}
+@media(orientation:landscape) and (max-height:520px){.tm .tmf{transform:scale(calc(var(--z)*.8)) translate(var(--dx),var(--dy))}}
 body.titling #team{display:none!important}body.hudEdit #team:empty{display:flex;min-width:46px;min-height:150px}
 #topR{position:fixed;right:calc(8px + env(safe-area-inset-right));top:calc(8px + env(safe-area-inset-top));display:flex;gap:6px;z-index:5}
 .sq{width:42px;height:42px;display:grid;place-items:center;font-weight:900;font-size:18px;cursor:pointer}@media(max-width:460px){.sq{width:33px;height:33px;font-size:15px}#topR{gap:4px}}

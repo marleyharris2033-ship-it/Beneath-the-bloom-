@@ -296,12 +296,16 @@ const DEBRIS = {
   pebble: { tex: ['pebble'], hp: 1, tool: 'pickaxe', drop: () => ({ stone: 1 }) },
   rocks: { tex: ['rocks'], hp: 2, tool: 'pickaxe', drop: () => ({ stone: 2 }) },
   boulder: { tex: ['boulder'], hp: 6, tool: 'pickaxe', drop: () => ({ stone: 8 }) },
-  bush: { tex: ['bush'], hp: 3, tool: 'axe', drop: () => ({ fiber: 2, wood: 1 }) },
+  bush: { tex: ['bush'], hp: 3, tool: 'axe', drop: () => ({ wood: 3 }) },   /* a young tree: logs only (14 Dec 2026, the developer: "All trees at the farm should give only logs no fiber"; it gave 2 fibre and 1 wood) */
   stump: { tex: ['stump'], hp: 4, tool: 'axe', drop: () => ({ wood: 4 }) },
   oak: { tex: ['oak'], hp: 8, tool: 'axe', tree: 'stump_oak', drop: () => ({ wood: 10 }) },
   pine: { tex: ['pine'], hp: 8, tool: 'axe', tree: 'stump_pine', drop: () => ({ wood: 10 }) },
   birch: { tex: ['birch'], hp: 8, tool: 'axe', tree: 'stump_birch', drop: () => ({ wood: 8 }) },
   apple: { tex: ['apple_tree'], hp: 8, tool: 'axe', tree: 'stump_apple', drop: () => ({ wood: 8 }) },
+  /* old trees (14 Dec 2026, the developer: "there should be trees that are harder to cut and give more wood"): the big oaks and pine of the valley's
+     edge, about one oak or pine in seven on the land (OLD_TREE). Starting values, the developer's to tune: OLD_TREE_HP hits, OLD_TREE_WOOD wood. */
+  old_oak: { tex: ['treeA', 'treeC'], hp: 20, tool: 'axe', tree: 'stump_oak', old: 1, drop: () => ({ wood: 22 + Math.floor(Math.random() * 5) }) },
+  great_pine: { tex: ['treeP'], hp: 20, tool: 'axe', tree: 'stump_pine', old: 1, drop: () => ({ wood: 22 + Math.floor(Math.random() * 5) }) },
   f_apple: { tex: [ASSETS.w_apple ? 'w_apple' : 'i_apple'], hp: 1, forage: 1, drop: () => ({ apple: 1 }) },   /* a windfall under an apple tree (10 Dec 2026) */
   ironbark: { tex: ['ironbark'], hp: 12, tool: 'axe', need: 'copper_axe', tree: 'stump_ironbark', drop: () => ({ ironbark_log: 4, ...(Math.random() < .25 ? { ironbark_seed: 1 } : {}) }) },
   mirewillow: { tex: ['sh_willow_s'], hp: 14, tool: 'axe', need: 'iron_axe', tree: 'stump_ironbark', drop: () => ({ mirewillow_log: 4, ...(Math.random() < .25 ? { mirewillow_seed: 1 } : {}) }) },   /* grown from a sapling (the loot plan) */
@@ -1635,7 +1639,12 @@ const DEB = []; const occ = Array.from({ length: H }, () => new Array(W).fill(-1
   pass(4, OW - 4, OW, TOWN0, R);   /* the valley as it always was */
   pass(OW - 4, W - 4, W, TOWN, mulberry(20261212));   /* the new east land */
   // the old strip between the first town ground and the old edge is town ground now: its trees and boulders are cleared (picture only)
-  for (const d of DEB) if (d.x > TOWN0.x1 && d.x < OW && inTownXY0(d.x, d.y) && (DEBRIS[d.k].tree || DEBRIS[d.k].hp > 2)) d.gone = true; }
+  for (const d of DEB) if (d.x > TOWN0.x1 && d.x < OW && inTownXY0(d.x, d.y) && (DEBRIS[d.k].tree || DEBRIS[d.k].hp > 2)) d.gone = true;
+  // old trees (14 Dec 2026): about one oak or pine in OLD_TREE grows old and big, picked by where it stands, not by a new random draw, so nothing on any farm moves;
+  // a tree already felled stays a stump (S.cleared).
+  const OLD_TREE = 7;
+  for (const d of DEB) if (!d.gone && (d.k === 'oak' || d.k === 'pine') && ((Math.imul(d.x, 73856093) ^ Math.imul(d.y, 19349663)) >>> 0) % OLD_TREE === 0) {
+    d.k = d.k === 'oak' ? 'old_oak' : 'great_pine'; d.hp = DEBRIS[d.k].hp; } }
 // ---------- Hollis's camp (5 Dec 2026): the developer's tent and props (art/camp, tools/art/cut_camp.py) on the open ground east of the valley
 // road that the map always kept clear. Each prop: [picture, left tile, bottom tile, tiles wide, solid rows]; the picture stands centred on
 // its footprint. The crop patch is his: always ripe, never yours to pick. The two starters you didn't choose live here.
@@ -3014,8 +3023,22 @@ function teamUi() { const el = $('team'); if (!el) return; const team = S.team |
   const list = S.named && team.length ? [{ c: S.mon, i: -1 }, ...team.map((c, i) => ({ c, i }))].sort((a, b) => (a.c.id || 0) - (b.c.id || 0)) : [];
   const key = list.map(q => q.c.sp + ':' + q.i + ':' + (q.c.down ? 1 : 0) + ':' + (q.c.fabled ? 1 : 0)).join('|'); if (el.dataset.k === key) return; el.dataset.k = key;
   el.innerHTML = list.map(q => { const sp = q.c.sp || monSp(), src = ASSETS['pt_' + sp];
-    return `<button class="tm${q.i < 0 ? ' on' : ''}${q.c.down ? ' dn' : ''}" data-i="${q.i}" aria-label="${q.c.name}">${src ? `<img src="${src}" alt="">` : `<span>${(q.c.name || '?')[0]}</span>`}</button>`; }).join('');
+    return `<button class="tm${q.i < 0 ? ' on' : ''}${q.c.down ? ' dn' : ''}" data-i="${q.i}" aria-label="${q.c.name}">${src ? `<img src="${src}" alt="">` : monFace(sp) || `<span>${(q.c.name || '?')[0]}</span>`}</button>`; }).join('');
   for (const b of el.querySelectorAll('.tm')) b.onclick = e => { e.stopPropagation(); const i = +b.dataset.i; if (i >= 0 && !document.body.classList.contains('hudEdit')) { monSwap(i); teamUi(); } }; }
+// a Bloombeast with no drawn portrait (the Sunken Hollows ones, the grown forms; 14 Dec 2026, the developer: "there's no icon for this bloom beast")
+// shows its own first standing frame facing you in the round button, cut from its sheet by CSS; the frame is measured once (monFace.box) so the creature's
+// own middle sits at the button's middle and its longer side fills it (--z; landscape's smaller buttons scale it down in src/template.html)
+function monFace(sp) { const D = SPECIES[sp]; if (!D) return ''; const src = ASSETS[monTex(sp)]; if (!src) return ''; const c = D.cell || 40,
+  row = D.idle != null ? D.idle : 0, col = D.idle != null ? 0 : 1, box = monFace.box[sp];
+  if (!box) {   // measure the frame once: where its pixels really are, so the creature sits in the middle of the button whatever its shape
+    monFace.box[sp] = 'wait'; const im = new Image(); im.onload = () => { try { const cv = document.createElement('canvas'); cv.width = cv.height = c; const g = cv.getContext('2d');
+      g.drawImage(im, col * c, row * c, c, c, 0, 0, c, c); const d = g.getImageData(0, 0, c, c).data; let x0 = c, y0 = c, x1 = -1, y1 = -1;
+      for (let y = 0; y < c; y++) for (let x = 0; x < c; x++) if (d[(y * c + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      monFace.box[sp] = x1 < 0 ? { x: c / 2, y: c / 2, s: c * .7 } : { x: (x0 + x1 + 1) / 2, y: (y0 + y1 + 1) / 2, s: Math.max(x1 - x0, y1 - y0) + 1 };
+      const el = $('team'); if (el) { el.dataset.k = ''; teamUi(); } } catch (e) {} }; im.src = src; }
+  const b = box && box !== 'wait' ? box : { x: c / 2, y: (D.base || c - 3) - c * .36, s: c * .72 }, z = Math.min(2, 36 / b.s);
+  return `<i class="tmf" style="width:${c}px;height:${c}px;margin:${-c / 2}px 0 0 ${-c / 2}px;background-image:url(${src});background-position:${-col * c}px ${-row * c}px;--z:${z.toFixed(3)};--dx:${(c / 2 - b.x).toFixed(1)}px;--dy:${(c / 2 - b.y).toFixed(1)}px"></i>`; }
+monFace.box = {};
 function ui() { achCheck(); teamUi(); SND.music(musicNow()); if (!(S.quest && QUESTS[S.intro])) questUi();   /* the home quest's counts follow your inventory and gold */
   if (S.freeMats && S.gold < 999999) S.gold = 999999;   // test mode: money never runs out
   $('goldN').textContent = S.gold.toLocaleString() + 'g'; $('dateS').textContent = `${WEEK[(S.day - 1) % 7].toUpperCase()} · DAY ${S.day}`; $('timeT').textContent = timeStr();

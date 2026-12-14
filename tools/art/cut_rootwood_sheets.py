@@ -280,6 +280,15 @@ def frame(sheet, r, c, swap=None):   # one source frame, stood on the feet line,
     if flip: s = s.transpose(Image.FLIP_LEFT_RIGHT); x = CELL - x - s.width
     o.alpha_composite(s, (max(0, min(CELL - s.width, x)), max(0, min(CELL - s.height, FEET - s.height)))); return o
 # Idle frames drawn as a blink (the Sunken Hollows sheets, 10 Dec 2026): the column, in every direction's idle row, where the eyes are shut; settle() leaves them shut
+# a plain breathing bob for the idle (14 Dec 2026, the developer on Lilyshell: "he should just bob up and down not swing side to side and the eyes glitch a bit"):
+# each direction's idle is its first idle frame four times, the body above the feet lifted a pixel in the middle two (the feet stay put)
+BOB = {'lilyshell'}
+def bob_rows(S):
+    a = np.array(S); FB = FEET - 3   # rows FEET-3 .. FEET are the feet, left where they stand
+    for d in range(4):
+        y0 = (10 + d) * CELL; base = a[y0:y0 + CELL, 0:CELL].copy(); up = base.copy(); up[:FB - 1] = base[1:FB]   # every row above the feet one higher; the row at the seam doubles
+        for i, f in enumerate((base, up, up, base)): a[y0:y0 + CELL, i * CELL:(i + 1) * CELL] = f
+    return Image.fromarray(a, 'RGBA')
 BLINK = { 'lilyshell': (1,), 'croakle': (2,), 'snapjaw': (2,), 'eelspark': (2,), 'bogwhisk': (1,) }
 def settle(red, found, name=''):
     """Eyes that stay put. In the idle and walk rows every frame of a direction must show the same number of eyes (two from the front, one
@@ -358,6 +367,7 @@ def build(name):
             sh = red._shapes.get((2 * d, 0))
             if sh: at[['down', 'left', 'right', 'up'][d]] = [round(bx - CELL / 2), round(by - sh[2][0].stop)]
         print(name, 'toy rests at', at)
+    if name in BOB: S = bob_rows(S)
     S.save(os.path.join(OUT, name + '_sheet.png')); print(name, 'eyes per frame:', {r: [per.get((r, c), 0) for c in range(N)] for r in range(N)}); return S
 if __name__ == '__main__':
     for n in (sys.argv[1:] or [f[:-4] for f in sorted(os.listdir(SRC)) if f.endswith('.png')]): build(n)
