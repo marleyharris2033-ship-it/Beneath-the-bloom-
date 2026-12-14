@@ -192,10 +192,18 @@ function openPearls() { const have = () => invCount('bog_pearl');
 // Pip's General Store (everyday goods and a daily special), Fern's Greenhouse (rare seeds), Arthur's Angler's Hut (buys fish above the bin,
 // sells tackle, tells you what's biting), Hazel's Tavern (today's dishes, and she buys yours above the bin).
 Object.assign(TOWN_B, {
-  store: { name: "Pip's General Store", img: 'tb_store', w: 8, h: 4, door: 3, stand: [5, 4], cost: { gold: 650, wood: 80, stone: 40, bog_reed: 20, iron_bar: 2 }, glyph: 'workshop' },
-  greenhouse: { name: "Fern's Greenhouse", img: 'tb_greenhouse', w: 8, h: 4, door: 3, stand: [5, 4], cost: { gold: 600, wood: 60, stone: 30, mirewillow_log: 10, bog_reed: 15 }, glyph: 'clinic' },
-  angler: { name: "Arthur's Angler's Hut", img: 'tb_angler', w: 8, h: 4, door: 3, stand: [5, 4], cost: { gold: 550, wood: 60, stone: 20, bog_reed: 20, mirewillow_log: 8 }, glyph: 'workshop' },
-  tavern: { name: "Hazel's Tavern", img: 'tb_tavern', w: 8, h: 4, door: 3, stand: [5, 4], cost: { gold: 700, wood: 80, stone: 50, mirewillow_log: 15, iron_bar: 2 }, glyph: 'blacksmith' },
+  store: { name: "Pip's General Store", img: 'tb_store', w: 8, h: 4, door: 3, stand: [5, 4], cost: { gold: 650, wood: 80, stone: 40, bog_reed: 20, iron_bar: 2 }, glyph: 'workshop',
+    /* the room inside (the developer's picture, 14 Dec 2026, tools/art/cut_town_building.py store_inside): the owner stands on the rug */
+    inside: { img: 'ti_store', w: 12, h: 13, in: [5, 11], npc: [4, 7], npcAt: [65, 127], talk: [], glow: [[15, 60, 12, 0xffc070], [65, 40, 12, 0xffc070], [32, 125, 12, 0xffc070]], map: ['............', '............', '............', '............', '............', '............', '..WWWWWW....', '..WWWWWW....', '....WW......', '....WW......', '...WWW......', '.....WW.....', '............'] } },
+  greenhouse: { name: "Fern's Greenhouse", img: 'tb_greenhouse', w: 8, h: 4, door: 3, stand: [5, 4], cost: { gold: 600, wood: 60, stone: 30, mirewillow_log: 10, bog_reed: 15 }, glyph: 'clinic',
+    /* the room inside (the developer's picture, 14 Dec 2026, tools/art/cut_town_building.py greenhouse_inside): the owner stands on the rug */
+    inside: { img: 'ti_greenhouse', w: 12, h: 14, in: [5, 12], npc: [4, 8], npcAt: [76, 140], talk: [], glow: [[17, 65, 12, 0xffc070], [175, 65, 12, 0xffc070], [151, 47, 10, 0xffc070]], map: ['............', '............', '............', '............', '............', '............', '...WWWW.....', '...WWW......', '...WWWW.....', '.....WW.....', '.....WW.....', '..WWWWWWWW..', '.....WW.....', '............'] } },
+  angler: { name: "Arthur's Angler's Hut", img: 'tb_angler', w: 8, h: 4, door: 3, stand: [5, 4], cost: { gold: 550, wood: 60, stone: 20, bog_reed: 20, mirewillow_log: 8 }, glyph: 'workshop',
+    /* the room inside (the developer's picture, 14 Dec 2026, tools/art/cut_town_building.py angler_inside): the owner stands on the rug */
+    inside: { img: 'ti_angler', w: 12, h: 14, in: [5, 12], npc: [4, 8], npcAt: [66, 138], talk: [], glow: [[14, 71, 12, 0xffc070], [66, 50, 12, 0xffc070], [34, 141, 12, 0xffc070], [125, 72, 10, 0xffc070], [78, 84, 16, 0xff8a3a]], map: ['............', '............', '............', '............', '............', '............', '..WWWWW.....', '..WWWWW.....', '..WWWWW.....', '....WW......', '....WW......', '...WWWWWWW..', '.....WW.....', '............'] } },
+  tavern: { name: "Hazel's Tavern", img: 'tb_tavern', w: 8, h: 4, door: 3, stand: [5, 4], cost: { gold: 700, wood: 80, stone: 50, mirewillow_log: 15, iron_bar: 2 }, glyph: 'blacksmith',
+    /* the room inside (the developer's picture, 14 Dec 2026, tools/art/cut_town_building.py tavern_inside): the owner stands on the rug */
+    inside: { img: 'ti_tavern', w: 12, h: 13, in: [5, 11], npc: [5, 8], npcAt: [92, 145], talk: [], glow: [[139, 72, 26, 0xff8a3a], [14, 60, 12, 0xffc070], [66, 38, 12, 0xffc070], [46, 108, 8, 0xffc070], [139, 108, 8, 0xffc070], [50, 148, 8, 0xffc070], [135, 144, 8, 0xffc070]], map: ['............', '............', '............', '............', '............', '............', '....WWWW....', '....WWWW....', '....WWWW....', '....WWWW....', '...WWWWWW...', '.....WW.....', '............'] } },
 });
 const SH_HOME = {
   pip: { b: 'store', what: 'shopkeeper', place: 'shop', service: ['Shop', () => openPipShop()],

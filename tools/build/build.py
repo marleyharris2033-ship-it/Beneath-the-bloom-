@@ -72,6 +72,10 @@ for _b in ('blacksmith', 'clinic', 'ranch', 'workshop'):   # town buildings and 
     A['ti_' + _b] = uri(_I.open(os.path.join(ROOT, 'art', 'town', _b + '_inside.png')).convert('RGBA'))
 from hollows_homes import hollows_homes
 A.update(hollows_homes(uri))   # stand-in buildings for the Sunken Hollows villagers (11 Dec 2026)
+for _b in ('store', 'greenhouse', 'angler', 'tavern'):   # the Sunken Hollows four, the developer's own pictures (14 Dec 2026), over the stand-ins
+    for _k, _f in (('tb_', _b), ('ti_', _b + '_inside')):
+        _p = os.path.join(ROOT, 'art', 'town', _f + '.png')
+        if os.path.exists(_p): A[_k + _b] = uri(_I.open(_p).convert('RGBA'))
 # Rootwood's farm art (tools/art/cut_farm_rootwood.py): the Ironbark tree, its sapling and stump, Glowroot's growth stages and the icons
 for k, f in (('ironbark', 'ironbark'), ('sap_ironbark', 'sap_ironbark'), ('stump_ironbark', 'stump_ironbark'), ('crops_rw', 'crops_rootwood'), ('i_ironbark_log', 'i_ironbark_log'), ('i_ironbark_seed', 'i_ironbark_seed'), ('i_glowroot', 'i_glowroot'), ('i_s_glowroot', 'i_s_glowroot')):
     A[k] = uri(_I.open(os.path.join(ROOT, 'art', 'farm', f + '.png')).convert('RGBA'))
@@ -111,6 +115,9 @@ for _f in sorted(os.listdir(_SH)) if os.path.isdir(_SH) else []:
     if _f.startswith('sh_') and _f.endswith('.png'): A[_f[:-4]] = uri(_I.open(os.path.join(_SH, _f)).convert('RGBA'))
 from hollows_assets import hollows_assets
 A.update(hollows_assets(A, uri))   # Sunken Hollows foes (Ranitaya's swamp pack in art_private, older foes recoloured) and bog trainers
+_IB = os.path.join(ROOT, 'art', 'items_bloom')   # the developer's item sheets (14 Dec 2026, tools/art/cut_bloom_items.py): the swamp's items, training treats, eggs, the nest, over the stand-ins
+for _f in sorted(os.listdir(_IB)) if os.path.isdir(_IB) else []:
+    if _f.endswith('.png'): A[_f[:-4]] = uri(_I.open(os.path.join(_IB, _f)).convert('RGBA'))
 pdir = os.path.join(ROOT, 'art', 'fablemon', 'portraits')   # 96px menu portraits (tools/art/cut_portraits.py)
 for f in sorted(os.listdir(pdir)) if os.path.isdir(pdir) else []:
     if f.endswith('.png'): A['pt_' + f[:-4]] = uri(_I.open(os.path.join(pdir, f)).convert('RGBA'))

@@ -10,8 +10,10 @@ from scipy import ndimage
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cut_satchel import clean_edges, SLATE
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-WIDE = { 'blacksmith': 8, 'blacksmith_inside': 12, 'clinic': 8, 'ranch': 10, 'workshop': 8, 'clinic_inside': 12, 'ranch_inside': 12, 'workshop_inside': 12 }     # tiles across (the farmhouse and the barn are 8; a room is as wide as its floor needs)
-NCOL = { 'blacksmith': 48, 'blacksmith_inside': 64, 'clinic': 48, 'ranch': 48, 'workshop': 48, 'clinic_inside': 64, 'ranch_inside': 64, 'workshop_inside': 64 }
+WIDE = { 'blacksmith': 8, 'blacksmith_inside': 12, 'clinic': 8, 'ranch': 10, 'workshop': 8, 'clinic_inside': 12, 'ranch_inside': 12, 'workshop_inside': 12,
+         'store': 8, 'greenhouse': 8, 'angler': 8, 'tavern': 8, 'store_inside': 12, 'greenhouse_inside': 12, 'angler_inside': 12, 'tavern_inside': 12 }     # tiles across (the Sunken Hollows four: the developer's pictures, 14 Dec 2026) (the farmhouse and the barn are 8; a room is as wide as its floor needs)
+NCOL = { 'blacksmith': 48, 'blacksmith_inside': 64, 'clinic': 48, 'ranch': 48, 'workshop': 48, 'clinic_inside': 64, 'ranch_inside': 64, 'workshop_inside': 64,
+         'store': 48, 'greenhouse': 48, 'angler': 48, 'tavern': 48, 'store_inside': 64, 'greenhouse_inside': 64, 'angler_inside': 64, 'tavern_inside': 64 }
 
 def cut(name):
     a = np.asarray(Image.open(os.path.join(ROOT, 'art', 'town', 'source', name + '.png')).convert('RGBA')).astype(float)
