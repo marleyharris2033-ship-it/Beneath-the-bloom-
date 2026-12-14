@@ -1705,7 +1705,7 @@ for (const id of Object.keys(SITES)) if (S[id] && S[id].at) shiftSite(id, ...S[i
 const PEN_FENCE = { coop: penFence('coop'), barn: penFence('barn') };
 const fenceAt = (x, y) => !!((S.fences[x + ',' + y] && S.fences[x + ',' + y] !== 'o') || Object.keys(SITES).some(k => S[k] && S[k].built && PEN_FENCE[k].has(x + ',' + y)));
 function dynBlock(x, y) {
-  const k = x + ',' + y; if ((S.objs[k] && !ITEMS[S.objs[k].t]?.floorTrap) || fenceAt(x, y)) return true;
+  const k = x + ',' + y; const tile=S.objs[k], item=ITEMS[tile?.part ? S.objs[tile.part]?.t : tile?.t]; if ((tile && !item?.floorTrap && !item?.passGate) || fenceAt(x, y)) return true;
   for (const r of Object.values(S.res || {})) { const B = r.x != null && TOWN_B[r.b]; if (B && x >= r.x && x < r.x + B.w && y >= r.y && y < r.y + B.h) return true; }   /* a resident's building in the town */
   if (boardAt(x, y)) return true;   /* the notice board */
   if (exitBlock(x, y)) return true;   /* the ways out of the valley (EXITS) */
@@ -4265,7 +4265,7 @@ function openBag() { sfx('open');
   const draw = () => { render(); ui(); };
   const move = (a, b) => { if (a === b) return; const A = S.inv[a], B = S.inv[b];
     if (A && B && A.id === B.id) { const k = Math.min(A.n, ITEMS[B.id].stack - B.n); B.n += k; A.n -= k; if (!A.n) S.inv[a] = null; } else { S.inv[a] = B; S.inv[b] = A; } save(); };
-  const trash = i => { const s = S.inv[i]; if (!s) return; if (RELICS[s.id]) return toast('Keep your guardian relic.'); if (ITEMS[s.id].tool) return toast("You'll need that. Tools can't be thrown away."); S.inv[i] = null; toast(`Threw away ${s.n} ${itemName(s.id)}`); save(); };
+  const trash = i => { const s = S.inv[i]; if (!s) return; if (['tree_seed','raid_crystal'].includes(s.id)) return toast('Keep the gift from the tree.'); if (RELICS[s.id]) return toast('Keep your guardian relic.'); if (ITEMS[s.id].tool) return toast("You'll need that. Tools can't be thrown away."); S.inv[i] = null; toast(`Threw away ${s.n} ${itemName(s.id)}`); save(); };
   const fits = (id, sl) => ITEMS[id].armour === sl || (ITEMS[id].armour === 'ring' && (sl === 'ring1' || sl === 'ring2'));
   const wear = (i, want) => { const s = S.inv[i]; if (!s || !ITEMS[s.id].armour) return; const sl = wearSlot(s.id, want), old = S.equip[sl]; S.inv[i] = old ? { id: old, n: 1 } : null; S.equip[sl] = s.id; S.hero.hp = Math.min(S.hero.hp, heroMax()); toast(`Wearing ${itemName(s.id)}`); save(); };
   const takeOff = sl => { const id = S.equip[sl]; if (!id) return; if (!invRoom(id)) return toast('Your inventory is full!'); addItem(id, 1); S.equip[sl] = null; S.hero.hp = Math.min(S.hero.hp, heroMax()); save(); };
@@ -4460,7 +4460,7 @@ const love = (a, n) => { a.love = Math.max(0, Math.min(1000, (a.love || 0) + n))
 Object.assign(Farm.prototype, {
   drawObj(k) {
     const o = S.objs[k], [x, y] = k.split(',').map(Number); if (this.objSpr[k]) { this.objSpr[k].destroy(); delete this.objSpr[k]; } if (!o || o.part) return;
-    const w = objW(o.t), tex = o.t === 'trough' && !o.food ? 'trough_e' : o.t === 'cheese_press' && o.out ? 'cheese_mf' : OBJ_TEX[o.t];
+    const w = objW(o.t), tex = S.raid?.growing===k && o.t==='raid_crystal' ? 'tree_bud' : o.t === 'trough' && !o.food ? 'trough_e' : o.t === 'cheese_press' && o.out ? 'cheese_mf' : OBJ_TEX[o.t];
     const im = this.add.image(x * T + w * 8, (y + 1) * T, isChest(o.t) ? chestTex(this, tex, o.col) : tex).setOrigin(.5, 1).setDepth((y + 1) * T - 2);
     if (ITEMS[o.t].floorTrap) im.setDepth(-1);
     if (isChest(o.t)) chestLabel(this, o, im, x * T + w * 8); if (DISP[o.t]) dispDraw(this, o, im, o.t);   /* chest labels and colours, displays (src/displays.js) */
@@ -4559,6 +4559,8 @@ Object.assign(Farm.prototype, {
     const px = fx * T + 8, py = fy * T + 12, b = this.animals.find(b => Math.hypot(b.x - px, b.y - py) < (AN_SIZE[b.tex] === 48 ? 16 : AN_SIZE[b.tex] === 32 ? 13 : 11));
     if (b) { this.tendAnimal(b); return true; }
     if (o) {
+      if (S.raid?.growing===k) { toast('The Crystal Seed is taking root.'); return true; }
+      if (this.raid && (DEFENCE[o.t] || o.t==='raid_crystal') && (tool==='axe'||tool==='pickaxe')) { toast('Move defences after the raid.'); return true; }
       if (o.t === 'mine' && tool === 'pickaxe') { if (S.energy < 2) { toast("You're exhausted. Go to bed to recover."); return true; }
         this.act('mine', 2, () => { o.dig = (o.dig || 0) + 1; const [ax, ay] = k.split(',').map(Number); this.chips(fx * T + 8, fy * T + 4, 0x978072);
           if (o.dig >= MINE_HITS) { o.dig = 0; const got = { stone: 1, ...(Math.random() < MINE_COAL ? { coal: 1 } : {}) }; for (const [id, n] of Object.entries(got)) addItem(id, n); this.pop(fx, fy, got); toast(got.coal ? '+1 Stone   +1 Coal' : '+1 Stone'); } ui(); save(); }); return true; }
@@ -4576,6 +4578,7 @@ Object.assign(Farm.prototype, {
       if (o.t === 'den' && held() && held().id === 'reed_bedding') { if (S.denBed) return toast('The Den already has fresh bedding.'), true; S.denBed = 1; invRemove('reed_bedding', 1); toast('Fresh reed bedding: Den workers learn their jobs a quarter faster.', 2600); ui(); save(); return true; }
       if (o.t === 'den') { openDen(); return true; }
       if (o.t === 'town_board') { openBoard(); return true; }
+      if (DEFENCE[o.t]) { inspectDefence(this,k,o); return true; }
       if (o.t === 'raid_crystal') { openCrystal(); return true; }
       if (MACH[o.t]) { this.useMachine(k, o, fx, fy); return true; }
       if (isChest(o.t)) { openChest(k); return true; }
@@ -4624,12 +4627,15 @@ Object.assign(Farm.prototype, {
     if (id === 'fertiliser') { if (!s) return toast('Use fertiliser on dug soil'); if (s.fert) return toast('This soil is already fertilised');
       return this.act('pick', 0, () => { take(); s.fert = 1; toast(s.c ? 'Fertilised. The next crop here grows a day faster.' : 'Fertilised'); ui(); save(); }); }
     if (!it.place) return toast(it.desc || "You can't use that here");
+    if (this.raid && (DEFENCE[id] || id==='tree_seed' || id==='raid_crystal')) return toast('Build after the raid.');
     if (!this.canPlace(fx, fy, it)) return toast(it.water && !nearWater(fx, fy) ? 'Place it within 2 tiles of water' : "You can't put that there");
     return this.act('pick', 0, () => { take();
       if (it.place === 'fence') { S.fences[k] = 1; this.drawFences(); }
       else if (it.place === 'gate') { S.fences[k] = 'g'; this.drawFences(); }
       else if (it.place === 'path') { S.paths[k] = it.ter; ter[fy][fx] = it.ter; this.repaint(fx, fy); }   // one tile a piece (the developer, 6 Dec 2026)
-      else { S.objs[k] = { t: id, day: S.day, last: S.day }; for (let i = 1; i < objW(id); i++) S.objs[(fx + i) + ',' + fy] = { part: k }; this.drawObj(k); gainXP(3); questEv('place', id); }
+      else {
+        if (id==='tree_seed') { raidS().growing=k; this.bloomTime=0; sfx('sparkle'); }
+        S.objs[k] = { t: id==='tree_seed'?'raid_crystal':id, day: S.day, last: S.day }; for (let i = 1; i < objW(id); i++) S.objs[(fx + i) + ',' + fy] = { part: k }; this.drawObj(k); gainXP(3); questEv('place', id); }
       ui(); save(); });
   },
   useMachine(k, o, fx, fy) {
