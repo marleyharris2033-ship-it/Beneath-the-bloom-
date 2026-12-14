@@ -1193,7 +1193,7 @@ body.hudEdit #guard.btn{display:grid!important}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 170, OW = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '14 Dec 18:01';
+const T = 16, W = 170, OW = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '14 Dec 19:15';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -1703,7 +1703,7 @@ function monGrant(c, done) { S.team = S.team || []; S.ranch = S.ranch || []; con
 // send a team-mate out in your partner's place
 function monSwap(i) { const t = (S.team || [])[i]; if (!t) return; if (S.mon.job) return toast(`${S.mon.name} is working on the farm. Bring it back first.`, 2200); if (window.scene && scene.wasFighting) return toast('Not in the middle of a fight!', 1400);
   const { job, ...out } = S.mon; if (!out.id) { S.monSeq = (S.monSeq || 1) + 1; out.id = S.monSeq; } S.team[i] = out; S.mon = { ...t, job: null }; S.mon.st = S.mon.st || {}; S.mon.hp = Math.min(S.mon.hp == null ? monMax() : S.mon.hp, monMax());
-  const sc = window.scene; if (sc && sc.mspr) { const sp = monSp(); sc.mspr.setTexture(monTex(sp), 1).setOrigin(.5, spOY(sp)); sc.mspr.sp = sp; sc.mspr.setAlpha(S.mon.down ? .4 : 1); sc.mon.act = null; sc.fx(sc.mon.x, sc.mon.y - 14, 'leaf_whirl'); }
+  const sc = window.scene; if (sc && sc.mspr) { const sp = monSp(); sc.mspr.anims.stop(); sc.mon.route=null; sc.mon.rejoin=sc.mon.fadeIn=false; sc.mon.nap=null; sc.mspr.setTexture(monTex(sp), 1).setOrigin(.5, spOY(sp)); sc.mspr.sp = sp; if (S.mon.down) sc.mspr.setFrame(9*(SPECIES[sp].cols||4)+3); sc.mspr.setAlpha(S.mon.down ? .5 : 1); sc.mon.act = null; sc.fx(sc.mon.x, sc.mon.y - 14, 'leaf_whirl'); }
   save(); ui(); toast(`${S.mon.name}, with me!`, 1600); }
 const STARTERS = ['flickit', 'knellum', 'skimble'];
 const starterOf = () => S.starter || (STARTERS.includes(S.mon.sp) ? S.mon.sp : ((typeof monAll === 'function' ? monAll() : []).map(m => m && m.sp).find(sp => STARTERS.includes(sp))) || 'flickit');   /* S.starter (new field, 5 Dec 2026) */
@@ -2221,7 +2221,7 @@ setInterval(() => { try { if (typeof S !== 'undefined' && S && S.named && typeof
 function achCheck() { if (!S || _achBusy || !S.named) return; _achBusy = true; try { const first = !S.ach; S.ach = S.ach || {}; let quiet = 0;   /* a save from before awards: one summary, not a burst of messages */
   for (const [id, name, , test, prize] of ACH) { if (S.ach[id]) continue; let ok = false; try { ok = test(); } catch (e) {} if (!ok) continue;
     S.ach[id] = S.day || 1; if (prize) { if (invRoom(prize, 1)) addItem(prize, 1); else S.ach[id + '_p'] = 1; }
-    if (first) quiet++; else setTimeout(() => { sfx('level'); toast(`Achievement: ${name}${prize ? ` · ${itemName(prize)}` : ''}`, 3000); hint('awards'); }, 300); save(); }
+    if (first) quiet++; else setTimeout(() => { sfx('level'); bloomReward(0xffdb76); toast(`Achievement: ${name}${prize ? ` · ${itemName(prize)}` : ''}`, 3000); hint('awards'); }, 300); save(); }
   if (quiet) setTimeout(() => { sfx('level'); toast(`${quiet} award${quiet > 1 ? 's' : ''} already earned: see your journal, Character › Awards`, 3600); hint('awards'); }, 1200);
   for (const [id, , , , prize] of ACH) if (S.ach[id + '_p'] && invRoom(prize, 1)) { addItem(prize, 1); delete S.ach[id + '_p']; toast(`+ ${itemName(prize)}`, 2200); }
   } finally { _achBusy = false; } }
@@ -2527,7 +2527,7 @@ function skWhy(id) { const n = SKILLS[id], r = skRank(id);
   if (S.run) return 'Skills can only be learned at home.';
   if (skFree() < n.cost) return n.cost > 1 ? `Needs ${n.cost} skill points.` : 'No skill points to spend.';
   return null; }
-function skBuy(id) { if (skWhy(id)) return false; const hm = heroMax(), mm = monMax(); skS().ranks[id] = skRank(id) + 1; SKC = null;
+function skBuy(id) { if (skWhy(id)) return false; const hm = heroMax(), mm = monMax(); skS().ranks[id] = skRank(id) + 1; bloomReward(0xa7ecff); SKC = null;
   S.hero.hp += heroMax() - hm; S.mon.hp += monMax() - mm;   // a bigger health bar keeps the health you were missing
   if (SKILLS[id].type === 'ultimate') hint('ultimate');
   if (SKILLS[id].type === 'ultimate') { const u = skS().ults, k = u.indexOf(null); if (k >= 0 && !u.includes(id)) u[k] = id; }
@@ -2916,6 +2916,110 @@ for (const k of Object.keys(S.cleared)) { const [x, y] = k.split(',').map(Number
 
 for (const [k, v] of Object.entries(S.paths)) { const [x, y] = k.split(',').map(Number); ter[y][x] = v === 3 ? 3 : 1; }
 
+// Motion profiles use native sheet frames. One stride is one complete walk cycle in world pixels.
+const BLOOM_GAITS = {
+  quick:  {stride:37, idle:[800,120,140,460], beats:[.24,.50,.74,1]},
+  bounce: {stride:44, idle:[230,310,160,350], beats:[.18,.54,.72,1]},
+  rooted: {stride:62, idle:[600,480,510,640], beats:[.25,.50,.75,1]},
+  heavy:  {stride:59, idle:[670,240,380,520], beats:[.32,.50,.82,1]},
+  glide:  {stride:50, idle:[380,310,400,320], beats:[.25,.50,.75,1]},
+  steady: {stride:51, idle:[470,260,310,400], beats:[.25,.50,.75,1]}
+};
+function bloomGait(sp) {
+  const q=SPECIES[sp]||{}, family=q.line||sp;
+  if (['skimble','croakle','acorrel'].includes(family)) return BLOOM_GAITS.bounce;
+  if (['flickit','joltpick','whisperlynx','eelspark'].includes(family)) return BLOOM_GAITS.quick;
+  if (['knellum','fernhart','lilyshell'].includes(family)) return BLOOM_GAITS.rooted;
+  if (['brookdart','duskowl','glimmerfly','skimwing','murkheron'].includes(family)) return BLOOM_GAITS.glide;
+  return q.role==='tank'?BLOOM_GAITS.heavy:BLOOM_GAITS.steady;
+}
+function bloomFrames(sp,frames,kind) {
+  const g=bloomGait(sp);
+  // Phaser adds duration to the base 50 ms. Keep attack contact at 170/200 ms.
+  const contact=['ranged','magic'].includes(SPECIES[sp].role)?200:170;
+  const ms=kind==='idle'?g.idle:kind==='walk'?
+    g.beats.map((v,i)=>Math.round((v-(g.beats[i-1]||0))*g.stride*1000/96)):
+    [contact-70,70,85,85];
+  return frames.map((f,i)=>({...f,duration:ms[i]-50}));
+}
+function bloomStep(m,spr,distance) {
+  const q=SPECIES[spr.sp], cols=q.cols||4, g=bloomGait(spr.sp);
+  m.stride=((m.stride||0)+distance/g.stride)%1;
+  const col=cols===4?g.beats.findIndex(end=>m.stride<end):Math.floor(m.stride*cols);
+  const frame={down:0,left:1,right:2,up:3}[m.dir]*cols+col;
+  if (spr.anims.isPlaying) spr.anims.stop();
+  if (spr.frame?.name!==frame) spr.setFrame(frame);
+}
+// Sample the same point on the curve at any refresh rate. Discard discontinuities at doors.
+function bloomGoal(sc) {
+  const {mon:m,p,trail:t}=sc;
+  let x=p.x,y=p.y,left=32;
+  for(let i=t.length-1;i>=0 && left>0;i--) {
+    const dx=t[i][0]-x,dy=t[i][1]-y,len=Math.hypot(dx,dy);
+    if (!len) continue;
+    if (len>48) { t.splice(0,i+1); break; }
+    const f=Math.min(1,left/len);
+    x+=dx*f; y+=dy*f; left-=len*f;
+  }
+  const gap=Math.hypot(m.x-p.x,m.y-p.y);
+  // Predict a head-on crossing from actual travel, not stick direction (which can turn in place).
+  const vx=p.x-(m.farmerX??p.x),vy=p.y-(m.farmerY??p.y),v=Math.hypot(vx,vy);
+  m.farmerX=p.x; m.farmerY=p.y;
+  if (m.yieldTo) {
+    const a=m.yieldTo, ahead=(a.x-p.x)*a.ux+(a.y-p.y)*a.uy;
+    if (ahead > -18 && gap<48 && sc.freeP(a.x,a.y) && (!v || vx*a.ux+vy*a.uy>0)) return [a.x,a.y];
+    m.yieldTo=null;
+  }
+  if (v>.01 && v<16 && gap<40) {
+    const ux=vx/v,uy=vy/v,rx=m.x-p.x,ry=m.y-p.y,side=ry*ux-rx*uy;
+    if (rx*ux+ry*uy>0 && Math.abs(side)<15) {
+      const sign=side<0?-1:1;
+      for (const offset of [sign*24,-sign*24,sign*16,-sign*16]) {
+        const tx=m.x-uy*(offset-side),ty=m.y+ux*(offset-side);
+        if (bloomClear(sc,m.x,m.y,tx-m.x,ty-m.y)) {
+          m.yieldTo={x:tx,y:ty,ux,uy}; return [tx,ty];
+        }
+      }
+      // In a single-tile passage, wait for the player to pass.
+      if (sc.freeP(m.x,m.y)) return [m.x,m.y];
+    }
+  }
+  if (!left && Math.hypot(x-p.x,y-p.y)>=18 && sc.freeP(x,y)) return [x,y];
+  // On a reversal let the farmer pass instead of chasing a constantly changing side.
+  if (gap>=18 && gap<=42 && sc.freeP(m.x,m.y)) return [m.x,m.y];
+  const [a,b]=DV[p.dir]||[0,1];
+  const choices=[[-b,a],[b,-a],[-a,-b],[a,b]];
+  let best=null,cost=Infinity;
+  for(const [vx,vy] of choices) {
+    const tx=p.x+vx*24,ty=p.y+vy*24;
+    const d=Math.hypot(tx-m.x,ty-m.y);
+    if (d<cost && sc.freeP(tx,ty)) { cost=d; best=[tx,ty]; }
+  }
+  return best||[p.x,p.y];
+}
+function bloomClear(sc,x,y,dx,dy) {
+  const n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/2));
+  for(let i=1;i<=n;i++) if(!sc.freeP(x+dx*i/n,y+dy*i/n)) return false;
+  return true;
+}
+function bloomRoute(sc,m,x,y,dt) {
+  if (bloomClear(sc,m.x,m.y,x-m.x,y-m.y)) { m.route=null; return [x,y]; }
+  const gx=Math.floor(x/T),gy=Math.floor((y-2)/T);
+  const key=gx+','+gy;
+  if (!m.route || (m.route.age-=dt)<=0 || (m.route.key!==key && !m.route.steps.length)) {
+    const sx=Math.floor(m.x/T),sy=Math.floor((m.y-2)/T);
+    const steps=sc.findPath(sx,sy,new Set([key]),350)||[];
+    m.route={key,steps,age:.25};
+  }
+  const steps=m.route.steps;
+  for(let i=Math.min(steps.length,4)-1;i>=0;i--) {
+    const tx=steps[i][0]*T+8,ty=steps[i][1]*T+10;
+    if (Math.hypot(tx-m.x,ty-m.y)<1) { steps.splice(0,i+1); break; }
+    if (bloomClear(sc,m.x,m.y,tx-m.x,ty-m.y)) return [tx,ty];
+  }
+  return [m.x,m.y];
+}
+
 class Farm extends Phaser.Scene {
   constructor(key = 'farm') { super(key); }
   preload() {
@@ -3092,8 +3196,8 @@ class Farm extends Phaser.Scene {
       A.create({ key: 'pet_' + k + '_walk_' + d, frames: Array.from({ length: 6 }, (_, i) => ({ key: 'pet_' + k, frame: 24 + DIR[d] * 6 + i })), frameRate: 8, repeat: -1 }); }
     const ER = { down: 0, left: 1, right: 2, up: 3 };
     for (const sp of Object.keys(SPECIES)) { if (A.exists(sp + '_hit')) break; const Q = SPECIES[sp], cols = Q.cols || 4, ef = (row, n = cols) => Array.from({ length: n }, (_, i) => ({ key: monTex(sp), frame: row * cols + i }));   // a sheet has 4 frames a row, or 6 with idle rows
-      for (const d of Object.keys(ER)) { A.create({ key: sp + '_walk_' + d, frames: ef(ER[d]), frameRate: cols > 4 ? 11 : 7, repeat: -1 }); A.create({ key: sp + '_atk_' + d, frames: ef(4 + ER[d]), frameRate: cols > 4 ? 16 : 12, repeat: 0 });
-        if (Q.idle) A.create({ key: sp + '_idle_' + d, frames: ef(Q.idle + ER[d], 4), frameRate: 3, repeat: -1 }); }
+      for (const d of Object.keys(ER)) { A.create({ key: sp + '_walk_' + d, frames: cols===4?bloomFrames(sp,ef(ER[d]),'walk'):ef(ER[d]), frameRate: cols>4?11:20, repeat: -1 }); A.create({ key: sp + '_atk_' + d, frames: cols===4?bloomFrames(sp,ef(4+ER[d]),'attack'):ef(4+ER[d]), frameRate: cols>4?16:20, repeat: 0 });
+        if (Q.idle) A.create({ key: sp + '_idle_' + d, frames: bloomFrames(sp,ef(Q.idle+ER[d],4),'idle'), frameRate: 20, repeat: -1 }); }
       A.create({ key: sp + '_hit', frames: ef(8, 2), frameRate: 8, repeat: 0 }); A.create({ key: sp + '_faint', frames: ef(9, 4), frameRate: 5, repeat: 0 }); }
     // the farmer's weapon swings (10 frames a direction) and the combat effects (4 frames a row)
     for (const [w, tex] of [['sword', 'farmer_sword'], ['sling', 'farmer_sling'], ['staff', 'farmer_staff'], ...['spear', 'hammer', 'bow', 'boomerang', 'wand', 'orb'].map(n => [n, 'farmer_' + n])]) for (const d of Object.keys(DIR))
@@ -3292,29 +3396,31 @@ class Farm extends Phaser.Scene {
     if (!this.mglow || !this.mglow.scene) this.mglow = this.add.image(0, 0, 'soft_glow').setBlendMode(Phaser.BlendModes.ADD);
     const at = G.at[m.dir] || G.at.down, x = sp.x + at[0], y = sp.y + at[1];
     this.mglow.setVisible(true).setTint(G.color).setPosition(x, y).setDepth(m.y + .5).setScale(G.r / 16 * (1 + .09 * Math.sin(t / 170))).setAlpha(sp.alpha * (.5 + .18 * Math.sin(t / 290)));
-    if (t > (this.glowT || 0)) { this.glowT = t + 320 + Math.random() * 380; const e = this.add.rectangle(x + (Math.random() * 8 - 4), y + 2, 1, 1, 0xFFE27A).setDepth(m.y + .6);
+    if (sp.alpha>=.95 && t > (this.glowT || 0)) { this.glowT = t + 320 + Math.random() * 380; const e = this.add.rectangle(x + (Math.random() * 8 - 4), y + 2, 1, 1, 0xFFE27A).setDepth(m.y + .6);
       this.tweens.add({ targets: e, y: e.y - 9 - Math.random() * 6, x: e.x + (Math.random() * 6 - 3), alpha: 0, duration: 700, onComplete: () => e.destroy() }); } }
   // A Fablemon that plays with something while it stands idle (toy in its species record: Skimble bounces its stone on its tail). The idle
   // frames are drawn without the stone (tools/art/cut_rootwood_sheets.py lifts it off); here it hops up from where it rests and lands again.
-  monToy(m) { const sp = this.mspr, Y = SPECIES[sp.sp] && SPECIES[sp.sp].toy, an = sp.anims && sp.anims.currentAnim, idle = an && an.key.includes('_idle_');
+  monToy(m) { const sp = this.mspr, Y = SPECIES[sp.sp] && SPECIES[sp.sp].toy, an = sp.anims && sp.anims.currentAnim, idle = sp.anims.isPlaying && an && an.key.includes('_idle_');
     if (m.nap || !Y || !idle || !sp.visible || S.mon.down || !this.textures.exists(Y.tex) || !Y.at[m.dir]) {   /* a direction with no spot: the toy is part of that view's picture (Skimble from behind) */ if (this.mtoy && this.mtoy.scene) this.mtoy.setVisible(false); return; }
     if (!this.mtoy || !this.mtoy.scene) this.mtoy = this.add.image(0, 0, Y.tex);
     const at = Y.at[m.dir] || Y.at.down, ph = (this.time.now % 620) / 620, up = 4 * ph * (1 - ph);   // one hop every 0.62 s: quick up, hang, quick down
     this.mtoy.setTexture(Y.tex).setVisible(true).setAlpha(sp.alpha).setPosition(sp.x + at[0], Math.round(sp.y + at[1] - Y.hop * up)).setDepth(m.y + .4).setAngle(up * 40 * (at[0] < 0 ? -1 : 1)); }
-  monSprite() { const sp = monSp(), o = this.add.sprite(0, 0, monTex(sp), 1).setOrigin(.5, spOY(sp)); o.sp = sp; return o; }
+  monSprite() { const sp = monSp(), o = this.add.sprite(0, 0, monTex(sp), 1).setOrigin(.5, spOY(sp)); o.sp = sp; if (S.mon.down) o.setFrame(9*(SPECIES[sp].cols||4)+3).setAlpha(.5); return o; }
   // play a 4-frame combat effect from the effects sheet
   // one of an element's attack effects. kind: melee (turned to the way the blow goes), fizz (a shot going out), burst (feet on y)
   elFx(k, kind, x, y, dir, ang) { const o = this.add.sprite(x, y, k, 0).setDepth(kind === 'burst' ? y + 1 : 9987);
     if (kind === 'melee') { if (dir === 'left') o.setFlipX(true); else if (dir === 'down') o.setAngle(90); else if (dir === 'up') o.setAngle(-90); }
     else if (kind === 'burst') o.setOrigin(.5, 30 / 32); else { o.setOrigin(.75, .5); if (ang != null) o.setRotation(ang); }
     o.play(k + '_' + kind); o.once('animationcomplete', () => o.destroy()); return o; }
-  fx(x, y, name, flip) { if (name === 'level_up') sfx('sparkle'); if (!this.anims.exists('fx_' + name)) return; this._fxn = this._fxn || 0; if (this._fxn > 36) return; this._fxn++;   // at most 36 sparks at once
+  fx(x, y, name, flip) { if (name === 'level_up') { sfx('sparkle'); bloomBurst(this,x,y,0xffdb79,'crown',14); }
+    if(name==='heal_sparkles') bloomBurst(this,x,y,0x92f6a9,'heal');
+    if (!this.anims.exists('fx_' + name)) return; this._fxn = this._fxn || 0; if (this._fxn >= [8,14,24,36][bloomQuality(this)]) return; this._fxn++;   // at most 36 sparks at once
      const o = this.add.sprite(x, y, 'fx', 0).setDepth(9987).setFlipX(!!flip); o.play('fx_' + name); o.once('destroy', () => this._fxn--); o.once('animationcomplete', () => o.destroy()); return o; }
   // Emberkin's line grows into its next form when it reaches the level
   evolve(from) {
     const to = monSp(); if (to === from) return; const m = this.mon, spr = this.mspr;
     if (S.mon.name === SPECIES[from].name) S.mon.name = SPECIES[to].name;
-    spr.setTexture(monTex(to), 1).setOrigin(.5, spOY(to)); spr.sp = to; m.act = null;
+    spr.anims.stop(); spr.setTexture(monTex(to), 1).setOrigin(.5, spOY(to)); spr.sp = to; m.act = null; bloomBurst(this,m.x,m.y-8,EL.col[SPECIES[to].type],'crown',20);
     this.fx(m.x, m.y - 14, 'level_up'); spr.setTint(0xfff3c0); this.time.delayedCall(260, () => spr.clearTint());
     toast(`What? ${SPECIES[from].name} evolved into ${SPECIES[to].name}! Its work area is now ${jobSize()}×${jobSize()}.`, 3600);
   }
@@ -3444,9 +3550,11 @@ class Farm extends Phaser.Scene {
       o.setAlpha(behind ? .35 : 1); }
   }
   pop(x, y, items) { sfx('get'); let i = 0; for (const id of Object.keys(items)) {
+    const tint=({uncommon:0x88e791,rare:0x81caff,epic:0xcf9aff,legend:0xffc555})[rarity(id)];
+    if(tint) bloomBurst(this,x*T+8+i*9,y*T,tint,'crown',rarity(id)==='legend'?18:6);
     const im = this.add.image(x * T + 8 + (i - .5) * 9, y * T + 4, itemIcon(id)).setDisplaySize(10, 10).setDepth(9990);
     this.tweens.add({ targets: im, y: im.y - 14, alpha: 0, duration: 900, delay: i * 80, onComplete: () => im.destroy() }); i++; } }
-  chips(x, y, col) { for (let i = 0; i < 5; i++) { const c = this.add.rectangle(x, y, 2, 2, col).setDepth(9990); this.tweens.add({ targets: c, x: x + rnd(-10, 10), y: y + rnd(-12, 2), alpha: 0, duration: 380, onComplete: () => c.destroy() }); } }
+  chips(x, y, col) { bloomBurst(this,x,y,col,'chip',7); }
 
   // ---------- actions ----------
   use() {
@@ -3691,27 +3799,43 @@ class Farm extends Phaser.Scene {
     }
     for (const a of this.animals) this.animalWander(a, dt);
     this.rainG.clear(); if (S.rain || S.weather === 'snow') this.drawRain(dt);
-    if (S.weather === 'storm' && Math.random() < dt * .25) { const f = $('flash'); f.style.opacity = .55; setTimeout(() => f.style.opacity = 0, 90); }
+    if (!calmBloom() && this.scene.key==='farm' && S.weather === 'storm' && Math.random() < dt * .25) { const f = $('flash'); f.style.opacity = .55; setTimeout(() => f.style.opacity = 0, 90); }
     this.guideUpdate(dt); this.campTick(dt); this.herdTick && this.herdTick(dt); resFollowTick(this, dt); valleyTickLife(this, dt); this.prologueCheck(); this.restoredCheck(); this.placeAll(); valleyTick(this, dt);
   }
   followMon(dt) {
-    // walk the farmer's own path and stay about 32px behind it (the developer asked for 10px more room, 4 Dec 2026), so it never lands on top of the farmer
-    const m = this.mon, p = this.p, tr = this.trail; let tx = m.x, ty = m.y;
-    if (stStun(m) || stMul(m, 'move') === 0) return this.idleMon(m, this.mspr);   /* rooted, frozen or stunned */
-    if (Math.hypot(p.x - m.x, p.y - m.y) > 110) {   /* caught up after a jump: behind you, not on top of you (the playthrough, 9 Dec 2026, found it standing over the farmer) */
-      const [bx, by] = { down: [0, -1], up: [0, 1], left: [1, 0], right: [-1, 0] }[p.dir] || [0, 1];
-      const cand = [[bx, by], [-1, 0], [1, 0], [0, 1], [0, -1]].map(([x, y]) => [p.x + x * 30, p.y + y * 26]).find(([x, y]) => this.passable(Math.floor(x / T), Math.floor((y - 2) / T))) || [p.x + 26, p.y];
-      m.x = cand[0]; m.y = cand[1]; tx = m.x; ty = m.y; tr.length = 0; }
-    let acc = 0;
-    for (let i = tr.length - 1; i > 0; i--) { acc += Math.hypot(tr[i][0] - tr[i - 1][0], tr[i][1] - tr[i - 1][1]); if (acc >= 32) { tx = tr[i - 1][0]; ty = tr[i - 1][1]; break; } }
-    if (acc < 32) { tx = m.x; ty = m.y; }
-    if (Math.hypot(tx - p.x, ty - p.y) < 18) {   /* you doubled back over your own trail: step aside rather than stand on you */
-      let ax = m.x - p.x, ay = m.y - p.y, al = Math.hypot(ax, ay); if (al < 1) { ax = 1; ay = 0; al = 1; }
-      const nx = p.x + ax / al * 24, ny = p.y + ay / al * 20; if (this.passable(Math.floor(nx / T), Math.floor((ny - 2) / T))) { tx = nx; ty = ny; } }
-    const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy);
-    if (d > .6) { const st = Math.min(d, (d > 8 ? 125 : 96) * dt); m.x += dx / d * st; m.y += dy / d * st;
-      if (d > 1.5) m.dir = this.dirMon(dx, dy, m.dir); this.mspr.play(this.mspr.sp + '_walk_' + m.dir, true); }
-    else this.idleMon(m, this.mspr);
+    const m=this.mon,p=this.p,spr=this.mspr;
+    if (m.act || S.mon.down || !spr.visible) return;
+    if (stStun(m) || !stMul(m,'move')) return this.idleMon(m,spr);
+    const [gx,gy]=bloomGoal(this);
+    const gap=Math.hypot(m.x-p.x,m.y-p.y);
+    // A door, warp or sealed route can leave no walkable connection. Rejoin only while invisible.
+    if (gap>224 || (m.stuck||0)>.75 || m.rejoin) {
+      m.rejoin=true;
+      spr.setAlpha(Math.max(0,spr.alpha-dt*8));
+      if (!spr.alpha && this.freeP(gx,gy)) {
+        m.x=gx; m.y=gy; m.route=null; m.speed=m.stuck=m.hold=0;
+        m.rejoin=false; m.fadeIn=true; this.idleMon(m,spr);
+      }
+      return;
+    }
+    if (m.fadeIn) { spr.setAlpha(Math.min(1,spr.alpha+dt*7)); m.fadeIn=spr.alpha<1; }
+    const [tx,ty]=bloomRoute(this,m,gx,gy,dt);
+    const dx=tx-m.x,dy=ty-m.y,d=Math.hypot(dx,dy);
+    if (d<.45) {
+      m.speed=0;
+      m.stuck=Math.hypot(gx-m.x,gy-m.y)>4?(m.stuck||0)+dt:0;
+      if ((m.hold=(m.hold||0)-dt)<=0) this.idleMon(m,spr);
+      return;
+    }
+    const desired=Math.min(184,Math.max(16,d*14),96+Math.max(0,d-4)*3);
+    m.speed=Math.min(desired,(m.speed||0)+dt*1050);
+    const step=Math.min(d,m.speed*dt);
+    m.x+=dx*step/d; m.y+=dy*step/d; m.stuck=0; m.hold=.085;
+    const dir=this.dirMon(dx,dy,m.dir);
+    if (dir!==m.turnTo) { m.turnTo=dir; m.turnTime=0; }
+    m.turnTime+=dt;
+    if (m.turnTime>=.055 || !m.stride) m.dir=dir;
+    bloomStep(m,spr,step);
   }
   // the Lumberjack, Rock Collector, Harvester and Night Forager's morning (10 Dec 2026): what they gather goes in the chests in their area; with no chest there, nothing is done
   jobMorning(ty, w = S.mon) { const j = w.job, [lo, hi] = jobBox(w), lim = JOB_N + jobLv(w); let n = 0;
@@ -3748,7 +3872,7 @@ class Farm extends Phaser.Scene {
     this.tweens.add({ targets: t, y: t.y - 12, alpha: 0, duration: 1400, onComplete: () => t.destroy() }); save();
   }
   workMon(dt) { const j = S.mon.job, [lo, hi] = jobBox(); this.wander(this.mon, dt, { x0: j.x + lo, y0: j.y + lo, x1: j.x + hi, y1: j.y + hi }, 14, this.mspr); }   /* the job's real box, which grows with its form (10 Dec 2026) */
-  idleMon(m, spr) { if (spr.en) { if (!m.act) spr.play(spr.sp + '_idle_' + m.dir, true); return; } if (m.act) return spr.anims.stop(); const Q = SPECIES[spr.sp] || {}; if (Q.idle) return spr.play(spr.sp + '_idle_' + m.dir, true);   /* a breathing loop where the sheet has one */
+  idleMon(m, spr) { if (spr.en) { if (!m.act) spr.play(spr.sp + '_idle_' + m.dir, true); return; } if (m.act) return; const Q = SPECIES[spr.sp] || {}; if (Q.idle) return spr.play(spr.sp + '_idle_' + m.dir, true);   /* a breathing loop where the sheet has one */
     spr.anims.stop(); spr.setFrame({ down: 0, left: 1, right: 2, up: 3 }[m.dir] * (Q.cols || 4) + 1); }
   wander(a, dt, R, speed, spr) {
     spr = spr || a.spr; if (a.act) return;
@@ -3772,10 +3896,13 @@ class Farm extends Phaser.Scene {
     const g = this.rainG, w = this.scale.width, h = this.scale.height, z = this.cam.zoom, cx = w / 2, cy = h / 2;
     const snow = S.weather === 'snow', storm = S.weather === 'storm';
     g.lineStyle(1, 0x9DB8D8, storm ? .7 : .55); g.fillStyle(0xF4F4FA, .85);
-    for (const d of this.drops) { d[1] += dt * (snow ? .25 : storm ? 2.4 : 1.6); d[0] -= dt * (snow ? .05 + Math.sin(d[1] * 9) * .05 : storm ? .6 : .25); if (d[1] > 1) { d[1] -= 1; d[0] = Math.random() * 1.2; } if (d[0] < 0) d[0] += 1.2;
+    const quality=bloomQuality(this),stride=[6,3,2,1][quality];
+    if(!quality) dt=0;
+    for (let i=0;i<this.drops.length;i+=stride) { const d=this.drops[i]; d[1] += dt * (snow ? .25 : storm ? 2.4 : 1.6); d[0] -= dt * (snow ? .05 + Math.sin(d[1] * 9) * .05 : storm ? .6 : .25); if (d[1] > 1) { d[1] -= 1; d[0] = Math.random() * 1.2; } if (d[0] < 0) d[0] += 1.2;
       const X = cx + (d[0] * w - cx) / z, Y = cy + (d[1] * h - cy) / z; if (snow) g.fillRect(X, Y, 1.5, 1.5); else g.lineBetween(X, Y, X - (storm ? 6 : 3), Y + 8); }
   }
   placeAll() {
+    bloomFrame(this);
     const p = this.p, m = this.mon;
     this.pspr.setPosition(Math.round(p.x), Math.round(p.y) + 1).setDepth(p.y);
     this.mspr.setPosition(Math.round(m.x), Math.round(m.y)).setDepth(m.y); this.monGlow(m); this.monToy(m);
@@ -3877,6 +4004,7 @@ function shieldDamage(sc, from, dmg) {
   sc.parryUntil = 0;
   popNum(sc, sc.p.x, sc.p.y - 50, parry ? 'Parry!' : 'Block', parry ? '#F8D239' : '#8FD3F4', 9, 650);
   sfx(parry ? 'parry' : 'guard');
+  bloomBurst(sc,sc.p.x,sc.p.y-10,parry?0xffe295:0x9fdcff,parry?'ring':'spark',parry?12:4);
   if (!parry) return Math.max(1, Math.round(dmg * .4));
   sc.heroInv = now + 300;
   sc.counterUntil = now + 1500;
@@ -3891,7 +4019,7 @@ function guardianArrival(sc, name, swamp) {
   title.textContent = name;
   card.append(swamp ? 'Sunken Hollows' : 'Rootwood', title);
   document.body.append(card);
-  if (!opts.reduceMotion) card.animate?.([{opacity:0, transform:'translateY(-6px)'},{opacity:1,offset:.16},{opacity:1,offset:.8},{opacity:0}], 1400);
+  if (!calmBloom()) card.animate?.([{opacity:0, transform:'translateY(-6px)'},{opacity:1,offset:.16},{opacity:1,offset:.8},{opacity:0}], 1400);
   const remove = () => card.remove();
   sc.events.once('shutdown', remove);
   setTimeout(remove, 1400);
@@ -4475,7 +4603,7 @@ function partyMove(id, to) {   // to: ['slot', i] or ['box']; returns a message 
   if (lead !== S.mon) { const { job, ...out } = S.mon; if (!out.id) { S.monSeq = (S.monSeq || 1) + 1; out.id = S.monSeq; }
     const swapRef = x => x === S.mon ? out : x; for (let i = 0; i < rest.length; i++) rest[i] = swapRef(rest[i]); for (let i = 0; i < S.ranch.length; i++) S.ranch[i] = swapRef(S.ranch[i]);
     S.mon = { ...lead, job: null }; S.mon.st = S.mon.st || {}; S.mon.hp = Math.min(S.mon.hp == null ? monMax() : S.mon.hp, monMax());
-    const sc = window.scene; if (sc && sc.mspr) { const sp = monSp(); sc.mspr.setTexture(monTex(sp), 1).setOrigin(.5, spOY(sp)); sc.mspr.sp = sp; sc.mspr.setAlpha(S.mon.down ? .4 : 1); sc.mon.act = null; sc.fx && sc.fx(sc.mon.x, sc.mon.y - 14, 'leaf_whirl'); } }
+    const sc = window.scene; if (sc && sc.mspr) { const sp = monSp(); sc.mspr.anims.stop(); sc.mon.route=null; sc.mon.rejoin=sc.mon.fadeIn=false; sc.mon.nap=null; sc.mspr.setTexture(monTex(sp), 1).setOrigin(.5, spOY(sp)); sc.mspr.sp = sp; if (S.mon.down) sc.mspr.setFrame(9*(SPECIES[sp].cols||4)+3); sc.mspr.setAlpha(S.mon.down ? .5 : 1); sc.mon.act = null; sc.fx && sc.fx(sc.mon.x, sc.mon.y - 14, 'leaf_whirl'); } }
   S.team = rest.slice(0, TEAM_MAX - 1); if (window.scene && scene.herdMons) scene.herdMons(); save(); ui(); return null; }
 function openParty() { monIds(); const keep = modalOpen() && $('mbox').querySelector('.party') ? [($('mbox').querySelector('.pleft') || {}).scrollTop || 0, ($('mbox').querySelector('.pbox') || {}).scrollTop || 0] : null; const run = !!S.run, slots = [S.mon, ...(S.team || [])], box = (S.ranch || []).slice();
   const col = w => '#' + ((EL.col[wType(w)] || 0x9BC246).toString(16).padStart(6, '0')), gem = w => ASSETS['gem_' + String(wType(w) || '').toLowerCase()] ? `<img src="${ASSETS['gem_' + String(wType(w)).toLowerCase()]}" alt="">` : '';
@@ -4907,7 +5035,7 @@ Object.assign(Farm.prototype, {
       ppl.forEach((o, i) => { play(o, 'walk_up'); this.tweens.add({ targets: o.s, alpha: 1, duration: 400 });
         this.tweens.add({ targets: o.s, y: p.y + 2.2 * T, duration: 1900 + i * 150, onUpdate: () => o.s.setDepth(o.s.y), onComplete: () => { play(o, 'idle_up'); if (!--left) next(); } }); }); };
     const hollisIn = next => { g.x = (p.tx + 2) * T; g.y = (p.ty + 6) * T; g.spr.setPosition(g.x, g.y); this.guideWalk([[p.tx + 2, p.ty]], () => { g.dir = 'left'; next(); }); };
-    const bloom = next => camLook(this, dx * T + 8, (dy - 4) * T, 2200, () => { sfx('sparkle'); SND.jingle('opened'); this.cam.flash(500, 255, 240, 250);
+    const bloom = next => camLook(this, dx * T + 8, (dy - 4) * T, 2200, () => { sfx('sparkle'); SND.jingle('opened'); if(!calmBloom()) this.cam.flash(500, 255, 240, 250);
       rootBloom(this, false); for (let i = 0; i < 10; i++) this.time.delayedCall(i * 260, () => this.fx(dx * T + 8 + rnd(-48, 48), (dy - 5) * T + rnd(-24, 24), 'leaf_whirl'));
       this.time.delayedCall(3200, next); });
     talkSeq(this, [
@@ -5671,9 +5799,14 @@ Object.assign(Farm.prototype, {
     const o = S.objs[k], [x, y] = k.split(',').map(Number); if (this.objSpr[k]) { this.objSpr[k].destroy(); delete this.objSpr[k]; } if (!o || o.part) return;
     const w = objW(o.t), tex = S.raid?.growing===k && o.t==='raid_crystal' ? 'tree_bud' : o.t === 'trough' && !o.food ? 'trough_e' : o.t === 'cheese_press' && o.out ? 'cheese_mf' : OBJ_TEX[o.t];
     const im = this.add.image(x * T + w * 8, (y + 1) * T, isChest(o.t) ? chestTex(this, tex, o.col) : tex).setOrigin(.5, 1).setDepth((y + 1) * T - 2);
+    if (o.wear && DEFENCE[o.t]) {
+      im.setTint(brokenFort(o)?0x987479:0xffbe88);
+      const badge=this.add.text(x*T+w*8,y*T-im.height+10,brokenFort(o)?'×':'!',{fontSize:'12px',color:'#ffdf82',stroke:'#3a3a50',strokeThickness:3}).setOrigin(.5).setDepth(9970);
+      im.on('destroy',()=>badge.destroy());
+    }
     if (ITEMS[o.t].floorTrap) im.setDepth(-1);
     if (isChest(o.t)) chestLabel(this, o, im, x * T + w * 8); if (DISP[o.t]) dispDraw(this, o, im, o.t);   /* chest labels and colours, displays (src/displays.js) */
-    if (ITEMS[o.t].light) { const g = this.add.ellipse(x * T + 8, y * T - (o.t === 'lamp' ? 22 : 10), 44, 32, 0xFFD27A, .3).setBlendMode(Phaser.BlendModes.ADD).setDepth(9002); g.setVisible(this.nightA > .05); im.on('destroy', () => g.destroy()); (this.glows = this.glows || []).push(g); }
+    if (ITEMS[o.t].light && !brokenFort(o)) { const g = this.add.ellipse(x * T + 8, y * T - (o.t === 'lamp' ? 22 : 10), 44, 32, 0xFFD27A, .3).setBlendMode(Phaser.BlendModes.ADD).setDepth(9002); g.setVisible(this.nightA > .05); im.on('destroy', () => g.destroy()); (this.glows = this.glows || []).push(g); }
     const ready = machReady(o) || (o.t === 'compost' && o.n && S.day >= o.done) || (o.t === 'beehive' && o.honey) || (o.t === 'fishing_hut' && Object.values(o.fish || {}).some(Boolean)) || (o.t === 'mailbox' && o.mail && o.mail.length);
     if (ready) { const b = this.add.text(x * T + 8, y * T - im.height + 14, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '11px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9970);
       im.on('destroy', () => b.destroy()); }
@@ -5769,6 +5902,7 @@ Object.assign(Farm.prototype, {
     if (b) { this.tendAnimal(b); return true; }
     if (o) {
       if (S.raid?.growing===k) { toast('The Crystal Seed is taking root.'); return true; }
+      if (o.wear && DEFENCE[o.t]) { repairFort(this,k,o); return true; }
       if (this.raid && (DEFENCE[o.t] || o.t==='raid_crystal') && (tool==='axe'||tool==='pickaxe')) { toast('Move defences after the raid.'); return true; }
       if (o.t === 'mine' && tool === 'pickaxe') { if (S.energy < 2) { toast("You're exhausted. Go to bed to recover."); return true; }
         this.act('mine', 2, () => { o.dig = (o.dig || 0) + 1; const [ax, ay] = k.split(',').map(Number); this.chips(fx * T + 8, fy * T + 4, 0x978072);
@@ -6125,7 +6259,7 @@ function eatHeld(slot = S.sel) {
   if (fight) eatHeld.t = now + EAT_FIGHT_CD * 1000;
   const gain = Math.min(it.eat, MAX_EN - S.energy), hp0 = S.hero.hp; S.energy += gain; S.hero.hp = Math.min(heroMax(), S.hero.hp + Math.round(it.eat / 2 * (fight && it.meal ? 2 : 1) * (1 + sk('heal_food') / 100 + (regular('iris') ? .15 : 0) + eqChef()))); s.n--; if (!s.n) S.inv[slot] = null;   /* a cooked meal heals double in a fight (10 Dec 2026) */
   if (fedNow) { S.fed = s.id; S.fedDay = S.day; toast(`Well Fed for your next run: ${fedSay(s.id)}.`, 2600); } save(); ui();
-  sfx('eat'); setTimeout(() => sfx('heal'), 180);
+  sfx('eat'); bloomReward(0x9dedaa,'heal'); setTimeout(() => sfx('heal'), 180);
   const healed = Math.round(S.hero.hp - hp0);   /* just a + over your head: health in green, and energy in yellow when that's all it gave (the developer, 5 Dec 2026) */
   if (sc && sc.p && sc.floatNum) { if (healed > 0) sc.floatNum(sc.p.x, sc.p.y - 38, '+' + healed, '#9BE07A'); else if (gain > 0) sc.floatNum(sc.p.x, sc.p.y - 38, '+' + gain, '#F8D239'); }
   return true;
@@ -6139,7 +6273,7 @@ function feedMon(slot = S.sel) {
   const sc = window.scene, now = performance.now(), fight = !!(sc && sc.wasFighting);
   if (fight && (feedMon.t || 0) > now) { toast(`${S.mon.name} is still eating: ready again in ${Math.ceil((feedMon.t - now) / 1000)}s`, 1200); return true; }
   if (fight) feedMon.t = now + EAT_FIGHT_CD * 1000;
-  sfx('eat'); setTimeout(() => sfx('heal'), 180); const hp0 = S.mon.hp; S.mon.hp = Math.min(monMax(), S.mon.hp + it.mfood);
+  sfx('eat'); if(window.scene?.mon) bloomBurst(scene,scene.mon.x,scene.mon.y-9,0x9dedaa,'heal'); setTimeout(() => sfx('heal'), 180); const hp0 = S.mon.hp; S.mon.hp = Math.min(monMax(), S.mon.hp + it.mfood);
   if (S.mon.mealDay !== S.day) { S.mon.mealDay = S.day; bondEarn(S.mon, MEAL_BOND); }
   s.n--; if (!s.n) S.inv[slot] = null; save(); ui();
   if (sc && sc.mon && sc.floatNum) sc.floatNum(sc.mon.x, sc.mon.y - 34, '+' + Math.round(S.mon.hp - hp0), '#9BE07A');   /* just a + over its head (the developer, 5 Dec 2026) */
@@ -6174,6 +6308,7 @@ Object.assign(Farm.prototype, {
     // every weapon works on the move and any way you aim: nothing here stops you walking. Standing still you see the swing or draw; running, you keep running.
     if (mastLv(wKind(Wp.id)) >= 50) { this.mstroke = (this.mstroke || 0) + 1; if (this.mstroke % 5 === 0) H.crit = 1; }   /* Masterstroke */
     const atk = H.atk * stMul(p, 'out') * big * skAtkMul(this, Wp, heavy), d = heroAim(this), kbx = heavy ? 3 : big > 1 ? 2 : 1; p.dir = this.dirOf(d[0], d[1], p.dir);
+    bloomSwing(this,wKind(wpnId(Wp)),d,Wp.reach,gem?.el,heavy);
     const anim = 'f_' + (Wp.anim || { melee: 'sword', ranged: 'sling', magic: 'staff' }[Wp.kind]) + '_' + p.dir;
     { const A = this.anims.get(anim); p.shootT = now + Math.min(360, A ? A.duration : 320); this.pspr.play(anim); }   // the swing or draw shows even while you run
     if (Wp.kind === 'melee') {
@@ -6246,7 +6381,7 @@ Object.assign(Farm.prototype, {
       try { this.anims.resumeAll(); const k = this._slow || 1; this.tweens.timeScale = k; this.time.timeScale = k; } catch (e) {} };
     setTimeout(go, ms); },
   // a dodge just before a blow lands: the world slows for a moment
-  perfectDodge() { if (this.perfDone) return; this.perfDone = true; relicDodge(this); stat('perfect'); skPerfect(this); popNum(this, this.p.x, this.p.y - 48, 'Perfect!', '#8FD3F4', 10, 900); sfx('sparkle'); if (!opts.reduceMotion) this.cam.flash(120, 190, 230, 255);
+  perfectDodge() { if (this.perfDone) return; this.perfDone = true; relicDodge(this); stat('perfect'); skPerfect(this); bloomBurst(this,this.p.x,this.p.y,0x99edff,'ring'); popNum(this, this.p.x, this.p.y - 48, 'Perfect!', '#8FD3F4', 10, 900); sfx('sparkle'); if (!calmBloom()) this.cam.flash(120, 190, 230, 255);
     this._slow = SLOWMO; try { this.time.timeScale = SLOWMO; this.tweens.timeScale = SLOWMO; this.anims.globalTimeScale = SLOWMO; } catch (e) {}
     clearTimeout(this._slowT); this._slowT = setTimeout(() => { this._slow = 0; try { if (!this._hs) { this.time.timeScale = 1; this.tweens.timeScale = 1; } this.anims.globalTimeScale = 1; } catch (e) {} }, SLOWMO_MS); },
   // holding attack with a weapon: a ring fills round your feet; let go when it's full for a heavy blow
@@ -6259,7 +6394,7 @@ Object.assign(Farm.prototype, {
     if (fire && full) { const h = held(); if (h && ITEMS[h.id].weapon && WEAPONS[h.id]) { this.p.act = null; this.heroAttack(WEAPONS[h.id], true); } } },
   heroDodge() {
     const p = this.p, now = this.time.now; if ((p.act && !p.atk) || (this.dodgeCd || 0) > now || modalOpen() || this.sleeping || stStun(p)) return;
-    sfx('dodge'); if (stHas(p, 'rooted')) { p.st.rooted.t = 0; popNum(this, p.x, p.y - 48, 'Broke free!', '#9BC246', 8, 800); }   /* a dodge tears free of roots */
+    sfx('dodge'); this.dashTrailUntil=now+185; bloomBurst(this,p.x,p.y,0xa0d8ea,'Gale',5); if (stHas(p, 'rooted')) { p.st.rooted.t = 0; popNum(this, p.x, p.y - 48, 'Broke free!', '#9BC246', 8, 800); }   /* a dodge tears free of roots */
     if (p.atk) { p.act = null; p.atk = false; this.pspr.off('animationcomplete'); }   // a dodge cancels a swing
     { const v = stickVec(this); if (v[0] || v[1]) p.dir = this.dirOf(v[0], v[1], p.dir); }   // dive the way you're pushing
     this.dodgeLen = Math.max(500, 1200 - heroStat('dex') * 20) * (1 - Math.min(40, sk('dodge_cd')) / 100); this.dodgeCd = now + this.dodgeLen; this.heroInv = now + 400 + sk('dodge_safe'); this.dodgeAt = now; this.perfDone = false; if (this.charging) this.heavyEnd(false);
@@ -6292,7 +6427,7 @@ Object.assign(Farm.prototype, {
     sfx(o?.impact || 'hit');
     if (crit) {
       sfx('crit');
-      if (!opts.reduceMotion) {
+      if (!calmBloom()) {
         const burst = this.add.graphics().setPosition(w.x, w.y - 12).setDepth(9998);
         burst.lineStyle(2, 0xF8D239, 1);
         for (let i = 0; i < 6; i++) {
@@ -6316,7 +6451,9 @@ Object.assign(Farm.prototype, {
     if (stHas(w, 'exposed')) dmg = Math.max(1, Math.round(dmg * STATUS.exposed.inc));
     if (w.en && !w.twist && typeof SHIELD_R !== 'undefined' && this.wilds.some(o => o !== w && o.twist === 'shield' && o.hp > 0 && Math.hypot(o.x - w.x, o.y - w.y) < SHIELD_R)) { dmg = Math.max(1, Math.round(dmg * .5)); if ((w.shSaid || 0) < this.time.now) { w.shSaid = this.time.now + 1500; popNum(this, w.x, w.y - 42, 'Shielded', '#8FD3F4', 8, 700); } }   /* a Shielding elite halves the damage to foes near it */
     if (el && ch && Math.random() < ch) this.statusOn(w, EL.status[el], dmg);
-    w.hp = Math.max(0, w.hp - dmg); w.aggro = true; w.target = from === this.p ? 'hero' : 'mon';
+    w.hp = Math.max(0, w.hp - dmg);
+    bloomBurst(this,w.x,w.y-11,crit?0xffd867:(el && EL.col[el])||0xffe8c1,w.hp<=0?'ring':crit?'spark':el||'chip',w.hp<=0?13:crit?8:4);
+    w.aggro = true; w.target = from === this.p ? 'hero' : 'mon';
     if (w.en && w.en.boss && this.bossHit) { this.floatNum(w.x, w.y - 30, crit ? '✦ ' + dmg + '!' : dmg, crit ? '#F8D239' : '#fff'); this.bossHit(w, dmg * (o && o.heavy && from === this.p ? 1 + sk('heavy_poise') / 100 : 1), from); }   /* a guardian doesn't flinch: it flashes, and its stagger bar fills */
     else { const big = o && o.heavy, kb = (o && o.kb) || 1, armoured = w.act === 'wind' || w.act === 'strike', now = this.time.now;
       this.shove(w, from, kb >= 3 ? KB_PX.heavy : kb >= 2 ? KB_PX.finisher : KB_PX.hit * (crit ? 1.5 : 1), big);
@@ -6378,6 +6515,7 @@ Object.assign(Farm.prototype, {
       if (hurt) ui(); if (live.length !== (o.stN || 0) || live.some(id => o.st[id].t <= 0)) { o.stN = live.length; hudSt(); } } },
   floatNum(x, y, v, col) { popNum(this, x, y, (typeof v === 'number' ? '-' : '') + v, col, 12, 750); },
   defeat(w) {
+    if (w.raid && this.raid && !w.raidCounted) { w.raidCounted=true; this.raid.kills++; }
     sfx(w.en && w.en.boss ? 'boom' : 'foeDie'); questEv('beat'); if (S.run && w.en) { bountyEv('kill'); if (w.en.elite && !w.en.boss && !w.small) bountyEv('elite'); if (w.twist && !w.small) bountyEv('twist', 1, w.twist); } if (w.tut && this.tutWon) this.tutWon();
     w.act = 'faint'; w.spr.play(w.spr.sp + '_faint');
     w.spr.once('animationcomplete', () => this.tweens.add({ targets: w.spr, alpha: 0, duration: 400, onComplete: () => { w.spr.destroy(); this.wilds.splice(this.wilds.indexOf(w), 1); this.time.delayedCall(20000, () => this.spawnWild()); } }));
@@ -6408,23 +6546,37 @@ Object.assign(Farm.prototype, {
     if (monRole() === 'melee') dmg *= MELEE_GUARD;
     dmg = Math.max(1, Math.round(dmg * (1 - Math.min(60, sk('mon_taken') + (S.mon.hp < monMax() / 2 ? sk('mon_guard') : 0) + (skHas('pack') ? 10 : 0)) / 100))); dmg += Math.round(monStat('def') * .5 * (1 - stMul(m, 'def'))); S.mon.hp = Math.max(0, S.mon.hp - Math.max(1, dmg));   /* its defence was already taken off by the blow (counted once since the balance audit, 5 Dec 2026); Fractured gives a fifth of it back */ this.floatNum(m.x, m.y - 30, dmg, '#ffb08a');
     if (S.mon.hp > 0 && !this.tutW) this.foeStatus('mon', el, dmg);
-    m.act = 'hit'; this.mspr.play(this.mspr.sp + '_hit'); this.mspr.once('animationcomplete', () => { if (m.act === 'hit') m.act = null; }); ui();
+    m.rejoin=m.fadeIn=false; this.mspr.setAlpha(1); ui();
     if (S.mon.hp <= 0 && this.tutW) S.mon.hp = 1;
     if (S.mon.hp <= 0) { S.mon.down = true; m.act = 'faint'; this.mspr.play(this.mspr.sp + '_faint'); toast(`${S.mon.name} fainted. ${S.run ? "It'll get back up when the room is clear." : "It'll be back on its feet in a minute."}`, 2400);
-      this.mspr.once('animationcomplete', () => { this.mspr.setAlpha(.5); m.act = null; });
-      this.time.delayedCall(60000, () => { if (S.mon.down) { S.mon.down = false; S.mon.hp = Math.round(monMax() * .3); this.mspr.setAlpha(1); ui(); } }); }
+      const fallen=S.mon;
+      this.mspr.once('animationcomplete', () => {
+        if (S.mon===fallen && m.act==='faint') { this.mspr.setAlpha(S.mon.down ? .5 : 1); m.act=null; }
+      });
+      this.time.delayedCall(60000, () => { if (S.mon===fallen && S.mon.down) { S.mon.down = false; S.mon.hp = Math.round(monMax() * .3); this.mspr.setAlpha(1); ui(); } }); }
+    else {
+      m.act='hit'; this.mspr.play(this.mspr.sp+'_hit');
+      this.mspr.once('animationcomplete',()=>{ if (m.act==='hit') m.act=null; });
+    }
   },
   // the Fablemon fights by its role; returns true while it's busy fighting
   monFight(dt) {
-    const m = this.mon, p = this.p; if (S.mon.down || m.act === 'hit' || m.act === 'faint') return false;
+    const m = this.mon, p = this.p; if (S.mon.down || m.act === 'hit' || m.act === 'faint' || m.act === 'atk') return true;
     if (stStun(m)) { this.idleMon(m, this.mspr); return true; }   /* stunned or frozen: it stands still */
     const foes = this.wilds.filter(w => w.aggro && w.hp > 0 && Math.hypot(w.x - p.x, w.y - p.y) < 140);
-    if (!foes.length) { if (m.act === 'atk') m.act = null; return false; }
+    if (!foes.length) return false;
+    if (m.rejoin || m.fadeIn) { m.rejoin=m.fadeIn=false; this.mspr.setAlpha(1); }
+    m.route=null; m.speed=0;
     const f = foes.sort((a, b) => Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y))[0], dx = f.x - m.x, dy = f.y - m.y, d = Math.hypot(dx, dy) || 1, role = monRole();
     const want = role === 'ranged' ? 70 : role === 'magic' ? 60 : 16, sp = 90 * dt * (1 + sk('mon_speed') / 100) * stMul(m, 'move');
     if (!m.act) { m.dir = this.dirMon(dx, dy, m.dir);
-      if (d > want + 6) { this.moveBy(m, dx / d * sp, dy / d * sp); this.mspr.play(this.mspr.sp + '_walk_' + m.dir, true); }
-      else if (d < want - 14 && role !== 'melee' && role !== 'tank') { this.moveBy(m, -dx / d * sp, -dy / d * sp); this.mspr.play(this.mspr.sp + '_walk_' + m.dir, true); }
+      const step=d> want+6 ? sp : (d<want-14 && role!=='melee' && role!=='tank' ? -sp : 0);
+      if (step) {
+        const x=m.x,y=m.y;
+        this.moveBy(m,dx/d*step,dy/d*step);
+        const moved=Math.hypot(m.x-x,m.y-y);
+        if (moved) bloomStep(m,this.mspr,moved); else this.idleMon(m,this.mspr);
+      }
       else this.idleMon(m, this.mspr); }
     if (role === 'tank') for (const w of foes) if (Math.hypot(w.x - m.x, w.y - m.y) < 60) w.target = 'mon';
     const now = this.time.now, cd = monCd(role) / stMul(m, 'aspd') * (1 - Math.min(40, sk('mon_aspd')) / 100) * (skHas('accord') ? .75 : 1);
@@ -7196,15 +7348,17 @@ function valleyDress(sc) {
 // ---------- every frame ----------
 function valleyTick(sc, dt) {
   if (!sc.vfx) return;
+  sc.vchk -= dt;
+  if(calmBloom()){dt=0;sc.vp.length=0;}
   sc.vT += dt; const T0 = sc.vT, cam = sc.cam.worldView, g = sc.vfx, gl = sc.vglow, night = sc.nightA || 0, wet = S.rain || S.weather === 'storm' || S.weather === 'snow';
   const wind = Math.sin(T0 * .23) * .6 + Math.sin(T0 * .71) * .25 + .35;
   const L = cam.x - 40, Rt = cam.right + 40, Tp = cam.y - 60, B = cam.bottom + 60, inView = (x, y) => x > L && x < Rt && y > Tp && y < B;
-  const P = sc.vp, emit = p => { if (P.length < 500) P.push(p); };
+  const P = sc.vp, emit = p => { if (P.length < [0,40,100,190][bloomQuality(sc)]) P.push(p); };
   // plants: sway in the wind, and step aside for anything built, tilled or paved
-  sc.vchk -= dt; const check = sc.vchk <= 0; if (check) sc.vchk = .5;
+  const check = sc.vchk <= 0; if (check) sc.vchk = .5;
   for (let i = sc.deco.length - 1; i >= 0; i--) { const o = sc.deco[i]; if (!inView(o.im.x, o.im.y)) continue;
     if (check) { const k = o.x + ',' + o.y; if (S.soil[k] || S.objs[k] || S.paths[k] || S.fences[k] || ter[o.y][o.x] || (occ[o.y][o.x] >= 0 && !DEB[occ[o.y][o.x]].gone) || dynBlock(o.x, o.y)) { o.im.destroy(); sc.deco.splice(i, 1); continue; } }
-    if (o.sway) o.im.x = o.bx + Math.round(Math.sin(T0 * 1.7 + o.ph) * wind * o.sway); }
+    if (o.sway) bloomBend(sc,o,T0,wet?wind*1.7:wind,o.sway); }
   // grade: a warm wash at dawn and dusk, a cool one at night (the game's own night layer still darkens)
   const t = S.time % 1440, dusk = t < 360 ? 0 : t < 420 ? (420 - t) / 60 * .5 : t > 990 && t < 1110 ? (t - 990) / 120 : t >= 1110 && t < 1200 ? 1 - (t - 1110) / 90 * .6 : t >= 1200 ? .4 : 0;
   sc.grade.setSize(sc.scale.width, sc.scale.height).setFillStyle(t >= 1170 || t < 330 ? 0x9AA6E0 : 0xFFB98A).setAlpha(Math.min(.55, dusk * .55));
@@ -7222,13 +7376,13 @@ function valleyTick(sc, dt) {
   if (Math.random() < dt * 10) { const x = rnd(cam.x, cam.right), y = rnd(cam.y, cam.bottom), tx = Math.floor(x / T), ty = Math.floor(y / T); if (ter[ty] && ter[ty][tx] === 2) emit({ k: 4, x, y, life: rnd(.3, .7), t: 0 }); }
   if (Math.random() < dt * 1.2) { const x = rnd(cam.x, cam.right), y = rnd(cam.y, cam.bottom), tx = Math.floor(x / T), ty = Math.floor(y / T); if (ter[ty] && ter[ty][tx] === 2) emit({ k: 6, x, y, life: 1.6, t: 0 }); }
   // fireflies come out at dusk
-  const want = wet ? 0 : Math.round(Math.max(0, (night - .08) / .35) * 40);
+  const want = wet ? 0 : Math.round(Math.max(0, (night - .08) / .35) * [0,10,24,40][bloomQuality(sc)]);
   while (sc.vflies.length < want) sc.vflies.push({ x: rnd(cam.x, cam.right), y: rnd(cam.y, cam.bottom), vx: 0, vy: 0, ph: rnd(0, 6), sp: rnd(.6, 1.4), a: 0 });
   if (sc.vflies.length > want && Math.random() < .1) sc.vflies.pop();
   for (const f of sc.vflies) { f.vx = (f.vx + rnd(-30, 30) * dt) * .96; f.vy = (f.vy + rnd(-30, 30) * dt) * .96; f.x += f.vx * dt; f.y += f.vy * dt; f.ph += dt * f.sp * 3; f.a = Math.min(1, f.a + dt * .5);
     if (!inView(f.x, f.y)) { f.x = rnd(cam.x, cam.right); f.y = rnd(cam.y, cam.bottom); } }
   // butterflies by day
-  for (const b of sc.vbugs) { b.t += dt; const on = !wet && night < .1;
+  for (const b of sc.vbugs) { if(!dt){b.vis=false;continue;} b.t += dt; const on = !wet && night < .1;
     if (!b.on || !inView(b.x, b.y)) { b.x = rnd(cam.x, cam.right); b.y = rnd(cam.y, cam.bottom); b.tx = b.x; b.ty = b.y; b.on = true; }
     if (b.t > b.next) { b.tx = b.x + rnd(-60, 60); b.ty = b.y + rnd(-40, 40); b.next = b.t + rnd(1.5, 4); }
     b.x += (b.tx - b.x) * dt * .8 + Math.sin(b.t * 7) * .3; b.y += (b.ty - b.y) * dt * .8 + Math.cos(b.t * 9) * .3; b.vis = on; }
@@ -7291,6 +7445,342 @@ function valleySite(sc) {
   // fallen petals on the flagstones
   const R = mulberry(808);
   for (let i = 0; i < 16; i++) { const x = PLAZA.x + 1 + R() * (PLAZA.w - 2), y = PLAZA.y + .5 + R() * (PLAZA.h - 1); put(R() < .5 ? 'site_petals' : 'site_petals_b', x * T, y * T, { d: -3.8, flip: R() < .5 }); }
+}
+
+// Bloom visual layers. World coordinates stay independent of physics and camera scroll.
+const bloomMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+function calmBloom() { return !!(opts.reduceMotion || bloomMotion?.matches); }
+function bloomQuality(sc) {
+  return calmBloom() ? 0 : Math.min(({low:1,medium:2,high:3})[opts.effects] || 3,sc.bloomFX?.limit ?? 3);
+}
+function bloomLayer(sc) {
+  if (!sc?.p || !sc.add?.graphics || !sc.cam?.worldView) return null;
+  if (sc.bloomFX?.top.active && sc.bloomFX.owner===sc.pspr) return sc.bloomFX;
+  const layer = z => sc.add.graphics().setDepth(z);
+  return sc.bloomFX={owner:sc.pspr,floor:layer(-2),top:layer(8991),light:layer(9004).setBlendMode(Phaser.BlendModes.ADD),
+    pool:[],count:0,limit:3,slow:0,fast:0,now:sc.time.now,t:0,next:0,props:[],feet:new Map(),seed:729,
+    rand(){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/4294967296;}};
+}
+const bloomCap=[10,32,72,120];
+function bloomDot(f,q,k,x,y,c,life,vx=0,vy=0,size=1,angle=0,ambient=false) {
+  const max=bloomCap[q];
+  if (ambient && f.count>=max*.55) return;
+  let i=f.count;
+  if (i>=max) {
+    i=0; while(i<f.count && !f.pool[i].ambient) i++;
+    if(i===f.count) return;
+  } else f.count++;
+  const d=f.pool[i] ||= {};
+  d.k=k; d.x=x; d.y=y; d.c=c; d.life=life; d.age=0; d.vx=vx; d.vy=vy; d.size=size; d.angle=angle; d.ambient=ambient;
+}
+function bloomBurst(sc,x,y,c=0xffdb78,k='star',n=8) {
+  const f=bloomLayer(sc);
+  if(!f || !Number.isFinite(x+y)) return;
+  const q=bloomQuality(sc);
+  if(!q) return bloomDot(f,q,'still',x,y,c,.27);
+  if(k==='ring'||k==='heal'||k==='crown') bloomDot(f,q,'ring',x,y,c,.46,0,0,k==='crown'?32:17);
+  const count=Math.ceil(n*(q+1)/4);
+  for(let i=0;i<count;i++){
+    const a=6.283*(i+f.rand()*.6)/count, r=12+f.rand()*29;
+    bloomDot(f,q,k==='ring'?'star':k,x,y,c,.26+f.rand()*.36,Math.cos(a)*r,Math.sin(a)*r*.55-(k==='chip'?22:12),1+Math.floor(f.rand()*2),a);
+  }
+}
+function bloomReward(c,k='crown') {
+  const sc=globalThis.scene;
+  if(sc?.p && sc.pspr?.active) bloomBurst(sc,sc.p.x,sc.p.y-14,c,k,15);
+}
+function bloomSwing(sc,kind,dir,reach,element,heavy) {
+  const f=bloomLayer(sc), q=bloomQuality(sc);
+  if(!f||!q) return;
+  const a=Math.atan2(dir[1],dir[0]), x=sc.p.x,y=sc.p.y-11;
+  const c=EL.col[element]||({battleaxe:0xffbb77,scythe:0xa3e7cf,staff:0xc399ff,spellbook:0xffcb80,wand:0x87cdff})[kind]||0xdaf6ff;
+  const tip=(r,k,n)=>bloomBurst(sc,x+dir[0]*r,y+dir[1]*r,c,k,n);
+  switch(kind){
+    case 'staff': case 'wand': case 'spellbook': case 'book': return tip(14,kind==='wand'?'star':kind==='staff'?'ring':'crown',7);
+    case 'hammer': case 'mace': tip(18,'chip',8); return tip(18,'ring',3);
+    case 'gauntlets': case 'fist': return tip(13,'spark',7);
+    case 'crossbow': tip(12,'spark',4); break;
+    case 'dagger': case 'katana': bloomDot(f,q,'lance',x,y+3,c,.14,0,0,reach||18,a+.16); break;
+    case 'bow': case 'spear': case 'rapier': case 'trident': break;
+    default:
+      if(kind==='battleaxe'||kind==='greatsword') tip(19,'chip',4);
+      if(kind==='scythe') bloomDot(f,q,'arc',x,y,0x87be94,.29,0,0,18,a);
+      return bloomDot(f,q,'arc',x,y,c,heavy ? .28:.19,0,0,reach||22,a);
+  }
+  bloomDot(f,q,'lance',x,y,c,kind==='bow' ? .21:.15,0,0,reach||26,a);
+}
+function bloomPaint(f,dt,q) {
+  const round=Math.round;
+  for(let i=f.count-1;i>=0;i--){
+    const d=f.pool[i],u=(d.age+=dt)/d.life,k=d.k;
+    if(u>=1 || (!q && k!=='still') || i>=bloomCap[q]){
+      f.pool[i]=f.pool[--f.count]; f.pool[f.count]=d; continue;
+    }
+    const g=k==='track'||k==='ring'?f.floor:f.top, a=1-u,s=d.size;
+    const x=round(d.x+d.vx*d.age),y=round(d.y+d.vy*d.age+(k==='chip'?74*d.age*d.age:0));
+    g.fillStyle(d.c,a);
+    switch(k){
+      case 'track': g.fillStyle(d.c,a*.38).fillRect(x,y,s,2);break;
+      case 'ring': g.lineStyle(1,d.c,.76*a).strokeEllipse(x,y,4+s*u*2,2+s*u);break;
+      case 'smoke': g.fillStyle(d.c,.36*a).fillRect(x,y,round(2+u*4),round(2+u*4));break;
+      case 'heal': g.fillRect(x-2,y,5,1).fillRect(x,y-2,1,5);break;
+      case 'heart': g.fillRect(x-2,y-1,2,2).fillRect(x+1,y-1,2,2).fillRect(x-1,y,3,2).fillRect(x,y+2,1,1);break;
+      case 'arc': case 'lance':
+        for(let j=0;j<16;j++){
+          const b=d.angle+(k==='arc'?(u-.5)*1.7-j*.067:0),r=k==='arc'?s:s*(.3+.7*u)-j;
+          if(r>0) g.fillStyle(j<4?0xfff6db:d.c,a*(1-j/17)).fillRect(round(x+Math.cos(b)*r),round(y+Math.sin(b)*r),2,2);
+        }break;
+      case 'Spark': case 'spark': g.lineStyle(1,d.c,a).lineBetween(x-2,y+2,x+1,y).lineBetween(x+1,y,x,y-2);break;
+      case 'Tide': g.lineStyle(1,d.c,a).strokeEllipse(x,y,4,4);break;
+      case 'Leaf': g.fillRect(x,y,3,1).fillRect(x+1,y-1,3,1);break;
+      case 'Ember': g.fillRect(x,y,2,3).fillStyle(0xffdf89,a).fillRect(x,y+2,1,1);break;
+      case 'Gale': g.fillRect(x,y,5,1).fillRect(x+4,y-1,2,1);break;
+      case 'Shade': g.fillRect(x,y,1,3).fillRect(x+1,y+2,2,1);break;
+      case 'Wild': g.fillRect(x,y,1,2).fillRect(x+2,y-1,1,2);break;
+      case 'Stone': case 'chip': g.fillRect(x,y,s+1,s);break;
+      case 'Frost': g.fillRect(x-1,y-1,3,3);break;
+      default: g.fillRect(x-1,y,3,1).fillRect(x,y-1,1,3);
+        if(k==='crown'||k==='Glow') f.light.fillStyle(d.c,a*.18).fillEllipse(x,y,7,7);
+    }
+  }
+}
+
+function bloomBend(sc,o,t,wind,amp) {
+  if(!sc.bloomFX?.quality) { o.im.x=o.bx; return; }
+  const x=o.bx,y=o.im.y, p=sc.p, m=sc.mon;
+  const push=a=>Math.max(0,1-Math.hypot(x-a.x,y-a.y)/15)*(x<a.x?-4:4);
+  const contact=push(p)+(sc.mspr.visible&&!m.rejoin?push(m):0);
+  o.bend=(o.bend||0)+(contact-(o.bend||0))*(1-Math.exp(-14*(sc.bloomFX?.dt||.016)));
+  o.im.x=o.bx+Math.round(Math.sin(t*1.9-x*.027+y*.01+o.ph*.15)*amp*wind+o.bend);
+}
+function bloomShore(sc,f,v,q,wet,snow) {
+  const grid=sc.room?.ter||ter,g=f.floor,t=f.t;
+  // Stable world-space sampling. No reshuffling when the camera moves.
+  for(let j=Math.floor(v.y/T)-1;j<=Math.ceil(v.bottom/T);j++){
+    const row=grid[j]; if(!row) continue;
+    for(let i=Math.floor(v.x/T)-1;i<=Math.ceil(v.right/T);i++){
+      const x=i*T,y=j*T,h=Math.abs((i*2654435761 ^ j*2246822519)>>>0);
+      if(row[i]===2){
+        const crest=Math.round(Math.sin(t*2+i*.8+j));
+        if(grid[j-1]?.[i]!==2) {
+          g.fillStyle(0xe4fff3,.54).fillRect(x+1,y+2+crest,11,1).fillRect(x+13,y+3+crest,2,1);
+          if(q>1) for(let k=0;k<3;k++) g.fillStyle(0x375e62,.19-k*.04).fillRect(x+2+crest+k,y+5+k*3,12-k*2,2);
+        }
+        if(row[i-1]!==2) g.fillStyle(0xdafbf0,.42).fillRect(x+2+crest,y+3,1,8);
+        if(row[i+1]!==2) g.fillStyle(0xdafbf0,.42).fillRect(x+13+crest,y+5,1,7);
+        if(grid[j+1]?.[i]!==2) g.fillStyle(0xdafbf0,.42).fillRect(x+4,y+13+crest,9,1);
+        if(q>1 && h%4===1) g.fillStyle(0xfff6cd,.24+.19*Math.sin(t*2+i)).fillRect(x+4+crest,y+8,6,1);
+      } else if(wet && !row[i] && h%23===4 && !S.soil[i+','+j] && !S.objs[i+','+j]){
+        g.fillStyle(0x517892,.32).fillEllipse(x+8,y+9,14,5).fillStyle(0xe4f2f5,.48).fillRect(x+4,y+8,6,1);
+        if(q && f.rand()<f.dt*1.3) bloomDot(f,q,'ring',x+7,y+9,0xdef8ff,.35,0,0,5,0,true);
+      } else if(snow && h%9===2 && !row[i]) g.fillStyle(0xebf8ff,.37).fillEllipse(x+6,y+8,9,4);
+    }
+  }
+}
+function bloomTown(sc,f,v,q,wet,snow) {
+  const t=f.t,g=f.floor,gl=f.light,night=sc.nightA||0,G=sc.raid;
+  if(G && sc.valleyLife?.actors) for(const id of G.crew||[]){
+    const npc=sc.valleyLife.actors[id]?.v;
+    if(npc?.visible && f.inside(npc.x,npc.y)) gl.fillStyle(0xffcc85,.18).fillEllipse(npc.x,npc.y-6,18,20);
+  }
+  const sun=Math.max(-1,Math.min(1,(S.time-780)/350));
+  const gust=(S.weather==='storm'?2:1)*Math.sin(t*2);
+  const gateX=ROOTGATE.door[0]*T+8,gateY=(ROOTGATE.door[1]+1)*T;
+  const near=Math.max(0,1-Math.hypot(sc.p.x-gateX,sc.p.y-gateY)/96);
+  if(near>0){
+    gl.fillStyle(G?0xff6757:0x79efdd,near*(.13+.045*Math.sin(t*3))).fillEllipse(gateX,gateY-19,35,53);
+    for(let j=0;j<3;j++){
+      const u=(t*.6+j/3)%1;
+      g.lineStyle(1,0xa6ffde,near*(1-u)*.65).strokeEllipse(gateX,gateY,16+u*52,5+u*20);
+    }
+  }
+  if(sc.seedDrop?.active) gl.fillStyle(0xb3fff4,.32+.08*Math.sin(t*4)).fillEllipse(sc.seedDrop.x,sc.seedDrop.y,18,19);
+  if(G){
+    f.top.fillStyle(0x722652,.12).fillRect(v.x-8,v.y-8,v.width+16,v.height+16);
+    const hp=G.hp/G.max, c=hp<.35?0xff8568:0x96f9ed;
+    gl.lineStyle(1,c,.31+.13*Math.sin(t*(hp<.35?8:3))).strokeEllipse(G.x,G.y-12,33,44);
+    if(f.hp>G.hp) bloomBurst(sc,G.x,G.y-13,0xff946c,'chip',6);
+    f.hp=G.hp;
+  } else f.hp=0;
+  for(const d of sc.vtrees||[]){
+    if(!d.spr?.active || d.gone || !f.inside(d.spr.x,d.spr.y)) continue;
+    const x=d.spr.x,y=d.spr.y;
+    d.spr.rotation=q ? .014*Math.sin(t*1.9-x*.027+y*.01)*(wet?2:1):0;
+    if(q && wet && f.rand()<f.dt*.9) bloomDot(f,q,'chip',x+f.rand()*20-10,y-28,0xabdfef,.42,-4,42,1,0,true);
+    g.fillStyle(0x393758,.11).fillEllipse(x+sun*11,y-3,24+12*Math.abs(sun),9);
+  }
+  const roof=(x,y,width,tier,work)=>{
+    if(!f.inside(x,y)) return;
+    const warm=night>.06||wet;
+    g.fillStyle(0x38344f,.14).fillEllipse(x+sun*12,y-3,width,14);
+    if(warm || Math.hypot(sc.p.x-x,sc.p.y-y)<33){
+      gl.fillStyle(0xffb85a,warm ? .16:.09).fillEllipse(x,y-6,23+tier*3,32);
+      g.fillStyle(0xffca80,.21).fillTriangle(x-6,y,x+6,y,x+12,y+18).fillTriangle(x-6,y,x-12,y+18,x+12,y+18);
+    }
+    if(!q)return;
+    if(work && f.rand()<f.dt*2) bloomDot(f,q,'smoke',x+width*.21,y-57,0xefe1cd,2,5+gust,-14,2,0,true);
+    if(wet && f.rand()<f.dt*5) bloomDot(f,q,'chip',x+(f.rand()-.5)*width*.65,y-30,0xc7e5f3,.32,-4,65,1,0,true);
+    if(snow) f.top.fillStyle(0xf4fafc,.46).fillRect(x-9,y-29,18,2);
+  };
+  roof(DOOR.x*T,(DOOR.y+1)*T,106,1,true);
+  for(const id in S.res){
+    const r=S.res[id],b=TOWN_B[r.b]; if(!b || r.x==null) continue;
+    const x=(r.x+b.door)*T+8,y=(r.y+b.h)*T;
+    roof(x,y,b.w*T,r.tier||1,r.state==='resident' && /smith|bak|work|kitchen/.test(r.b));
+    if(!f.inside(x,y)) continue;
+    if(r.state==='resident' && r.tier>1 && !f.shops?.has(id)){
+      (f.shops ||= new Set()).add(id);
+      bloomBurst(sc,x,y-20,r.tier===3?0xffd26e:0x8ef2e4,'star',6);
+    }
+    if(r.state==='construction'||r.up){
+      if(q && f.rand()<f.dt*3) bloomDot(f,q,'chip',x,y-14,0xe5b67a,.5,12,-14,2,0,true);
+    } else if(r.tier>1){
+      const yy=y-29+Math.round(gust);
+      f.top.fillStyle(r.tier===3?0xf4c455:0x75c6ae,.91).fillRect(x-11,yy,22,2);
+      for(let i=-10;i<=10;i+=5) f.top.fillRect(x+i,yy+2,2,2);
+    }
+  }
+  if(f.now>=f.next){
+    f.next=f.now+450; f.props.length=0;
+    for(const key in sc.objSpr){
+      const im=sc.objSpr[key],o=S.objs[key];
+      if(im?.active && o && f.inside(im.x,im.y) && (o.wear||o.out||o.t==='raid_crystal'||DEFENCE[o.t])) f.props.push({im,o});
+    }
+  }
+  for(const {im,o} of f.props){
+    if(!im.active)continue;
+    const x=im.x,y=im.y-im.height*.68;
+    if(o.wear && q && f.rand()<f.dt*2) bloomDot(f,q,'smoke',x,y,0x654f54,1.5,5,-12,2,0,true);
+    if(o.out && !machReady(o) && q && f.rand()<f.dt*2) bloomDot(f,q,'smoke',x,y,0xf4f0da,1,-3,-10,2,0,true);
+    if(o.t==='raid_crystal'||/brazier/.test(o.t)) gl.fillStyle(o.t==='raid_crystal'?0x8effeb:0xff9e44,.13+.04*Math.sin(t*4+x)).fillEllipse(x,y,30,29);
+    if(G && DEFENCE[o.t]?.kind==='bell' && G.pause>0) gl.lineStyle(1,0xffdc88,.52).strokeEllipse(x,y,9+(t*25)%24,7+(t*17)%16);
+  }
+  if(!wet && !snow && night<.15 && q>1){
+    const bx=((t*38+S.day*73)%(W*T+80))-40,by=H*T*(.5+.31*Math.sin(Math.floor((t*38+S.day*73)/(W*T+80))*7+S.day));
+    for(let i=0;i<3;i++){
+      const x=Math.round(bx-i*9),y=Math.round(by+i*6+Math.sin(t*2+i)*2),wing=Math.round(Math.sin(t*9+i)*2);
+      f.top.lineStyle(1,0x494563,.76).lineBetween(x-3,y+wing,x,y).lineBetween(x,y,x+3,y+wing);
+      g.fillStyle(0x363a55,.15).fillEllipse(x+6,y+28,7,2);
+    }
+  }
+}
+
+function bloomFrame(sc) {
+  const f=bloomLayer(sc); if(!f)return;
+  const now=sc.time.now, delta=now-f.now,dt=f.dt=Math.min(.065,Math.max(0,delta/1000)); f.now=now;
+  // Sustained slow frames lower detail. Recover slowly so settings never flicker.
+  if(delta>0 && delta<150){
+    f.slow=delta>35?f.slow+delta:Math.max(0,f.slow-delta);
+    f.fast=delta<24?f.fast+delta:0;
+    if(f.slow>1100){f.limit=Math.max(1,f.limit-1);f.slow=0;}
+    if(f.fast>6000){f.limit=Math.min(3,f.limit+1);f.fast=0;}
+  }
+  const q=f.quality=bloomQuality(sc), v=sc.cam.worldView, farm=sc.scene.key==='farm',room=sc.scene.key==='rootwood';
+  f.floor.clear(); f.top.clear(); f.light.clear();
+  if(!v.width||!v.height)return;
+  const t=f.t+=q?dt:0,wet=farm&&(S.rain||S.weather==='storm'),snow=farm&&S.weather==='snow',swamp=room&&rwSwamp();
+  f.inside=(x,y)=>x>v.x-74&&x<v.right+74&&y>v.y-74&&y<v.bottom+90;
+  if(farm||room){
+    if(farm || sc.room.ter) bloomShore(sc,f,v,q,wet,snow);
+    if(farm) bloomTown(sc,f,v,q,wet,snow);
+    if((swamp||wet||S.weather==='fog'&&farm)&&q>=2){
+      for(let i=0;i<q;i++){
+        const x=v.x-70+(t*9+i*137)%(v.width+140);
+        f.top.fillStyle(swamp?0xadcdb1:0xc4d6ef,.065).fillEllipse(x,v.y+v.height*(.2+i*.26),166,19);
+      }
+    }
+    if(room && q>1 && f.rand()<dt*4){
+      const x=v.x+f.rand()*v.width,y=v.y+f.rand()*v.height;
+      bloomDot(f,q,swamp?'Glow':'Leaf',x,y,swamp?0xb8e776:0xabc961,2,6,swamp?-7:10,1,0,true);
+    }
+  } else if(S.time<1110 && S.time>340){
+    f.light.fillStyle(0xffdda0,S.rain ? .025 : .064).fillTriangle(36,37,56,37,112,143).fillTriangle(36,37,70,143,112,143);
+    if(q && f.rand()<dt*2) bloomDot(f,q,'Glow',52+f.rand()*23,72+f.rand()*37,0xffe7b7,2,4,4,1,0,true);
+  }
+  if(now>=(f.gearAt||0)){
+    f.gearAt=now+240;
+    const id=held()?.id;
+    f.enchant=id && WEAPONS[id] && EL.col[runeOf(sockOf(id))?.el||WEAPONS[id].el];
+  }
+  function actor(a,s,isMon){
+    const mirror=isMon?'companionMirror':'heroMirror';
+    f[mirror]?.setVisible(false);
+    if(!isMon && q && sc.dashTrailUntil>now && s?.visible && now>=(f.nextDash||0)){
+      f.nextDash=now+32;
+      bloomDot(f,q,'Gale',a.x,a.y-4,0xbcecfa,.18,0,-7);
+    }
+    if(!s?.visible || s.alpha<.92 || isMon && (a.rejoin||S.mon.down)|| !f.inside(a.x,a.y)){
+      f.feet.delete(a);return;
+    }
+    const x=Math.round(a.x),y=Math.round(a.y),foot=f.feet.get(a);
+    // A shallow reflection only when its whole footprint fits on water.
+    if(q>=2 && (farm||room) && s.texture && s.frame && s.displayWidth){
+      const map=farm?ter:sc.room.ter, row=Math.ceil(y/T), edge=row*T;
+      const width=Math.min(24,s.displayWidth), left=Math.floor((x-width/2)/T),right=Math.floor((x+width/2)/T);
+      if(edge-y<11 && map?.[row]?.[left]===2 && map[row][right]===2 && map[row][Math.floor(x/T)]===2){
+        const im=f[mirror] ||= sc.add.image(x,edge,s.texture.key,s.frame.name).setOrigin(.5,0)
+          .setFlipY(true).setTint(0x77b7c9).setDepth(-3);
+        im.setTexture(s.texture.key,s.frame.name).setDisplaySize(width,13).setFlipX(!!s.flipX)
+          .setPosition(x,edge+1).setAlpha(.23*(1-(edge-y)/11)*s.alpha).setVisible(true);
+      }
+    }
+    if(!foot || Math.hypot(x-foot.x,y-foot.y)>40){
+      f.feet.set(a,{x,y,side:1});
+    } else if(q && (farm||room) && Math.hypot(x-foot.x,y-foot.y)>=(isMon?10:8)){
+      foot.x=x;foot.y=y;foot.side*=-1;
+      bloomDot(f,q,wet?'ring':'track',x+foot.side*2,y,wet?0xc9eaff:snow?0x547394:0x553f39,wet ? .36:snow?3.4:.62,0,0,wet?6:isMon?2:3,0,true);
+    }
+    if(q && isMon && f.rand()<dt*(a.act?5:1.6)){
+      const el=SPECIES[s.sp]?.type||'Wild';
+      bloomDot(f,q,el,x+f.rand()*14-7,y-6,EL.col[el]||0xeadab8,.62,3,el==='Stone'?6:-13,1,0,true);
+    }
+    if(farm) f.floor.fillStyle(0x383555,.15).fillEllipse(x+Math.round(Math.max(-7,Math.min(7,(S.time-780)/58))),y-1,isMon?13:16,5);
+    if(q && a.st && f.rand()<dt*3) for(const id in a.st){
+      const element=STATUS[id]?.el;
+      if(element && a.st[id]?.t>0){
+        bloomDot(f,q,element,x-5,y-13,EL.col[element],.4,3,-13,1,0,true);break;
+      }
+    }
+    if(!isMon && f.enchant) f.light.fillStyle(f.enchant,.16+.06*Math.sin(t*4)).fillEllipse(x+(a.dir==='left'?-7:7),y-12,10,14);
+  }
+  actor(sc.p,sc.pspr,false); actor(sc.mon,sc.mspr,true);
+  for(const w of sc.wilds||[]){
+    if(w.hp<=0||!w.spr?.visible||!f.inside(w.x,w.y))continue;
+    if(w.act==='wind'){
+      const r=14+Math.min(1,Math.max(0,w.t||0))*18;
+      f.floor.lineStyle(1,0x542a41,.96).strokeEllipse(w.x,w.y,r+2,r*.5+2)
+        .lineStyle(1,0xffac64,1).strokeEllipse(w.x,w.y,r,r*.5);
+    }
+    if(q && w.st && f.rand()<dt*4)for(const key in w.st){
+      if(!(w.st[key]?.t>0))continue;
+      const el=STATUS[key]?.el;
+      if(el)bloomDot(f,q,el,w.x+f.rand()*10-5,w.y-11,EL.col[el],.46,2,-15,1,0,true);
+      break;
+    }
+  }
+  bloomPaint(f,dt,q);
+}
+// Return camera ownership before the first guardian can attack. Never fight manual input.
+function bloomFocus(sc) {
+  const boss=sc.wilds.find(w=>w.en?.boss),cam=sc.cam;
+  if(!boss || !bloomQuality(sc) || !cam.setFollowOffset)return;
+  const z=cam.zoom, start=sc.time.now, x=Math.max(-22,Math.min(22,boss.x-sc.p.x)),
+    y=Math.max(-26,Math.min(26,boss.y-sc.p.y));
+  const px=sc.p.x,py=sc.p.y;
+  let last=z;
+  function end(){
+    sc.events.off('update',tick);sc.events.off('shutdown',end);
+    cam.setFollowOffset(0,0);
+    if(Math.abs(cam.zoom-last)<.001)cam.setZoom(z);
+  }
+  function tick(){
+    const u=(sc.time.now-start)/1120;
+    if(u>=1 || px!==sc.p.x || py!==sc.p.y || sc.p.step || sc.p.act || sc.p.shootT>sc.time.now || calmBloom() || Math.abs(cam.zoom-last)>.001)return end();
+    const a=Math.sin(Math.PI*u)**2;
+    cam.setFollowOffset(-Math.round(x*a),-Math.round(y*a));
+    last=z*(1+.055*a);cam.setZoom(last);
+  }
+  sc.events.on('update',tick);sc.events.once('shutdown',end);
 }
 
 // ---------- Rootwood room templates (procedural expeditions, stage 3; 4 Dec 2026) ----------
@@ -7572,6 +8062,7 @@ function rwStart(reg, chal) {   /* chal: today's challenge (src/fun.js): a fixed
   S.run.cage = reg === 'hollows' ? shCaged() : rwCaged(); S.run.graph = rwGraph(S.run.seed, { tut: S.run.tut, rescue: RW_CAGED_IN_WORKSHOP.includes(rwCage(S.run)) }); S.run.node = S.run.graph.start; S.run.path = [S.run.node]; S.run.from = {}; if (reg === 'hollows') shFindPlan(S.run);   // shFindPlan: where this run hides a story find (src/hollows.js); new fields: the planned web of rooms, where you are, the rooms you've found, and which room you entered each one from
   S.run.relicRun = true;
   rwDiscoveries(S.run);
+  if(window.scene?.scene?.key==='farm') bloomBurst(scene,ROOTGATE.door[0]*T+8,ROOTGATE.door[1]*T,0xb9ffe6,'crown',18);
   save(); fadeThen(() => { window._rwArrive = 'start'; rwScene(); });
 }
 function rwScene() { if (!game.scene.getScene('rootwood')) game.scene.add('rootwood', Expedition); scene.scene.start('rootwood'); }
@@ -7846,7 +8337,7 @@ class Expedition extends Farm {
     // gaps: the way in closes behind you once you're inside; ways on open when the room is clear
     for (const gp of room.gaps) { gp.open = gp.role === 'back' || gp.role === 'in' || this.cleared;   /* the way back is open until the thorns close it for a fight, and again afterwards */ if (!gp.open) this.closeGap(gp, true); }
     if (this.cleared) this.afterClear(true);
-    this.clockAcc = 0; this.placeAll(); battleUi(false); ui(); this.light(); rwHud(true, this);
+    this.clockAcc = 0; this.placeAll(); bloomBurst(this,this.p.x,this.p.y,0x92f7d9,'ring'); battleUi(false); ui(); this.light(); rwHud(true, this);
     this.cam.fadeIn(500, 0, 0, 0);
     if (R.tut && R.depth === 1 && arrive === 'start') this.time.delayedCall(700, () => this.tutCard('ROOTWOOD', ['<i>Beyond the ancient roots lies a forest reclaimed by the wild.</i>'],
       () => this.tutCard('Expedition combat', ['Defeat enemies to clear rooms and unlock the way forward.', `Your Bloombeast will fight alongside you.`, 'Use your equipped weapon to attack (hold the attack button to keep swinging as you move) and <b>dodge</b> to avoid dangerous strikes.'])));
@@ -7914,7 +8405,7 @@ class Expedition extends Farm {
     this.cam.shake(180, .003); sfx('seal');
     const guardian = this.room.kind === 'guardian';
     if (guardian) {
-      guardianArrival(this, EN[rwR().boss].name, rwRegK() === 'hollows');
+      bloomFocus(this); guardianArrival(this, EN[rwR().boss].name, rwRegK() === 'hollows');
       this.time.delayedCall(250, () => sfx('growl'));
     } else toast('Thorns close the way behind you!', 2000);
     this.wilds.forEach((w, i) => this.time.delayedCall((guardian ? 1400 : 150) + i * 120, () => { if (w.hp <= 0) return; w.cool = 0; w.aggro = true; w.target = 'hero'; w.t = rnd(.6, 1.4);
@@ -7934,7 +8425,7 @@ class Expedition extends Farm {
     if (S.mon.down && !S.mon.job) { S.mon.down = false; S.mon.hp = Math.max(S.mon.hp, Math.round(monMax() * (.3 + sk('mon_revive') / 100))); this.mspr.setAlpha(1); if (this.mon) this.mon.act = null; ui();   /* a knocked-out Bloombeast gets back up once the room is clear (balance check, 5 Dec 2026) */
       if (!quiet) this.time.delayedCall(2300, () => toast(`${S.mon.name} is back on its feet.`, 2000)); }
     rwDiscover(this,st,quiet);
-    if (!quiet) { this.cam.flash(200, 220, 255, 220); sfx('clear'); toast(this.room.kind === 'guardian' ? `${EN[rwR().boss].name} falls!` : 'Clear! The thorns pull back.', 2200); save(); }
+    if (!quiet) { bloomBurst(this,this.p.x,this.p.y-8,0xa9edac,'crown',16); if(!calmBloom()) this.cam.flash(200, 220, 255, 220); sfx('clear'); toast(this.room.kind === 'guardian' ? `${EN[rwR().boss].name} falls!` : 'Clear! The thorns pull back.', 2200); save(); }
     if (!quiet && this.cursedRoom && R.curse && R.curse.left > 0) { R.curse.left--; this.cursedRoom = false; if (!R.curse.left) this.time.delayedCall(2600, () => this.curseGift()); }
     if (this.room.kind !== 'guardian' && this.room.kind !== 'alcove' && RWM.en.wl_deer && Math.random() < .7) this.time.delayedCall(quiet ? 0 : 1500, () => rwWildlife(this));
     rwHud(true, this);
@@ -8034,7 +8525,7 @@ class Expedition extends Farm {
     for (const dx of [-1, 1]) { const f = this.addFoe(w.sp, tx + dx, ty); f.small = true; f.twist = null; if (f.aura) { f.aura.destroy(); f.aura = null; } f.max = f.hp = Math.max(10, Math.round(w.max * .35)); f.lv = w.lv; f.spr.setScale(.75); f.aggro = true; f.target = 'hero'; f.cool = 0; f.t = .6; this.fx(f.x, f.y - 8, 'leaf_whirl'); }
     toast('It split in two!', 1400); }
   openChest() { const c = this.chest; if (!c || c.open) return toast('Empty now.', 1200); if (!this.cleared) return toast('Deal with the foes first!', 1400);
-    const d = S.run.depth, gold = Math.round(CHEST.gold(d) * (1 + sk('hidden_paths') / 100)), got = {}; c.open = true; stat('chest'); bountyEv('chest'); (S.run.rooms[this.roomKey] || {}).chest = 1; S.gold += gold; c.spr.setTint(0x9A8A7A); sfx('coin'); this.cam.flash(200, 255, 230, 160);
+    const d = S.run.depth, gold = Math.round(CHEST.gold(d) * (1 + sk('hidden_paths') / 100)), got = {}; c.open = true; bloomBurst(this,c.spr.x,c.spr.y-9,0xffcf70,'crown',15); stat('chest'); bountyEv('chest'); (S.run.rooms[this.roomKey] || {}).chest = 1; S.gold += gold; c.spr.setTint(0x9A8A7A); sfx('coin'); if(!calmBloom()) this.cam.flash(200, 255, 230, 160);
     const el0 = rwRegK() === 'hollows' && Math.random() < 1 / 11 ? 'Tide' : EL.order[Math.floor(Math.random() * EL.order.length)], id = runeId(el0, Math.random() < CHEST.uncommon ? 1 : 0), k = rwGain(id, 1);   /* in the Hollows Tide comes up twice as often as any other */ if (k) got[id] = k; const a = rwGain('amber', 1); if (a) got.amber = a; { const r = Math.random() < .3 ? 1 : 0, t = treatGet(r, 1); if (t) got[treatId(r)] = t; } if (Math.random() < EGG_CHEST) { const e = eggOf(), k3 = rwGain(e, 1); if (k3) got[e] = k3; } diffTreat(got);
     if (Math.random() < FOUND_ODDS.chest + sk('relic') / 100) { const f = foundPick('chest', d); if (f && rwGain(f, 1)) got[f] = 1; }   /* found gear (8 Dec 2026): a weapon from the region's metal */
     this.pop(this.room.chest[0], this.room.chest[1], got); toast(`Treasure! ${gold}g${k ? ' and ' + aOrAn(itemName(id)) : ''}.`, 2600); ui(); save(); rwHud(true, this); }
@@ -8047,7 +8538,7 @@ class Expedition extends Farm {
   cursedShrine() { const R = S.run, k = rwNode(R).id + 'c', used = R.shrines[k];
     modal(`<h2>A cursed shrine</h2><p>The stone is cold, and something purple moves in the carvings. ${used ? 'Its bargain is already struck.' : `Take its curse and the foes in your next ${CURSE.rooms} rooms will be much stronger. Clear them both and it will reward you.`}</p>
       <div class="row" style="justify-content:flex-end;gap:6px">${used ? '' : '<button class="mbtn go" id="mTake">Take the curse</button>'}<button class="mbtn" id="mClose">${used ? 'OK' : 'Leave it'}</button></div>`, () => {
-      $('mClose').onclick = closeModal; if (!used) $('mTake').onclick = () => { R.shrines[k] = 1; R.curse = { left: CURSE.rooms }; closeModal(); save(); this.cam.flash(400, 150, 80, 200); sfx('seal'); toast(`Cursed! The next ${CURSE.rooms} rooms will be harder.`, 2400); }; }); }
+      $('mClose').onclick = closeModal; if (!used) $('mTake').onclick = () => { R.shrines[k] = 1; R.curse = { left: CURSE.rooms }; closeModal(); save(); if(!calmBloom()) this.cam.flash(400, 150, 80, 200); sfx('seal'); toast(`Cursed! The next ${CURSE.rooms} rooms will be harder.`, 2400); }; }); }
   curseGift() { const got = {}, id = runeId(EL.order[Math.floor(Math.random() * EL.order.length)], Math.random() < .5 ? 1 : 0), k = rwGain(id, 1); if (k) got[id] = k; if (Math.random() < FOUND_ODDS.curse) { const f = foundPick('curse', S.run.depth); if (f && rwGain(f, 1)) got[f] = 1; } const a = rwGain('amber', 2); if (a) got.amber = a; { const t = treatGet(1, 1); if (t) got[treatId(1)] = t; } const cg = CURSE.gold * (rwRegK() === 'hollows' ? 2 : 1); S.gold += cg; S.run.curse = null;
     this.pop(Math.floor(this.p.x / T), Math.floor(this.p.y / T) - 1, got); toast(`The curse lifts! The shrine pays ${cg}g${k ? ' and ' + aOrAn(itemName(id)) : ''}.`, 3000); sfx('coin'); ui(); save(); }
   shrine() {
@@ -8056,7 +8547,7 @@ class Expedition extends Farm {
       <div class="row" style="justify-content:flex-end;flex-wrap:wrap;gap:6px">${used ? '' : '<button class="mbtn go" id="mRest">Rest</button>'}<button class="mbtn" id="mHome">Go home</button><button class="mbtn" id="mClose">Stay</button></div>`, () => {
       $('mClose').onclick = closeModal; $('mHome').onclick = () => this.extractAsk();
       if (!used) $('mRest').onclick = () => { R.shrines[sk0] = 1; S.hero.hp = heroMax(); S.mon.hp = monMax(); if (S.mon.down) { S.mon.down = false; this.mspr.setAlpha(1); }
-        closeModal(); ui(); save(); this.fx(this.p.x, this.p.y - 14, 'heal_sparkles'); this.fx(this.mon.x, this.mon.y - 12, 'heal_sparkles'); this.cam.flash(300, 150, 240, 230); toast('You feel rested. Health restored.', 2000); };
+        closeModal(); ui(); save(); this.fx(this.p.x, this.p.y - 14, 'heal_sparkles'); this.fx(this.mon.x, this.mon.y - 12, 'heal_sparkles'); if(!calmBloom()) this.cam.flash(300, 150, 240, 230); toast('You feel rested. Health restored.', 2000); };
     });
   }
   extractAsk() { modal(`<h2>Go home?</h2><p>The stone's light can carry you back through the Rootgate. You'll keep everything you've found${S.run.depth < RW_DEPTHS ? ', but the forest will be new next time' : ''}.</p>
@@ -8148,7 +8639,7 @@ class Expedition extends Farm {
   }
   checkClear() { if (this.sealed && !this.wilds.some(w => w.hp > 0 && w.en)) this.afterClear(); rwHud(true, this); }
   victory() { this.won = true; SND.jingle('victory'); for (const w of this.wilds) if (w.hp > 0) { w.hp = 0; this.defeat(w); } this.afterClear();
-    const n = this.room.w; this.portal = [n / 2 * T, 7 * T]; this.cam.flash(500, 230, 255, 240); this.fx(this.portal[0], this.portal[1] - 10, 'level_up');
+    const n = this.room.w; this.portal = [n / 2 * T, 7 * T]; if(!calmBloom()) this.cam.flash(500, 230, 255, 240); this.fx(this.portal[0], this.portal[1] - 10, 'level_up');
     toast(`The Rootgate's light opens where ${rwR().short} fell. Step into it to go home.`, 3200); rwHud(true, this); bountyEv('guardian'); chalWin(); save(); if (rwRegK() === 'hollows') shVictory(this); }
   update(t, ms) {
     if (this.redirect || this._hs) return;
@@ -8202,7 +8693,7 @@ class Expedition extends Farm {
     if (w.poise >= w.max * BOSS_POISE) this.bossStagger(w, BOSS_DAZE, 'Staggered!'); }
   bossStagger(w, secs, say) { if (w.move) { w.move.cancel(); w.move = null; } w.act = 'stagger'; w.stT = secs; w.poise = 0; w.slam = Math.max(w.slam, 1.5);
     w.spr.anims.timeScale = 1; w.spr.play(w.sp + '_hit');   /* it holds the last frame of its hurt pose while dazed */
-    this.dazeMark(w, secs); popNum(this, w.x, w.y - 46, say, '#F8D239', 9, 900); this.cam.shake(120, .005); sfx('crit'); }
+    this.dazeMark(w, secs); bloomBurst(this,w.x,w.y-29,0xffda6a,'spark',10); popNum(this, w.x, w.y - 46, say, '#F8D239', 9, 900); this.cam.shake(120, .005); sfx('crit'); }
   // the slam: a red ring under you fills, then bursts (quicker at half health)
   bossSlam(w, ph2) { const p = this.p, tx = p.x, ty = p.y - 4, ring = this.add.graphics().setDepth(-1), N = ph2 ? 24 : 33; let k = 0;
     const tick = this.time.addEvent({ delay: 30, repeat: N, callback: () => { k++; ring.clear(); ring.fillStyle(0xCB2A2A, .12 + k / N * .2).fillEllipse(tx, ty, 76 * k / N, 30 * k / N); ring.lineStyle(1, 0xFCE7A8, .8).strokeEllipse(tx, ty, 76, 30);
@@ -8502,15 +8993,16 @@ function rwWildlife(sc) { if (!sc.scene.isActive()) return; const n = sc.room.w,
 // ---------- every frame: the forest's light and life, the way-on markers and arrows to foes off screen ----------
 function rwTick(sc, dt) {
   if (!sc.rwfx) return;
+  if(calmBloom()){dt=0;sc.rwp.length=0;}
   sc.rwT += dt; const T0 = sc.rwT, cam = sc.cam.worldView, g = sc.rwfx, gl = sc.rwglow, n = sc.room.w, nh = sc.room.h, P = sc.rwp, wind = Math.sin(T0 * .3) * .6 + .4;
   const L = cam.x - 40, Rt = cam.right + 40, Tp = cam.y - 60, B = cam.bottom + 60, inView = (x, y) => x > L && x < Rt && y > Tp && y < B;
-  const emit = p => { if (P.length < 400) P.push(p); };
+  const emit = p => { if (P.length < [0,32,84,160][bloomQuality(sc)]) P.push(p); };
   sc.grade.setSize(sc.scale.width, sc.scale.height);
   if (sc.fogIm) { const p = sc.p; sc.fogIm.setPosition(p.x + Math.sin(sc.rwT * .5) * 3, p.y - 10); sc.fogIm.setScale(3.5 + Math.sin(sc.rwT * .8) * .08); }   /* the fog breathes round you */
   const swamp = !!sc.wat || rwSwamp(), poison = sc.room.wtype === 'poison';
   if (sc.wat) { const f = Math.floor(T0 * 3) % 4; if (f !== sc.watF) { sc.watF = f; sc.wat.setTexture('rww' + f); } }   /* the swamp's water ripples */
   for (const l of sc.lilies || []) if (l.by) l.im.y = l.by + Math.round(Math.sin(T0 * 1.2 + l.ph) * .6);
-  for (const o of sc.rwdeco) if (inView(o.im.x, o.im.y)) o.im.x = o.bx + Math.round(Math.sin(T0 * 1.6 + o.ph) * wind * o.a);
+  for (const o of sc.rwdeco) if (inView(o.im.x, o.im.y)) bloomBend(sc,o,T0,wind,o.a);
   // falling leaves from the canopy, pollen, motes drifting in the light shafts, dust at your feet
   if (Math.random() < dt * 5) { const tr = sc.tallProps[Math.floor(Math.random() * sc.tallProps.length)]; if (tr && inView(tr.x, tr.y)) emit({ k: 1, x: tr.x + rnd(-20, 20), y: tr.y - rnd(0, 10), z: rnd(30, 80), vx: rnd(3, 10), vy: rnd(8, 14), life: rnd(4, 7), t: 0, ph: rnd(0, 6),
     c: sc.room.kind === 'guardian' ? [0x6B5052, 0x978072, 0x5C4A44][Math.floor(Math.random() * 3)] : swamp ? [0x9BC246, 0x64B63B, 0xC8D070, 0x479757][Math.floor(Math.random() * 4)] : [0x64B63B, 0x9BC246, 0x479757, 0xE8BB5B, 0xCA8854][Math.floor(Math.random() * 5)] }); }
@@ -8719,6 +9211,7 @@ function discoveryFinish(sc,a,amount,message) {
   sc.discovery=null;
   if (S.run.diff==='nightmare' && ['curse','nest','thief','rubble'].includes(a.e.kind) &&
       (a.e.state==='prize' || amount>0)) S.run.relicFind=true;
+  if(amount) bloomBurst(sc,a.obj.x,a.obj.y,0xf7c460,'crown');
   a.e.state='done'; a.mark.destroy(); a.obj.destroy();
   S.gold+=amount;
   if (amount) sfx('coin');
@@ -8936,7 +9429,7 @@ const elBadge = t => BL['el_' + String(t).toLowerCase()] ? 'el_' + String(t).toL
 const RAR = { '': 'Common', uncommon: 'Uncommon', rare: 'Rare', epic: 'Epic', legend: 'Legendary' };
 const tierOf = id => RELICS[id] ? 'Guardian relic' : /iron/.test(id) ? 'Iron' : /copper/.test(id) ? 'Copper' : /crystal|ember/.test(id) ? 'Crystal' : /stone/.test(id) ? 'Stone' : /leather|wool/.test(id) ? 'Leather' : /bark|wood|oak|club/.test(id) ? 'Wood' : /fiber|straw|flower/.test(id) ? 'Plant fiber' : /gold/.test(id) ? 'Gold' : 'Basic';
 // screen shake can be switched off in Display settings
-{ const C = Phaser.Cameras.Scene2D.Camera.prototype, sh = C.shake; C.shake = function (...a) { return opts.noShake ? this : sh.apply(this, a); }; }
+{ const C = Phaser.Cameras.Scene2D.Camera.prototype, sh = C.shake; C.shake = function (...a) { return opts.noShake || calmBloom() ? this : sh.apply(this, a); }; }
 
 // ---- the shell ----
 // The journal's index and history (the menu brief, 9 Dec 2026). The book opens on an index (Character, Bloombeasts, Town, Recipes,
@@ -9516,7 +10009,7 @@ JP.craft = {
     if (a === 'qty') { const r = RECIPES[st.pick], m = Math.max(1, craftMax(r)); st.n = el.dataset.d === 'max' ? m : jClamp(st.n + +el.dataset.d, 1, Math.max(1, m)); return recSheet(st); }
     if (a === 'make') { const r = RECIPES[st.pick], n = st.n; if (!craftCan(r, n)) return toast('Not enough materials'); if (r.site) return J.close(() => buildAsk(r.site));   /* a coop or barn: choose its spot on the farm */ const old = toolKind(r.out) && Object.keys(r.need).find(id => toolKind(id) === toolKind(r.out)), slot = old ? S.inv.findIndex(q => q && q.id === old) : -1;   /* a better tool takes the old one's place in your hotbar */
       if (!invRoom(r.out, r.n * n) && slot < 0) return toast('Your inventory is full!');
-      for (let k = 0; k < n; k++) { for (const [id, c] of Object.entries(r.need)) matTake(id, c); if (r.gold) S.gold -= r.gold; addItem(r.out, r.n); questEv('craft', r.out); } gainXP(2 * n);   /* a recipe with gold (a second forge) costs it too */
+      for (let k = 0; k < n; k++) { for (const [id, c] of Object.entries(r.need)) matTake(id, c); if (r.gold) S.gold -= r.gold; addItem(r.out, r.n); questEv('craft', r.out); } bloomReward(0xffbd73,'spark'); gainXP(2 * n);   /* a recipe with gold (a second forge) costs it too */
       if (slot >= 0 && !S.inv[slot]) { const j = S.inv.findIndex(q => q && q.id === r.out); if (j >= 0) { S.inv[slot] = S.inv[j]; S.inv[j] = null; } }
       else if (ITEMS[r.out] && (ITEMS[r.out].weapon || ITEMS[r.out].tool || ITEMS[r.out].place || MACH[r.out])) toHotbar(r.out);   /* what you make to use or place goes where you can tap it */
       save(); ui(); toast(`Made ${itemName(r.out)}${r.n * n > 1 ? ' ×' + r.n * n : ''}`, 1400); st.n = 1;
@@ -9670,8 +10163,9 @@ JP.set = {
       ${jRow(SVGI.frame, 'Customise the HUD', 'Move, resize, hide or show every part of the screen: joystick, action and dodge buttons, skills, hotbar, clock, quest box. Portrait and landscape are set separately.', btn('hud', 'Customise'))}
       ${jRow(SVGI.reset, 'Reset layout', 'Put the controls back where they started.', btn('hudreset', 'Reset'))}
       ${fine ? `<details class="jdet"><summary>Keyboard</summary><p class="jp">WASD or arrows to walk · Space to use · J attack · K dodge · 1–0 hotbar · Tab the journal · I the inventory · M the map · Esc closes menus</p></details>` : ''}`; }
-    if (st.t === 'disp') main = `<h3 class="jh3">Motion</h3>${jRow('', 'Reduce motion', 'Calmer menus: no page turns or sliding sheets.', jTog('rm', opts.reduceMotion))}
+    if (st.t === 'disp') main = `<h3 class="jh3">Motion</h3>${jRow('', 'Reduce motion', 'Calmer menus and scenery, fewer flashes and no camera shake.', jTog('rm', opts.reduceMotion))}
       ${jRow('', 'Screen shake', 'The camera shakes on big hits.', jTog('shake', !opts.noShake))}
+      ${jRow('', 'Visual effects', 'Tap to cycle detail. Busy scenes automatically use fewer particles.', '<button class="jbtn" data-a="effects">'+({low:'Low',medium:'Medium',high:'High'}[opts.effects]||'High')+'</button>')}
       <h3 class="jh3">Sound</h3>${[['vall', 'Volume', 'all'], ['vsfx', 'Sound effects', 'sfx'], ['vmus', 'Music', 'mus']].map(([k, n, f]) => { const v = Math.round(((opts.vol || {})[f] ?? (f === 'mus' ? .5 : .8)) * 100);
         return `<div class="jslide"><span>${n}</span><input type="range" min="0" max="100" step="5" value="${v}" data-in="${k}" aria-label="${n}"><b>${v}%</b></div>`; }).join('')}
       <p class="jhint">On iPhone, if you hear nothing, check the silent switch on the side of the phone.</p>`;
@@ -9702,6 +10196,7 @@ JP.set = {
       else { const had = typeof S.freeGold0 === 'number'; S.gold = had ? S.freeGold0 : 500; delete S.freeGold0; note = `Back to normal: ${S.gold.toLocaleString()}g${had ? '' : ' (your gold from before was not recorded, so you have the starting purse)'}`; }
       save(); ui(); toast(note, 3200); return J.draw(); }
     if (a === 'auto') { opts.autoTool = !opts.autoTool; saveOpts(); return J.draw(); }
+    if (a === 'effects') { opts.effects = ({low:'medium',medium:'high',high:'low'})[opts.effects] || 'low'; saveOpts(); return J.draw(); }
     if (a === 'rm') { opts.reduceMotion = !opts.reduceMotion; saveOpts(); return J.draw(); }
     if (a === 'shake') { opts.noShake = !opts.noShake; saveOpts(); return J.draw(); }
     if (a === 'hud') return later(() => hudEdit(true));
@@ -9865,7 +10360,7 @@ function shVictory(sc) { const H = shS(); stat('bog'); if (H.reunion) return; H.
   sc.time.delayedCall(1600, () => {
     if (boss && boss.spr) boss.spr.setVisible(false);
     const m = sc.mariV = sc.add.sprite(bx, by, 'wl_marigold', 0).setOrigin(.5, 56 / 64).setDepth(by).setAlpha(0); mariAnims(sc);
-    m.play('mari_idle'); sc.tweens.add({ targets: m, alpha: 1, duration: 900 }); sc.fx(bx, by - 16, 'level_up'); sc.cam.flash(400, 200, 255, 200);
+    m.play('mari_idle'); sc.tweens.add({ targets: m, alpha: 1, duration: 900 }); sc.fx(bx, by - 16, 'level_up'); bloomBurst(sc,bx,by-12,0xbff3c4,'Leaf',20); if(!calmBloom()) sc.cam.flash(400, 200, 255, 200);
     toast('The black wax cracks off her shell and sinks. The water clears.', 3000);
     const ex = sc.room.w / 2 * T, ey = (sc.room.h - 3) * T, g = sc.textures.exists('npc_guide') ? sc.add.sprite(ex, ey, 'npc_guide', 112 + 6).setOrigin(.5, 1).setDepth(ey) : null;
     sc.time.delayedCall(2600, () => {
@@ -10564,6 +11059,8 @@ function adoptCare(s) {
 }
 adoptCare(S);
 function bondEarn(c, points) {
+  const sc=globalThis.scene;
+  if(c===S.mon && points>0 && sc?.mspr?.visible && sc.mon && !sc.mon.rejoin) bloomBurst(sc,sc.mon.x,sc.mon.y-18,0xff91aa,'heart',3);
   c.bond = Math.min(5 * BOND_HEART, (c.bond || 0) + points);
 }
 function careSummary(c) {
@@ -10777,7 +11274,7 @@ const RAID_LV_CAP = 34, RAID_HIT = .8;
 const raidLv = tut => Math.min(RAID_LV_CAP, Math.max(RW_REG.hollows.lv[1] - (tut ? 2 : 0), S.hero.lv - (tut ? 2 : 0)) + (tut ? 0 : Math.floor((S.raidsWon || 0) / 2)));
 // the crystal's level (S.raid.clv, new field): each level shelters one more Bloombeast defender and gives the crystal more health
 const CRYSTAL_UP = { 2: { gold: 2000, crystal: 8, iron_bar: 10, mirewillow_log: 20 }, 3: { gold: 5000, crystal: 15, gold_bar: 8, bog_pearl: 5 }, 4: { gold: 10000, crystal: 25, gold_bar: 15, amber: 10 } };
-const crystalLv = () => Math.min(4, (S.raid && S.raid.clv) || 1), crystalHp = () => Math.round(RAID_CRYSTAL_HP * (1+fortStats().wall/100) * (1 + .5 * (crystalLv() - 1)) * (1 + .1 * (S.raidsWon || 0)));
+const crystalLv = () => Math.min(4, (S.raid && S.raid.clv) || 1), crystalHp = () => Math.round(RAID_CRYSTAL_HP * ((S.raid?.fought||0)>=1?1.1:1) * (1+fortStats().wall/100) * (1 + .5 * (crystalLv() - 1)) * (1 + .1 * (S.raidsWon || 0)));
 const TOWER = { tw_watch: { name: 'Watchtower', r: 88, cd: 1.1, dmg: 1, shot: 1, desc: 'A raid defence: shoots the nearest foe within five tiles during a night raid.' },
   tw_brazier: { name: 'Ember Brazier', r: 56, cd: 2.4, dmg: 1.6, burst: 34, desc: 'A raid defence: bursts fire over every foe near it during a night raid.' },
   tw_trap: { floor:true, name: 'Bramble Trap', r: 12, cd: .9, dmg: .4, slow: 1, desc: 'A raid defence: slows and scratches foes that cross it.' },
@@ -10842,7 +11339,7 @@ function inspectDefence(sc,k,o) {
 function villageForts() {
   const list=[];
   for (const [key,o] of Object.entries(S.objs||{})) {
-    const d=DEFENCE[o?.t]; if (!d || !FORT[d.kind]) continue;
+    const d=DEFENCE[o?.t]; if (!d || !FORT[d.kind] || brokenFort(o)) continue;
     const [x,y]=key.split(',').map(Number);
     list.push({...d,key,x:x*T+ITEMS[o.t].w*8,y:y*T+8});
   }
@@ -10871,7 +11368,7 @@ function fortTick(sc,G,foes,dt) {
       f.wait=6;
       const heal=(u,max,pos)=>{
         if (!near(pos,64)||u.hp<=0||u.hp>=max) return;
-        const n=Math.min(max-u.hp,Math.ceil(max*.04*f.tier)); u.hp+=n;
+        const n=Math.min(max-u.hp,Math.ceil(max*.04*f.tier)); u.hp+=n; bloomBurst(sc,pos.x,pos.y-9,0x8be785,'heal');
         popNum(sc,pos.x,pos.y-34,'+'+n,'#8be785',9,700);
       };
       heal(S.hero,heroMax(),sc.p);
@@ -10886,7 +11383,8 @@ const raidCrystal = () => { const k = Object.keys(S.objs || {}).find(k => S.objs
 function raidDue() { if (!raidOpen()) return false; const R = raidS(); if (R.last === S.day) return false;
   if (R.tut==='done' && (!R.ch2 && (!raidCrystal() || R.growing))) return false;
   return R.tut !== 'done' ? S.day >= S.sh.end + RAID_FIRST : !!R.next && S.day >= R.next; }
-function raidQuest() { const R0 = raidS();
+function raidQuest() { const R0 = raidS(), notice=raidNotice(R0);
+  if (notice) return `<b>Night watch</b><div>${notice}</div>`;
   if (raidOpen() && !raidDue()) { if (R0.tut !== 'done') { const d = S.sh.end + RAID_FIRST - S.day; return `<b>Something Stirs</b><div>Hollis has a bad feeling about the nights</div><small>• Be at Hollis's camp at 8 pm in ${d} day${d === 1 ? '' : 's'}</small>`; }
     if (!raidCrystal() && invCount('raid_crystal')) return `<b>The Crystal Seed</b><div>Something to protect the valley</div><small>• Place the Settlement Crystal on the town ground</small><small>• Build defences round it (Recipes › Outdoors › Village)</small>`; return ''; }
   if (!raidDue()) return ''; const R = raidS(), tut = R.tut !== 'done', c = raidCrystal();
@@ -10899,7 +11397,85 @@ function raidSpawns(sc, tx, ty, far) { const out = [];
   return out.length ? out : [[tx + 8, ty]]; }
 function raidPool() { const P = RW_REG.hollows.pool, keys = [...new Set([...(P[4] || []), ...(P[5] || []), ...(P[6] || []), ...(P[7] || [])])].filter(k => EN[k] && !EN[k].root && ASSETS[k]);
   return keys.length ? keys : [...new Set([...(RW_POOL[5] || []), ...(RW_POOL[7] || [])])].filter(k => EN[k] && ASSETS[k]); }
-const raidElite = () => EN[RW_REG.hollows.elite] && ASSETS[RW_REG.hollows.elite] ? RW_REG.hollows.elite : RW_REG.rootwood.elite;
+// Only the two released regions participate. Leave the Proving Grounds ladder pool alone.
+const NIGHT_PACKS = [
+  ['Running pack',['en_wolf','en_sh_hound','en_gob_thief','en_sh_gob']],
+  ['Hunters',['en_gob_archer','en_sh_hunter','en_gob_spear','en_sh_spear','en_sh_fly']],
+  ['Wall breakers',['en_boar','en_sh_turtle','en_bear','en_gob_mace']],
+  ['Marsh lights',['en_slime_b','en_sh_eye','en_sh_slime','en_stag']],
+  ['Last stand',['en_bear','en_sh_turtle','en_orc_archer','en_sh_eye','en_wolf','en_sh_hound']]
+];
+function nightPlan(sc) {
+  const loaded=k=>EN[k] && !EN[k].boss && !EN[k].root && ASSETS[k] && sc.textures.exists(k);
+  const packs=NIGHT_PACKS.map(([name,ids])=>({name,ids:ids.filter(loaded)}));
+  const available=packs.filter(p=>p.ids.length);
+  if (!available.length) return null;
+  return {packs:packs.map(p=>p.ids.length?p:available[0]), elites:['en_orc_grunt','en_sh_brute'].filter(loaded)};
+}
+function wavePack(G,n) {
+  return G.plan.packs[n===G.waves?4:(n-1)%4];
+}
+function queueNightWave(G) {
+  const {ids}=wavePack(G,G.wave), won=Math.min(8,S.raidsWon||0);
+  const count=3+2*G.wave+(G.tut?0:2+won+Math.floor(won/2));
+  const offset=Math.floor(Math.random()*ids.length);
+  for (let i=0;i<count;i++) G.q.push(ids[(offset+i)%ids.length]);
+  const final=G.wave===G.waves;
+  const extra=final?(G.tut?1:2):!G.tut && G.wave>=3?1:0;
+  const leaders=G.plan.elites.length?G.plan.elites:ids;
+  for (let i=0;i<extra;i++) G.q.push('elite:'+leaders[(G.wave+i)%leaders.length]);
+}
+// Damage stays on the placed object. No crops, homes, traps or inventory items qualify.
+function defenceLimit(o) {
+  const d=DEFENCE[o.t];
+  return 2+d.tier+(d.kind==='stone'?2:0);
+}
+function brokenFort(o) { return !!(o?.wear && DEFENCE[o.t] && o.wear>=defenceLimit(o)); }
+function repairFort(sc,k,o) {
+  const cost={wood:o.wear*2,stone:o.wear}, wear=o.wear;
+  modal(`<h2>${itemName(o.t)}</h2><p>${brokenFort(o)?'Out of service':'Damaged'} · ${defenceLimit(o)-wear}/${defenceLimit(o)} integrity</p>
+    <p>Recovers one point each morning. Full repair costs ${cost.wood} wood and ${cost.stone} stone.</p>
+    <button id="fixFort" class="mbtn go" ${sc.raid||costLack(cost).length?'disabled':''}>Repair</button>${closeBtn}`,()=>{
+    $('mClose').onclick=closeModal;
+    $('fixFort').onclick=()=>{
+      if (sc.raid || S.objs[k]!==o || o.wear!==wear || costLack(cost).length) return;
+      costPay(cost); delete o.wear; sc.drawObj(k); save(); ui(); closeModal(); sfx('heal');
+    };
+  });
+}
+function raidBuildings() {
+  const targets=[];
+  for (const [key,o] of Object.entries(S.objs||{})) {
+    if (!DEFENCE[o?.t] || brokenFort(o)) continue;
+    const [x,y]=key.split(',').map(Number);
+    targets.push({key,o,x:x*T+ITEMS[o.t].w*8,y:y*T+8});
+  }
+  return targets;
+}
+function strikeFort(sc,G,w,dt) {
+  if (G.tut || G.practice || !(w.elite || w.en.role==='tank')) return false;
+  const target=G.targets?.find(b=>S.objs[b.key]===b.o && !brokenFort(b.o) &&
+    Math.hypot(w.x-b.x,w.y-5-b.y)<=24);
+  if (!target) { w.siege=null; return false; }
+  const {key,o,x,y}=target;
+  if (w.siege!==key) {
+    w.siege=key; w.windFort=.95;
+    popNum(sc,x,y-20,'!', '#ffad5a',12,900);
+  }
+  w.dir=sc.dirOf(x-w.x,y-w.y,w.dir);
+  if ((w.windFort-=dt)>0) { sc.idleMon(w,w.spr); return true; }
+  w.windFort=1.6;
+  w.spr.play(w.sp+'_atk_'+w.dir,true);
+  o.wear=Math.min(defenceLimit(o),(o.wear||0)+1);
+  bloomBurst(sc,x,y-6,0xc39164,'chip'); sc.fx(x,y,'rock_smash');
+  sc.drawObj(key);
+  if (brokenFort(o)) {
+    G.forts=G.forts.filter(f=>f.key!==key);
+    G.extraPause=fortStats().bell*2;
+    toast(itemName(o.t)+' needs repairs!',1800);
+  }
+  return true;
+}
 function raidFoe(sc, k, tx, ty, lv, elite) { const E = EN[k], RL = WILD_ROLE[E.role] || WILD_ROLE.melee, x = tx * T + 8, y = ty * T + 12;
   const w = { sp: k, en: E, x, y, dir: 'down', t: 1, lv, cool: 0, act: null, aggro: false, ...foeStats(lv, RL, E), home: [x, y], zone: { x0: tx - 1, y0: ty - 1, x1: tx + 1, y1: ty + 1 }, raid: true };
   const D = DIFF[S.diff] && diffOpen(S.diff) ? DIFF[S.diff] : DIFF.normal; if (D.lv) { w.lv += D.lv; Object.assign(w, foeStats(w.lv, RL, E)); w.max = Math.round(w.max * D.hp); w.atk *= D.atk; }
@@ -10920,11 +11496,13 @@ function raidStart(sc, P) { const R = raidS(), tut = !P && R.tut !== 'done'; let
   if (P) [tx, ty] = P;   /* the Proving Grounds' practice (src/places.js) */
   else if (tut) { [tx, ty] = [76, 97]; }   /* Hollis's campfire */
   else { const c = raidCrystal(); if (!c) { R.next = S.day + 1; save(); questUi(); toast('Something moved at the edge of the woods, then went away. Place the Settlement Crystal before the next raid.', 4200); return; } tx = c[0] + 1; ty = c[1]; }
+  const plan=nightPlan(sc);
+  if (!plan) { toast('Raid sprites unavailable. Reopen the game.'); return; }
   rwAnims(sc); if (!P) { R.last = S.day; save(); }
   const won = S.raidsWon || 0, waves = tut || P ? 3 : Math.min(7, 4 + Math.floor(won / 2)), lv = raidLv(tut || P);
   const max = tut || P ? 1e9 : crystalHp(), hp = tut || P ? max : Math.max(1, Math.round(max * (R.chp == null ? 1 : R.chp)));
-  const G = sc.raid = { tut: tut || !!P, practice: !!P, wave: 0, waves, lv, q: [], qt: 0, pause: 2.5, tx, ty, x: tx * T + 8, y: ty * T + 8, hp, max, spawns: null, cd: {}, temp: [], pool: raidPool(), kills: 0 };
-  if (!G.tut) { G.forts=villageForts(); G.extraPause=fortStats().bell*2; }
+  const G = sc.raid = { tut: tut || !!P, practice: !!P, wave: 0, waves, lv, q: [], qt: 0, pause: 2.5, tx, ty, x: tx * T + 8, y: ty * T + 8, hp, max, spawns: null, cd: {}, temp: [], plan, kills: 0 };
+  if (!G.tut) { G.crew=raidCrew(); G.help={}; G.honours=R.fought||0; G.targets=raidBuildings(); G.forts=villageForts(); G.extraPause=fortStats().bell*2; }
   G.flow = raidFlow(sc, tx, ty); { const far = [...G.flow.entries()].filter(([, d]) => d >= 16 && d <= 22).map(([k]) => k.split(',').map(Number));   /* foes come from open ground 16-22 steps away */
     G.spawns = far.length ? Array.from({ length: 6 }, (_, i) => far[Math.floor((i + Math.random()) * far.length / 6)]) : raidSpawns(sc, tx, ty, 17); }
   if (tut || P) for (const [dx, dy] of [[-3, -1], [3, -1], [0, 3]]) { const x = (tx + dx) * T + 8, y = (ty + dy + 1) * T; G.temp.push({ k: 'tw_watch', x, y: y - 8, spr: sc.add.image(x, y, 'tw_watch').setOrigin(.5, 1).setDepth(y - 2) }); }
@@ -10936,7 +11514,7 @@ function raidStart(sc, P) { const R = raidS(), tut = !P && R.tut !== 'done'; let
 function raidUi(G) { let el = $('raidUI'); if (!G) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'raidUI'; document.body.appendChild(el); }
   const alive = window.scene ? scene.wilds.filter(w => w.raid && w.hp > 0).length + G.q.length : 0;
-  el.innerHTML = `<b>${G.tut ? 'Defend the camp' : 'Night raid'}</b><span>Wave ${Math.max(1, G.wave)} of ${G.waves}${alive ? ` · ${alive} foe${alive === 1 ? '' : 's'}` : ''}</span>${G.tut ? '' : `<i><i style="width:${Math.round(100 * G.hp / G.max)}%"></i></i>`}`; }
+  el.innerHTML = `<b>${G.tut ? 'Defend the camp' : wavePack(G,G.wave||1).name}</b><span>Wave ${Math.max(1, G.wave)} of ${G.waves}${alive ? ` · ${alive} foe${alive === 1 ? '' : 's'}` : ''}</span>${G.tut ? '' : `<i><i style="width:${Math.round(100 * G.hp / G.max)}%"></i></i>`}`; }
 // the first raid and placing the crystal are the end of chapter 2's story, so they sit in the main quest box
 // A seed stays on the tree until collected. Existing crystals keep their original ID.
 ITEMS.tree_seed={name:'Crystal Seed',icon:'tree_seed',place:'obj',w:2,stack:1,desc:'A gift from the Rootgate. Plant on two clear tiles to grow a Settlement Crystal.'};
@@ -10976,7 +11554,7 @@ function seedTick(sc,dt) {
     sc.seedFull=true; return;
   }
   if (invAdd('tree_seed',1)) return;
-  R.seed='got'; sc.seedDrop.destroy(); save(); ui(); questUi(); sfx('sparkle');
+  R.seed='got'; bloomBurst(sc,sc.seedDrop.x,sc.seedDrop.y,0xaeffeb,'crown',18); sc.seedDrop.destroy(); save(); ui(); questUi(); sfx('sparkle');
   toast('The Rootgate gave you a Crystal Seed. Plant it on two clear tiles.',4200);
 }
 const raidMain=()=>!raidOpen()?'':crystalOwed()?'<b>The Crystal Seed</b><div>Walk to the glowing hollow of the Rootgate to collect its seed.</div>'
@@ -10989,20 +11567,31 @@ function raidTick(sc, dt) { if (sc.scene.key !== 'farm' || S.run) return; const 
   if (G.practice && S.hero.hp <= 1) return raidEnd(sc, 'lost');
   // waves
   if (!G.q.length && !sc.wilds.some(w => w.raid && w.hp > 0)) { if (G.wave >= G.waves) return raidEnd(sc, 'won');
-    G.pause -= dt; if (G.pause <= 0) { G.wave++; G.pause = 4 + (G.extraPause||0); if (G.extraPause) sfx('sparkle'); const n = 3 + G.wave * 2 + Math.floor((S.raidsWon || 0) / 2);
-      for (let i = 0; i < n + (G.tut ? 0 : 2 + (S.raidsWon || 0)); i++) G.q.push(G.pool[Math.floor(Math.random() * G.pool.length)] || 'en_wolf');
-      if (G.wave === G.waves || (!G.tut && G.wave >= 3)) G.q.push('elite:' + raidElite()); if (!G.tut && G.wave === G.waves) G.q.push('elite:' + raidElite());
-      toast(`Wave ${G.wave} of ${G.waves}!`, 1800); raidUi(G); } }
-  if (G.q.length && (G.qt -= dt) <= 0) { G.qt = .7; let k = G.q.shift(), el = false; if (k.startsWith('elite:')) { k = k.slice(6); el = true; } if (!EN[k] || !sc.textures.exists(k)) k = 'en_wolf';
+    if (G.warned!==G.wave+1) {
+      G.warned=G.wave+1;
+      toast(`Next wave · ${wavePack(G,G.warned).name}${!G.tut && G.warned>=3?' · Heavy foes damage defences':''}`,2200);
+    }
+    G.pause-=dt;
+    if (G.pause<=0) {
+      G.wave++; G.pause=4+(G.extraPause||0)+(G.honours>=3?2:0);
+      if (G.crew) raidAid(sc,G);
+      if (G.extraPause) sfx('sparkle');
+      queueNightWave(G); raidUi(G);
+    }
+  }
+  if (G.q.length && (G.qt-=dt)<=0) {
+    G.qt=.7;
+    const entry=G.q.shift(), el=entry.startsWith('elite:'), k=el?entry.slice(6):entry;
     const [sx, sy] = G.spawns[Math.floor(Math.random() * G.spawns.length)]; raidFoe(sc, k, sx, sy, G.lv + G.wave - 1, el); raidUi(G); }
   // defences: Hollis's temporary towers in the first raid, your own placed ones after
   const towers = G.temp.map(t => ({ k: t.k, x: t.x, y: t.y, key: 'tmp' + t.x + ',' + t.y }));
-  if (!G.tut) for (const [k, o] of Object.entries(S.objs)) if (o && TOWER[o.t]) { const [x, y] = k.split(',').map(Number); towers.push({ k: o.t, x: x * T + 8, y: y * T + (TOWER[o.t].floor ? 8 : -4), key: k }); }
+  if (!G.tut) for (const [k, o] of Object.entries(S.objs)) if (o && TOWER[o.t] && !brokenFort(o)) { const [x, y] = k.split(',').map(Number); towers.push({ k: o.t, x: x * T + 8, y: y * T + (TOWER[o.t].floor ? 8 : -4), key: k }); }
   const foes = sc.wilds.filter(w => w.raid && w.hp > 0), tDmg = 6 + G.lv * 1.8;
   if (G.forts) fortTick(sc,G,foes,dt);
   for (const t of towers) { const D = TOWER[t.k]; if ((G.cd[t.key] = (G.cd[t.key] || 0) - dt) > 0) continue;
     const distance = w => Math.hypot(w.x - t.x, w.y - 8 - t.y);
     const near = foes.filter(w => w.hp > 0 && distance(w) < D.r); if (!near.length) continue; G.cd[t.key] = D.cd;
+    bloomBurst(sc,t.x,t.y-(D.floor?0:14),D.tint||(D.burst?0xff874c:0xffdc93),D.floor?'ring':'spark',5);
     if (D.status) {
       const targets = D.cloud ? foes.filter(w => w.hp > 0 && distance(w) <= D.cloud)
         : D.count ? near.sort((a,b) => distance(a)-distance(b)).slice(0,D.count) : near;
@@ -11024,6 +11613,7 @@ function raidMove(sc, w, dt, dp) { const G = sc.raid; if (!G || G.done) return f
   const dm = sc.mon && !S.mon.down ? Math.hypot(w.x - sc.mon.x, w.y - sc.mon.y) : 1e9; if (w.aggro && dp > 120 && dm > 120) w.aggro = false;   /* hit by a tower or a defender: it doesn't chase you across the valley, it keeps on for the crystal */
   if (w.aggro || dp < 60 || dm < 46) { if (!w.aggro) { w.aggro = true; w.target = dm < dp ? 'mon' : 'hero'; } return false; }
   if (raidFoeDef(sc, G, w, dt)) return true;   /* a defender in its way: it fights that first */
+  if (strikeFort(sc,G,w,dt)) return true;
   const dx = G.x - w.x, dy = G.y + 6 - w.y, d = Math.hypot(dx, dy) || 1, RL = WILD_ROLE[w.en.role] || WILD_ROLE.melee, spd = RL.spd * (w.en.spd || 1) * (w.slowT > 0 ? .45 : 1) * stMul(w, 'move');
   w.dir = sc.dirOf(dx, dy, w.dir);
   if (d > 20) { const st = flowStep(G, w), mx = st ? st[0] - w.x : dx, my = st ? st[1] - w.y : dy, md = Math.hypot(mx, my) || 1; w.dir = sc.dirOf(mx, my, w.dir); sc.moveBy(w, mx / md * spd * dt, my / md * spd * dt); w.spr.play(w.spr.sp + '_walk_' + w.dir, true); if (w.aura) w.aura.setPosition(w.x, w.y); return true; }
@@ -11031,34 +11621,142 @@ function raidMove(sc, w, dt, dp) { const G = sc.raid; if (!G || G.done) return f
   if (w.rt <= 0) { w.rt = 1.4; w.spr.play(w.spr.sp + '_atk_' + w.dir, true); G.hp = Math.max(G.tut ? 1 : 0, G.hp - Math.round(wAtk(w) * RAID_HIT)); sc.fx(G.x, G.y - 8, w.en.fx || 'rock_smash');
     const t = $('raidUI'); if (t) { t.classList.remove('hit'); void t.offsetWidth; t.classList.add('hit'); } }
   return true; }
-function raidReward(half) { const won = S.raidsWon || 0, g = Math.round((180 + 60 * won) * (half ? .5 : 1)), got = [`${g}g`]; S.gold += g;
-  if (!half) { if (invRoom(treatId(1), 2)) { addItem(treatId(1), 2); got.push('2 Bud Treats'); } const els = Object.keys(RUNE_GEM), r = runeId(els[Math.floor(Math.random() * els.length)], won >= 3 ? 1 : 0); if (invRoom(r)) { addItem(r, 1); got.push(itemName(r)); } }
-  return got.join(', '); }
+// Only victories fought at the Settlement Crystal advance these permanent rewards.
+const RAID_HONOURS=[
+  [1,'Copper Canopy','The crystal gains 10% maximum health.'],
+  [3,'Lantern Watch','Two extra seconds between waves.'],
+  [6,'Evergreen Heart','Restore 3% crystal health between waves.']
+];
+function raidCrew() {
+  return ['bram','iris','rowan'].filter(id=>S.res?.[id]?.state==='resident');
+}
+function raidAid(sc,G) {
+  if (G.tut || G.wave<2 || !G.crew) return;
+  const actions=[], note=msg=>{actions.push(msg); G.help[msg]=(G.help[msg]||0)+1;};
+  function mend(unit,max,portion) {
+    if (!unit || unit.hp<=0 || unit.hp>=max) return false;
+    unit.hp=Math.min(max,unit.hp+Math.ceil(max*portion));
+    const pos=unit===S.hero?sc.p:unit; if(pos) bloomBurst(sc,pos.x,pos.y-10,0x8be785,'heal'); return true;
+  }
+  if (G.crew.includes('bram')) {
+    const b=G.targets.filter(b=>b.o.wear && !brokenFort(b.o) && S.objs[b.key]===b.o)
+      .sort((a,b)=>b.o.wear-a.o.wear)[0];
+    if (b) {
+      if (!--b.o.wear) delete b.o.wear;
+      sc.drawObj(b.key); note('Bram patched a defence');
+    }
+  }
+  if (G.crew.includes('iris') && mend(S.hero,heroMax(),.1)) note('Iris healed you');
+  if (G.crew.includes('rowan')) {
+    let helped=false;
+    for (const d of G.defs||[]) if (!d.down && mend(d,d.max,.15)) helped=true;
+    if (helped) note('Rowan tended the guards');
+  }
+  if (G.honours>=6 && mend(G,G.max,.03)) note('Evergreen Heart restored the crystal');
+  if (actions.length) { ui(); toast(actions.join(' · '),2300); }
+}
+function raidNotice(R) {
+  if (!raidOpen()) return '';
+  const first=R.tut!=='done', date=first?S.sh.end+RAID_FIRST:R.next;
+  if (date!==S.day+1 || (!first && !R.ch2 && (!raidCrystal()||R.growing))) return '';
+  return first ? 'First raid tomorrow at 8 pm. Meet Hollis at camp.' :
+    'Raid tomorrow at 8 pm. Check your defences and assign guards at the crystal.';
+}
+function raidReport(G,title,loot='',xp='',automatic=false) {
+  const R=raidS(), crystal=G?.tut?null:Math.round((R.chp??1)*100);
+  R.report={title,day:S.day,loot,xp,crystal,automatic,
+    wave:G?.wave||0,total:G?.waves||0,kills:G?.kills||0,
+    damaged:Object.values(S.objs||{}).filter(o=>o?.wear && DEFENCE[o.t]).length,
+    help:G?.help||{},award:G?.award||'',first:!!G?.tut};
+  R.unread=true;
+}
+function raidParcel() {
+  const R=raidS(), pending={};
+  for (const [id,n] of Object.entries(R.parcel||{})) {
+    const rest=invAdd(id,n); if (rest) pending[id]=rest;
+  }
+  R.parcel=pending; save(); ui();
+  toast(Object.keys(pending).length?'Make room for the remaining rewards.':'Raid rewards collected.');
+}
+function reportPanel() {
+  const R=raidS(), a=R.report, wins=R.fought||0;
+  const pending=Object.entries(R.parcel||{}).map(([id,n])=>n+' × '+itemName(id));
+  const help=Object.entries(a?.help||{}).map(([msg,n])=>msg+' × '+n).join('<br>');
+  const rows=RAID_HONOURS.map(([need,name,desc])=>`<p><b>${wins>=need?'✓':wins+'/'+need} ${name}</b><br>${desc}</p>`).join('');
+  modal(`<div style="max-height:68vh;overflow-y:auto;font-size:14px">
+    <h2>${a?.title||'Night watch'}</h2>
+    ${a?`<p>Day ${a.day} · ${a.automatic?'Village defence':'Personal defence'}</p>
+      ${a.total?`<p>Wave ${a.wave}/${a.total} · ${a.kills} foes beaten</p>`:''}
+      <p>${a.crystal==null?'Hollis’s camp':'Crystal '+a.crystal+'%'} · ${a.damaged} defences needing repair</p>
+      ${help?'<p>'+help+'</p>':''}
+      ${a.loot?'<p><b>Rewards</b><br>'+a.loot+a.xp+'</p>':''}
+      ${a.award?'<p><b>✦ Unlocked · '+a.award+'</b></p>':''}
+      ${a.first&&R.tut==='done'&&!R.ch2?'<p>Visit the Rootgate and plant its Crystal Seed.</p>':''}`:''}
+    ${pending.length?`<p>Held for you · ${pending.join(', ')}</p><button class="mbtn go" id="raidCollect">Collect</button>`:''}
+    <h3>Crystal honours</h3><p>Win in person at the Settlement Crystal to earn these permanent rewards.</p>${rows}</div>${closeBtn}`,()=>{
+    $('mClose').onclick=closeModal;
+    if (pending.length) $('raidCollect').onclick=()=>{raidParcel(); reportPanel();};
+  });
+}
+function raidFollowup(sc) {
+  if (!S.raid || sc.raid || sc.arena || sc.sleeping || modalOpen() || document.body.classList.contains('talking') || document.body.classList.contains('cine')) return;
+  const R=raidS();
+  if (R.unread && R.report) { R.unread=false; reportPanel(); save(); return; }
+  if (R.warnDay===S.day) return;
+  const notice=raidNotice(R);
+  if (notice) { R.warnDay=S.day; toast(notice,4800); questUi(); save(); }
+}
+function raidReward(half) {
+  const R=raidS(), won=S.raidsWon||0, gold=Math.round((180+60*won)*(half ? .5 : 1));
+  const got=[gold+'g']; S.gold+=gold;
+  if (!half) {
+    const els=Object.keys(RUNE_GEM), rune=runeId(els[Math.floor(Math.random()*els.length)],won>=3?1:0);
+    for (const [id,n] of [[treatId(1),2],[rune,1]]) {
+      const rest=invAdd(id,n);
+      if (rest) { R.parcel ||= {}; R.parcel[id]=(R.parcel[id]||0)+rest; }
+      got.push(n+' × '+itemName(id));
+    }
+  }
+  return got.join(', ');
+}
 function raidEnd(sc, how) { const G = sc.raid, R = raidS(); if (!G || G.done) return; G.done = true;
   for (const t of G.temp) t.spr.destroy(); for (const w of sc.wilds.filter(w => w.raid)) { w.hp = 0; if (w.aura) w.aura.destroy(); sc.tweens.add({ targets: w.spr, alpha: 0, duration: 600, onComplete: () => { w.spr.destroy(); const i = sc.wilds.indexOf(w); if (i >= 0) sc.wilds.splice(i, 1); } }); }
+  const damage=(G.targets||[]).filter(b=>b.o.wear).length;
+  if (damage) setTimeout(()=>toast(`${damage} damaged. Use a marked defence to repair it.`,3000),4000);
+  if(how==='won') bloomBurst(sc,G.x,G.y-12,0x9bffe7,'crown',24);
   const defXp = defEnd(sc, G, how === 'won'); raidUi(null); sc.raid = null; const tut = G.tut;
   if (G.practice) { if (how === 'won') { stat('pgraid'); S.gold += 50; toast('Practice done! +50g. The real thing comes at night.', 3000); } else if (how !== 'won') toast('Practice over.', 2000); save(); ui(); return; }
   if (how === 'won') { S.raidsWon = (S.raidsWon || 0) + 1; stat('raid'); R.chp = G.tut ? R.chp : G.hp / G.max; const got = raidReward(false); SND.jingle && SND.jingle('chief');
+    if (!tut) {
+      R.fought=(R.fought||0)+1;
+      G.award=RAID_HONOURS.find(([n])=>n===R.fought)?.[1];
+    }
+    raidReport(G,tut?'Camp saved':'Village defended',got,defXp);
     if (tut) { R.tut = 'done'; R.seed = 'owed'; R.next = S.day + RAID_EVERY[0]; R.chp = 1; save(); questUi();
       const tell=()=>toast(`Raid beaten! +${got}. Visit the Rootgate for its Crystal Seed.`,4200);
       if (sc.guide) sc.guideTalk([["{happy}That's the last of them. Look up at the Rootgate!", "{idea}See that blue light in the branches? The old tree has grown a seed for us.", "Go to the hollow and catch it. Plant it in the village, where we can stand guard around it."]],tell);
       else tell(); }
     else { R.next = S.day + RAID_EVERY[0] + Math.floor(Math.random() * (RAID_EVERY[1] - RAID_EVERY[0] + 1)); toast(`The raid is beaten! +${got}.${defXp}`, 3600); }
     ui(); save(); return; }
-  if (how === 'lost') { R.chp = .25; R.next = S.day + RAID_EVERY[0]; save(); questUi(); toast('The crystal cracked and the raiders fled with the dawn. Mend it before the next raid (USE on it with a crystal).', 4600); return; }
+  if (how === 'lost') { R.chp = .25; raidReport(G,'Crystal cracked'); R.next = S.day + RAID_EVERY[0]; save(); questUi(); toast('The crystal cracked and the raiders fled with the dawn. Mend it before the next raid (USE on it with a crystal).', 4600); return; }
   // knocked out: settled on its own, like a missed raid
-  if (tut) { R.last = null; save(); return; }   /* the first raid waits for you */
-  raidAuto(); }
+  if (tut) { raidReport(G,'Camp defence interrupted'); R.last = null; save(); return; }   /* the first raid waits for you */
+  raidAuto(G); }
 // a raid you weren't there for (asleep, away, knocked out): enough defences hold it
-function raidAuto() { const R = raidS(); if (!raidOpen() || R.tut !== 'done') return;
-  let pow = defList().length * 1.5 + fortStats().wall/20 + fortStats().bell*.4 + villageForts().filter(f=>['shrine','decoy','gate'].includes(f.kind)).reduce((a,f)=>a+f.tier*.4,0); for (const o of Object.values(S.objs || {})) if (o && TOWER[o.t]) pow += o.t === 'tw_brazier' ? 1.5 : o.t === 'tw_trap' ? .5 : (TOWER[o.t].power || 1);
+function raidAuto(G) { const R = raidS(); if (!raidOpen() || R.tut !== 'done') return;
+  let pow = defList().length * 1.5 + fortStats().wall/20 + fortStats().bell*.4 + villageForts().filter(f=>['shrine','decoy','gate'].includes(f.kind)).reduce((a,f)=>a+f.tier*.4,0); for (const o of Object.values(S.objs || {})) if (o && TOWER[o.t] && !brokenFort(o)) pow += o.t === 'tw_brazier' ? 1.5 : o.t === 'tw_trap' ? .5 : (TOWER[o.t].power || 1);
   const need = 5 + (S.raidsWon || 0); R.last = S.day; R.next = S.day + RAID_EVERY[0] + 1;
-  if (raidCrystal() && pow >= need) { S.raidsWon = (S.raidsWon || 0) + 1; const got = raidReward(true); R.chp = Math.max(.4, (R.chp == null ? 1 : R.chp) - .15); setTimeout(() => toast(`A raid came in the night and your defences held. +${got}.`, 4200), 2600); }
-  else { R.chp = Math.max(.1, (R.chp == null ? 1 : R.chp) - .4); setTimeout(() => toast(`A raid came in the night. With ${pow ? 'too few defences' : 'no defences'} the crystal took a beating. Build more round it.`, 4400), 2600); }
+  if (raidCrystal() && pow >= need) { S.raidsWon = (S.raidsWon || 0) + 1; const got = raidReward(true); R.chp = Math.max(.4, (R.chp == null ? 1 : R.chp) - .15); raidReport(G,'The village held',got,'',true); setTimeout(() => toast(`A raid came in the night and your defences held. +${got}.`, 4200), 2600); }
+  else { R.chp = Math.max(.1, (R.chp == null ? 1 : R.chp) - .4); raidReport(G,'The crystal was damaged','','',true); setTimeout(() => toast(`A raid came in the night. With ${pow ? 'too few defences' : 'no defences'} the crystal took a beating. Build more round it.`, 4400), 2600); }
   save(); }
 // the morning: a missed raid is settled, the crystal mends a little
 function raidMorning() { const R = raidS(); if (!raidOpen()) return;
-  if (raidDue() && R.tut === 'done' && S.time >= RAID_AT) raidAuto();   /* the raid night passed without you */
+  if (raidDue() && R.tut === 'done') raidAuto();   /* the raid night passed without you */
+  for (const [key,o] of Object.entries(S.objs||{})) {
+    if (!o?.wear || !DEFENCE[o.t]) continue;
+    if (--o.wear<=0) delete o.wear;
+    if (scene?.scene?.key==='farm' && scene.objSpr?.[key]) scene.drawObj(key);
+  }
   if (R.chp != null) R.chp = Math.min(1, R.chp + RAID_MEND); }
 // ---- Bloombeast defenders (11 Dec 2026, the developer: "I want to be able to assign bloombeasts to fight, maybe 1 to begin with but then as we
 // go through the game and upgrade our crystal we can use more"). S.raid.def (new field): the ids of the Bloombeasts sheltered at the crystal, one
@@ -11117,8 +11815,11 @@ function openCrystal(pick) { const R = raidS(), c = R.chp == null ? 1 : R.chp, n
     <div class="row shop"><span><b>Level ${lv}</b><br><small>${crystalHp()} health · ${capacity} guard post${capacity === 1 ? '' : 's'}</small></span></div>
     <div class="row shop"><span><b>Health</b><br><small>${Math.round(c * 100)}%${c < 1 ? ' · mends a fifth each morning' : ''}</small></span>${c < 1 ? `<button class="mbtn go" id="cMend"${invCount('crystal') ? '' : ' disabled'}>Mend (1 crystal)</button>` : ''}</div>
     <div class="row shop"><span><b>Next raid</b><br><small>${next == null ? 'Not yet' : next === 0 ? 'Tonight at 8 pm!' : `In ${next} day${next === 1 ? '' : 's'}`} · ${S.raidsWon || 0} beaten · foes about level ${raidLv(false)}</small></span></div>
+    <button class="mbtn" id="watchReport">Raid report &amp; honours</button>
+    <p>Night watch · ${raidCrew().map(id=>({bram:'Bram repairs',iris:'Iris heals you',rowan:'Rowan heals guards'})[id]).join(' · ')||'Settle Bram, Iris or Rowan to get help.'}</p>
     <h3 style="margin:8px 0 2px">Defenders</h3>${Array.from({ length: capacity }, (_, i) => slot(i)).join('')}
     ${up ? `<div class="row shop"><span><b>Grow it to level ${lv + 1}</b><br><small>One more guard post and half again its health. ${Object.entries(up).map(([k, n]) => k === 'gold' ? `${n}g` : `${n} ${itemName(k)}`).join(', ')}${lack.length ? `<br>Still needs ${lack.join(', ')}` : ''}</small></span><button class="mbtn go" id="cUp"${lack.length ? ' disabled' : ''}>Grow it</button></div>` : '<p class="dtip">The crystal is fully grown.</p>'}<div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Close</button></div>`, () => {
+    $('watchReport').onclick=reportPanel;
     const b = $('cMend'); if (b) b.onclick = () => { if (!invCount('crystal')) return; invRemove('crystal', 1); R.chp = Math.min(1, c + .5); sfx('heal'); save(); openCrystal(); };
     const u = $('cUp'); if (u) u.onclick = () => { if (costLack(up).length) return; costPay(up); R.clv = lv + 1; sfx('level_up'); save(); ui(); toast(`The crystal grows: level ${lv + 1}.`, 2400); openCrystal(); };
     document.querySelectorAll('#mbox [data-swap]').forEach(b => b.onclick = () => openCrystal(+b.dataset.swap));
@@ -11143,6 +11844,7 @@ const PLACE_IN = { west: [0, 69, 2, 4], south: [69, 109, 6, 3], east: [W - 2, 53
 const placeOf = (x, y) => Object.keys(PLACE_IN).find(id => { const [x0, y0, w, h] = PLACE_IN[id]; return x >= x0 && x < x0 + w && y >= y0 && y < y0 + h; });
 let placeHere = null;
 function placeTick(sc, dt) { if (sc.scene.key !== 'farm' || S.run) return; arenaTick(sc, dt);
+  raidFollowup(sc);
   seedTick(sc,dt);
   // the end of chapter 2: the first raid beaten and the crystal planted (src/raids.js) brings the chapter's title card, once
   { const R = raidS(); if (R.tut === 'done' && !R.ch2 && !R.growing && raidCrystal() && !sc.raid && !sc.arena && !modalOpen() && !document.body.classList.contains('talking') && sc.titleCard) { R.ch2 = S.day; save();
@@ -11291,6 +11993,7 @@ function openSanct() { const Z = sanctS(), herd = (S.ranch || []).filter(c => SP
 function sanctHatch(i) { const Z = sanctS(), e = Z.eggs[i]; if (!e || sanctEggLeft(e)) return; Z.eggs.splice(i, 1);
   const m = monNew(e.sp, 1, false); m.pot = e.pot; (S.seen = S.seen || {})[m.sp] = 1; (S.ranch = S.ranch || []).push(m); stat('hatched'); SND.jingle && SND.jingle('befriend'); sfx('level_up'); save(); ui();
   modal(`<h2>${m.name} hatched!</h2><div style="text-align:center">${monPic(m.sp, 72)}</div><p>Bred in the Sanctuary's grove, level 1. It's with the herd at the ranch.</p>${potHtml(m)}<div class="row">${placeBtn('sOk', 'Lovely', false, 1)}</div>`, () => { $('sOk').onclick = openSanct; }); }
+
 </script>
 </body>
 </html>

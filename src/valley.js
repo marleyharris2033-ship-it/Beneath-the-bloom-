@@ -96,15 +96,17 @@ function valleyDress(sc) {
 // ---------- every frame ----------
 function valleyTick(sc, dt) {
   if (!sc.vfx) return;
+  sc.vchk -= dt;
+  if(calmBloom()){dt=0;sc.vp.length=0;}
   sc.vT += dt; const T0 = sc.vT, cam = sc.cam.worldView, g = sc.vfx, gl = sc.vglow, night = sc.nightA || 0, wet = S.rain || S.weather === 'storm' || S.weather === 'snow';
   const wind = Math.sin(T0 * .23) * .6 + Math.sin(T0 * .71) * .25 + .35;
   const L = cam.x - 40, Rt = cam.right + 40, Tp = cam.y - 60, B = cam.bottom + 60, inView = (x, y) => x > L && x < Rt && y > Tp && y < B;
-  const P = sc.vp, emit = p => { if (P.length < 500) P.push(p); };
+  const P = sc.vp, emit = p => { if (P.length < [0,40,100,190][bloomQuality(sc)]) P.push(p); };
   // plants: sway in the wind, and step aside for anything built, tilled or paved
-  sc.vchk -= dt; const check = sc.vchk <= 0; if (check) sc.vchk = .5;
+  const check = sc.vchk <= 0; if (check) sc.vchk = .5;
   for (let i = sc.deco.length - 1; i >= 0; i--) { const o = sc.deco[i]; if (!inView(o.im.x, o.im.y)) continue;
     if (check) { const k = o.x + ',' + o.y; if (S.soil[k] || S.objs[k] || S.paths[k] || S.fences[k] || ter[o.y][o.x] || (occ[o.y][o.x] >= 0 && !DEB[occ[o.y][o.x]].gone) || dynBlock(o.x, o.y)) { o.im.destroy(); sc.deco.splice(i, 1); continue; } }
-    if (o.sway) o.im.x = o.bx + Math.round(Math.sin(T0 * 1.7 + o.ph) * wind * o.sway); }
+    if (o.sway) bloomBend(sc,o,T0,wet?wind*1.7:wind,o.sway); }
   // grade: a warm wash at dawn and dusk, a cool one at night (the game's own night layer still darkens)
   const t = S.time % 1440, dusk = t < 360 ? 0 : t < 420 ? (420 - t) / 60 * .5 : t > 990 && t < 1110 ? (t - 990) / 120 : t >= 1110 && t < 1200 ? 1 - (t - 1110) / 90 * .6 : t >= 1200 ? .4 : 0;
   sc.grade.setSize(sc.scale.width, sc.scale.height).setFillStyle(t >= 1170 || t < 330 ? 0x9AA6E0 : 0xFFB98A).setAlpha(Math.min(.55, dusk * .55));
@@ -122,13 +124,13 @@ function valleyTick(sc, dt) {
   if (Math.random() < dt * 10) { const x = rnd(cam.x, cam.right), y = rnd(cam.y, cam.bottom), tx = Math.floor(x / T), ty = Math.floor(y / T); if (ter[ty] && ter[ty][tx] === 2) emit({ k: 4, x, y, life: rnd(.3, .7), t: 0 }); }
   if (Math.random() < dt * 1.2) { const x = rnd(cam.x, cam.right), y = rnd(cam.y, cam.bottom), tx = Math.floor(x / T), ty = Math.floor(y / T); if (ter[ty] && ter[ty][tx] === 2) emit({ k: 6, x, y, life: 1.6, t: 0 }); }
   // fireflies come out at dusk
-  const want = wet ? 0 : Math.round(Math.max(0, (night - .08) / .35) * 40);
+  const want = wet ? 0 : Math.round(Math.max(0, (night - .08) / .35) * [0,10,24,40][bloomQuality(sc)]);
   while (sc.vflies.length < want) sc.vflies.push({ x: rnd(cam.x, cam.right), y: rnd(cam.y, cam.bottom), vx: 0, vy: 0, ph: rnd(0, 6), sp: rnd(.6, 1.4), a: 0 });
   if (sc.vflies.length > want && Math.random() < .1) sc.vflies.pop();
   for (const f of sc.vflies) { f.vx = (f.vx + rnd(-30, 30) * dt) * .96; f.vy = (f.vy + rnd(-30, 30) * dt) * .96; f.x += f.vx * dt; f.y += f.vy * dt; f.ph += dt * f.sp * 3; f.a = Math.min(1, f.a + dt * .5);
     if (!inView(f.x, f.y)) { f.x = rnd(cam.x, cam.right); f.y = rnd(cam.y, cam.bottom); } }
   // butterflies by day
-  for (const b of sc.vbugs) { b.t += dt; const on = !wet && night < .1;
+  for (const b of sc.vbugs) { if(!dt){b.vis=false;continue;} b.t += dt; const on = !wet && night < .1;
     if (!b.on || !inView(b.x, b.y)) { b.x = rnd(cam.x, cam.right); b.y = rnd(cam.y, cam.bottom); b.tx = b.x; b.ty = b.y; b.on = true; }
     if (b.t > b.next) { b.tx = b.x + rnd(-60, 60); b.ty = b.y + rnd(-40, 40); b.next = b.t + rnd(1.5, 4); }
     b.x += (b.tx - b.x) * dt * .8 + Math.sin(b.t * 7) * .3; b.y += (b.ty - b.y) * dt * .8 + Math.cos(b.t * 9) * .3; b.vis = on; }
@@ -191,4 +193,340 @@ function valleySite(sc) {
   // fallen petals on the flagstones
   const R = mulberry(808);
   for (let i = 0; i < 16; i++) { const x = PLAZA.x + 1 + R() * (PLAZA.w - 2), y = PLAZA.y + .5 + R() * (PLAZA.h - 1); put(R() < .5 ? 'site_petals' : 'site_petals_b', x * T, y * T, { d: -3.8, flip: R() < .5 }); }
+}
+
+// Bloom visual layers. World coordinates stay independent of physics and camera scroll.
+const bloomMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+function calmBloom() { return !!(opts.reduceMotion || bloomMotion?.matches); }
+function bloomQuality(sc) {
+  return calmBloom() ? 0 : Math.min(({low:1,medium:2,high:3})[opts.effects] || 3,sc.bloomFX?.limit ?? 3);
+}
+function bloomLayer(sc) {
+  if (!sc?.p || !sc.add?.graphics || !sc.cam?.worldView) return null;
+  if (sc.bloomFX?.top.active && sc.bloomFX.owner===sc.pspr) return sc.bloomFX;
+  const layer = z => sc.add.graphics().setDepth(z);
+  return sc.bloomFX={owner:sc.pspr,floor:layer(-2),top:layer(8991),light:layer(9004).setBlendMode(Phaser.BlendModes.ADD),
+    pool:[],count:0,limit:3,slow:0,fast:0,now:sc.time.now,t:0,next:0,props:[],feet:new Map(),seed:729,
+    rand(){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/4294967296;}};
+}
+const bloomCap=[10,32,72,120];
+function bloomDot(f,q,k,x,y,c,life,vx=0,vy=0,size=1,angle=0,ambient=false) {
+  const max=bloomCap[q];
+  if (ambient && f.count>=max*.55) return;
+  let i=f.count;
+  if (i>=max) {
+    i=0; while(i<f.count && !f.pool[i].ambient) i++;
+    if(i===f.count) return;
+  } else f.count++;
+  const d=f.pool[i] ||= {};
+  d.k=k; d.x=x; d.y=y; d.c=c; d.life=life; d.age=0; d.vx=vx; d.vy=vy; d.size=size; d.angle=angle; d.ambient=ambient;
+}
+function bloomBurst(sc,x,y,c=0xffdb78,k='star',n=8) {
+  const f=bloomLayer(sc);
+  if(!f || !Number.isFinite(x+y)) return;
+  const q=bloomQuality(sc);
+  if(!q) return bloomDot(f,q,'still',x,y,c,.27);
+  if(k==='ring'||k==='heal'||k==='crown') bloomDot(f,q,'ring',x,y,c,.46,0,0,k==='crown'?32:17);
+  const count=Math.ceil(n*(q+1)/4);
+  for(let i=0;i<count;i++){
+    const a=6.283*(i+f.rand()*.6)/count, r=12+f.rand()*29;
+    bloomDot(f,q,k==='ring'?'star':k,x,y,c,.26+f.rand()*.36,Math.cos(a)*r,Math.sin(a)*r*.55-(k==='chip'?22:12),1+Math.floor(f.rand()*2),a);
+  }
+}
+function bloomReward(c,k='crown') {
+  const sc=globalThis.scene;
+  if(sc?.p && sc.pspr?.active) bloomBurst(sc,sc.p.x,sc.p.y-14,c,k,15);
+}
+function bloomSwing(sc,kind,dir,reach,element,heavy) {
+  const f=bloomLayer(sc), q=bloomQuality(sc);
+  if(!f||!q) return;
+  const a=Math.atan2(dir[1],dir[0]), x=sc.p.x,y=sc.p.y-11;
+  const c=EL.col[element]||({battleaxe:0xffbb77,scythe:0xa3e7cf,staff:0xc399ff,spellbook:0xffcb80,wand:0x87cdff})[kind]||0xdaf6ff;
+  const tip=(r,k,n)=>bloomBurst(sc,x+dir[0]*r,y+dir[1]*r,c,k,n);
+  switch(kind){
+    case 'staff': case 'wand': case 'spellbook': case 'book': return tip(14,kind==='wand'?'star':kind==='staff'?'ring':'crown',7);
+    case 'hammer': case 'mace': tip(18,'chip',8); return tip(18,'ring',3);
+    case 'gauntlets': case 'fist': return tip(13,'spark',7);
+    case 'crossbow': tip(12,'spark',4); break;
+    case 'dagger': case 'katana': bloomDot(f,q,'lance',x,y+3,c,.14,0,0,reach||18,a+.16); break;
+    case 'bow': case 'spear': case 'rapier': case 'trident': break;
+    default:
+      if(kind==='battleaxe'||kind==='greatsword') tip(19,'chip',4);
+      if(kind==='scythe') bloomDot(f,q,'arc',x,y,0x87be94,.29,0,0,18,a);
+      return bloomDot(f,q,'arc',x,y,c,heavy ? .28:.19,0,0,reach||22,a);
+  }
+  bloomDot(f,q,'lance',x,y,c,kind==='bow' ? .21:.15,0,0,reach||26,a);
+}
+function bloomPaint(f,dt,q) {
+  const round=Math.round;
+  for(let i=f.count-1;i>=0;i--){
+    const d=f.pool[i],u=(d.age+=dt)/d.life,k=d.k;
+    if(u>=1 || (!q && k!=='still') || i>=bloomCap[q]){
+      f.pool[i]=f.pool[--f.count]; f.pool[f.count]=d; continue;
+    }
+    const g=k==='track'||k==='ring'?f.floor:f.top, a=1-u,s=d.size;
+    const x=round(d.x+d.vx*d.age),y=round(d.y+d.vy*d.age+(k==='chip'?74*d.age*d.age:0));
+    g.fillStyle(d.c,a);
+    switch(k){
+      case 'track': g.fillStyle(d.c,a*.38).fillRect(x,y,s,2);break;
+      case 'ring': g.lineStyle(1,d.c,.76*a).strokeEllipse(x,y,4+s*u*2,2+s*u);break;
+      case 'smoke': g.fillStyle(d.c,.36*a).fillRect(x,y,round(2+u*4),round(2+u*4));break;
+      case 'heal': g.fillRect(x-2,y,5,1).fillRect(x,y-2,1,5);break;
+      case 'heart': g.fillRect(x-2,y-1,2,2).fillRect(x+1,y-1,2,2).fillRect(x-1,y,3,2).fillRect(x,y+2,1,1);break;
+      case 'arc': case 'lance':
+        for(let j=0;j<16;j++){
+          const b=d.angle+(k==='arc'?(u-.5)*1.7-j*.067:0),r=k==='arc'?s:s*(.3+.7*u)-j;
+          if(r>0) g.fillStyle(j<4?0xfff6db:d.c,a*(1-j/17)).fillRect(round(x+Math.cos(b)*r),round(y+Math.sin(b)*r),2,2);
+        }break;
+      case 'Spark': case 'spark': g.lineStyle(1,d.c,a).lineBetween(x-2,y+2,x+1,y).lineBetween(x+1,y,x,y-2);break;
+      case 'Tide': g.lineStyle(1,d.c,a).strokeEllipse(x,y,4,4);break;
+      case 'Leaf': g.fillRect(x,y,3,1).fillRect(x+1,y-1,3,1);break;
+      case 'Ember': g.fillRect(x,y,2,3).fillStyle(0xffdf89,a).fillRect(x,y+2,1,1);break;
+      case 'Gale': g.fillRect(x,y,5,1).fillRect(x+4,y-1,2,1);break;
+      case 'Shade': g.fillRect(x,y,1,3).fillRect(x+1,y+2,2,1);break;
+      case 'Wild': g.fillRect(x,y,1,2).fillRect(x+2,y-1,1,2);break;
+      case 'Stone': case 'chip': g.fillRect(x,y,s+1,s);break;
+      case 'Frost': g.fillRect(x-1,y-1,3,3);break;
+      default: g.fillRect(x-1,y,3,1).fillRect(x,y-1,1,3);
+        if(k==='crown'||k==='Glow') f.light.fillStyle(d.c,a*.18).fillEllipse(x,y,7,7);
+    }
+  }
+}
+
+function bloomBend(sc,o,t,wind,amp) {
+  if(!sc.bloomFX?.quality) { o.im.x=o.bx; return; }
+  const x=o.bx,y=o.im.y, p=sc.p, m=sc.mon;
+  const push=a=>Math.max(0,1-Math.hypot(x-a.x,y-a.y)/15)*(x<a.x?-4:4);
+  const contact=push(p)+(sc.mspr.visible&&!m.rejoin?push(m):0);
+  o.bend=(o.bend||0)+(contact-(o.bend||0))*(1-Math.exp(-14*(sc.bloomFX?.dt||.016)));
+  o.im.x=o.bx+Math.round(Math.sin(t*1.9-x*.027+y*.01+o.ph*.15)*amp*wind+o.bend);
+}
+function bloomShore(sc,f,v,q,wet,snow) {
+  const grid=sc.room?.ter||ter,g=f.floor,t=f.t;
+  // Stable world-space sampling. No reshuffling when the camera moves.
+  for(let j=Math.floor(v.y/T)-1;j<=Math.ceil(v.bottom/T);j++){
+    const row=grid[j]; if(!row) continue;
+    for(let i=Math.floor(v.x/T)-1;i<=Math.ceil(v.right/T);i++){
+      const x=i*T,y=j*T,h=Math.abs((i*2654435761 ^ j*2246822519)>>>0);
+      if(row[i]===2){
+        const crest=Math.round(Math.sin(t*2+i*.8+j));
+        if(grid[j-1]?.[i]!==2) {
+          g.fillStyle(0xe4fff3,.54).fillRect(x+1,y+2+crest,11,1).fillRect(x+13,y+3+crest,2,1);
+          if(q>1) for(let k=0;k<3;k++) g.fillStyle(0x375e62,.19-k*.04).fillRect(x+2+crest+k,y+5+k*3,12-k*2,2);
+        }
+        if(row[i-1]!==2) g.fillStyle(0xdafbf0,.42).fillRect(x+2+crest,y+3,1,8);
+        if(row[i+1]!==2) g.fillStyle(0xdafbf0,.42).fillRect(x+13+crest,y+5,1,7);
+        if(grid[j+1]?.[i]!==2) g.fillStyle(0xdafbf0,.42).fillRect(x+4,y+13+crest,9,1);
+        if(q>1 && h%4===1) g.fillStyle(0xfff6cd,.24+.19*Math.sin(t*2+i)).fillRect(x+4+crest,y+8,6,1);
+      } else if(wet && !row[i] && h%23===4 && !S.soil[i+','+j] && !S.objs[i+','+j]){
+        g.fillStyle(0x517892,.32).fillEllipse(x+8,y+9,14,5).fillStyle(0xe4f2f5,.48).fillRect(x+4,y+8,6,1);
+        if(q && f.rand()<f.dt*1.3) bloomDot(f,q,'ring',x+7,y+9,0xdef8ff,.35,0,0,5,0,true);
+      } else if(snow && h%9===2 && !row[i]) g.fillStyle(0xebf8ff,.37).fillEllipse(x+6,y+8,9,4);
+    }
+  }
+}
+function bloomTown(sc,f,v,q,wet,snow) {
+  const t=f.t,g=f.floor,gl=f.light,night=sc.nightA||0,G=sc.raid;
+  if(G && sc.valleyLife?.actors) for(const id of G.crew||[]){
+    const npc=sc.valleyLife.actors[id]?.v;
+    if(npc?.visible && f.inside(npc.x,npc.y)) gl.fillStyle(0xffcc85,.18).fillEllipse(npc.x,npc.y-6,18,20);
+  }
+  const sun=Math.max(-1,Math.min(1,(S.time-780)/350));
+  const gust=(S.weather==='storm'?2:1)*Math.sin(t*2);
+  const gateX=ROOTGATE.door[0]*T+8,gateY=(ROOTGATE.door[1]+1)*T;
+  const near=Math.max(0,1-Math.hypot(sc.p.x-gateX,sc.p.y-gateY)/96);
+  if(near>0){
+    gl.fillStyle(G?0xff6757:0x79efdd,near*(.13+.045*Math.sin(t*3))).fillEllipse(gateX,gateY-19,35,53);
+    for(let j=0;j<3;j++){
+      const u=(t*.6+j/3)%1;
+      g.lineStyle(1,0xa6ffde,near*(1-u)*.65).strokeEllipse(gateX,gateY,16+u*52,5+u*20);
+    }
+  }
+  if(sc.seedDrop?.active) gl.fillStyle(0xb3fff4,.32+.08*Math.sin(t*4)).fillEllipse(sc.seedDrop.x,sc.seedDrop.y,18,19);
+  if(G){
+    f.top.fillStyle(0x722652,.12).fillRect(v.x-8,v.y-8,v.width+16,v.height+16);
+    const hp=G.hp/G.max, c=hp<.35?0xff8568:0x96f9ed;
+    gl.lineStyle(1,c,.31+.13*Math.sin(t*(hp<.35?8:3))).strokeEllipse(G.x,G.y-12,33,44);
+    if(f.hp>G.hp) bloomBurst(sc,G.x,G.y-13,0xff946c,'chip',6);
+    f.hp=G.hp;
+  } else f.hp=0;
+  for(const d of sc.vtrees||[]){
+    if(!d.spr?.active || d.gone || !f.inside(d.spr.x,d.spr.y)) continue;
+    const x=d.spr.x,y=d.spr.y;
+    d.spr.rotation=q ? .014*Math.sin(t*1.9-x*.027+y*.01)*(wet?2:1):0;
+    if(q && wet && f.rand()<f.dt*.9) bloomDot(f,q,'chip',x+f.rand()*20-10,y-28,0xabdfef,.42,-4,42,1,0,true);
+    g.fillStyle(0x393758,.11).fillEllipse(x+sun*11,y-3,24+12*Math.abs(sun),9);
+  }
+  const roof=(x,y,width,tier,work)=>{
+    if(!f.inside(x,y)) return;
+    const warm=night>.06||wet;
+    g.fillStyle(0x38344f,.14).fillEllipse(x+sun*12,y-3,width,14);
+    if(warm || Math.hypot(sc.p.x-x,sc.p.y-y)<33){
+      gl.fillStyle(0xffb85a,warm ? .16:.09).fillEllipse(x,y-6,23+tier*3,32);
+      g.fillStyle(0xffca80,.21).fillTriangle(x-6,y,x+6,y,x+12,y+18).fillTriangle(x-6,y,x-12,y+18,x+12,y+18);
+    }
+    if(!q)return;
+    if(work && f.rand()<f.dt*2) bloomDot(f,q,'smoke',x+width*.21,y-57,0xefe1cd,2,5+gust,-14,2,0,true);
+    if(wet && f.rand()<f.dt*5) bloomDot(f,q,'chip',x+(f.rand()-.5)*width*.65,y-30,0xc7e5f3,.32,-4,65,1,0,true);
+    if(snow) f.top.fillStyle(0xf4fafc,.46).fillRect(x-9,y-29,18,2);
+  };
+  roof(DOOR.x*T,(DOOR.y+1)*T,106,1,true);
+  for(const id in S.res){
+    const r=S.res[id],b=TOWN_B[r.b]; if(!b || r.x==null) continue;
+    const x=(r.x+b.door)*T+8,y=(r.y+b.h)*T;
+    roof(x,y,b.w*T,r.tier||1,r.state==='resident' && /smith|bak|work|kitchen/.test(r.b));
+    if(!f.inside(x,y)) continue;
+    if(r.state==='resident' && r.tier>1 && !f.shops?.has(id)){
+      (f.shops ||= new Set()).add(id);
+      bloomBurst(sc,x,y-20,r.tier===3?0xffd26e:0x8ef2e4,'star',6);
+    }
+    if(r.state==='construction'||r.up){
+      if(q && f.rand()<f.dt*3) bloomDot(f,q,'chip',x,y-14,0xe5b67a,.5,12,-14,2,0,true);
+    } else if(r.tier>1){
+      const yy=y-29+Math.round(gust);
+      f.top.fillStyle(r.tier===3?0xf4c455:0x75c6ae,.91).fillRect(x-11,yy,22,2);
+      for(let i=-10;i<=10;i+=5) f.top.fillRect(x+i,yy+2,2,2);
+    }
+  }
+  if(f.now>=f.next){
+    f.next=f.now+450; f.props.length=0;
+    for(const key in sc.objSpr){
+      const im=sc.objSpr[key],o=S.objs[key];
+      if(im?.active && o && f.inside(im.x,im.y) && (o.wear||o.out||o.t==='raid_crystal'||DEFENCE[o.t])) f.props.push({im,o});
+    }
+  }
+  for(const {im,o} of f.props){
+    if(!im.active)continue;
+    const x=im.x,y=im.y-im.height*.68;
+    if(o.wear && q && f.rand()<f.dt*2) bloomDot(f,q,'smoke',x,y,0x654f54,1.5,5,-12,2,0,true);
+    if(o.out && !machReady(o) && q && f.rand()<f.dt*2) bloomDot(f,q,'smoke',x,y,0xf4f0da,1,-3,-10,2,0,true);
+    if(o.t==='raid_crystal'||/brazier/.test(o.t)) gl.fillStyle(o.t==='raid_crystal'?0x8effeb:0xff9e44,.13+.04*Math.sin(t*4+x)).fillEllipse(x,y,30,29);
+    if(G && DEFENCE[o.t]?.kind==='bell' && G.pause>0) gl.lineStyle(1,0xffdc88,.52).strokeEllipse(x,y,9+(t*25)%24,7+(t*17)%16);
+  }
+  if(!wet && !snow && night<.15 && q>1){
+    const bx=((t*38+S.day*73)%(W*T+80))-40,by=H*T*(.5+.31*Math.sin(Math.floor((t*38+S.day*73)/(W*T+80))*7+S.day));
+    for(let i=0;i<3;i++){
+      const x=Math.round(bx-i*9),y=Math.round(by+i*6+Math.sin(t*2+i)*2),wing=Math.round(Math.sin(t*9+i)*2);
+      f.top.lineStyle(1,0x494563,.76).lineBetween(x-3,y+wing,x,y).lineBetween(x,y,x+3,y+wing);
+      g.fillStyle(0x363a55,.15).fillEllipse(x+6,y+28,7,2);
+    }
+  }
+}
+
+function bloomFrame(sc) {
+  const f=bloomLayer(sc); if(!f)return;
+  const now=sc.time.now, delta=now-f.now,dt=f.dt=Math.min(.065,Math.max(0,delta/1000)); f.now=now;
+  // Sustained slow frames lower detail. Recover slowly so settings never flicker.
+  if(delta>0 && delta<150){
+    f.slow=delta>35?f.slow+delta:Math.max(0,f.slow-delta);
+    f.fast=delta<24?f.fast+delta:0;
+    if(f.slow>1100){f.limit=Math.max(1,f.limit-1);f.slow=0;}
+    if(f.fast>6000){f.limit=Math.min(3,f.limit+1);f.fast=0;}
+  }
+  const q=f.quality=bloomQuality(sc), v=sc.cam.worldView, farm=sc.scene.key==='farm',room=sc.scene.key==='rootwood';
+  f.floor.clear(); f.top.clear(); f.light.clear();
+  if(!v.width||!v.height)return;
+  const t=f.t+=q?dt:0,wet=farm&&(S.rain||S.weather==='storm'),snow=farm&&S.weather==='snow',swamp=room&&rwSwamp();
+  f.inside=(x,y)=>x>v.x-74&&x<v.right+74&&y>v.y-74&&y<v.bottom+90;
+  if(farm||room){
+    if(farm || sc.room.ter) bloomShore(sc,f,v,q,wet,snow);
+    if(farm) bloomTown(sc,f,v,q,wet,snow);
+    if((swamp||wet||S.weather==='fog'&&farm)&&q>=2){
+      for(let i=0;i<q;i++){
+        const x=v.x-70+(t*9+i*137)%(v.width+140);
+        f.top.fillStyle(swamp?0xadcdb1:0xc4d6ef,.065).fillEllipse(x,v.y+v.height*(.2+i*.26),166,19);
+      }
+    }
+    if(room && q>1 && f.rand()<dt*4){
+      const x=v.x+f.rand()*v.width,y=v.y+f.rand()*v.height;
+      bloomDot(f,q,swamp?'Glow':'Leaf',x,y,swamp?0xb8e776:0xabc961,2,6,swamp?-7:10,1,0,true);
+    }
+  } else if(S.time<1110 && S.time>340){
+    f.light.fillStyle(0xffdda0,S.rain ? .025 : .064).fillTriangle(36,37,56,37,112,143).fillTriangle(36,37,70,143,112,143);
+    if(q && f.rand()<dt*2) bloomDot(f,q,'Glow',52+f.rand()*23,72+f.rand()*37,0xffe7b7,2,4,4,1,0,true);
+  }
+  if(now>=(f.gearAt||0)){
+    f.gearAt=now+240;
+    const id=held()?.id;
+    f.enchant=id && WEAPONS[id] && EL.col[runeOf(sockOf(id))?.el||WEAPONS[id].el];
+  }
+  function actor(a,s,isMon){
+    const mirror=isMon?'companionMirror':'heroMirror';
+    f[mirror]?.setVisible(false);
+    if(!isMon && q && sc.dashTrailUntil>now && s?.visible && now>=(f.nextDash||0)){
+      f.nextDash=now+32;
+      bloomDot(f,q,'Gale',a.x,a.y-4,0xbcecfa,.18,0,-7);
+    }
+    if(!s?.visible || s.alpha<.92 || isMon && (a.rejoin||S.mon.down)|| !f.inside(a.x,a.y)){
+      f.feet.delete(a);return;
+    }
+    const x=Math.round(a.x),y=Math.round(a.y),foot=f.feet.get(a);
+    // A shallow reflection only when its whole footprint fits on water.
+    if(q>=2 && (farm||room) && s.texture && s.frame && s.displayWidth){
+      const map=farm?ter:sc.room.ter, row=Math.ceil(y/T), edge=row*T;
+      const width=Math.min(24,s.displayWidth), left=Math.floor((x-width/2)/T),right=Math.floor((x+width/2)/T);
+      if(edge-y<11 && map?.[row]?.[left]===2 && map[row][right]===2 && map[row][Math.floor(x/T)]===2){
+        const im=f[mirror] ||= sc.add.image(x,edge,s.texture.key,s.frame.name).setOrigin(.5,0)
+          .setFlipY(true).setTint(0x77b7c9).setDepth(-3);
+        im.setTexture(s.texture.key,s.frame.name).setDisplaySize(width,13).setFlipX(!!s.flipX)
+          .setPosition(x,edge+1).setAlpha(.23*(1-(edge-y)/11)*s.alpha).setVisible(true);
+      }
+    }
+    if(!foot || Math.hypot(x-foot.x,y-foot.y)>40){
+      f.feet.set(a,{x,y,side:1});
+    } else if(q && (farm||room) && Math.hypot(x-foot.x,y-foot.y)>=(isMon?10:8)){
+      foot.x=x;foot.y=y;foot.side*=-1;
+      bloomDot(f,q,wet?'ring':'track',x+foot.side*2,y,wet?0xc9eaff:snow?0x547394:0x553f39,wet ? .36:snow?3.4:.62,0,0,wet?6:isMon?2:3,0,true);
+    }
+    if(q && isMon && f.rand()<dt*(a.act?5:1.6)){
+      const el=SPECIES[s.sp]?.type||'Wild';
+      bloomDot(f,q,el,x+f.rand()*14-7,y-6,EL.col[el]||0xeadab8,.62,3,el==='Stone'?6:-13,1,0,true);
+    }
+    if(farm) f.floor.fillStyle(0x383555,.15).fillEllipse(x+Math.round(Math.max(-7,Math.min(7,(S.time-780)/58))),y-1,isMon?13:16,5);
+    if(q && a.st && f.rand()<dt*3) for(const id in a.st){
+      const element=STATUS[id]?.el;
+      if(element && a.st[id]?.t>0){
+        bloomDot(f,q,element,x-5,y-13,EL.col[element],.4,3,-13,1,0,true);break;
+      }
+    }
+    if(!isMon && f.enchant) f.light.fillStyle(f.enchant,.16+.06*Math.sin(t*4)).fillEllipse(x+(a.dir==='left'?-7:7),y-12,10,14);
+  }
+  actor(sc.p,sc.pspr,false); actor(sc.mon,sc.mspr,true);
+  for(const w of sc.wilds||[]){
+    if(w.hp<=0||!w.spr?.visible||!f.inside(w.x,w.y))continue;
+    if(w.act==='wind'){
+      const r=14+Math.min(1,Math.max(0,w.t||0))*18;
+      f.floor.lineStyle(1,0x542a41,.96).strokeEllipse(w.x,w.y,r+2,r*.5+2)
+        .lineStyle(1,0xffac64,1).strokeEllipse(w.x,w.y,r,r*.5);
+    }
+    if(q && w.st && f.rand()<dt*4)for(const key in w.st){
+      if(!(w.st[key]?.t>0))continue;
+      const el=STATUS[key]?.el;
+      if(el)bloomDot(f,q,el,w.x+f.rand()*10-5,w.y-11,EL.col[el],.46,2,-15,1,0,true);
+      break;
+    }
+  }
+  bloomPaint(f,dt,q);
+}
+// Return camera ownership before the first guardian can attack. Never fight manual input.
+function bloomFocus(sc) {
+  const boss=sc.wilds.find(w=>w.en?.boss),cam=sc.cam;
+  if(!boss || !bloomQuality(sc) || !cam.setFollowOffset)return;
+  const z=cam.zoom, start=sc.time.now, x=Math.max(-22,Math.min(22,boss.x-sc.p.x)),
+    y=Math.max(-26,Math.min(26,boss.y-sc.p.y));
+  const px=sc.p.x,py=sc.p.y;
+  let last=z;
+  function end(){
+    sc.events.off('update',tick);sc.events.off('shutdown',end);
+    cam.setFollowOffset(0,0);
+    if(Math.abs(cam.zoom-last)<.001)cam.setZoom(z);
+  }
+  function tick(){
+    const u=(sc.time.now-start)/1120;
+    if(u>=1 || px!==sc.p.x || py!==sc.p.y || sc.p.step || sc.p.act || sc.p.shootT>sc.time.now || calmBloom() || Math.abs(cam.zoom-last)>.001)return end();
+    const a=Math.sin(Math.PI*u)**2;
+    cam.setFollowOffset(-Math.round(x*a),-Math.round(y*a));
+    last=z*(1+.055*a);cam.setZoom(last);
+  }
+  sc.events.on('update',tick);sc.events.once('shutdown',end);
 }

@@ -3,7 +3,7 @@ const game=fs.readFileSync('src/game.js','utf8'), ex=fs.readFileSync('src/expedi
 const noop=()=>{}, ITEMS={}, S={hero:{hp:100},equip:{},cnt:{chief:100,bog:100},inv:[],gold:0};
 for(const icon of ['leaf_ring','lucky_charm','diamond_medal','ember_amulet']) ITEMS[icon]={icon};
 let open=false;
-const c=vm.createContext({S,ITEMS,ARMOUR:{},INV:1,ASSETS:{},heroMax:()=>100,save:noop,ui:noop,
+const c=vm.createContext({bloomBurst(){},S,ITEMS,ARMOUR:{},INV:1,ASSETS:{},heroMax:()=>100,save:noop,ui:noop,
   toast:noop,sfx:noop,stat:noop,diffOpen:()=>open,rwRegK:()=>S.run.reg,itemIcon:id=>ITEMS[id].icon,
   rwSummary:(kind,reveal)=>reveal, rwHud:noop});
 vm.runInContext(game.slice(game.indexOf('// Guardian relics'),game.indexOf('// End guardian relics'))+

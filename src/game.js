@@ -517,7 +517,7 @@ function monGrant(c, done) { S.team = S.team || []; S.ranch = S.ranch || []; con
 // send a team-mate out in your partner's place
 function monSwap(i) { const t = (S.team || [])[i]; if (!t) return; if (S.mon.job) return toast(`${S.mon.name} is working on the farm. Bring it back first.`, 2200); if (window.scene && scene.wasFighting) return toast('Not in the middle of a fight!', 1400);
   const { job, ...out } = S.mon; if (!out.id) { S.monSeq = (S.monSeq || 1) + 1; out.id = S.monSeq; } S.team[i] = out; S.mon = { ...t, job: null }; S.mon.st = S.mon.st || {}; S.mon.hp = Math.min(S.mon.hp == null ? monMax() : S.mon.hp, monMax());
-  const sc = window.scene; if (sc && sc.mspr) { const sp = monSp(); sc.mspr.setTexture(monTex(sp), 1).setOrigin(.5, spOY(sp)); sc.mspr.sp = sp; sc.mspr.setAlpha(S.mon.down ? .4 : 1); sc.mon.act = null; sc.fx(sc.mon.x, sc.mon.y - 14, 'leaf_whirl'); }
+  const sc = window.scene; if (sc && sc.mspr) { const sp = monSp(); sc.mspr.anims.stop(); sc.mon.route=null; sc.mon.rejoin=sc.mon.fadeIn=false; sc.mon.nap=null; sc.mspr.setTexture(monTex(sp), 1).setOrigin(.5, spOY(sp)); sc.mspr.sp = sp; if (S.mon.down) sc.mspr.setFrame(9*(SPECIES[sp].cols||4)+3); sc.mspr.setAlpha(S.mon.down ? .5 : 1); sc.mon.act = null; sc.fx(sc.mon.x, sc.mon.y - 14, 'leaf_whirl'); }
   save(); ui(); toast(`${S.mon.name}, with me!`, 1600); }
 const STARTERS = ['flickit', 'knellum', 'skimble'];
 const starterOf = () => S.starter || (STARTERS.includes(S.mon.sp) ? S.mon.sp : ((typeof monAll === 'function' ? monAll() : []).map(m => m && m.sp).find(sp => STARTERS.includes(sp))) || 'flickit');   /* S.starter (new field, 5 Dec 2026) */
@@ -1035,7 +1035,7 @@ setInterval(() => { try { if (typeof S !== 'undefined' && S && S.named && typeof
 function achCheck() { if (!S || _achBusy || !S.named) return; _achBusy = true; try { const first = !S.ach; S.ach = S.ach || {}; let quiet = 0;   /* a save from before awards: one summary, not a burst of messages */
   for (const [id, name, , test, prize] of ACH) { if (S.ach[id]) continue; let ok = false; try { ok = test(); } catch (e) {} if (!ok) continue;
     S.ach[id] = S.day || 1; if (prize) { if (invRoom(prize, 1)) addItem(prize, 1); else S.ach[id + '_p'] = 1; }
-    if (first) quiet++; else setTimeout(() => { sfx('level'); toast(`Achievement: ${name}${prize ? ` · ${itemName(prize)}` : ''}`, 3000); hint('awards'); }, 300); save(); }
+    if (first) quiet++; else setTimeout(() => { sfx('level'); bloomReward(0xffdb76); toast(`Achievement: ${name}${prize ? ` · ${itemName(prize)}` : ''}`, 3000); hint('awards'); }, 300); save(); }
   if (quiet) setTimeout(() => { sfx('level'); toast(`${quiet} award${quiet > 1 ? 's' : ''} already earned: see your journal, Character › Awards`, 3600); hint('awards'); }, 1200);
   for (const [id, , , , prize] of ACH) if (S.ach[id + '_p'] && invRoom(prize, 1)) { addItem(prize, 1); delete S.ach[id + '_p']; toast(`+ ${itemName(prize)}`, 2200); }
   } finally { _achBusy = false; } }
@@ -1341,7 +1341,7 @@ function skWhy(id) { const n = SKILLS[id], r = skRank(id);
   if (S.run) return 'Skills can only be learned at home.';
   if (skFree() < n.cost) return n.cost > 1 ? `Needs ${n.cost} skill points.` : 'No skill points to spend.';
   return null; }
-function skBuy(id) { if (skWhy(id)) return false; const hm = heroMax(), mm = monMax(); skS().ranks[id] = skRank(id) + 1; SKC = null;
+function skBuy(id) { if (skWhy(id)) return false; const hm = heroMax(), mm = monMax(); skS().ranks[id] = skRank(id) + 1; bloomReward(0xa7ecff); SKC = null;
   S.hero.hp += heroMax() - hm; S.mon.hp += monMax() - mm;   // a bigger health bar keeps the health you were missing
   if (SKILLS[id].type === 'ultimate') hint('ultimate');
   if (SKILLS[id].type === 'ultimate') { const u = skS().ults, k = u.indexOf(null); if (k >= 0 && !u.includes(id)) u[k] = id; }
@@ -1730,6 +1730,110 @@ for (const k of Object.keys(S.cleared)) { const [x, y] = k.split(',').map(Number
 
 for (const [k, v] of Object.entries(S.paths)) { const [x, y] = k.split(',').map(Number); ter[y][x] = v === 3 ? 3 : 1; }
 
+// Motion profiles use native sheet frames. One stride is one complete walk cycle in world pixels.
+const BLOOM_GAITS = {
+  quick:  {stride:37, idle:[800,120,140,460], beats:[.24,.50,.74,1]},
+  bounce: {stride:44, idle:[230,310,160,350], beats:[.18,.54,.72,1]},
+  rooted: {stride:62, idle:[600,480,510,640], beats:[.25,.50,.75,1]},
+  heavy:  {stride:59, idle:[670,240,380,520], beats:[.32,.50,.82,1]},
+  glide:  {stride:50, idle:[380,310,400,320], beats:[.25,.50,.75,1]},
+  steady: {stride:51, idle:[470,260,310,400], beats:[.25,.50,.75,1]}
+};
+function bloomGait(sp) {
+  const q=SPECIES[sp]||{}, family=q.line||sp;
+  if (['skimble','croakle','acorrel'].includes(family)) return BLOOM_GAITS.bounce;
+  if (['flickit','joltpick','whisperlynx','eelspark'].includes(family)) return BLOOM_GAITS.quick;
+  if (['knellum','fernhart','lilyshell'].includes(family)) return BLOOM_GAITS.rooted;
+  if (['brookdart','duskowl','glimmerfly','skimwing','murkheron'].includes(family)) return BLOOM_GAITS.glide;
+  return q.role==='tank'?BLOOM_GAITS.heavy:BLOOM_GAITS.steady;
+}
+function bloomFrames(sp,frames,kind) {
+  const g=bloomGait(sp);
+  // Phaser adds duration to the base 50 ms. Keep attack contact at 170/200 ms.
+  const contact=['ranged','magic'].includes(SPECIES[sp].role)?200:170;
+  const ms=kind==='idle'?g.idle:kind==='walk'?
+    g.beats.map((v,i)=>Math.round((v-(g.beats[i-1]||0))*g.stride*1000/96)):
+    [contact-70,70,85,85];
+  return frames.map((f,i)=>({...f,duration:ms[i]-50}));
+}
+function bloomStep(m,spr,distance) {
+  const q=SPECIES[spr.sp], cols=q.cols||4, g=bloomGait(spr.sp);
+  m.stride=((m.stride||0)+distance/g.stride)%1;
+  const col=cols===4?g.beats.findIndex(end=>m.stride<end):Math.floor(m.stride*cols);
+  const frame={down:0,left:1,right:2,up:3}[m.dir]*cols+col;
+  if (spr.anims.isPlaying) spr.anims.stop();
+  if (spr.frame?.name!==frame) spr.setFrame(frame);
+}
+// Sample the same point on the curve at any refresh rate. Discard discontinuities at doors.
+function bloomGoal(sc) {
+  const {mon:m,p,trail:t}=sc;
+  let x=p.x,y=p.y,left=32;
+  for(let i=t.length-1;i>=0 && left>0;i--) {
+    const dx=t[i][0]-x,dy=t[i][1]-y,len=Math.hypot(dx,dy);
+    if (!len) continue;
+    if (len>48) { t.splice(0,i+1); break; }
+    const f=Math.min(1,left/len);
+    x+=dx*f; y+=dy*f; left-=len*f;
+  }
+  const gap=Math.hypot(m.x-p.x,m.y-p.y);
+  // Predict a head-on crossing from actual travel, not stick direction (which can turn in place).
+  const vx=p.x-(m.farmerX??p.x),vy=p.y-(m.farmerY??p.y),v=Math.hypot(vx,vy);
+  m.farmerX=p.x; m.farmerY=p.y;
+  if (m.yieldTo) {
+    const a=m.yieldTo, ahead=(a.x-p.x)*a.ux+(a.y-p.y)*a.uy;
+    if (ahead > -18 && gap<48 && sc.freeP(a.x,a.y) && (!v || vx*a.ux+vy*a.uy>0)) return [a.x,a.y];
+    m.yieldTo=null;
+  }
+  if (v>.01 && v<16 && gap<40) {
+    const ux=vx/v,uy=vy/v,rx=m.x-p.x,ry=m.y-p.y,side=ry*ux-rx*uy;
+    if (rx*ux+ry*uy>0 && Math.abs(side)<15) {
+      const sign=side<0?-1:1;
+      for (const offset of [sign*24,-sign*24,sign*16,-sign*16]) {
+        const tx=m.x-uy*(offset-side),ty=m.y+ux*(offset-side);
+        if (bloomClear(sc,m.x,m.y,tx-m.x,ty-m.y)) {
+          m.yieldTo={x:tx,y:ty,ux,uy}; return [tx,ty];
+        }
+      }
+      // In a single-tile passage, wait for the player to pass.
+      if (sc.freeP(m.x,m.y)) return [m.x,m.y];
+    }
+  }
+  if (!left && Math.hypot(x-p.x,y-p.y)>=18 && sc.freeP(x,y)) return [x,y];
+  // On a reversal let the farmer pass instead of chasing a constantly changing side.
+  if (gap>=18 && gap<=42 && sc.freeP(m.x,m.y)) return [m.x,m.y];
+  const [a,b]=DV[p.dir]||[0,1];
+  const choices=[[-b,a],[b,-a],[-a,-b],[a,b]];
+  let best=null,cost=Infinity;
+  for(const [vx,vy] of choices) {
+    const tx=p.x+vx*24,ty=p.y+vy*24;
+    const d=Math.hypot(tx-m.x,ty-m.y);
+    if (d<cost && sc.freeP(tx,ty)) { cost=d; best=[tx,ty]; }
+  }
+  return best||[p.x,p.y];
+}
+function bloomClear(sc,x,y,dx,dy) {
+  const n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/2));
+  for(let i=1;i<=n;i++) if(!sc.freeP(x+dx*i/n,y+dy*i/n)) return false;
+  return true;
+}
+function bloomRoute(sc,m,x,y,dt) {
+  if (bloomClear(sc,m.x,m.y,x-m.x,y-m.y)) { m.route=null; return [x,y]; }
+  const gx=Math.floor(x/T),gy=Math.floor((y-2)/T);
+  const key=gx+','+gy;
+  if (!m.route || (m.route.age-=dt)<=0 || (m.route.key!==key && !m.route.steps.length)) {
+    const sx=Math.floor(m.x/T),sy=Math.floor((m.y-2)/T);
+    const steps=sc.findPath(sx,sy,new Set([key]),350)||[];
+    m.route={key,steps,age:.25};
+  }
+  const steps=m.route.steps;
+  for(let i=Math.min(steps.length,4)-1;i>=0;i--) {
+    const tx=steps[i][0]*T+8,ty=steps[i][1]*T+10;
+    if (Math.hypot(tx-m.x,ty-m.y)<1) { steps.splice(0,i+1); break; }
+    if (bloomClear(sc,m.x,m.y,tx-m.x,ty-m.y)) return [tx,ty];
+  }
+  return [m.x,m.y];
+}
+
 class Farm extends Phaser.Scene {
   constructor(key = 'farm') { super(key); }
   preload() {
@@ -1906,8 +2010,8 @@ class Farm extends Phaser.Scene {
       A.create({ key: 'pet_' + k + '_walk_' + d, frames: Array.from({ length: 6 }, (_, i) => ({ key: 'pet_' + k, frame: 24 + DIR[d] * 6 + i })), frameRate: 8, repeat: -1 }); }
     const ER = { down: 0, left: 1, right: 2, up: 3 };
     for (const sp of Object.keys(SPECIES)) { if (A.exists(sp + '_hit')) break; const Q = SPECIES[sp], cols = Q.cols || 4, ef = (row, n = cols) => Array.from({ length: n }, (_, i) => ({ key: monTex(sp), frame: row * cols + i }));   // a sheet has 4 frames a row, or 6 with idle rows
-      for (const d of Object.keys(ER)) { A.create({ key: sp + '_walk_' + d, frames: ef(ER[d]), frameRate: cols > 4 ? 11 : 7, repeat: -1 }); A.create({ key: sp + '_atk_' + d, frames: ef(4 + ER[d]), frameRate: cols > 4 ? 16 : 12, repeat: 0 });
-        if (Q.idle) A.create({ key: sp + '_idle_' + d, frames: ef(Q.idle + ER[d], 4), frameRate: 3, repeat: -1 }); }
+      for (const d of Object.keys(ER)) { A.create({ key: sp + '_walk_' + d, frames: cols===4?bloomFrames(sp,ef(ER[d]),'walk'):ef(ER[d]), frameRate: cols>4?11:20, repeat: -1 }); A.create({ key: sp + '_atk_' + d, frames: cols===4?bloomFrames(sp,ef(4+ER[d]),'attack'):ef(4+ER[d]), frameRate: cols>4?16:20, repeat: 0 });
+        if (Q.idle) A.create({ key: sp + '_idle_' + d, frames: bloomFrames(sp,ef(Q.idle+ER[d],4),'idle'), frameRate: 20, repeat: -1 }); }
       A.create({ key: sp + '_hit', frames: ef(8, 2), frameRate: 8, repeat: 0 }); A.create({ key: sp + '_faint', frames: ef(9, 4), frameRate: 5, repeat: 0 }); }
     // the farmer's weapon swings (10 frames a direction) and the combat effects (4 frames a row)
     for (const [w, tex] of [['sword', 'farmer_sword'], ['sling', 'farmer_sling'], ['staff', 'farmer_staff'], ...['spear', 'hammer', 'bow', 'boomerang', 'wand', 'orb'].map(n => [n, 'farmer_' + n])]) for (const d of Object.keys(DIR))
@@ -2106,29 +2210,31 @@ class Farm extends Phaser.Scene {
     if (!this.mglow || !this.mglow.scene) this.mglow = this.add.image(0, 0, 'soft_glow').setBlendMode(Phaser.BlendModes.ADD);
     const at = G.at[m.dir] || G.at.down, x = sp.x + at[0], y = sp.y + at[1];
     this.mglow.setVisible(true).setTint(G.color).setPosition(x, y).setDepth(m.y + .5).setScale(G.r / 16 * (1 + .09 * Math.sin(t / 170))).setAlpha(sp.alpha * (.5 + .18 * Math.sin(t / 290)));
-    if (t > (this.glowT || 0)) { this.glowT = t + 320 + Math.random() * 380; const e = this.add.rectangle(x + (Math.random() * 8 - 4), y + 2, 1, 1, 0xFFE27A).setDepth(m.y + .6);
+    if (sp.alpha>=.95 && t > (this.glowT || 0)) { this.glowT = t + 320 + Math.random() * 380; const e = this.add.rectangle(x + (Math.random() * 8 - 4), y + 2, 1, 1, 0xFFE27A).setDepth(m.y + .6);
       this.tweens.add({ targets: e, y: e.y - 9 - Math.random() * 6, x: e.x + (Math.random() * 6 - 3), alpha: 0, duration: 700, onComplete: () => e.destroy() }); } }
   // A Fablemon that plays with something while it stands idle (toy in its species record: Skimble bounces its stone on its tail). The idle
   // frames are drawn without the stone (tools/art/cut_rootwood_sheets.py lifts it off); here it hops up from where it rests and lands again.
-  monToy(m) { const sp = this.mspr, Y = SPECIES[sp.sp] && SPECIES[sp.sp].toy, an = sp.anims && sp.anims.currentAnim, idle = an && an.key.includes('_idle_');
+  monToy(m) { const sp = this.mspr, Y = SPECIES[sp.sp] && SPECIES[sp.sp].toy, an = sp.anims && sp.anims.currentAnim, idle = sp.anims.isPlaying && an && an.key.includes('_idle_');
     if (m.nap || !Y || !idle || !sp.visible || S.mon.down || !this.textures.exists(Y.tex) || !Y.at[m.dir]) {   /* a direction with no spot: the toy is part of that view's picture (Skimble from behind) */ if (this.mtoy && this.mtoy.scene) this.mtoy.setVisible(false); return; }
     if (!this.mtoy || !this.mtoy.scene) this.mtoy = this.add.image(0, 0, Y.tex);
     const at = Y.at[m.dir] || Y.at.down, ph = (this.time.now % 620) / 620, up = 4 * ph * (1 - ph);   // one hop every 0.62 s: quick up, hang, quick down
     this.mtoy.setTexture(Y.tex).setVisible(true).setAlpha(sp.alpha).setPosition(sp.x + at[0], Math.round(sp.y + at[1] - Y.hop * up)).setDepth(m.y + .4).setAngle(up * 40 * (at[0] < 0 ? -1 : 1)); }
-  monSprite() { const sp = monSp(), o = this.add.sprite(0, 0, monTex(sp), 1).setOrigin(.5, spOY(sp)); o.sp = sp; return o; }
+  monSprite() { const sp = monSp(), o = this.add.sprite(0, 0, monTex(sp), 1).setOrigin(.5, spOY(sp)); o.sp = sp; if (S.mon.down) o.setFrame(9*(SPECIES[sp].cols||4)+3).setAlpha(.5); return o; }
   // play a 4-frame combat effect from the effects sheet
   // one of an element's attack effects. kind: melee (turned to the way the blow goes), fizz (a shot going out), burst (feet on y)
   elFx(k, kind, x, y, dir, ang) { const o = this.add.sprite(x, y, k, 0).setDepth(kind === 'burst' ? y + 1 : 9987);
     if (kind === 'melee') { if (dir === 'left') o.setFlipX(true); else if (dir === 'down') o.setAngle(90); else if (dir === 'up') o.setAngle(-90); }
     else if (kind === 'burst') o.setOrigin(.5, 30 / 32); else { o.setOrigin(.75, .5); if (ang != null) o.setRotation(ang); }
     o.play(k + '_' + kind); o.once('animationcomplete', () => o.destroy()); return o; }
-  fx(x, y, name, flip) { if (name === 'level_up') sfx('sparkle'); if (!this.anims.exists('fx_' + name)) return; this._fxn = this._fxn || 0; if (this._fxn > 36) return; this._fxn++;   // at most 36 sparks at once
+  fx(x, y, name, flip) { if (name === 'level_up') { sfx('sparkle'); bloomBurst(this,x,y,0xffdb79,'crown',14); }
+    if(name==='heal_sparkles') bloomBurst(this,x,y,0x92f6a9,'heal');
+    if (!this.anims.exists('fx_' + name)) return; this._fxn = this._fxn || 0; if (this._fxn >= [8,14,24,36][bloomQuality(this)]) return; this._fxn++;   // at most 36 sparks at once
      const o = this.add.sprite(x, y, 'fx', 0).setDepth(9987).setFlipX(!!flip); o.play('fx_' + name); o.once('destroy', () => this._fxn--); o.once('animationcomplete', () => o.destroy()); return o; }
   // Emberkin's line grows into its next form when it reaches the level
   evolve(from) {
     const to = monSp(); if (to === from) return; const m = this.mon, spr = this.mspr;
     if (S.mon.name === SPECIES[from].name) S.mon.name = SPECIES[to].name;
-    spr.setTexture(monTex(to), 1).setOrigin(.5, spOY(to)); spr.sp = to; m.act = null;
+    spr.anims.stop(); spr.setTexture(monTex(to), 1).setOrigin(.5, spOY(to)); spr.sp = to; m.act = null; bloomBurst(this,m.x,m.y-8,EL.col[SPECIES[to].type],'crown',20);
     this.fx(m.x, m.y - 14, 'level_up'); spr.setTint(0xfff3c0); this.time.delayedCall(260, () => spr.clearTint());
     toast(`What? ${SPECIES[from].name} evolved into ${SPECIES[to].name}! Its work area is now ${jobSize()}×${jobSize()}.`, 3600);
   }
@@ -2258,9 +2364,11 @@ class Farm extends Phaser.Scene {
       o.setAlpha(behind ? .35 : 1); }
   }
   pop(x, y, items) { sfx('get'); let i = 0; for (const id of Object.keys(items)) {
+    const tint=({uncommon:0x88e791,rare:0x81caff,epic:0xcf9aff,legend:0xffc555})[rarity(id)];
+    if(tint) bloomBurst(this,x*T+8+i*9,y*T,tint,'crown',rarity(id)==='legend'?18:6);
     const im = this.add.image(x * T + 8 + (i - .5) * 9, y * T + 4, itemIcon(id)).setDisplaySize(10, 10).setDepth(9990);
     this.tweens.add({ targets: im, y: im.y - 14, alpha: 0, duration: 900, delay: i * 80, onComplete: () => im.destroy() }); i++; } }
-  chips(x, y, col) { for (let i = 0; i < 5; i++) { const c = this.add.rectangle(x, y, 2, 2, col).setDepth(9990); this.tweens.add({ targets: c, x: x + rnd(-10, 10), y: y + rnd(-12, 2), alpha: 0, duration: 380, onComplete: () => c.destroy() }); } }
+  chips(x, y, col) { bloomBurst(this,x,y,col,'chip',7); }
 
   // ---------- actions ----------
   use() {
@@ -2505,27 +2613,43 @@ class Farm extends Phaser.Scene {
     }
     for (const a of this.animals) this.animalWander(a, dt);
     this.rainG.clear(); if (S.rain || S.weather === 'snow') this.drawRain(dt);
-    if (S.weather === 'storm' && Math.random() < dt * .25) { const f = $('flash'); f.style.opacity = .55; setTimeout(() => f.style.opacity = 0, 90); }
+    if (!calmBloom() && this.scene.key==='farm' && S.weather === 'storm' && Math.random() < dt * .25) { const f = $('flash'); f.style.opacity = .55; setTimeout(() => f.style.opacity = 0, 90); }
     this.guideUpdate(dt); this.campTick(dt); this.herdTick && this.herdTick(dt); resFollowTick(this, dt); valleyTickLife(this, dt); this.prologueCheck(); this.restoredCheck(); this.placeAll(); valleyTick(this, dt);
   }
   followMon(dt) {
-    // walk the farmer's own path and stay about 32px behind it (the developer asked for 10px more room, 4 Dec 2026), so it never lands on top of the farmer
-    const m = this.mon, p = this.p, tr = this.trail; let tx = m.x, ty = m.y;
-    if (stStun(m) || stMul(m, 'move') === 0) return this.idleMon(m, this.mspr);   /* rooted, frozen or stunned */
-    if (Math.hypot(p.x - m.x, p.y - m.y) > 110) {   /* caught up after a jump: behind you, not on top of you (the playthrough, 9 Dec 2026, found it standing over the farmer) */
-      const [bx, by] = { down: [0, -1], up: [0, 1], left: [1, 0], right: [-1, 0] }[p.dir] || [0, 1];
-      const cand = [[bx, by], [-1, 0], [1, 0], [0, 1], [0, -1]].map(([x, y]) => [p.x + x * 30, p.y + y * 26]).find(([x, y]) => this.passable(Math.floor(x / T), Math.floor((y - 2) / T))) || [p.x + 26, p.y];
-      m.x = cand[0]; m.y = cand[1]; tx = m.x; ty = m.y; tr.length = 0; }
-    let acc = 0;
-    for (let i = tr.length - 1; i > 0; i--) { acc += Math.hypot(tr[i][0] - tr[i - 1][0], tr[i][1] - tr[i - 1][1]); if (acc >= 32) { tx = tr[i - 1][0]; ty = tr[i - 1][1]; break; } }
-    if (acc < 32) { tx = m.x; ty = m.y; }
-    if (Math.hypot(tx - p.x, ty - p.y) < 18) {   /* you doubled back over your own trail: step aside rather than stand on you */
-      let ax = m.x - p.x, ay = m.y - p.y, al = Math.hypot(ax, ay); if (al < 1) { ax = 1; ay = 0; al = 1; }
-      const nx = p.x + ax / al * 24, ny = p.y + ay / al * 20; if (this.passable(Math.floor(nx / T), Math.floor((ny - 2) / T))) { tx = nx; ty = ny; } }
-    const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy);
-    if (d > .6) { const st = Math.min(d, (d > 8 ? 125 : 96) * dt); m.x += dx / d * st; m.y += dy / d * st;
-      if (d > 1.5) m.dir = this.dirMon(dx, dy, m.dir); this.mspr.play(this.mspr.sp + '_walk_' + m.dir, true); }
-    else this.idleMon(m, this.mspr);
+    const m=this.mon,p=this.p,spr=this.mspr;
+    if (m.act || S.mon.down || !spr.visible) return;
+    if (stStun(m) || !stMul(m,'move')) return this.idleMon(m,spr);
+    const [gx,gy]=bloomGoal(this);
+    const gap=Math.hypot(m.x-p.x,m.y-p.y);
+    // A door, warp or sealed route can leave no walkable connection. Rejoin only while invisible.
+    if (gap>224 || (m.stuck||0)>.75 || m.rejoin) {
+      m.rejoin=true;
+      spr.setAlpha(Math.max(0,spr.alpha-dt*8));
+      if (!spr.alpha && this.freeP(gx,gy)) {
+        m.x=gx; m.y=gy; m.route=null; m.speed=m.stuck=m.hold=0;
+        m.rejoin=false; m.fadeIn=true; this.idleMon(m,spr);
+      }
+      return;
+    }
+    if (m.fadeIn) { spr.setAlpha(Math.min(1,spr.alpha+dt*7)); m.fadeIn=spr.alpha<1; }
+    const [tx,ty]=bloomRoute(this,m,gx,gy,dt);
+    const dx=tx-m.x,dy=ty-m.y,d=Math.hypot(dx,dy);
+    if (d<.45) {
+      m.speed=0;
+      m.stuck=Math.hypot(gx-m.x,gy-m.y)>4?(m.stuck||0)+dt:0;
+      if ((m.hold=(m.hold||0)-dt)<=0) this.idleMon(m,spr);
+      return;
+    }
+    const desired=Math.min(184,Math.max(16,d*14),96+Math.max(0,d-4)*3);
+    m.speed=Math.min(desired,(m.speed||0)+dt*1050);
+    const step=Math.min(d,m.speed*dt);
+    m.x+=dx*step/d; m.y+=dy*step/d; m.stuck=0; m.hold=.085;
+    const dir=this.dirMon(dx,dy,m.dir);
+    if (dir!==m.turnTo) { m.turnTo=dir; m.turnTime=0; }
+    m.turnTime+=dt;
+    if (m.turnTime>=.055 || !m.stride) m.dir=dir;
+    bloomStep(m,spr,step);
   }
   // the Lumberjack, Rock Collector, Harvester and Night Forager's morning (10 Dec 2026): what they gather goes in the chests in their area; with no chest there, nothing is done
   jobMorning(ty, w = S.mon) { const j = w.job, [lo, hi] = jobBox(w), lim = JOB_N + jobLv(w); let n = 0;
@@ -2562,7 +2686,7 @@ class Farm extends Phaser.Scene {
     this.tweens.add({ targets: t, y: t.y - 12, alpha: 0, duration: 1400, onComplete: () => t.destroy() }); save();
   }
   workMon(dt) { const j = S.mon.job, [lo, hi] = jobBox(); this.wander(this.mon, dt, { x0: j.x + lo, y0: j.y + lo, x1: j.x + hi, y1: j.y + hi }, 14, this.mspr); }   /* the job's real box, which grows with its form (10 Dec 2026) */
-  idleMon(m, spr) { if (spr.en) { if (!m.act) spr.play(spr.sp + '_idle_' + m.dir, true); return; } if (m.act) return spr.anims.stop(); const Q = SPECIES[spr.sp] || {}; if (Q.idle) return spr.play(spr.sp + '_idle_' + m.dir, true);   /* a breathing loop where the sheet has one */
+  idleMon(m, spr) { if (spr.en) { if (!m.act) spr.play(spr.sp + '_idle_' + m.dir, true); return; } if (m.act) return; const Q = SPECIES[spr.sp] || {}; if (Q.idle) return spr.play(spr.sp + '_idle_' + m.dir, true);   /* a breathing loop where the sheet has one */
     spr.anims.stop(); spr.setFrame({ down: 0, left: 1, right: 2, up: 3 }[m.dir] * (Q.cols || 4) + 1); }
   wander(a, dt, R, speed, spr) {
     spr = spr || a.spr; if (a.act) return;
@@ -2586,10 +2710,13 @@ class Farm extends Phaser.Scene {
     const g = this.rainG, w = this.scale.width, h = this.scale.height, z = this.cam.zoom, cx = w / 2, cy = h / 2;
     const snow = S.weather === 'snow', storm = S.weather === 'storm';
     g.lineStyle(1, 0x9DB8D8, storm ? .7 : .55); g.fillStyle(0xF4F4FA, .85);
-    for (const d of this.drops) { d[1] += dt * (snow ? .25 : storm ? 2.4 : 1.6); d[0] -= dt * (snow ? .05 + Math.sin(d[1] * 9) * .05 : storm ? .6 : .25); if (d[1] > 1) { d[1] -= 1; d[0] = Math.random() * 1.2; } if (d[0] < 0) d[0] += 1.2;
+    const quality=bloomQuality(this),stride=[6,3,2,1][quality];
+    if(!quality) dt=0;
+    for (let i=0;i<this.drops.length;i+=stride) { const d=this.drops[i]; d[1] += dt * (snow ? .25 : storm ? 2.4 : 1.6); d[0] -= dt * (snow ? .05 + Math.sin(d[1] * 9) * .05 : storm ? .6 : .25); if (d[1] > 1) { d[1] -= 1; d[0] = Math.random() * 1.2; } if (d[0] < 0) d[0] += 1.2;
       const X = cx + (d[0] * w - cx) / z, Y = cy + (d[1] * h - cy) / z; if (snow) g.fillRect(X, Y, 1.5, 1.5); else g.lineBetween(X, Y, X - (storm ? 6 : 3), Y + 8); }
   }
   placeAll() {
+    bloomFrame(this);
     const p = this.p, m = this.mon;
     this.pspr.setPosition(Math.round(p.x), Math.round(p.y) + 1).setDepth(p.y);
     this.mspr.setPosition(Math.round(m.x), Math.round(m.y)).setDepth(m.y); this.monGlow(m); this.monToy(m);
@@ -2691,6 +2818,7 @@ function shieldDamage(sc, from, dmg) {
   sc.parryUntil = 0;
   popNum(sc, sc.p.x, sc.p.y - 50, parry ? 'Parry!' : 'Block', parry ? '#F8D239' : '#8FD3F4', 9, 650);
   sfx(parry ? 'parry' : 'guard');
+  bloomBurst(sc,sc.p.x,sc.p.y-10,parry?0xffe295:0x9fdcff,parry?'ring':'spark',parry?12:4);
   if (!parry) return Math.max(1, Math.round(dmg * .4));
   sc.heroInv = now + 300;
   sc.counterUntil = now + 1500;
@@ -2705,7 +2833,7 @@ function guardianArrival(sc, name, swamp) {
   title.textContent = name;
   card.append(swamp ? 'Sunken Hollows' : 'Rootwood', title);
   document.body.append(card);
-  if (!opts.reduceMotion) card.animate?.([{opacity:0, transform:'translateY(-6px)'},{opacity:1,offset:.16},{opacity:1,offset:.8},{opacity:0}], 1400);
+  if (!calmBloom()) card.animate?.([{opacity:0, transform:'translateY(-6px)'},{opacity:1,offset:.16},{opacity:1,offset:.8},{opacity:0}], 1400);
   const remove = () => card.remove();
   sc.events.once('shutdown', remove);
   setTimeout(remove, 1400);
@@ -3289,7 +3417,7 @@ function partyMove(id, to) {   // to: ['slot', i] or ['box']; returns a message 
   if (lead !== S.mon) { const { job, ...out } = S.mon; if (!out.id) { S.monSeq = (S.monSeq || 1) + 1; out.id = S.monSeq; }
     const swapRef = x => x === S.mon ? out : x; for (let i = 0; i < rest.length; i++) rest[i] = swapRef(rest[i]); for (let i = 0; i < S.ranch.length; i++) S.ranch[i] = swapRef(S.ranch[i]);
     S.mon = { ...lead, job: null }; S.mon.st = S.mon.st || {}; S.mon.hp = Math.min(S.mon.hp == null ? monMax() : S.mon.hp, monMax());
-    const sc = window.scene; if (sc && sc.mspr) { const sp = monSp(); sc.mspr.setTexture(monTex(sp), 1).setOrigin(.5, spOY(sp)); sc.mspr.sp = sp; sc.mspr.setAlpha(S.mon.down ? .4 : 1); sc.mon.act = null; sc.fx && sc.fx(sc.mon.x, sc.mon.y - 14, 'leaf_whirl'); } }
+    const sc = window.scene; if (sc && sc.mspr) { const sp = monSp(); sc.mspr.anims.stop(); sc.mon.route=null; sc.mon.rejoin=sc.mon.fadeIn=false; sc.mon.nap=null; sc.mspr.setTexture(monTex(sp), 1).setOrigin(.5, spOY(sp)); sc.mspr.sp = sp; if (S.mon.down) sc.mspr.setFrame(9*(SPECIES[sp].cols||4)+3); sc.mspr.setAlpha(S.mon.down ? .5 : 1); sc.mon.act = null; sc.fx && sc.fx(sc.mon.x, sc.mon.y - 14, 'leaf_whirl'); } }
   S.team = rest.slice(0, TEAM_MAX - 1); if (window.scene && scene.herdMons) scene.herdMons(); save(); ui(); return null; }
 function openParty() { monIds(); const keep = modalOpen() && $('mbox').querySelector('.party') ? [($('mbox').querySelector('.pleft') || {}).scrollTop || 0, ($('mbox').querySelector('.pbox') || {}).scrollTop || 0] : null; const run = !!S.run, slots = [S.mon, ...(S.team || [])], box = (S.ranch || []).slice();
   const col = w => '#' + ((EL.col[wType(w)] || 0x9BC246).toString(16).padStart(6, '0')), gem = w => ASSETS['gem_' + String(wType(w) || '').toLowerCase()] ? `<img src="${ASSETS['gem_' + String(wType(w)).toLowerCase()]}" alt="">` : '';
@@ -3721,7 +3849,7 @@ Object.assign(Farm.prototype, {
       ppl.forEach((o, i) => { play(o, 'walk_up'); this.tweens.add({ targets: o.s, alpha: 1, duration: 400 });
         this.tweens.add({ targets: o.s, y: p.y + 2.2 * T, duration: 1900 + i * 150, onUpdate: () => o.s.setDepth(o.s.y), onComplete: () => { play(o, 'idle_up'); if (!--left) next(); } }); }); };
     const hollisIn = next => { g.x = (p.tx + 2) * T; g.y = (p.ty + 6) * T; g.spr.setPosition(g.x, g.y); this.guideWalk([[p.tx + 2, p.ty]], () => { g.dir = 'left'; next(); }); };
-    const bloom = next => camLook(this, dx * T + 8, (dy - 4) * T, 2200, () => { sfx('sparkle'); SND.jingle('opened'); this.cam.flash(500, 255, 240, 250);
+    const bloom = next => camLook(this, dx * T + 8, (dy - 4) * T, 2200, () => { sfx('sparkle'); SND.jingle('opened'); if(!calmBloom()) this.cam.flash(500, 255, 240, 250);
       rootBloom(this, false); for (let i = 0; i < 10; i++) this.time.delayedCall(i * 260, () => this.fx(dx * T + 8 + rnd(-48, 48), (dy - 5) * T + rnd(-24, 24), 'leaf_whirl'));
       this.time.delayedCall(3200, next); });
     talkSeq(this, [
@@ -4485,9 +4613,14 @@ Object.assign(Farm.prototype, {
     const o = S.objs[k], [x, y] = k.split(',').map(Number); if (this.objSpr[k]) { this.objSpr[k].destroy(); delete this.objSpr[k]; } if (!o || o.part) return;
     const w = objW(o.t), tex = S.raid?.growing===k && o.t==='raid_crystal' ? 'tree_bud' : o.t === 'trough' && !o.food ? 'trough_e' : o.t === 'cheese_press' && o.out ? 'cheese_mf' : OBJ_TEX[o.t];
     const im = this.add.image(x * T + w * 8, (y + 1) * T, isChest(o.t) ? chestTex(this, tex, o.col) : tex).setOrigin(.5, 1).setDepth((y + 1) * T - 2);
+    if (o.wear && DEFENCE[o.t]) {
+      im.setTint(brokenFort(o)?0x987479:0xffbe88);
+      const badge=this.add.text(x*T+w*8,y*T-im.height+10,brokenFort(o)?'×':'!',{fontSize:'12px',color:'#ffdf82',stroke:'#3a3a50',strokeThickness:3}).setOrigin(.5).setDepth(9970);
+      im.on('destroy',()=>badge.destroy());
+    }
     if (ITEMS[o.t].floorTrap) im.setDepth(-1);
     if (isChest(o.t)) chestLabel(this, o, im, x * T + w * 8); if (DISP[o.t]) dispDraw(this, o, im, o.t);   /* chest labels and colours, displays (src/displays.js) */
-    if (ITEMS[o.t].light) { const g = this.add.ellipse(x * T + 8, y * T - (o.t === 'lamp' ? 22 : 10), 44, 32, 0xFFD27A, .3).setBlendMode(Phaser.BlendModes.ADD).setDepth(9002); g.setVisible(this.nightA > .05); im.on('destroy', () => g.destroy()); (this.glows = this.glows || []).push(g); }
+    if (ITEMS[o.t].light && !brokenFort(o)) { const g = this.add.ellipse(x * T + 8, y * T - (o.t === 'lamp' ? 22 : 10), 44, 32, 0xFFD27A, .3).setBlendMode(Phaser.BlendModes.ADD).setDepth(9002); g.setVisible(this.nightA > .05); im.on('destroy', () => g.destroy()); (this.glows = this.glows || []).push(g); }
     const ready = machReady(o) || (o.t === 'compost' && o.n && S.day >= o.done) || (o.t === 'beehive' && o.honey) || (o.t === 'fishing_hut' && Object.values(o.fish || {}).some(Boolean)) || (o.t === 'mailbox' && o.mail && o.mail.length);
     if (ready) { const b = this.add.text(x * T + 8, y * T - im.height + 14, '!', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '11px', color: '#F2B22B', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setResolution(4).setDepth(9970);
       im.on('destroy', () => b.destroy()); }
@@ -4583,6 +4716,7 @@ Object.assign(Farm.prototype, {
     if (b) { this.tendAnimal(b); return true; }
     if (o) {
       if (S.raid?.growing===k) { toast('The Crystal Seed is taking root.'); return true; }
+      if (o.wear && DEFENCE[o.t]) { repairFort(this,k,o); return true; }
       if (this.raid && (DEFENCE[o.t] || o.t==='raid_crystal') && (tool==='axe'||tool==='pickaxe')) { toast('Move defences after the raid.'); return true; }
       if (o.t === 'mine' && tool === 'pickaxe') { if (S.energy < 2) { toast("You're exhausted. Go to bed to recover."); return true; }
         this.act('mine', 2, () => { o.dig = (o.dig || 0) + 1; const [ax, ay] = k.split(',').map(Number); this.chips(fx * T + 8, fy * T + 4, 0x978072);
@@ -4939,7 +5073,7 @@ function eatHeld(slot = S.sel) {
   if (fight) eatHeld.t = now + EAT_FIGHT_CD * 1000;
   const gain = Math.min(it.eat, MAX_EN - S.energy), hp0 = S.hero.hp; S.energy += gain; S.hero.hp = Math.min(heroMax(), S.hero.hp + Math.round(it.eat / 2 * (fight && it.meal ? 2 : 1) * (1 + sk('heal_food') / 100 + (regular('iris') ? .15 : 0) + eqChef()))); s.n--; if (!s.n) S.inv[slot] = null;   /* a cooked meal heals double in a fight (10 Dec 2026) */
   if (fedNow) { S.fed = s.id; S.fedDay = S.day; toast(`Well Fed for your next run: ${fedSay(s.id)}.`, 2600); } save(); ui();
-  sfx('eat'); setTimeout(() => sfx('heal'), 180);
+  sfx('eat'); bloomReward(0x9dedaa,'heal'); setTimeout(() => sfx('heal'), 180);
   const healed = Math.round(S.hero.hp - hp0);   /* just a + over your head: health in green, and energy in yellow when that's all it gave (the developer, 5 Dec 2026) */
   if (sc && sc.p && sc.floatNum) { if (healed > 0) sc.floatNum(sc.p.x, sc.p.y - 38, '+' + healed, '#9BE07A'); else if (gain > 0) sc.floatNum(sc.p.x, sc.p.y - 38, '+' + gain, '#F8D239'); }
   return true;
@@ -4953,7 +5087,7 @@ function feedMon(slot = S.sel) {
   const sc = window.scene, now = performance.now(), fight = !!(sc && sc.wasFighting);
   if (fight && (feedMon.t || 0) > now) { toast(`${S.mon.name} is still eating: ready again in ${Math.ceil((feedMon.t - now) / 1000)}s`, 1200); return true; }
   if (fight) feedMon.t = now + EAT_FIGHT_CD * 1000;
-  sfx('eat'); setTimeout(() => sfx('heal'), 180); const hp0 = S.mon.hp; S.mon.hp = Math.min(monMax(), S.mon.hp + it.mfood);
+  sfx('eat'); if(window.scene?.mon) bloomBurst(scene,scene.mon.x,scene.mon.y-9,0x9dedaa,'heal'); setTimeout(() => sfx('heal'), 180); const hp0 = S.mon.hp; S.mon.hp = Math.min(monMax(), S.mon.hp + it.mfood);
   if (S.mon.mealDay !== S.day) { S.mon.mealDay = S.day; bondEarn(S.mon, MEAL_BOND); }
   s.n--; if (!s.n) S.inv[slot] = null; save(); ui();
   if (sc && sc.mon && sc.floatNum) sc.floatNum(sc.mon.x, sc.mon.y - 34, '+' + Math.round(S.mon.hp - hp0), '#9BE07A');   /* just a + over its head (the developer, 5 Dec 2026) */
@@ -4988,6 +5122,7 @@ Object.assign(Farm.prototype, {
     // every weapon works on the move and any way you aim: nothing here stops you walking. Standing still you see the swing or draw; running, you keep running.
     if (mastLv(wKind(Wp.id)) >= 50) { this.mstroke = (this.mstroke || 0) + 1; if (this.mstroke % 5 === 0) H.crit = 1; }   /* Masterstroke */
     const atk = H.atk * stMul(p, 'out') * big * skAtkMul(this, Wp, heavy), d = heroAim(this), kbx = heavy ? 3 : big > 1 ? 2 : 1; p.dir = this.dirOf(d[0], d[1], p.dir);
+    bloomSwing(this,wKind(wpnId(Wp)),d,Wp.reach,gem?.el,heavy);
     const anim = 'f_' + (Wp.anim || { melee: 'sword', ranged: 'sling', magic: 'staff' }[Wp.kind]) + '_' + p.dir;
     { const A = this.anims.get(anim); p.shootT = now + Math.min(360, A ? A.duration : 320); this.pspr.play(anim); }   // the swing or draw shows even while you run
     if (Wp.kind === 'melee') {
@@ -5060,7 +5195,7 @@ Object.assign(Farm.prototype, {
       try { this.anims.resumeAll(); const k = this._slow || 1; this.tweens.timeScale = k; this.time.timeScale = k; } catch (e) {} };
     setTimeout(go, ms); },
   // a dodge just before a blow lands: the world slows for a moment
-  perfectDodge() { if (this.perfDone) return; this.perfDone = true; relicDodge(this); stat('perfect'); skPerfect(this); popNum(this, this.p.x, this.p.y - 48, 'Perfect!', '#8FD3F4', 10, 900); sfx('sparkle'); if (!opts.reduceMotion) this.cam.flash(120, 190, 230, 255);
+  perfectDodge() { if (this.perfDone) return; this.perfDone = true; relicDodge(this); stat('perfect'); skPerfect(this); bloomBurst(this,this.p.x,this.p.y,0x99edff,'ring'); popNum(this, this.p.x, this.p.y - 48, 'Perfect!', '#8FD3F4', 10, 900); sfx('sparkle'); if (!calmBloom()) this.cam.flash(120, 190, 230, 255);
     this._slow = SLOWMO; try { this.time.timeScale = SLOWMO; this.tweens.timeScale = SLOWMO; this.anims.globalTimeScale = SLOWMO; } catch (e) {}
     clearTimeout(this._slowT); this._slowT = setTimeout(() => { this._slow = 0; try { if (!this._hs) { this.time.timeScale = 1; this.tweens.timeScale = 1; } this.anims.globalTimeScale = 1; } catch (e) {} }, SLOWMO_MS); },
   // holding attack with a weapon: a ring fills round your feet; let go when it's full for a heavy blow
@@ -5073,7 +5208,7 @@ Object.assign(Farm.prototype, {
     if (fire && full) { const h = held(); if (h && ITEMS[h.id].weapon && WEAPONS[h.id]) { this.p.act = null; this.heroAttack(WEAPONS[h.id], true); } } },
   heroDodge() {
     const p = this.p, now = this.time.now; if ((p.act && !p.atk) || (this.dodgeCd || 0) > now || modalOpen() || this.sleeping || stStun(p)) return;
-    sfx('dodge'); if (stHas(p, 'rooted')) { p.st.rooted.t = 0; popNum(this, p.x, p.y - 48, 'Broke free!', '#9BC246', 8, 800); }   /* a dodge tears free of roots */
+    sfx('dodge'); this.dashTrailUntil=now+185; bloomBurst(this,p.x,p.y,0xa0d8ea,'Gale',5); if (stHas(p, 'rooted')) { p.st.rooted.t = 0; popNum(this, p.x, p.y - 48, 'Broke free!', '#9BC246', 8, 800); }   /* a dodge tears free of roots */
     if (p.atk) { p.act = null; p.atk = false; this.pspr.off('animationcomplete'); }   // a dodge cancels a swing
     { const v = stickVec(this); if (v[0] || v[1]) p.dir = this.dirOf(v[0], v[1], p.dir); }   // dive the way you're pushing
     this.dodgeLen = Math.max(500, 1200 - heroStat('dex') * 20) * (1 - Math.min(40, sk('dodge_cd')) / 100); this.dodgeCd = now + this.dodgeLen; this.heroInv = now + 400 + sk('dodge_safe'); this.dodgeAt = now; this.perfDone = false; if (this.charging) this.heavyEnd(false);
@@ -5106,7 +5241,7 @@ Object.assign(Farm.prototype, {
     sfx(o?.impact || 'hit');
     if (crit) {
       sfx('crit');
-      if (!opts.reduceMotion) {
+      if (!calmBloom()) {
         const burst = this.add.graphics().setPosition(w.x, w.y - 12).setDepth(9998);
         burst.lineStyle(2, 0xF8D239, 1);
         for (let i = 0; i < 6; i++) {
@@ -5130,7 +5265,9 @@ Object.assign(Farm.prototype, {
     if (stHas(w, 'exposed')) dmg = Math.max(1, Math.round(dmg * STATUS.exposed.inc));
     if (w.en && !w.twist && typeof SHIELD_R !== 'undefined' && this.wilds.some(o => o !== w && o.twist === 'shield' && o.hp > 0 && Math.hypot(o.x - w.x, o.y - w.y) < SHIELD_R)) { dmg = Math.max(1, Math.round(dmg * .5)); if ((w.shSaid || 0) < this.time.now) { w.shSaid = this.time.now + 1500; popNum(this, w.x, w.y - 42, 'Shielded', '#8FD3F4', 8, 700); } }   /* a Shielding elite halves the damage to foes near it */
     if (el && ch && Math.random() < ch) this.statusOn(w, EL.status[el], dmg);
-    w.hp = Math.max(0, w.hp - dmg); w.aggro = true; w.target = from === this.p ? 'hero' : 'mon';
+    w.hp = Math.max(0, w.hp - dmg);
+    bloomBurst(this,w.x,w.y-11,crit?0xffd867:(el && EL.col[el])||0xffe8c1,w.hp<=0?'ring':crit?'spark':el||'chip',w.hp<=0?13:crit?8:4);
+    w.aggro = true; w.target = from === this.p ? 'hero' : 'mon';
     if (w.en && w.en.boss && this.bossHit) { this.floatNum(w.x, w.y - 30, crit ? '✦ ' + dmg + '!' : dmg, crit ? '#F8D239' : '#fff'); this.bossHit(w, dmg * (o && o.heavy && from === this.p ? 1 + sk('heavy_poise') / 100 : 1), from); }   /* a guardian doesn't flinch: it flashes, and its stagger bar fills */
     else { const big = o && o.heavy, kb = (o && o.kb) || 1, armoured = w.act === 'wind' || w.act === 'strike', now = this.time.now;
       this.shove(w, from, kb >= 3 ? KB_PX.heavy : kb >= 2 ? KB_PX.finisher : KB_PX.hit * (crit ? 1.5 : 1), big);
@@ -5192,6 +5329,7 @@ Object.assign(Farm.prototype, {
       if (hurt) ui(); if (live.length !== (o.stN || 0) || live.some(id => o.st[id].t <= 0)) { o.stN = live.length; hudSt(); } } },
   floatNum(x, y, v, col) { popNum(this, x, y, (typeof v === 'number' ? '-' : '') + v, col, 12, 750); },
   defeat(w) {
+    if (w.raid && this.raid && !w.raidCounted) { w.raidCounted=true; this.raid.kills++; }
     sfx(w.en && w.en.boss ? 'boom' : 'foeDie'); questEv('beat'); if (S.run && w.en) { bountyEv('kill'); if (w.en.elite && !w.en.boss && !w.small) bountyEv('elite'); if (w.twist && !w.small) bountyEv('twist', 1, w.twist); } if (w.tut && this.tutWon) this.tutWon();
     w.act = 'faint'; w.spr.play(w.spr.sp + '_faint');
     w.spr.once('animationcomplete', () => this.tweens.add({ targets: w.spr, alpha: 0, duration: 400, onComplete: () => { w.spr.destroy(); this.wilds.splice(this.wilds.indexOf(w), 1); this.time.delayedCall(20000, () => this.spawnWild()); } }));
@@ -5222,23 +5360,37 @@ Object.assign(Farm.prototype, {
     if (monRole() === 'melee') dmg *= MELEE_GUARD;
     dmg = Math.max(1, Math.round(dmg * (1 - Math.min(60, sk('mon_taken') + (S.mon.hp < monMax() / 2 ? sk('mon_guard') : 0) + (skHas('pack') ? 10 : 0)) / 100))); dmg += Math.round(monStat('def') * .5 * (1 - stMul(m, 'def'))); S.mon.hp = Math.max(0, S.mon.hp - Math.max(1, dmg));   /* its defence was already taken off by the blow (counted once since the balance audit, 5 Dec 2026); Fractured gives a fifth of it back */ this.floatNum(m.x, m.y - 30, dmg, '#ffb08a');
     if (S.mon.hp > 0 && !this.tutW) this.foeStatus('mon', el, dmg);
-    m.act = 'hit'; this.mspr.play(this.mspr.sp + '_hit'); this.mspr.once('animationcomplete', () => { if (m.act === 'hit') m.act = null; }); ui();
+    m.rejoin=m.fadeIn=false; this.mspr.setAlpha(1); ui();
     if (S.mon.hp <= 0 && this.tutW) S.mon.hp = 1;
     if (S.mon.hp <= 0) { S.mon.down = true; m.act = 'faint'; this.mspr.play(this.mspr.sp + '_faint'); toast(`${S.mon.name} fainted. ${S.run ? "It'll get back up when the room is clear." : "It'll be back on its feet in a minute."}`, 2400);
-      this.mspr.once('animationcomplete', () => { this.mspr.setAlpha(.5); m.act = null; });
-      this.time.delayedCall(60000, () => { if (S.mon.down) { S.mon.down = false; S.mon.hp = Math.round(monMax() * .3); this.mspr.setAlpha(1); ui(); } }); }
+      const fallen=S.mon;
+      this.mspr.once('animationcomplete', () => {
+        if (S.mon===fallen && m.act==='faint') { this.mspr.setAlpha(S.mon.down ? .5 : 1); m.act=null; }
+      });
+      this.time.delayedCall(60000, () => { if (S.mon===fallen && S.mon.down) { S.mon.down = false; S.mon.hp = Math.round(monMax() * .3); this.mspr.setAlpha(1); ui(); } }); }
+    else {
+      m.act='hit'; this.mspr.play(this.mspr.sp+'_hit');
+      this.mspr.once('animationcomplete',()=>{ if (m.act==='hit') m.act=null; });
+    }
   },
   // the Fablemon fights by its role; returns true while it's busy fighting
   monFight(dt) {
-    const m = this.mon, p = this.p; if (S.mon.down || m.act === 'hit' || m.act === 'faint') return false;
+    const m = this.mon, p = this.p; if (S.mon.down || m.act === 'hit' || m.act === 'faint' || m.act === 'atk') return true;
     if (stStun(m)) { this.idleMon(m, this.mspr); return true; }   /* stunned or frozen: it stands still */
     const foes = this.wilds.filter(w => w.aggro && w.hp > 0 && Math.hypot(w.x - p.x, w.y - p.y) < 140);
-    if (!foes.length) { if (m.act === 'atk') m.act = null; return false; }
+    if (!foes.length) return false;
+    if (m.rejoin || m.fadeIn) { m.rejoin=m.fadeIn=false; this.mspr.setAlpha(1); }
+    m.route=null; m.speed=0;
     const f = foes.sort((a, b) => Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y))[0], dx = f.x - m.x, dy = f.y - m.y, d = Math.hypot(dx, dy) || 1, role = monRole();
     const want = role === 'ranged' ? 70 : role === 'magic' ? 60 : 16, sp = 90 * dt * (1 + sk('mon_speed') / 100) * stMul(m, 'move');
     if (!m.act) { m.dir = this.dirMon(dx, dy, m.dir);
-      if (d > want + 6) { this.moveBy(m, dx / d * sp, dy / d * sp); this.mspr.play(this.mspr.sp + '_walk_' + m.dir, true); }
-      else if (d < want - 14 && role !== 'melee' && role !== 'tank') { this.moveBy(m, -dx / d * sp, -dy / d * sp); this.mspr.play(this.mspr.sp + '_walk_' + m.dir, true); }
+      const step=d> want+6 ? sp : (d<want-14 && role!=='melee' && role!=='tank' ? -sp : 0);
+      if (step) {
+        const x=m.x,y=m.y;
+        this.moveBy(m,dx/d*step,dy/d*step);
+        const moved=Math.hypot(m.x-x,m.y-y);
+        if (moved) bloomStep(m,this.mspr,moved); else this.idleMon(m,this.mspr);
+      }
       else this.idleMon(m, this.mspr); }
     if (role === 'tank') for (const w of foes) if (Math.hypot(w.x - m.x, w.y - m.y) < 60) w.target = 'mon';
     const now = this.time.now, cd = monCd(role) / stMul(m, 'aspd') * (1 - Math.min(40, sk('mon_aspd')) / 100) * (skHas('accord') ? .75 : 1);
