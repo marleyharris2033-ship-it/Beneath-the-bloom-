@@ -46,6 +46,9 @@ for _f in sorted(os.listdir(os.path.join(ROOT, 'art', 'combat'))):   # combat ic
     if _f.endswith('.png'): A[_f[:-4]] = uri(_I.open(os.path.join(ROOT, 'art', 'combat', _f)).convert('RGBA'))
 for _n in ('weapon_rack', 'armour_stand'): A['fu_f_' + _n] = uri(_I.open(os.path.join(ROOT, 'art', 'props', _n + '.png')).convert('RGBA'))   # displays (tools/art/draw_displays.py, 10 Dec 2026)
 for _n in ('tw_watch', 'tw_brazier', 'tw_trap', 'raid_crystal', 'i_lake_crab'): A[_n] = uri(_I.open(os.path.join(ROOT, 'art', 'props', _n + '.png')).convert('RGBA'))   # night-raid defences (tools/art/draw_towers.py)
+_RD = os.path.join(ROOT, 'art', 'props', 'raid')   # raid defences, crystal, seed and bud (tools/art/cut_raid_defences.py, 14 Dec 2026); over the older tw_watch, tw_brazier, tw_trap, raid_crystal
+for _f in sorted(os.listdir(_RD)):
+    if _f.endswith('.png'): A[_f[:-4]] = uri(_I.open(os.path.join(_RD, _f)).convert('RGBA'))
 A['i_toy_ball'] = uri(_I.open(os.path.join(ROOT, 'art', 'props', 'toy_ball.png')).convert('RGBA'))
 A['i_fishing_rod'] = uri(_I.open(os.path.join(ROOT, 'art', 'props', 'fishing_rod.png')).convert('RGBA'))   # the Fishing Rod's icon (draw_displays.py)
 A['chest_s'] = uri(_I.open(os.path.join(ROOT, 'art', 'props', 'chest_small.png')).convert('RGBA'))   # the one-tile Chest (tools/art/draw_chest.py, 9 Dec 2026); the Big Chest keeps 'chest2'

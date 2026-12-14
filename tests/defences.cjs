@@ -2,9 +2,11 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const raids=fs.readFileSync('src/raids.js','utf8'),game=fs.readFileSync('src/game.js','utf8');
 const part=(s,a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)));
 const S={objs:{}},ITEMS={},ASSETS={},RECIPES=[],CRAFT_TABS=[['Village',[]]];
+// the pictures live in art/props/raid (tools/art/cut_raid_defences.py) since 14 Dec 2026
+for(const f of fs.readdirSync('art/props/raid'))if(f.endsWith('.png'))ASSETS[f.slice(0,-4)]='data:image/png;base64,'+fs.readFileSync('art/props/raid/'+f).toString('base64');
 const c=vm.createContext({S,ITEMS,ASSETS,RECIPES,CRAFT_TABS,OBJ_TEX:{},T:16,opts:{reduceMotion:true},
   SITES:{},boardAt:()=>false,exitBlock:()=>false,fenceAt:()=>false});
-vm.runInContext(part(raids,'const RAID_FIRST =','const raidS =')+raids.slice(raids.indexOf('// Native transparent'))+
+vm.runInContext(part(raids,'const RAID_FIRST =','const raidS =')+
  part(game,'function dynBlock','const blocked =')+part(raids,'function raidFlow','const flowStep')+
  'function tick(sc,G,dt){'+part(raids,'  // defences: Hollis','  defTick(sc, G, dt);')+'}',c);
 const canPlace=vm.runInContext('({'+part(game,'  canPlace(fx, fy, it) {','  // the old game')+'}).canPlace',c);
