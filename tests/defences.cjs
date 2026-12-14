@@ -13,7 +13,7 @@ assert.equal(new Set(ids).size,13);
 for(const id of ids){
   assert.equal(RECIPES.filter(r=>r.out===id).length,1);
   const png=Buffer.from(ASSETS[id].split(',')[1],'base64');
-  assert.equal(png.toString('ascii',1,4),'PNG'); assert.equal(png[25],6);
+  assert.equal(png.toString('ascii',1,4),'PNG'); assert([3,6].includes(png[25]));   // RGBA, or a palette PNG with transparency (build.py's _pal, 14 Dec 2026)
   assert(png.readUInt32BE(16)<=32);
   S.objs={'5,5':{t:id}};
   const floor=['tw_trap','tw_honey','tw_spore'].includes(id);

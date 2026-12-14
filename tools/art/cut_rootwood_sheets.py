@@ -121,6 +121,22 @@ EYE_SRC['snapjaw'] = (8, { 0: [(60, 72), (107, 72)], 1: [(64, 60)], 2: [(100, 55
 STEADY_NEW += ['skimwing', 'murkheron', 'croakle', 'snapjaw']
 STEADY = set(STEADY_NEW) | {'duskowl', 'joltpick', 'timberusk', 'whisperlynx'}   # 10 Dec 2026, the developer: "a few of their eyes aren't in the right places": these lost an eye in some frames
 STEADY_SKIP = { 'duskowl': {(0, 2), (0, 3)}, 'croakle': {(0, 2), (2, 2), (4, 2)}, 'snapjaw': {(0, 2), (2, 2), (4, 2)} }   # source cells drawn as a blink: no eye is added there   # these hold their eyes in place (steady(), below)
+
+# ---- the grown forms from the developer's Bloom_Artwork.zip (14 Dec 2026): level 20 at a 48 px cell, level 40 at 56 (feet 3 px above the bottom) ----
+G20 = ['lotushell', 'ridgejaw', 'reedwhisk', 'dusquill', 'lamplume', 'flarekit', 'rillter', 'boughbell']   # the Hollows five's and the starters' level 20 forms
+G40 = ['reefbloom', 'cragjaw', 'fencrest', 'nightplume', 'beaconmoth', 'pyrevixen', 'crestide', 'elderchime', 'canopyrr', 'ironroot', 'torrentwing', 'thunderknock', 'elderhart']
+CELLS.update({ **{ n: 48 for n in G20 }, **{ n: 56 for n in G40 } })
+NCOL.update({ n: 28 for n in G20 + G40 })
+LOOSE.update({ n: (1200, 4) for n in G20 + G40 })   # acorns, seed balls and sweat marks drawn apart from the body are dropped
+SWAP.update({ **{ n: { (r, c): (r, 1, False) for r in (1, 3, 5, 7) for c in (2, 3) } for n in ('rillter', 'crestide') },   # water swirls round the body in the middle attack frames: the wind-up stands in
+              'torrentwing': { (r, 2): (r, 1, False) for r in (1, 3, 5, 7) },
+              'ironroot': { (2, 4): (2, 5, False), (3, 1): (3, 0, False), (5, 1): (5, 0, False) },   # drawn across the grid line, so the cut lost them: a neighbouring frame stands in
+              'nightplume': { (7, 1): (7, 0, False) }, 'thunderknock': { (5, 2): (5, 1, False) } })
+EYES.update({ n: (0, 0) for n in ('flarekit', 'pyrevixen', 'lamplume', 'beaconmoth', 'boughbell', 'elderchime') })
+EYE_SRC.update({ 'reedwhisk': (8, { 0: [(65, 65), (91, 65)], 1: [(33, 58)], 2: [(122, 57)] }, 'dot'),   # the finder lost these in the leafy faces: each eye's middle in the first idle frame
+                 'torrentwing': (8, { 0: [(66, 62), (86, 61)], 1: [(52, 42)], 2: [(105, 42)] }, 'dot'),
+                 'thunderknock': (8, { 0: [(85, 64), (104, 64)], 1: [(52, 57)], 2: [(135, 57)] }, 'iris') })
+STEADY |= {'reedwhisk', 'torrentwing', 'thunderknock'}   # eyes shut in a smile (the foxes and moths) or glowing slits (Boughbell), no white by design   # the water jet fired in the third attack frame: the wind-up is held
 def follow(name):
     import cv2
     R, E, shape = EYE_SRC[name][:3]; more = EYE_SRC[name][3] if len(EYE_SRC[name]) > 3 else {}; im = Image.open(os.path.join(SRC, name + '.png')).convert('RGBA'); bg = Image.new('RGBA', im.size, (83, 166, 93, 255)); bg.alpha_composite(im)

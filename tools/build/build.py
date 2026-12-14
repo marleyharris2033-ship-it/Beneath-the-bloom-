@@ -15,8 +15,23 @@ built = open(OUT, encoding='utf-8').read()
 i = built.index('<script>const ASSETS = ') + len('<script>const ASSETS = '); j = built.index(';</script>', i)
 A = json.loads(built[i:j])
 
+from PIL import Image as _Img
+def _pal(im):   # a picture of at most 256 colours with hard edges (alpha 0 or 255) is saved as a palette PNG: the same pixels, a third of the size
+    import numpy as np
+    if im.mode != 'RGBA': return im
+    a = np.asarray(im); al = a[..., 3]
+    if ((al != 0) & (al != 255)).any(): return im
+    a = a.copy(); a[al == 0] = 0; flat = a.reshape(-1, 4).view(np.uint32).ravel(); cols, idx = np.unique(flat, return_inverse=True)
+    if len(cols) > 256:   # a few thousand near-identical shades (the softened Bloombeast outlines): 255 colours, kept only if no pixel moves by more than 4
+        if len(cols) > 8192: return im
+        q = im.convert('RGB').quantize(255, method=_Img.Quantize.MAXCOVERAGE, dither=_Img.Dither.NONE)
+        if np.abs(np.asarray(q.convert('RGB')).astype(int) - a[..., :3].astype(int)).max(-1)[al == 255].max() > 4: return im
+        qi = np.asarray(q).copy(); qi[al == 0] = 255; p = _Img.fromarray(qi, 'P'); pal = q.getpalette()[:765]; p.putpalette(pal + [0, 0, 0])
+        p.info['transparency'] = bytes([255] * 255 + [0]); return p
+    c4 = cols.view(np.uint8).reshape(-1, 4); p = _Img.fromarray(idx.reshape(al.shape).astype(np.uint8), 'P'); p.putpalette(c4[:, :3].ravel().tolist())
+    p.info['transparency'] = bytes(c4[:, 3].tolist()); return p
 def uri(im):
-    b = io.BytesIO(); im.save(b, 'PNG', optimize=True); return 'data:image/png;base64,' + base64.b64encode(b.getvalue()).decode()
+    b = io.BytesIO(); q = _pal(im); q.save(b, 'PNG', optimize=True, **({'transparency': q.info['transparency']} if q is not im else {})); return 'data:image/png;base64,' + base64.b64encode(b.getvalue()).decode()
 A.update(valley_assets(uri))
 A.update(rootwood_assets(uri))   # without art_private this only refreshes the scenery; the enemies already in the build stay
 A.update(bloom_ui_assets(uri, A))   # the green-leather field journal UI kit (art/ui_bloom)
@@ -29,7 +44,10 @@ for n in ('flickit', 'knellum', 'skimble'):
 # and their level 20 forms (8 Dec 2026, 48 px cells: RW_CELL in src/game.js)
 for n in ('cragbadger', 'acorrel', 'brookdart', 'fernhart', 'sootander', 'joltpick', 'timberusk', 'duskowl', 'whisperlynx', 'quartzstag',
           'flintburrow', 'oakwhisk', 'riverlance', 'briarhart', 'cindermander', 'voltdrum', 'barkboar', 'gloamwing', 'mistpounce', 'geodestag',
-          'lilyshell', 'croakle', 'snapjaw', 'eelspark', 'glimmerfly', 'skimwing', 'murkheron', 'bogwhisk'):   # and the Sunken Hollows eight (10 Dec 2026, 40 px)
+          'lilyshell', 'croakle', 'snapjaw', 'eelspark', 'glimmerfly', 'skimwing', 'murkheron', 'bogwhisk',   # and the Sunken Hollows eight (10 Dec 2026, 40 px)
+          # grown forms from Bloom_Artwork.zip (14 Dec 2026): level 20 at 48 px, level 40 at 56 (GROWN and RW_CELL in src/game.js)
+          'flarekit', 'boughbell', 'rillter', 'lotushell', 'ridgejaw', 'reedwhisk', 'dusquill', 'lamplume',
+          'pyrevixen', 'elderchime', 'crestide', 'reefbloom', 'cragjaw', 'fencrest', 'nightplume', 'beaconmoth', 'canopyrr', 'ironroot', 'torrentwing', 'thunderknock', 'elderhart'):
     f = os.path.join(ROOT, 'art', 'fablemon', n + '_sheet.png')
     if os.path.exists(f): A['mon_' + n] = uri(_I.open(f).convert('RGBA'))
     else: A.pop('mon_' + n, None)   # no sheet yet: drop any old try left in the build, so the game uses the stand-in

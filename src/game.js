@@ -426,7 +426,7 @@ const GEAR = JSON.parse(ASSETS.ui_gear || '{}');
 // pieces of the UI kit (art/ui_bloom) at their own size: u = CSS length of one art pixel
 const BL = JSON.parse(ASSETS.ui_bl || '{}');
 const bl = (n, u = 'var(--u)', cls = '') => BL[n] ? `<img class="bli ${cls}" src="${ASSETS['bl_' + n]}" style="width:calc(${BL[n][0]}*${u});height:calc(${BL[n][1]}*${u})" alt="">` : '';
-// the starters (user's designs, 2 Dec 2026). Until their own evolutions are drawn they grow into the old lines' forms.
+// the starters (user's designs, 2 Dec 2026). Their grown forms (14 Dec 2026) are in GROWN, below the Sunken Hollows lines.
 Object.assign(SPECIES, {
   flickit: { name: 'Flickit', type: 'Ember', role: 'melee', move: 'Ember Pounce', fx: 'fire_claw', cell: 32, base: 29, idle: 10, glow: { color: 0xFFB030, r: 11, at: { down: [0, -25], left: [9, -21], right: [-9, -21], up: [0, -17] } }, stage: 1, evo: ['cinderclaw', 20], blurb: 'a fox cub whose ember tail flicks up just before it pounces.', spec: 'Cooking', pick: 'An adventurous fox cub with a fiery tail and more courage than common sense. Flickit loves to leap into action and defend those it trusts.' },
   knellum: { name: 'Knellum', type: 'Leaf', role: 'magic', move: 'Root Knock', fx: 'leaf_whirl', cell: 40, base: 37, idle: 10, stage: 1, evo: ['leafskiff', 20], blurb: 'a little elm spirit: it knocks on the ground and roots burst up under its target and everything near it.', spec: 'Gardening', pick: 'A stubborn little woodland spirit with a surprisingly gentle heart. Knellum channels its elemental power through the roots beneath its feet.' },
@@ -449,14 +449,14 @@ const RW_LINES = [
 // A form whose sheet has been cut from the user's ChatGPT animation sheet (tools/art/cut_rootwood_sheets.py) uses it: 40 px cells for the
 // base forms, 48 for the level 20 forms (8 Dec 2026), feet 3 px above the bottom, with idle rows. A grown form with no sheet of its own yet
 // borrows the one below it (a level 40 form its level 20 form's, if drawn, else the base form's); the rest still use a stand-in (standin).
-const RW_CELL = { flintburrow: 48, oakwhisk: 48, riverlance: 48, briarhart: 48, cindermander: 48, voltdrum: 48, barkboar: 48, gloamwing: 48, mistpounce: 48, geodestag: 48 };   // sheets cut at a bigger cell than the usual 40 (CELLS in tools/art/cut_rootwood_sheets.py)
+const RW_CELL = { flintburrow: 48, oakwhisk: 48, riverlance: 48, briarhart: 48, cindermander: 48, voltdrum: 48, barkboar: 48, gloamwing: 48, mistpounce: 48, geodestag: 48, canopyrr: 56, torrentwing: 56, elderhart: 56, thunderknock: 56, ironroot: 56 };   // sheets cut at a bigger cell than the usual 40 (CELLS in tools/art/cut_rootwood_sheets.py)
 for (const [names, type, role, moves, fx, art, blurb] of RW_LINES) names.forEach((name, i) => { const id = name.toLowerCase(), b0 = names[0].toLowerCase(), b1 = names[1].toLowerCase(), up = i === 2 && !!ASSETS['mon_' + b1], mine = !!ASSETS['mon_' + id], own = up || !!ASSETS['mon_' + b0], A = SPECIES[art], k = mine ? id : up ? b1 : b0;
   SPECIES[id] = { name, type, role, move: moves[i], fx, ...(mine || own ? { cell: RW_CELL[k] || 40, base: (RW_CELL[k] || 40) - 3, idle: 10 } : { cell: A.cell, ...(A.base ? { base: A.base } : {}) }), stage: i + 1, ...(i < 2 ? { evo: [names[i + 1].toLowerCase(), i ? 40 : 20] } : {}),
     ...(mine ? {} : own ? { art: up ? b1 : b0, standin: true } : { art, standin: true }), line: b0, blurb: i ? `${blurb.replace(/^an? /, 'the grown form of the ').replace(/\.$/, '')}.` : blurb }; });
 // which sheet a species is drawn from: its own, or a stand-in while its art is still to come
 const monTex = sp => 'mon_' + (SPECIES[sp].art || sp);
 // ---------- the eight Sunken Hollows Bloombeasts (the developer's animation sheets, 10 Dec 2026; types, roles and moves from the sheets' own notes) ----------
-// Base forms only for now: their grown forms aren't named or drawn yet, so they don't evolve. Cut by tools/art/cut_rootwood_sheets.py at 40 px.
+// Their grown forms (14 Dec 2026) are made in GROWN below.
 // [name, type, role, signature move, effect, the stand-in if its sheet is missing, what it is]
 const SH_LINES = [
   ['Lilyshell', 'Tide', 'magic', 'Lily Wave', 'water_splash', 'ribbonfin', 'a turtle hatchling whose shell is a raft of lily pads with a pink bud on top; it washes waves over everything near its target.'],
@@ -471,6 +471,23 @@ const SH_LINES = [
 const SH_GLOW = { glimmerfly: { color: 0xFFC840, r: 9, at: { down: [0, -9], left: [6, -9], right: [-6, -9], up: [0, -11] } } };   /* Glimmerfly's lantern belly glows (monGlow) */
 for (const [name, type, role, move, fx, art, blurb] of SH_LINES) { const id = name.toLowerCase(), mine = !!ASSETS['mon_' + id], A = SPECIES[art];
   SPECIES[id] = { name, type, role, move, fx, ...(SH_GLOW[id] ? { glow: SH_GLOW[id] } : {}), ...(mine ? { cell: 40, base: 37, idle: 10 } : { cell: A.cell, ...(A.base ? { base: A.base } : {}), art, standin: true }), stage: 1, line: id, reg: 'hollows', blurb }; }
+// ---------- grown forms from the developer's Bloom_Artwork.zip (14 Dec 2026): the three starters' and five of the Sunken Hollows' ----------
+// Names are the zip's; the moves and the words are starting ones, the developer's to change. Level 20 forms are cut at a 48 px cell and
+// level 40 at 56 (CELLS in tools/art/cut_rootwood_sheets.py). A form whose sheet isn't in the build borrows the one below it. The starters
+// used to grow into the old lines' forms (Cinderclaw, Leafskiff, Sailray); a save keeps its base species and level, so it simply shows the new form.
+const GROWN = {
+  flickit: [['Flarekit', 'Flare Pounce'], ['Pyrevixen', 'Pyre Tails']], knellum: [['Boughbell', 'Bough Toll'], ['Elderchime', 'Elder Chime']],
+  skimble: [['Rillter', 'Rill Skip'], ['Crestide', 'Crest Tide']], lilyshell: [['Lotushell', 'Lotus Wave'], ['Reefbloom', 'Reef Surge']],
+  snapjaw: [['Ridgejaw', 'Ridge Bite'], ['Cragjaw', 'Crag Crunch']], bogwhisk: [['Reedwhisk', 'Reed Swirl'], ['Fencrest', 'Fen Tempest']],
+  murkheron: [['Dusquill', 'Dusk Quill'], ['Nightplume', 'Night Plume']], glimmerfly: [['Lamplume', 'Lamp Burst'], ['Beaconmoth', 'Beacon Flare']],
+};
+for (const [b0, forms] of Object.entries(GROWN)) { const B = SPECIES[b0]; let prev = b0; if (!B) continue;
+  forms.forEach(([name, move], i) => { const id = name.toLowerCase(), cell = i ? 56 : 48, mine = !!ASSETS['mon_' + id], f1 = forms[0][0].toLowerCase(),
+      art = mine ? null : i && ASSETS['mon_' + f1] ? f1 : b0, A = art && SPECIES[art];
+    SPECIES[prev].evo = [id, i ? 40 : 20];
+    SPECIES[id] = { name, type: B.type, role: B.role, move, fx: B.fx, ...(mine ? { cell, base: cell - 3, idle: 10 } : { cell: A.cell, ...(A.base ? { base: A.base } : {}), ...(A.idle ? { idle: A.idle } : {}), art: A.art || art, standin: true }),
+      stage: i + 2, line: B.line || b0, ...(B.reg ? { reg: B.reg } : {}), blurb: `${B.blurb.replace(/^an? /, 'the grown form of the ').replace(/\.$/, '')}.` };
+    prev = id; }); }
 // where each can be rescued: rarity, weight (out of 100 across the whole pool), depths, and the kinds of room it likes
 // Five a region (11 Dec 2026, the developer: "only have 5 per region 10 was a bit much"; the plan is the Docs page "Beneath the Bloom:
 // Bloombeasts by Region"). The eight that moved on (Cragbadger, Sootander, Croakle, Duskowl, Whisperlynx, Eelspark, Skimwing, Quartzstag)
@@ -1187,6 +1204,12 @@ try {
   else { const o = JSON.parse(localStorage.getItem('fmTestFarm1')); if (o && o.mon) { Object.assign(S.mon, { name: o.mon.name || 'Emberkin', lv: o.mon.lv || 5, xp: o.mon.xp || 0 }); S.named = !!o.named; } }
 } catch (e) {}
 if (!localStorage.getItem(SAVE)) { S.mon.sp = 'flickit'; S.mon.name = 'Flickit'; }   // a new game starts with the new starters (old saves keep theirs)
+// A Bloombeast still called by a species' name takes the name of the form it is now (14 Dec 2026: the starters now grow into Flarekit,
+// Boughbell and Rillter rather than Cinderclaw, Leafskiff and Sailray, and treats level Bloombeasts that aren't beside you, which never renamed them).
+// A name you gave it yourself is kept.
+const monRename = c => { const sp = c && (c.sp || (c === S.mon ? 'emberkin' : null)); if (!sp || !SPECIES[sp]) return; const now = SPECIES[formAt(sp, c.lv || 1)].name;
+  if (c.name !== now && Object.values(SPECIES).some(Q => Q.name === c.name)) c.name = now; };
+monAll().forEach(monRename);
 // ---------- inventory: 36 fixed slots like the original game; the hotbar is slots 0-11 ----------
 const INV = 36, HOT = 12;
 function invAdd(id, n = 1) {

@@ -502,13 +502,16 @@ function herdJobCard(c, Q, inTeam) { const J0 = JOBS[Q.type], n = herdWork(), on
 function monOther(st, c, side) { const f = formAt(c.sp, c.lv), Q = SPECIES[f], team = S.team || [], inTeam = team.includes(c), nx = Math.round(xpNext(c.lv) * .9);
   const head = `<div class="jport sm">${monPic(f, 60)}</div><div class="jsd"><b>${c.name}${c.fabled ? ' ★' : ''} · Lv ${c.lv}</b><span class="badges row">${jIcon(elBadge(Q.type))}<small>${Q.type}</small>${jIcon('role_' + Q.role)}<small>${ROLES[Q.role].name}</small></span>${jMeter('XP', c.xp || 0, nx, 'xp')}<small>${inTeam ? 'Travelling in your party' : 'Resting at home'} · Special: <b>${Q.move}</b></small><span style="display:flex;gap:6px;margin-top:6px"><button class="jbtn" data-a="elguide" data-k="${Q.type}" style="font-size:13px">Elemental Guide</button><button class="jbtn" data-a="dex" style="font-size:13px">Collection ${dexLabel()}</button></span></div>`;
   const t = ['grow', 'abil', 'job', 'team'].includes(st.t) ? st.t : 'grow'; let main = '', foot = '';
-  if (t === 'grow') { const evo = Q.evo; main = `<h3 class="jh3">How it grows</h3>${monGrowHtml(c.sp)}${potHtml(c)}<div class="jstats">${Object.keys(MON_STATS).map(k => `<small>${MON_STATS[k][0]} <b>${monStatOf(c, k)}</b></small>`).join(' · ')}</div><div class="jpts">${c.pts ? `<b>${c.pts}</b> point${c.pts === 1 ? '' : 's'} saved: spend them once ${c.name} is beside you.` : 'No points saved. It gets 3 each level.'}</div>`
+  if (t === 'grow') { const evo = Q.evo, p0 = st.pend || (st.pend = {}), pts0 = c.pts || 0, left0 = pts0 - pendSum(p0), opts0 = pts0 ? `<b>${left0}</b> point${left0 === 1 ? '' : 's'} to spend` : 'No points to spend. It gets 3 each level.';   /* any Bloombeast's points can be spent from its own page (14 Dec 2026, the developer) */
+    if (pendSum(p0)) foot = `<button class="jbtn" data-a="mundo">Undo</button><button class="jbtn go" data-a="mok">Confirm +${pendSum(p0)}</button>`;
+    main = `<h3 class="jh3">How it grows</h3>${monGrowHtml(c.sp)}${potHtml(c)}<div class="jpts">${opts0}</div>${Object.keys(MON_STATS).map(k => jStatRow(jIcon('st_' + MSK[k]), MON_STATS[k][0], monStatOf(c, k), p0[k] || 0, pts0 ? left0 > 0 : null, k, 'm')).join('')}`
     + `<h3 class="jh3">Evolution</h3>${evo ? `<p class="jp">Stage ${Q.stage || 1}. Evolves into <b>${SPECIES[evo[0]].name}</b> at level ${evo[1]}.</p>${jMeter('Lv', c.lv, evo[1], 'xp', `${c.lv}/${evo[1]}`)}` : `<p class="jp">Stage ${Q.stage || 1}: its final form.</p>`}`; }
   if (t === 'abil') main = chainOf(c.sp).map(([s, lv]) => { const A = SPECIES[s], on = c.lv >= lv; return `<div class="jabil${on ? '' : ' off'}"><span class="ji">${on ? jIcon(elBadge(A.type)) : SVGI.lock}</span><div><b>${A.move}</b><small>${A.type} · ${ROLES[A.role].name} · ${on ? 'learned' : `unlocks at level ${lv} as ${A.name}`}</small><small class="dim">${ROLES[A.role].desc}</small></div></div>`; }).join('');
   if (t === 'job') main = `<div class="jcard ${inTeam ? 'on' : ''}"><b>Expedition party</b><small>${inTeam ? 'Comes on expeditions; send it out to have it beside you.' : 'Resting at home: add it to your party to take it along.'}</small></div>
     ${herdJobCard(c, Q, inTeam)}`;
   if (t === 'team') main = monTeamTab(c);
   if (t === 'job' && !inTeam && herdWork() && JOBS[Q.type] && !S.run) foot = c.job && herdJobs().includes(c) ? `<button class="jbtn" data-a="harea" data-k="${c.id}">Move work area</button><button class="jbtn go" data-a="hrecall" data-k="${c.id}">Stop work</button>` : `<button class="jbtn go" data-a="hwork" data-k="${c.id}">Give it a farm job</button>`;
+  else if (foot) { /* the Growth tab's Confirm */ }
   else if (inTeam && !S.mon.job) foot = `<button class="jbtn go" data-a="tswap" data-k="${c.id}">Send out ${c.name}</button>`;
   else if (!inTeam && !S.run) foot = 1 + team.length < TEAM_MAX ? `<button class="jbtn go" data-a="tjoin" data-k="${c.id}">Add to party</button>` : '<small>Your party is full</small>';
   return { title: c.name, sub: Q.name, sum: J.tall ? head : side, tabs: [['grow', 'Growth'], ['abil', 'Abilities'], ['job', 'Job'], ['team', 'Team']], tab: t, main: J.tall ? main : `<div class="jmhead">${head}</div>` + main, foot, cls: J.tall ? '' : 'monld' }; }
@@ -554,7 +557,7 @@ JP.mon = {
     const r = { title: S.mon.name, sub: P.name, sum: J.tall ? sum : side, tabs: [['grow', 'Growth'], ['abil', 'Abilities'], ['job', 'Job'], ['team', 'Team']], tab: st.t, main: J.tall ? main : `<div class="jmhead">${sum}</div>` + main, foot, cls: J.tall ? '' : 'monld' };
     return r; },
   tab(st, t) { st.t = t; },
-  act(a, el, st) { const p = st.pend, k = el.dataset.k, pts = S.mon.pts || 0;
+  act(a, el, st) { const who = st.view === 'prof' && monById(st.id) || S.mon, p = st.pend || (st.pend = {}), k = el.dataset.k, pts = who.pts || 0;   /* the Bloombeast whose page is open (any of them, 14 Dec 2026) */
     if (elGuideAct(a, el)) return;
     if (a === 'dex') return dexSheet();
     if (a === 'party') return J.close(openParty);
@@ -569,8 +572,8 @@ JP.mon = {
     if (a === 'minc' && pts - pendSum(p) > 0) { p[k] = (p[k] || 0) + 1; return J.draw(); }
     if (a === 'mdec' && p[k]) { p[k]--; if (!p[k]) delete p[k]; return J.draw(); }
     if (a === 'mundo') { st.pend = {}; return J.draw(); }
-    if (a === 'mok') { const n = Math.min(pts, pendSum(p)); if (!n) return; for (const [s, v] of Object.entries(p)) { S.mon.st[s] = (S.mon.st[s] || 0) + v; if (s === 'vit') S.mon.hp += 6 * v; } S.mon.pts = pts - n; st.pend = {}; save(); ui(); toast(`+${n} point${n > 1 ? 's' : ''} for ${S.mon.name}`, 1200); return J.draw(); }
-    if (a === 'sinfo') return jSheet(MON_STATS[k][0], `<div class="jinfo"><span class="ji big">${jIcon('st_' + MSK[k], '2px')}</span><div><p class="jp">${MON_STATS[k][1]}</p><p class="jp dim">${MON_MORE[k]}</p><p class="jp">Now <b>${monStat(k)}</b>.</p></div></div>`);
+    if (a === 'mok') { const n = Math.min(pts, pendSum(p)); if (!n) return; who.st = who.st || {}; for (const [s, v] of Object.entries(p)) { who.st[s] = (who.st[s] || 0) + v; if (s === 'vit' && typeof who.hp === 'number') who.hp += 6 * v; } who.pts = pts - n; st.pend = {}; save(); ui(); toast(`+${n} point${n > 1 ? 's' : ''} for ${who.name}`, 1200); return J.draw(); }
+    if (a === 'sinfo') return jSheet(MON_STATS[k][0], `<div class="jinfo"><span class="ji big">${jIcon('st_' + MSK[k], '2px')}</span><div><p class="jp">${MON_STATS[k][1]}</p><p class="jp dim">${MON_MORE[k]}</p><p class="jp">Now <b>${st.view === 'prof' && monById(st.id) ? monStatOf(monById(st.id), k) : monStat(k)}</b>.</p></div></div>`);
     if (a === 'towork') return jConfirm('Give it a farm job?', `${S.mon.name} will work as a <b>${JOBS[SPECIES[monSp()].type].name}</b> on a patch you choose. While it works it stays on the farm and won't follow you or fight.${(S.team || []).length ? ` ${S.team[0].name} can be sent out in its place from the Team page.` : ''} You can bring it back from here.`, 'Choose a patch', () => J.close(chooseWorkArea));
     if (a === 'area') return J.close(chooseWorkArea);
     if (a === 'hwork' || a === 'harea') { const c = monById(+k); if (!c || !(S.ranch || []).includes(c)) return; if (a === 'hwork' && !c.job && herdJobs().length >= herdWork()) return toast(`The ranch can spare ${herdWork()} worker${herdWork() > 1 ? 's' : ''} at a time. Stop someone else's work first.`, 2600); return J.close(() => chooseWorkArea(c)); }
