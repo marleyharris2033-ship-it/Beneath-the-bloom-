@@ -18,7 +18,7 @@ const RAID_LV_CAP = 34, RAID_HIT = .8;
 const raidLv = tut => Math.min(RAID_LV_CAP, Math.max(RW_REG.hollows.lv[1] - (tut ? 2 : 0), S.hero.lv - (tut ? 2 : 0)) + (tut ? 0 : Math.floor((S.raidsWon || 0) / 2)));
 // the crystal's level (S.raid.clv, new field): each level shelters one more Bloombeast defender and gives the crystal more health
 const CRYSTAL_UP = { 2: { gold: 2000, crystal: 8, iron_bar: 10, mirewillow_log: 20 }, 3: { gold: 5000, crystal: 15, gold_bar: 8, bog_pearl: 5 }, 4: { gold: 10000, crystal: 25, gold_bar: 15, amber: 10 } };
-const crystalLv = () => Math.min(4, (S.raid && S.raid.clv) || 1), crystalHp = () => Math.round(RAID_CRYSTAL_HP * (1+fortStats().wall/100) * (1 + .5 * (crystalLv() - 1)) * (1 + .1 * (S.raidsWon || 0)));
+const crystalLv = () => Math.min(4, (S.raid && S.raid.clv) || 1), crystalHp = () => Math.round(RAID_CRYSTAL_HP * ((S.raid?.fought||0)>=1?1.1:1) * (1+fortStats().wall/100) * (1 + .5 * (crystalLv() - 1)) * (1 + .1 * (S.raidsWon || 0)));
 const TOWER = { tw_watch: { name: 'Watchtower', r: 88, cd: 1.1, dmg: 1, shot: 1, desc: 'A raid defence: shoots the nearest foe within five tiles during a night raid.' },
   tw_brazier: { name: 'Ember Brazier', r: 56, cd: 2.4, dmg: 1.6, burst: 34, desc: 'A raid defence: bursts fire over every foe near it during a night raid.' },
   tw_trap: { floor:true, name: 'Bramble Trap', r: 12, cd: .9, dmg: .4, slow: 1, desc: 'A raid defence: slows and scratches foes that cross it.' },
@@ -127,7 +127,8 @@ const raidCrystal = () => { const k = Object.keys(S.objs || {}).find(k => S.objs
 function raidDue() { if (!raidOpen()) return false; const R = raidS(); if (R.last === S.day) return false;
   if (R.tut==='done' && (!R.ch2 && (!raidCrystal() || R.growing))) return false;
   return R.tut !== 'done' ? S.day >= S.sh.end + RAID_FIRST : !!R.next && S.day >= R.next; }
-function raidQuest() { const R0 = raidS();
+function raidQuest() { const R0 = raidS(), notice=raidNotice(R0);
+  if (notice) return `<b>Night watch</b><div>${notice}</div>`;
   if (raidOpen() && !raidDue()) { if (R0.tut !== 'done') { const d = S.sh.end + RAID_FIRST - S.day; return `<b>Something Stirs</b><div>Hollis has a bad feeling about the nights</div><small>• Be at Hollis's camp at 8 pm in ${d} day${d === 1 ? '' : 's'}</small>`; }
     if (!raidCrystal() && invCount('raid_crystal')) return `<b>The Crystal Seed</b><div>Something to protect the valley</div><small>• Place the Settlement Crystal on the town ground</small><small>• Build defences round it (Recipes › Outdoors › Village)</small>`; return ''; }
   if (!raidDue()) return ''; const R = raidS(), tut = R.tut !== 'done', c = raidCrystal();
@@ -245,7 +246,7 @@ function raidStart(sc, P) { const R = raidS(), tut = !P && R.tut !== 'done'; let
   const won = S.raidsWon || 0, waves = tut || P ? 3 : Math.min(7, 4 + Math.floor(won / 2)), lv = raidLv(tut || P);
   const max = tut || P ? 1e9 : crystalHp(), hp = tut || P ? max : Math.max(1, Math.round(max * (R.chp == null ? 1 : R.chp)));
   const G = sc.raid = { tut: tut || !!P, practice: !!P, wave: 0, waves, lv, q: [], qt: 0, pause: 2.5, tx, ty, x: tx * T + 8, y: ty * T + 8, hp, max, spawns: null, cd: {}, temp: [], plan, kills: 0 };
-  if (!G.tut) { G.targets=raidBuildings(); G.forts=villageForts(); G.extraPause=fortStats().bell*2; }
+  if (!G.tut) { G.crew=raidCrew(); G.help={}; G.honours=R.fought||0; G.targets=raidBuildings(); G.forts=villageForts(); G.extraPause=fortStats().bell*2; }
   G.flow = raidFlow(sc, tx, ty); { const far = [...G.flow.entries()].filter(([, d]) => d >= 16 && d <= 22).map(([k]) => k.split(',').map(Number));   /* foes come from open ground 16-22 steps away */
     G.spawns = far.length ? Array.from({ length: 6 }, (_, i) => far[Math.floor((i + Math.random()) * far.length / 6)]) : raidSpawns(sc, tx, ty, 17); }
   if (tut || P) for (const [dx, dy] of [[-3, -1], [3, -1], [0, 3]]) { const x = (tx + dx) * T + 8, y = (ty + dy + 1) * T; G.temp.push({ k: 'tw_watch', x, y: y - 8, spr: sc.add.image(x, y, 'tw_watch').setOrigin(.5, 1).setDepth(y - 2) }); }
@@ -316,7 +317,8 @@ function raidTick(sc, dt) { if (sc.scene.key !== 'farm' || S.run) return; const 
     }
     G.pause-=dt;
     if (G.pause<=0) {
-      G.wave++; G.pause=4+(G.extraPause||0);
+      G.wave++; G.pause=4+(G.extraPause||0)+(G.honours>=3?2:0);
+      if (G.crew) raidAid(sc,G);
       if (G.extraPause) sfx('sparkle');
       queueNightWave(G); raidUi(G);
     }
@@ -362,9 +364,103 @@ function raidMove(sc, w, dt, dp) { const G = sc.raid; if (!G || G.done) return f
   if (w.rt <= 0) { w.rt = 1.4; w.spr.play(w.spr.sp + '_atk_' + w.dir, true); G.hp = Math.max(G.tut ? 1 : 0, G.hp - Math.round(wAtk(w) * RAID_HIT)); sc.fx(G.x, G.y - 8, w.en.fx || 'rock_smash');
     const t = $('raidUI'); if (t) { t.classList.remove('hit'); void t.offsetWidth; t.classList.add('hit'); } }
   return true; }
-function raidReward(half) { const won = S.raidsWon || 0, g = Math.round((180 + 60 * won) * (half ? .5 : 1)), got = [`${g}g`]; S.gold += g;
-  if (!half) { if (invRoom(treatId(1), 2)) { addItem(treatId(1), 2); got.push('2 Bud Treats'); } const els = Object.keys(RUNE_GEM), r = runeId(els[Math.floor(Math.random() * els.length)], won >= 3 ? 1 : 0); if (invRoom(r)) { addItem(r, 1); got.push(itemName(r)); } }
-  return got.join(', '); }
+// Only victories fought at the Settlement Crystal advance these permanent rewards.
+const RAID_HONOURS=[
+  [1,'Copper Canopy','The crystal gains 10% maximum health.'],
+  [3,'Lantern Watch','Two extra seconds between waves.'],
+  [6,'Evergreen Heart','Restore 3% crystal health between waves.']
+];
+function raidCrew() {
+  return ['bram','iris','rowan'].filter(id=>S.res?.[id]?.state==='resident');
+}
+function raidAid(sc,G) {
+  if (G.tut || G.wave<2 || !G.crew) return;
+  const actions=[], note=msg=>{actions.push(msg); G.help[msg]=(G.help[msg]||0)+1;};
+  function mend(unit,max,portion) {
+    if (!unit || unit.hp<=0 || unit.hp>=max) return false;
+    unit.hp=Math.min(max,unit.hp+Math.ceil(max*portion)); return true;
+  }
+  if (G.crew.includes('bram')) {
+    const b=G.targets.filter(b=>b.o.wear && !brokenFort(b.o) && S.objs[b.key]===b.o)
+      .sort((a,b)=>b.o.wear-a.o.wear)[0];
+    if (b) {
+      if (!--b.o.wear) delete b.o.wear;
+      sc.drawObj(b.key); note('Bram patched a defence');
+    }
+  }
+  if (G.crew.includes('iris') && mend(S.hero,heroMax(),.1)) note('Iris healed you');
+  if (G.crew.includes('rowan')) {
+    let helped=false;
+    for (const d of G.defs||[]) if (!d.down && mend(d,d.max,.15)) helped=true;
+    if (helped) note('Rowan tended the guards');
+  }
+  if (G.honours>=6 && mend(G,G.max,.03)) note('Evergreen Heart restored the crystal');
+  if (actions.length) { ui(); toast(actions.join(' · '),2300); }
+}
+function raidNotice(R) {
+  if (!raidOpen()) return '';
+  const first=R.tut!=='done', date=first?S.sh.end+RAID_FIRST:R.next;
+  if (date!==S.day+1 || (!first && !R.ch2 && (!raidCrystal()||R.growing))) return '';
+  return first ? 'First raid tomorrow at 8 pm. Meet Hollis at camp.' :
+    'Raid tomorrow at 8 pm. Check your defences and assign guards at the crystal.';
+}
+function raidReport(G,title,loot='',xp='',automatic=false) {
+  const R=raidS(), crystal=G?.tut?null:Math.round((R.chp??1)*100);
+  R.report={title,day:S.day,loot,xp,crystal,automatic,
+    wave:G?.wave||0,total:G?.waves||0,kills:G?.kills||0,
+    damaged:Object.values(S.objs||{}).filter(o=>o?.wear && DEFENCE[o.t]).length,
+    help:G?.help||{},award:G?.award||'',first:!!G?.tut};
+  R.unread=true;
+}
+function raidParcel() {
+  const R=raidS(), pending={};
+  for (const [id,n] of Object.entries(R.parcel||{})) {
+    const rest=invAdd(id,n); if (rest) pending[id]=rest;
+  }
+  R.parcel=pending; save(); ui();
+  toast(Object.keys(pending).length?'Make room for the remaining rewards.':'Raid rewards collected.');
+}
+function reportPanel() {
+  const R=raidS(), a=R.report, wins=R.fought||0;
+  const pending=Object.entries(R.parcel||{}).map(([id,n])=>n+' × '+itemName(id));
+  const help=Object.entries(a?.help||{}).map(([msg,n])=>msg+' × '+n).join('<br>');
+  const rows=RAID_HONOURS.map(([need,name,desc])=>`<p><b>${wins>=need?'✓':wins+'/'+need} ${name}</b><br>${desc}</p>`).join('');
+  modal(`<div style="max-height:68vh;overflow-y:auto;font-size:14px">
+    <h2>${a?.title||'Night watch'}</h2>
+    ${a?`<p>Day ${a.day} · ${a.automatic?'Village defence':'Personal defence'}</p>
+      ${a.total?`<p>Wave ${a.wave}/${a.total} · ${a.kills} foes beaten</p>`:''}
+      <p>${a.crystal==null?'Hollis’s camp':'Crystal '+a.crystal+'%'} · ${a.damaged} defences needing repair</p>
+      ${help?'<p>'+help+'</p>':''}
+      ${a.loot?'<p><b>Rewards</b><br>'+a.loot+a.xp+'</p>':''}
+      ${a.award?'<p><b>✦ Unlocked · '+a.award+'</b></p>':''}
+      ${a.first&&R.tut==='done'&&!R.ch2?'<p>Visit the Rootgate and plant its Crystal Seed.</p>':''}`:''}
+    ${pending.length?`<p>Held for you · ${pending.join(', ')}</p><button class="mbtn go" id="raidCollect">Collect</button>`:''}
+    <h3>Crystal honours</h3><p>Win in person at the Settlement Crystal to earn these permanent rewards.</p>${rows}</div>${closeBtn}`,()=>{
+    $('mClose').onclick=closeModal;
+    if (pending.length) $('raidCollect').onclick=()=>{raidParcel(); reportPanel();};
+  });
+}
+function raidFollowup(sc) {
+  if (!S.raid || sc.raid || sc.arena || sc.sleeping || modalOpen() || document.body.classList.contains('talking') || document.body.classList.contains('cine')) return;
+  const R=raidS();
+  if (R.unread && R.report) { R.unread=false; reportPanel(); save(); return; }
+  if (R.warnDay===S.day) return;
+  const notice=raidNotice(R);
+  if (notice) { R.warnDay=S.day; toast(notice,4800); questUi(); save(); }
+}
+function raidReward(half) {
+  const R=raidS(), won=S.raidsWon||0, gold=Math.round((180+60*won)*(half ? .5 : 1));
+  const got=[gold+'g']; S.gold+=gold;
+  if (!half) {
+    const els=Object.keys(RUNE_GEM), rune=runeId(els[Math.floor(Math.random()*els.length)],won>=3?1:0);
+    for (const [id,n] of [[treatId(1),2],[rune,1]]) {
+      const rest=invAdd(id,n);
+      if (rest) { R.parcel ||= {}; R.parcel[id]=(R.parcel[id]||0)+rest; }
+      got.push(n+' × '+itemName(id));
+    }
+  }
+  return got.join(', ');
+}
 function raidEnd(sc, how) { const G = sc.raid, R = raidS(); if (!G || G.done) return; G.done = true;
   for (const t of G.temp) t.spr.destroy(); for (const w of sc.wilds.filter(w => w.raid)) { w.hp = 0; if (w.aura) w.aura.destroy(); sc.tweens.add({ targets: w.spr, alpha: 0, duration: 600, onComplete: () => { w.spr.destroy(); const i = sc.wilds.indexOf(w); if (i >= 0) sc.wilds.splice(i, 1); } }); }
   const damage=(G.targets||[]).filter(b=>b.o.wear).length;
@@ -372,26 +468,31 @@ function raidEnd(sc, how) { const G = sc.raid, R = raidS(); if (!G || G.done) re
   const defXp = defEnd(sc, G, how === 'won'); raidUi(null); sc.raid = null; const tut = G.tut;
   if (G.practice) { if (how === 'won') { stat('pgraid'); S.gold += 50; toast('Practice done! +50g. The real thing comes at night.', 3000); } else if (how !== 'won') toast('Practice over.', 2000); save(); ui(); return; }
   if (how === 'won') { S.raidsWon = (S.raidsWon || 0) + 1; stat('raid'); R.chp = G.tut ? R.chp : G.hp / G.max; const got = raidReward(false); SND.jingle && SND.jingle('chief');
+    if (!tut) {
+      R.fought=(R.fought||0)+1;
+      G.award=RAID_HONOURS.find(([n])=>n===R.fought)?.[1];
+    }
+    raidReport(G,tut?'Camp saved':'Village defended',got,defXp);
     if (tut) { R.tut = 'done'; R.seed = 'owed'; R.next = S.day + RAID_EVERY[0]; R.chp = 1; save(); questUi();
       const tell=()=>toast(`Raid beaten! +${got}. Visit the Rootgate for its Crystal Seed.`,4200);
       if (sc.guide) sc.guideTalk([["{happy}That's the last of them. Look up at the Rootgate!", "{idea}See that blue light in the branches? The old tree has grown a seed for us.", "Go to the hollow and catch it. Plant it in the village, where we can stand guard around it."]],tell);
       else tell(); }
     else { R.next = S.day + RAID_EVERY[0] + Math.floor(Math.random() * (RAID_EVERY[1] - RAID_EVERY[0] + 1)); toast(`The raid is beaten! +${got}.${defXp}`, 3600); }
     ui(); save(); return; }
-  if (how === 'lost') { R.chp = .25; R.next = S.day + RAID_EVERY[0]; save(); questUi(); toast('The crystal cracked and the raiders fled with the dawn. Mend it before the next raid (USE on it with a crystal).', 4600); return; }
+  if (how === 'lost') { R.chp = .25; raidReport(G,'Crystal cracked'); R.next = S.day + RAID_EVERY[0]; save(); questUi(); toast('The crystal cracked and the raiders fled with the dawn. Mend it before the next raid (USE on it with a crystal).', 4600); return; }
   // knocked out: settled on its own, like a missed raid
-  if (tut) { R.last = null; save(); return; }   /* the first raid waits for you */
-  raidAuto(); }
+  if (tut) { raidReport(G,'Camp defence interrupted'); R.last = null; save(); return; }   /* the first raid waits for you */
+  raidAuto(G); }
 // a raid you weren't there for (asleep, away, knocked out): enough defences hold it
-function raidAuto() { const R = raidS(); if (!raidOpen() || R.tut !== 'done') return;
+function raidAuto(G) { const R = raidS(); if (!raidOpen() || R.tut !== 'done') return;
   let pow = defList().length * 1.5 + fortStats().wall/20 + fortStats().bell*.4 + villageForts().filter(f=>['shrine','decoy','gate'].includes(f.kind)).reduce((a,f)=>a+f.tier*.4,0); for (const o of Object.values(S.objs || {})) if (o && TOWER[o.t] && !brokenFort(o)) pow += o.t === 'tw_brazier' ? 1.5 : o.t === 'tw_trap' ? .5 : (TOWER[o.t].power || 1);
   const need = 5 + (S.raidsWon || 0); R.last = S.day; R.next = S.day + RAID_EVERY[0] + 1;
-  if (raidCrystal() && pow >= need) { S.raidsWon = (S.raidsWon || 0) + 1; const got = raidReward(true); R.chp = Math.max(.4, (R.chp == null ? 1 : R.chp) - .15); setTimeout(() => toast(`A raid came in the night and your defences held. +${got}.`, 4200), 2600); }
-  else { R.chp = Math.max(.1, (R.chp == null ? 1 : R.chp) - .4); setTimeout(() => toast(`A raid came in the night. With ${pow ? 'too few defences' : 'no defences'} the crystal took a beating. Build more round it.`, 4400), 2600); }
+  if (raidCrystal() && pow >= need) { S.raidsWon = (S.raidsWon || 0) + 1; const got = raidReward(true); R.chp = Math.max(.4, (R.chp == null ? 1 : R.chp) - .15); raidReport(G,'The village held',got,'',true); setTimeout(() => toast(`A raid came in the night and your defences held. +${got}.`, 4200), 2600); }
+  else { R.chp = Math.max(.1, (R.chp == null ? 1 : R.chp) - .4); raidReport(G,'The crystal was damaged','','',true); setTimeout(() => toast(`A raid came in the night. With ${pow ? 'too few defences' : 'no defences'} the crystal took a beating. Build more round it.`, 4400), 2600); }
   save(); }
 // the morning: a missed raid is settled, the crystal mends a little
 function raidMorning() { const R = raidS(); if (!raidOpen()) return;
-  if (raidDue() && R.tut === 'done' && S.time >= RAID_AT) raidAuto();   /* the raid night passed without you */
+  if (raidDue() && R.tut === 'done') raidAuto();   /* the raid night passed without you */
   for (const [key,o] of Object.entries(S.objs||{})) {
     if (!o?.wear || !DEFENCE[o.t]) continue;
     if (--o.wear<=0) delete o.wear;
@@ -455,8 +556,11 @@ function openCrystal(pick) { const R = raidS(), c = R.chp == null ? 1 : R.chp, n
     <div class="row shop"><span><b>Level ${lv}</b><br><small>${crystalHp()} health · ${capacity} guard post${capacity === 1 ? '' : 's'}</small></span></div>
     <div class="row shop"><span><b>Health</b><br><small>${Math.round(c * 100)}%${c < 1 ? ' · mends a fifth each morning' : ''}</small></span>${c < 1 ? `<button class="mbtn go" id="cMend"${invCount('crystal') ? '' : ' disabled'}>Mend (1 crystal)</button>` : ''}</div>
     <div class="row shop"><span><b>Next raid</b><br><small>${next == null ? 'Not yet' : next === 0 ? 'Tonight at 8 pm!' : `In ${next} day${next === 1 ? '' : 's'}`} · ${S.raidsWon || 0} beaten · foes about level ${raidLv(false)}</small></span></div>
+    <button class="mbtn" id="watchReport">Raid report &amp; honours</button>
+    <p>Night watch · ${raidCrew().map(id=>({bram:'Bram repairs',iris:'Iris heals you',rowan:'Rowan heals guards'})[id]).join(' · ')||'Settle Bram, Iris or Rowan to get help.'}</p>
     <h3 style="margin:8px 0 2px">Defenders</h3>${Array.from({ length: capacity }, (_, i) => slot(i)).join('')}
     ${up ? `<div class="row shop"><span><b>Grow it to level ${lv + 1}</b><br><small>One more guard post and half again its health. ${Object.entries(up).map(([k, n]) => k === 'gold' ? `${n}g` : `${n} ${itemName(k)}`).join(', ')}${lack.length ? `<br>Still needs ${lack.join(', ')}` : ''}</small></span><button class="mbtn go" id="cUp"${lack.length ? ' disabled' : ''}>Grow it</button></div>` : '<p class="dtip">The crystal is fully grown.</p>'}<div class="row" style="justify-content:flex-end"><button class="mbtn" id="mClose">Close</button></div>`, () => {
+    $('watchReport').onclick=reportPanel;
     const b = $('cMend'); if (b) b.onclick = () => { if (!invCount('crystal')) return; invRemove('crystal', 1); R.chp = Math.min(1, c + .5); sfx('heal'); save(); openCrystal(); };
     const u = $('cUp'); if (u) u.onclick = () => { if (costLack(up).length) return; costPay(up); R.clv = lv + 1; sfx('level_up'); save(); ui(); toast(`The crystal grows: level ${lv + 1}.`, 2400); openCrystal(); };
     document.querySelectorAll('#mbox [data-swap]').forEach(b => b.onclick = () => openCrystal(+b.dataset.swap));

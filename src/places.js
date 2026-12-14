@@ -14,6 +14,7 @@ const PLACE_IN = { west: [0, 69, 2, 4], south: [69, 109, 6, 3], east: [W - 2, 53
 const placeOf = (x, y) => Object.keys(PLACE_IN).find(id => { const [x0, y0, w, h] = PLACE_IN[id]; return x >= x0 && x < x0 + w && y >= y0 && y < y0 + h; });
 let placeHere = null;
 function placeTick(sc, dt) { if (sc.scene.key !== 'farm' || S.run) return; arenaTick(sc, dt);
+  raidFollowup(sc);
   seedTick(sc,dt);
   // the end of chapter 2: the first raid beaten and the crystal planted (src/raids.js) brings the chapter's title card, once
   { const R = raidS(); if (R.tut === 'done' && !R.ch2 && !R.growing && raidCrystal() && !sc.raid && !sc.arena && !modalOpen() && !document.body.classList.contains('talking') && sc.titleCard) { R.ch2 = S.day; save();

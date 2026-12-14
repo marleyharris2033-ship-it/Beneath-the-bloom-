@@ -5175,6 +5175,7 @@ Object.assign(Farm.prototype, {
       if (hurt) ui(); if (live.length !== (o.stN || 0) || live.some(id => o.st[id].t <= 0)) { o.stN = live.length; hudSt(); } } },
   floatNum(x, y, v, col) { popNum(this, x, y, (typeof v === 'number' ? '-' : '') + v, col, 12, 750); },
   defeat(w) {
+    if (w.raid && this.raid && !w.raidCounted) { w.raidCounted=true; this.raid.kills++; }
     sfx(w.en && w.en.boss ? 'boom' : 'foeDie'); questEv('beat'); if (S.run && w.en) { bountyEv('kill'); if (w.en.elite && !w.en.boss && !w.small) bountyEv('elite'); if (w.twist && !w.small) bountyEv('twist', 1, w.twist); } if (w.tut && this.tutWon) this.tutWon();
     w.act = 'faint'; w.spr.play(w.spr.sp + '_faint');
     w.spr.once('animationcomplete', () => this.tweens.add({ targets: w.spr, alpha: 0, duration: 400, onComplete: () => { w.spr.destroy(); this.wilds.splice(this.wilds.indexOf(w), 1); this.time.delayedCall(20000, () => this.spawnWild()); } }));
