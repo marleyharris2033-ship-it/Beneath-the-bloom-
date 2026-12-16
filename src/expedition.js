@@ -615,7 +615,7 @@ class Expedition extends Farm {
   go(arrive) { if (this.going) return; this.going = true; save(); fadeThen(() => { window._rwArrive = arrive; this.going = false; this.scene.restart(); }); }
   nextDepth(g) { const R = S.run; if (R.tut && R.depth >= 3) return toast(this.bram && !this.bram.free ? 'Someone is calling from the cage!' : 'Time to go home', 1600);
     const N = rwNode(R), to = (g && g.to && R.graph.nodes[g.to]) ? g.to : N.to[0]; if (!to) return;
-    if (rwRegK() === 'hollows' && R.graph.nodes[to].kind === 'guardian' && !shS().bell) return toast('Black water swallows the way on. Something down there is waiting. Hollis might know what.', 3200);   /* the lair opens with Marigold's bell (the story) */
+    if (rwRegK() === 'hollows' && R.graph.nodes[to].kind === 'guardian' && !shS().bell) return toast('Black water swallows the way on. It needs Marigold\'s bell. Next: ' + shBellStep(), 4200);   /* the lair opens with Marigold's bell (the story) */
     (R.from = R.from || {})[to] = N.id; R.node = to; R.depth = R.graph.nodes[to].d; if (!(R.path = R.path || []).includes(to)) R.path.push(to); save(); this.go('next'); }
   // back the way you came, to the room you entered this one from (you arrive at the passage you left it by)
   goBack() { const R = S.run, N = rwNode(R), prev = (R.from || {})[N.id]; if (R.tut) return toast('No turning back now', 1400); if (!prev || !R.graph.nodes[prev]) return toast('The Rootgate has closed behind you', 1600);

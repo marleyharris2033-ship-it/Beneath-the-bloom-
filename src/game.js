@@ -883,7 +883,7 @@ const KEEPSAKE = {
   // the Hollows villagers (not in the game yet: their sprites, faces and homes wait on art)
   fern: ['vine_hoe', () => (S.vq || {}).fern === 'done', ["{happy}A hoe that waters as it turns. I grew the handle myself.", "{wink}Mind the vine, it bites if you're rough with it."]],
   arthur: ['angler_trident', () => (S.vq || {}).arthur === 'done', ["{happy}Forty years of fish on these tines.", "{wink}Hold it when you check your nets. They'll know."]],
-  pip: ['pips_pack', () => (S.vq || {}).pip === 'done', ["{happy}You found all three of my satchels! Have my old pack.", "{wink}It's bigger on the inside. Probably."]],
+  pip: ['pips_pack', () => (S.vq || {}).pip === 'done', ["{happy}You found my satchel! Have my old pack.", "{wink}It's bigger on the inside. Probably."]],
   hazel: ['chef_hat', () => (S.vq || {}).hazel === 'done', ["{happy}My recipe book, home at last.", "{wink}Wear the hat. Food tastes better in it. That's science."]] };
 // ---------- achievements (8 Dec 2026, the plan: 100 in the journal, rare ones give a prize; the first set, for the Rootwood) ----------
 // cnt(k) and S.cnt (new field) count things the game didn't count before; ACH holds each achievement's name, what it asks, a test and an
@@ -3746,6 +3746,7 @@ function questList() { const out = [], Q = QUESTS[S.intro], L = Q && S.quest && 
   else if (L) add('story', `<b>${L.title || QUEST_TITLE[S.intro] + (Q.length > 1 ? ` ${S.quest.i + 1}/${Q.length}` : '')}</b><div>${L.name}</div>${L.goals.map(g => `<small class="${questDone(g) ? 'ok' : ''}">${questDone(g) ? '✓' : '•'} ${g[2]}${g[1] > 1 ? ` (${Math.min(S.quest.n[g[0]] || 0, g[1])}/${g[1]})` : ''}</small>`).join('')}`, 1);
   else add('story', vQuest() || restoreQuest() || (S.restored === 'done' ? (shQuest() || raidMain() || afterQuest()) : ''), 1);   /* shQuest: the Sunken Hollows story (src/hollows.js) */
   for (const [id, h] of homeQuests()) add('home_' + id, h);
+  if (typeof shSide === 'function') for (const [id, h] of shSide()) add(id, h);
   if (S.runeQ === 'stone' || S.runeQ === 'socket') { const has = hasRune();
     add('rune', `<b>Power Within the Stone</b><div>Bram's Runestones</div><small class="${has ? 'ok' : ''}">${has ? '✓' : '•'} Find a Runestone (the Rootwood's Chief carries one)</small><small>• ${S.runeQ === 'socket' ? 'Set it in a weapon at Bram\'s smithy' : 'Bring it to Bram at his smithy'}</small>`); }
   if (!raidMain()) add('raid', raidQuest()); add('bounty', bountyQuest()); add('axe', axeQuest()); add('axe2', S.axeQ2 === 'need' ? `<b>Swamp Timber</b><div>Mirewillow needs an iron axe</div><small class="${hasTool('iron_axe') ? 'ok' : ''}">${hasTool('iron_axe') ? '✓' : '•'} Have Bram make you an iron axe <span style="opacity:.75">(your copper axe, 3 iron bars, 5 wood)</span></small><small>• Chop a Mirewillow</small>` : '');

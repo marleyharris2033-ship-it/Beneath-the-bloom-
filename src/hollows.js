@@ -1,7 +1,7 @@
 // ---------- The Sunken Hollows story (10 Dec 2026) ----------
 // The developer's decisions (Docs page "Beneath the Bloom: The Sunken Hollows Story", the Decided table): Hollis tried to hold the Rootgate
 // open for his partner Marigold, a great swamp toad, on the night its light died, and it closed before she reached it. The King's seal
-// drove her mad: she is the Bog Mother. Pip is lost in the fog first (three satchels, the last holding a black seal), then Fern (Marshlily
+// drove her mad: she is the Bog Mother. Pip is lost in the fog first (one satchel, holding a black seal; three until 16 Dec 2026), then Fern (Marshlily
 // bulbs), then Arthur (a Glowfin, and his story of the giant toad). Hollis tells you everything by his campfire after dark and gives you
 // Marigold's bell, which opens her lair; at half health the bell makes her freeze. Beaten, she is herself again; Hollis comes through the
 // roots to meet her, and Hazel, who she was hiding, is freed. Marigold lives at Hollis's camp: fed a fish once a day she makes Bog Pearls,
@@ -19,7 +19,7 @@ const SH_NEED = { bulbs: 3 };
 Object.assign(RW_FREE, {
   pip: { quest: 0, shout: ['Hello? Is that a lantern? Is it a friendly lantern?', "Don't go into the fog! I did, and look at me.", "I'm over here! By the light!"],
     met: [["{shock}A person! A real, solid person!", "{happy}Pip Thistledown. I kept the general store, back when there was a village to keep it for."], ["{worried}I came looking for my stock and got lost in the fog. Days ago. Weeks? The fog eats days."]],
-    free: [["{happy}Out! Out of the fog! I could kiss a turnip.", "{worried}I dropped my satchels all over the Hollows, running. Three of them. Everything I own is in them."], ["{idea}Hollis has a camp in the valley? Then that's where I'll be. If you see my satchels on your travels..."]] },
+    free: [["{happy}Out! Out of the fog! I could kiss a turnip.", "{worried}I dropped my satchel somewhere in the Hollows, running. Everything I own is in it."], ["{idea}Hollis has a camp in the valley? Then that's where I'll be. If you see my satchel on your travels..."], ["{worried}And tell Hollis what's in the black water at the end of the swamp. A toad, big as a barn. She looked right at me.", "{think}He'll want to know. Trust me."]] },
   fern: { quest: 'bulbs', shout: ['Over here, in the reeds!', 'Mind the boardwalk, it bites!', "Please, I can hear you! I'm in the old stilt house!"],
     met: [["{shock}Oh! You're not a goblin. You're not even soggy.", "{happy}Fern Mossley. I grew everything green in the village, once."], ["{worried}They caught me picking Marshlilies and shut me in here. I've talked to the reeds so much they've started answering."]],
     free: [["{happy}Free! And dry! Well, drier.", "{think}You came through the Rootgate? Who's keeping it now?"], ["{shock}Hollis? Keeper Hollis? He's alive?", "{worried}Everyone thought he went down with the gate. I'll go to him. Bring me some Marshlily bulbs, would you? I can't grow a thing without them."]] },
@@ -40,17 +40,17 @@ Object.assign(V_REWARD, { pip: { gold: 150, reed_basket: 1 }, fern: { gold: 120,
 Object.assign(V_GIFT, { pip: "{happy}And a basket! Twelve slots, hand-woven. On the house. Don't tell the house.", fern: "{happy}Have two of the bulbs back, to start your own. They like wet feet.", arthur: "{wink}And some stew. Fish stew. You'd be surprised how much fish I know about.", hazel: "{happy}And a little something from the pot. My first stew in years." });
 ITEMS.bog_pearl = { name: 'Bog Pearl', sell: 0, icon: 'i_bog_pearl', stack: 999, desc: "Marigold makes these when she's fed. Hollis swaps them for rare things at his camp." };
 
+const SH_SATCHELS = 1;   // Pip's satchels to find (the developer, 16 Dec 2026: "3 is too many 1 is enough"); an older save part-way through counts as done
 // which villager this swamp run holds
 function shCaged() { const V = S.villagers || {}, q = S.vq || {}, H = shS(); if (!shOpen()) return null;
-  if (!V.pip) return 'pip'; if (q.pip !== 'done') return null;
-  if (!V.fern) return 'fern'; if (q.fern !== 'done') return null;
-  if (!V.arthur) return 'arthur'; if (q.arthur !== 'done') return null;
-  if (!H.bell) return null; return V.hazel ? null : 'hazel'; }
+  if (!V.pip) return 'pip';
+  if (H.bell && !V.hazel) return 'hazel';   /* behind the Bog Mother: the run's one cage goes to the guardian room */
+  if (!V.fern) return 'fern'; if (!V.arthur) return 'arthur'; return null; }   /* since 16 Dec 2026 they don't wait on each other's errands */
 
 // story finds on runs: one a run, in a room chosen when the run starts (S.run.qf, new field: { node, k, got })
 const SH_FIND = { satchel: { icon: 'i_pips_pack', name: "Pip's satchel", likes: ['clearing', 'logs', 'pond', 'rocky'] }, glowfin: { icon: 'i_glowfin', name: 'a Glowfin', likes: ['pond'] }, book: { icon: 'bu_icon_journal', name: "Hazel's recipe book", likes: ['ruins'] } };
 function shFindNeed() { const V = S.villagers || {}, q = S.vq || {};
-  if (V.pip && typeof q.pip === 'number' && q.pip < 3) return 'satchel'; if (q.arthur === 'fish') return 'glowfin'; if (q.hazel === 'book') return 'book'; return null; }
+  if (V.pip && typeof q.pip === 'number' && q.pip < SH_SATCHELS) return 'satchel'; if (q.arthur === 'fish') return 'glowfin'; if (q.hazel === 'book') return 'book'; return null; }
 function shFindPlan(R) { const k = shFindNeed(); if (!k || !R.graph) return; const all = Object.values(R.graph.nodes).filter(n => n.d >= 3 && n.d < RW_DEPTHS && n.kind !== 'guardian' && n.kind !== 'workshop' && n.kind !== 'roots'), like = all.filter(n => SH_FIND[k].likes.includes(n.kind)), L = like.length ? like : all;
   if (L.length) R.qf = { node: L[R.seed % L.length].id, k }; }
 function shFindDraw(sc, room) { const R = S.run; if (!R.qf || R.qf.got) return; const [x, y] = room.qfind, F = SH_FIND[R.qf.k], key = sc.textures.exists(F.icon) ? F.icon : 'i_bag';
@@ -61,8 +61,8 @@ function shPick(sc, fx, fy) { const R = S.run, room = sc.room, q = S.vq = S.vq |
   R.qf.got = 1; sc.qfind.destroy(); sc.qfind = null; if (sc.qfTag) sc.qfTag.destroy(); room.grid[room.qfind[1]][room.qfind[0]] = 0; sc.fx(fx * T + 8, fy * T, 'level_up'); sfx('quest');
   let msg = '';
   if (R.qf.k === 'satchel') { q.pip = (typeof q.pip === 'number' ? q.pip : 0) + 1;
-    if (q.pip >= 3) { shS().seal = 'got'; msg = "Pip's last satchel! Tucked inside is something that isn't his: a lump of black wax, pressed with a crown. Show Hollis."; }
-    else msg = `Found one of Pip's satchels (${q.pip}/3). Tell him at Hollis's camp.`; }
+    if (q.pip >= SH_SATCHELS) { shS().seal = 'got'; msg = "Pip's satchel! Tucked inside is something that isn't his: a lump of black wax, pressed with a crown. Show Hollis, and take Pip his satchel."; }
+    else msg = `Found one of Pip's satchels (${q.pip}/${SH_SATCHELS}). Tell him at Hollis's camp.`; }
   if (R.qf.k === 'glowfin') { q.arthur = 'got'; msg = 'A Glowfin, shining like a lamp under the lily pads! Take it to Arthur.'; }
   if (R.qf.k === 'book') { q.hazel = 'got'; msg = "Hazel's recipe book, soggy but whole! Take it to her at Hollis's camp."; }
   save(); questUi(); return toast(msg, 3600); }
@@ -72,18 +72,11 @@ function shQuest() { if (S.restored !== 'done') return ''; const H = shS(), V = 
   const box = (t, sub, ls, rw) => `<b>${t}</b><div>${sub}</div>` + ls.map(([ok, x]) => `<small class="${ok ? 'ok' : ''}">${ok ? '✓' : '•'} ${x}</small>`).join('')
     + (rw ? `<small style="opacity:.75">Reward: ${Object.entries(V_REWARD[rw]).map(([k, n]) => k === 'gold' ? n + 'g' : n + ' ' + itemName(k)).join(', ')}</small>` : '');
   if (!H.open) return box('The Southern Roots', 'A new path under the blossom', [[0, 'Talk to Hollis at his camp']]);
-  if (H.seal === 'got' && !H.sealShown) return box('A Black Seal', 'Wax pressed with a crown', [[1, "Found in Pip's last satchel"], [0, 'Show it to Hollis']]);
   if (who === 'pip') return box('Lost in the Fog', 'A lantern deep in the swamp', [[0, 'Someone is lost deep in the Sunken Hollows (room 6 or 7)'], [0, 'Find them and lead them out']]);
-  if (V.pip && typeof q.pip === 'number') return box("Pip's Satchels", 'Dropped all over the Hollows', [[q.pip >= 3, `Find Pip's satchels on swamp runs (${Math.min(q.pip, 3)}/3)`], [0, "Tell Pip at Hollis's camp"]], q.pip >= 3 ? 'pip' : null);
-  if (who === 'fern') return box('The Stilt Village', 'Someone is calling from the reeds', [[0, 'Someone is caged in the Sunken Hollows (room 6 or 7)'], [0, 'Find them and set them free']]);
-  if (V.fern && q.fern === 'bulbs') { const n = invCount('seed_marshlily'); return box('Marshlily Bulbs', "Fern's greenhouse", [[n >= SH_NEED.bulbs, `Gather Marshlily Bulbs in the Hollows (${Math.min(n, SH_NEED.bulbs)}/${SH_NEED.bulbs})`], [0, "Bring them to Fern at Hollis's camp"]], 'fern'); }
-  if (who === 'arthur') return box('The Lily Pond', 'An old voice by the water', [[0, 'Someone is caged in the Sunken Hollows (room 6 or 7)'], [0, 'Find them and set them free']]);
-  if (V.arthur && (q.arthur === 'fish' || q.arthur === 'got')) return box('A Glowfin for Arthur', 'His luck, turned', [[q.arthur === 'got', 'Catch a Glowfin in a lily pond room'], [0, "Bring it to Arthur at Hollis's camp"]], 'arthur');
-  if (q.arthur === 'done' && H.conf !== 'done') return box('What the Keeper Left Behind', 'Hollis wants to talk', [[0, `Meet Hollis at his camp after dark (8 pm or later)${S.time >= 20 * 60 ? ': it is dark now' : ''}`]]);
+  if (H.conf !== 'done') return box('What the Keeper Left Behind', 'Pip saw something in the black water', [[0, "Tell Hollis at his camp what Pip saw"]]);
   if (H.bell && !H.won) return box('The Bog Mother', "Marigold's bell", [[1, "Carry Marigold's bell"], [0, 'Reach the end of the Sunken Hollows'], [0, 'Face the Bog Mother']]);
   if (H.won && !V.hazel) return box('Someone in the Reeds', "Behind the Bog Mother's pool", [[0, 'Free whoever Marigold was hiding, beside her pool at the end of the Hollows']]);
-  if (V.hazel && (q.hazel === 'book' || q.hazel === 'got')) return box('The Lost Recipes', "Hazel's book", [[q.hazel === 'got', 'Find the recipe book in sunken ruins'], [0, "Bring it to Hazel at Hollis's camp"]], 'hazel');
-  if (q.hazel === 'done' && !H.end) return box('Hollows Restored', 'Four more neighbours', [[1, 'Pip, Fern, Arthur and Hazel are home'], [0, 'Talk to Hollis']]);
+  if (!H.end) return box('Hollows Restored', 'Marigold is home', [[1, 'Hazel is free'], [0, 'Talk to Hollis']]);
   return ''; }
 
 // the four at the camp: their quests (villagerTalk calls this first)
@@ -93,8 +86,8 @@ function shTalk(sc, id) { if (!['pip', 'fern', 'arthur', 'hazel'].includes(id)) 
     talk(ls, () => { for (const [k, n] of Object.entries(Rw)) { if (k === 'gold') S.gold += n; else addItem(k, n); } save(); ui(); questUi(); sfx('coin');
       const got = Object.entries(Rw).map(([k, n]) => k === 'gold' ? `+${n}g` : `+${n} ${itemName(k)}`).join('   '); setTimeout(() => toast(got, 2600), 1800); setTimeout(() => toast(`Quest complete: ${title}.`, 2600), 4500); }); return true; };
   if (id === 'pip' && typeof q.pip === 'number') {
-    if (q.pip >= 3) { if (!room()) return full(); q.pip = 'done'; return finish("Pip's Satchels", [["{shock}All three! My buttons, my ledger, my lucky spoon!", "{happy}You're a marvel. An absolute marvel."], ["{worried}The last one had something odd in it, didn't it? Black wax. I pried it off a lantern post in the fog.", "{think}The fog went wrong around those posts. Show it to Hollis. He knows old things."]]); }
-    return talk([["{worried}Three satchels, scattered all over the Hollows. Brown, patched, smell faintly of cheese.", `{happy}You've found ${q.pip} so far. Every one's a little piece of my shop!`]]), true; }
+    if (q.pip >= SH_SATCHELS) { if (!room()) return full(); q.pip = 'done'; if (!shS().seal) shS().seal = 'got';   /* a save that had 1 or 2 of the old 3 gets the seal here */ return finish("Pip's Satchel", [["{shock}My satchel! My buttons, my ledger, my lucky spoon!", "{happy}You're a marvel. An absolute marvel."], ["{worried}There was something odd in it too, wasn't there? Black wax. I pried it off a lantern post in the fog.", "{think}The fog went wrong around those posts. Show it to Hollis. He knows old things."]]); }
+    return talk([["{worried}My satchel's out there somewhere in the Hollows. Brown, patched, smells faintly of cheese.", "{happy}It's my whole shop in one bag!"]]), true; }
   if (id === 'fern' && q.fern === 'bulbs') { const n = invCount('seed_marshlily');
     if (n >= SH_NEED.bulbs) { if (!room()) return full(); invRemove('seed_marshlily', SH_NEED.bulbs); q.fern = 'done'; return finish('Marshlily Bulbs', [["{happy}Oh, they're lovely. Plump as anything.", "{idea}With these I can start a proper bed. And a greenhouse, one day."], ["{think}Hollis used to bring me pears when I was small. He had a great toad then, Marigold, big as a hay cart.", "{worried}I asked him about her. He went very quiet. I don't think I'll ask again."]]); }
     return talk([["{think}Marshlily bulbs come from the wild lilies and the reed beds out in the Hollows.", `{happy}Bring me ${SH_NEED.bulbs} and I'll get growing again. You've ${n} so far.`]]), true; }
@@ -108,6 +101,21 @@ function shTalk(sc, id) { if (!['pip', 'fern', 'arthur', 'hazel'].includes(id)) 
     return talk([["{worried}The drowned soldiers stuff what they take into the old sunken ruins.", "{think}A thick book, brown cover, gravy on most of it. You can't miss it."]]), true; }
   return false; }
 
+// what still stands between you and the Bog Mother (the black water says it)
+function shBellStep() { return (S.villagers || {}).pip ? "Tell Hollis at his camp what Pip saw." : 'Someone is lost deep in the fog: find them first.'; }
+// the Hollows' side quests (16 Dec 2026, the developer: the road to the boss was "far too convoluted"): none of these holds up the story
+function shSide() { if (S.restored !== 'done' || !shS().open) return []; const H = shS(), V = S.villagers || {}, q = S.vq || {}, who = shCaged(), out = [],
+    box = (t, sub, ls, rw) => `<b>${t}</b><div>${sub}</div>` + ls.map(([ok, x]) => `<small class="${ok ? 'ok' : ''}">${ok ? '✓' : '•'} ${x}</small>`).join('')
+      + (rw ? `<small style="opacity:.75">Reward: ${Object.entries(V_REWARD[rw]).map(([k, n]) => k === 'gold' ? n + 'g' : n + ' ' + itemName(k)).join(', ')}</small>` : '');
+  if (H.seal === 'got' && !H.sealShown) out.push(['sh_seal', box('A Black Seal', 'Wax pressed with a crown', [[1, "Found in Pip's satchel"], [0, 'Show it to Hollis']])]);
+  if (V.pip && typeof q.pip === 'number') out.push(['sh_pip', box("Pip's Satchel", 'Dropped somewhere in the Hollows', [[q.pip >= SH_SATCHELS, "Find Pip's satchel on a swamp run"], [0, "Bring it to Pip at Hollis's camp"]], q.pip >= SH_SATCHELS ? 'pip' : null)]);
+  if (V.pip && !V.fern) out.push(['sh_fern', box('The Stilt Village', 'Someone is calling from the reeds', [[0, who === 'fern' ? 'Someone is caged in the Sunken Hollows (room 6 or 7)' : 'Someone is caged in the Hollows (after the Bog Mother)'], [0, 'Find them and set them free']])]);
+  if (V.fern && q.fern === 'bulbs') { const n = invCount('seed_marshlily'); out.push(['sh_bulbs', box('Marshlily Bulbs', "Fern's greenhouse", [[n >= SH_NEED.bulbs, `Gather Marshlily Bulbs in the Hollows (${Math.min(n, SH_NEED.bulbs)}/${SH_NEED.bulbs})`], [0, "Bring them to Fern at Hollis's camp"]], 'fern')]); }
+  if (V.fern && !V.arthur) out.push(['sh_arthur', box('The Lily Pond', 'An old voice by the water', [[0, 'Someone is caged in the Sunken Hollows (room 6 or 7)'], [0, 'Find them and set them free']])]);
+  if (V.arthur && (q.arthur === 'fish' || q.arthur === 'got')) out.push(['sh_fish', box('A Glowfin for Arthur', 'His luck, turned', [[q.arthur === 'got', 'Catch a Glowfin in a lily pond room'], [0, "Bring it to Arthur at Hollis's camp"]], 'arthur')]);
+  if (V.hazel && (q.hazel === 'book' || q.hazel === 'got')) out.push(['sh_book', box('The Lost Recipes', "Hazel's book", [[q.hazel === 'got', 'Find the recipe book in sunken ruins'], [0, "Bring it to Hazel at Hollis's camp"]], 'hazel')]);
+  return out; }
+
 // Hollis's part (askHollis calls this first): the story's scenes in order
 function shHollis(sc) { if (S.restored !== 'done') return false; const H = shS(), q = S.vq || {}, nm = S.hero.name || 'Farmer';
   const scene = (lines, then) => { sc.guideTalk(lines, () => { save(); ui(); questUi(); if (then) then(); }); return true; };
@@ -119,18 +127,17 @@ function shHollis(sc) { if (S.restored !== 'done') return false; const H = shS()
     ["{shock}Where did you get that?", "{worried}A crown, pressed in black wax. Like the one on the Chief's throne."],
     ["{think}On the lantern posts, Pip says. And the fog went wrong around them.", "{worried}I've seen this mark before. A long time ago."],
     ["{tired}Put it away for now, would you? I need to think.", `{happy}You've done well, ${nm}. Better than well.`]]); }
-  if (q.arthur === 'done' && H.conf !== 'done') { const dark = S.time >= 20 * 60;
-    if (!dark) { H.conf = 'due'; return scene([["{worried}Arthur came to see me.", "{tired}Come back after dark, would you? There's something I should have told you a long time ago.", "{think}By the fire. After eight."]]); }
+  if ((S.villagers || {}).pip && H.conf !== 'done') {   /* since 16 Dec 2026 straight after Pip, at any hour (was: after Arthur's Glowfin, after 8 pm) */
     H.conf = 'done'; H.bell = 1; return scene([
       ["{tired}Sit down. The fire's warm.", "{think}I was the Keeper, you know. It was my job to keep the gate. I'm not much good with a stick, but I was good at that."],
       ["{worried}That night, something came up the roots. Black, like that wax. The light was going out, and everyone on the other side was running for home.", "{think}Marigold was holding the swamp path open so the last of them could get through. My partner. A great swamp toad, the best friend I ever had."],
       ["{worried}I held the gate. I held it as long as I could. My hands were bleeding on the bark.", "{tired}It closed anyway. She was ten steps away. I saw her face."],
-      ["{think}The Bog Mother, the villagers call her now. Arthur's giant toad. I've known since you brought Fern home.", "{worried}Whatever that seal is, it's in her. That's why she's like this."],
+      ["{think}A toad, Pip says. Big as a barn, in the black water. I knew the moment he said it.", "{worried}Whatever came up the roots that night is in her. That's why she's like this."],
       ["{idea}This was her bell. She'd come to it from anywhere in the Hollows. Take it. The black water at the end of the swamp will let you through with it.", "{tired}If any of her is still in there, she'll know it."],
       ["{worried}I can't ask you to save her.", `{tired}But I'm asking you not to give up on her, ${nm}.`]],
       () => { sfx('quest'); toast("Marigold's bell. The way to the Bog Mother is open.", 3200); }); }
-  if (q.hazel === 'done' && !H.end) { H.end = S.day; return scene([
-    ["{happy}Look at us. Four more neighbours, and Hazel's already arguing with Bram about pastry.", "{laugh}And Marigold has eaten every fish in the valley. Twice."],
+  if ((S.villagers || {}).hazel && !H.end) { H.end = S.day; return scene([
+    ["{happy}Look at us. More neighbours every week, and Hazel's already arguing with Bram about pastry.", "{laugh}And Marigold has eaten every fish in the valley. Twice."],
     ["{think}I took a proper look at the seal. The one that broke off her shell. Turn it over. See the mark? Two strokes.", "{worried}The Chief's was the first. This is the second. If there's a second, there's a third. And a land for every one."],
     ["{think}The roots past the Hollows run east, towards the Dustfall Canyon. Whatever's marked out there is waiting.", "{worried}And whoever set those seals will know one's been broken. Keep a light in your windows at night."],
     ["{happy}But not tonight. Tonight, Hazel's cooking.", `{laugh}Thank you, ${nm}. For all of it.`]],
