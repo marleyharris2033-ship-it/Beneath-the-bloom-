@@ -1194,7 +1194,7 @@ body.hudEdit #guard.btn{display:grid!important}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 170, OW = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '17 Dec 15:05';
+const T = 16, W = 170, OW = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '17 Dec 15:20';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -2933,6 +2933,10 @@ function dynBlock(x, y) {
   }
   return false;
 }
+// weeds, pebbles and windfalls don't stop you walking (17 Dec 2026, the developer: the map was "really awkward to navigate": nearly 3,200 of them
+// stood on the valley's open ground, each as solid as a tree). Trees, stumps, bushes, rocks and boulders still block, and nothing can be placed on them.
+const WADE = new Set(['weeds', 'pebble']);
+const wadeAt = (x, y) => { const d = debAt(x, y); return !!d && (WADE.has(d.k) || !!DEBRIS[d.k].forage) && !solid[y][x] && !dynBlock(x, y); };
 const blocked = (tx, ty) => tx < 0 || ty < 0 || tx >= W || ty >= H || solid[ty][tx] || !!debAt(tx, ty) || dynBlock(tx, ty);
 // apply saved clearings once (a felled tree leaves its matching stump)
 for (const k of Object.keys(S.cleared)) { const [x, y] = k.split(',').map(Number), d = debAt(x, y); if (!d) continue; const v = S.cleared[k];
@@ -3472,7 +3476,7 @@ class Farm extends Phaser.Scene {
   dirOf(vx, vy, cur) { if (!vx && !vy) return cur; return Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 'right' : 'left') : (vy > 0 ? 'down' : 'up'); }
   front(o) { const d = DV[o.dir]; if (o === this.p) return [o.tx + d[0], o.ty + d[1]]; return [Math.floor((o.x + d[0] * 12) / T), Math.floor((o.y - 6 + d[1] * 12) / T)]; }
   setTile(tx, ty) { const p = this.p; p.tx = tx; p.ty = ty; p.x = tx * T + 8; p.y = ty * T + 14; p.step = null; }
-  passable(x, y) { return !(this.bagT && x === this.bagT[0] && y === this.bagT[1]) && !blocked(x, y) && !(this.animals || []).some(b => Math.floor(b.x / T) === x && Math.floor((b.y - 2) / T) === y) && !this.npcBlock(x, y); }
+  passable(x, y) { return !(this.bagT && x === this.bagT[0] && y === this.bagT[1]) && !(blocked(x, y) && !wadeAt(x, y)) && !(this.animals || []).some(b => Math.floor(b.x / T) === x && Math.floor((b.y - 2) / T) === y) && !this.npcBlock(x, y); }
   // people are solid (6 Dec 2026, the developer: "The npcs should have collision"): Hollis, Bram and the rescued villagers block the tile
   // under their feet (both tiles when they stand on the line between two). Not while Hollis walks somewhere or follows you, nor the
   // villager who is following you to the town ground, so nobody can shut you in.
@@ -3489,7 +3493,7 @@ class Farm extends Phaser.Scene {
     if (fm) return this.glide(dt, vx, vy);
     if (p.step) { const st = p.step; st.t += dt / st.d; const k = Math.min(1, st.t); p.x = st.x0 + (st.x1 - st.x0) * k; p.y = st.y0 + (st.y1 - st.y0) * k;
       if (k >= 1) p.step = null; else return true; }
-    if (!vx && !vy) { p.idleT += dt; p.turnT = 0; return false; }
+    if (!vx && !vy) { p.idleT += dt; p.turnT = 0; p.blockT = 0; return false; }
     const mv = stMul(p, 'move'); if (mv === 0 || stStun(p)) { p.idleT += dt; return false; }   /* rooted, frozen or stunned: you stay put */
     const want = this.dirOf(vx, vy, p.dir), light = !this.keys.LEFT.isDown && !this.keys.RIGHT.isDown && !this.keys.UP.isDown && !this.keys.DOWN.isDown && !this.keys.A.isDown && !this.keys.D.isDown && !this.keys.W.isDown && !this.keys.S.isDown && Math.hypot(vx, vy) < .6;
     if (want !== p.dir && p.idleT > .12) { p.dir = want; p.turnT = .15; p.idleT = 0; return false; }
@@ -3500,10 +3504,24 @@ class Farm extends Phaser.Scene {
       const nx = p.tx + dx, ny = p.ty + dy;
       if (!this.passable(nx, ny) || (dx && dy && (!this.passable(p.tx + dx, p.ty) || !this.passable(p.tx, p.ty + dy)))) continue;
       p.dir = dx > 0 ? 'right' : dx < 0 ? 'left' : dy > 0 ? 'down' : 'up'; if (dx && dy) p.dir = want;
-      p.step = { x0: p.x, y0: p.y, x1: nx * T + 8, y1: ny * T + 14, t: 0, d: (dx && dy ? 1.41 : 1) * T / 96 / (S.paths[p.tx + ',' + p.ty] || S.paths[nx + ',' + ny] ? 1.25 : 1) / mv }; p.tx = nx; p.ty = ny; return true;
+      p.step = { x0: p.x, y0: p.y, x1: nx * T + 8, y1: ny * T + 14, t: 0, d: (dx && dy ? 1.41 : 1) * T / 96 / (S.paths[p.tx + ',' + p.ty] || S.paths[nx + ',' + ny] ? 1.25 : 1) / mv }; p.tx = nx; p.ty = ny; p.blockT = 0; return true;
     }
+    p.blockT = (p.blockT || 0) + dt; if (p.blockT > .22 && this.slideBy(want, vx, vy, mv)) { p.blockT = 0; return true; }   /* a moment's push first, so you can still stop at a tree to chop it */
     p.dir = want; if (!p.step && this.bump) this.bump(p.tx + DV[want][0], p.ty + DV[want][1]); return false;
   }
+  // round the corner (17 Dec 2026, the map "really awkward to navigate"): walking into a tree, bush, stump or rock that has open ground beside it, you
+  // step aside onto that side and carry on, the way the stick leans, or the only open side when it points straight. Walls, water, buildings,
+  // fences and people still stop you (and doors still open).
+  slideBy(want, vx, vy, mv) { const p = this.p, [fx, fy] = DV[want], ax = p.tx + fx, ay = p.ty + fy, d = debAt(ax, ay);
+    if (!d || solid[ay] && solid[ay][ax] || this.scene.key !== 'farm') return false;
+    const side = fx ? [[0, -1], [0, 1]] : [[-1, 0], [1, 0]], lean = fx ? vy : vx;
+    const open = side.filter(([sx, sy]) => this.passable(p.tx + sx, p.ty + sy) && this.passable(p.tx + sx + fx, p.ty + sy + fy));
+    if (!open.length) return false;
+    const room = ([sx, sy]) => [1, 2, 3].filter(k => this.passable(p.tx + sx + fx * k, p.ty + sy + fy * k)).length;   /* straight on: the side with more open ground ahead */
+    const pick = open.length === 1 ? open[0] : Math.abs(lean) > .15 ? open.find(([sx, sy]) => Math.sign(sx + sy) === Math.sign(lean)) : open.slice().sort((a, b) => room(b) - room(a))[0];
+    if (!pick) return false;
+    const nx = p.tx + pick[0], ny = p.ty + pick[1];
+    p.step = { x0: p.x, y0: p.y, x1: nx * T + 8, y1: ny * T + 14, t: 0, d: T / 96 / (S.paths[nx + ',' + ny] ? 1.25 : 1) / mv }; p.tx = nx; p.ty = ny; p.dir = want; return true; }
   // Free movement in fights (7 Dec 2026, the developer's ask): while foes are on you (or a run's room is sealed) you glide any way you
   // push, at the same speed as walking, with no pause to turn; out of a fight you settle back onto the tile grid the farm's tools need.
   freeMove() { return !!this.wasFighting || (!!this.sealed && !this.cleared && !this.won); }
