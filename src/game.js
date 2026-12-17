@@ -2073,10 +2073,7 @@ function armourTidy() { if (typeof game === 'undefined' || !game) return; for (c
 
 // ---------- the weapon in your hand (8 Dec 2026, the developer: "work out how we can make all of the weapons show in your characters hand
 // while walking about") ----------
-// While you stand or walk holding a weapon, a small drawing of its kind (tools/art/draw_held.py: hd_<kind>_front, _side) sits in the hand
-// the build found in that frame (ui_hand). Facing you or away it points up and out; side on it's held out in front (a staff leans back
-// behind you). Its metal takes the weapon's material and a staff's or wand's stone its element or tier (heldPaint). Swings still use the
-// attack sheets, which draw their own weapon. Approved by the developer on 8 Dec 2026 ("Switch on as drawn"); HELD_ON turns them off.
+// Standing and walking use native weapon cells on the per-frame ui_hand grip. Attacks retain their original sheets.
 const HELD_ON = true;
 const HAND = JSON.parse(ASSETS.ui_hand || '{}'), HELD = JSON.parse(ASSETS.ui_held || '{}');
 Object.assign(WEAR_RAMP, { wood: [[70, 52, 48], [92, 74, 68], [123, 91, 58], [170, 143, 90], [206, 180, 120]], stone: [[70, 70, 94], [96, 92, 100], [124, 118, 120], [156, 150, 144], [190, 184, 172]] });
@@ -2091,19 +2088,265 @@ function heldOf(id) {
   if (!WEAPONS[id]) return null; if (HELD_ODD[id]) { const [k, m, g] = HELD_ODD[id]; return [k, m, g || HELD_GEM[m] || m]; }
   const x = /^(?:elm_)?([a-z]+)_([a-z]+)$/.exec(id.replace(/^f\d+_/, '')); if (!x) return null; const k = HELD_AS[x[2]] || (x[2] === 'slingshot' ? 'sling' : x[2]), m = x[1] === 'golden' ? 'gold' : x[1];
   return HELD[k] && WEAR_RAMP[m] ? [k, m, HELD_GEM[m] || m] : null; }
-function heldPaint(src, mat, gem) {
-  const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(src, 0, 0);
-  const im = g.getImageData(0, 0, c.width, c.height), d = im.data, R = WEAR_RAMP[mat], Gm = WEAR_RAMP[gem] || R;
-  const SL = [[86, 89, 114], [108, 110, 133], [139, 139, 171], [178, 174, 203], [216, 208, 224]].map(q => q[0] << 16 | q[1] << 8 | q[2]), GEM = { [60 << 16 | 163 << 8 | 178]: Gm.length - 3, [176 << 16 | 224 << 8 | 234]: Gm.length - 1 };
-  for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; const key = d[i] << 16 | d[i + 1] << 8 | d[i + 2], k = SL.indexOf(key);
-    const o = k >= 0 ? R[Math.round(k * (R.length - 1) / 4)] : GEM[key] !== undefined ? Gm[GEM[key]] : null; if (o) { d[i] = o[0]; d[i + 1] = o[1]; d[i + 2] = o[2]; } }
-  g.putImageData(im, 0, 0); return c; }
-// the picture of a weapon in the hand, side on or not; made on first ask
-function heldTex(id, view) {
-  const h = heldOf(id); if (!h || typeof game === 'undefined' || !game) return null; const k = `hw_${id}_${view}`; if (game.textures.exists(k)) return k;
-  if (id === 'brambleheart') { game.textures.addCanvas(k,briarSword(view)); return k; }
-  const src = `hd_${h[0]}_${view}`; if (!game.textures.exists(src)) return null;
-  game.textures.addCanvas(k, heldPaint(game.textures.get(src).getSourceImage(), h[1], h[2])); return k; }// damage numbers reuse a few text objects instead of making (and uploading) a new picture for every hit
+// Keep a weapon's design number as well as its metal. All held art uses the
+// same grip in a 32px cell, except the existing hand-drawn Brambleheart.
+function weaponFinish(id,h) {
+  const drop=FOUND[id], d=drop?.d || 1, mat=h[1], metal=WEAR_RAMP[mat];
+  const accent={2:0xa9e889,3:0xeba46d,4:0x77d6ff,5:0x83aeff,6:0xff785e,7:0x8be8ff,8:0xca91ff,9:0xe38aff,10:0xffce55};
+  const special={mire_fang:0x96ec86,bogvine_trident:0x81e8c1,angler_trident:0x86dfff,brambleheart:0xb0e267,
+    iris_staff:0xffadce,bram_axe:0xffa14d,abel_mallet:0xb3da70,rowan_crossbow:0x83e6c0};
+  const rank=drop?.r || (special[id]?'epic':rarity(id));
+  const rgb=q=>q[0]*65536+q[1]*256+q[2];
+  const jewel=WEAR_RAMP[h[2]]||metal;
+  return {d,rank,mat,metal,light:rgb(metal[metal.length-1]),accent:special[id]||accent[d]||rgb(jewel[jewel.length-1])};
+}
+function smithWeapon(id,view,h) {
+  const kind=h[0], {d,mat,metal,accent,rank}=weaponFinish(id,h);
+  const side=view==='side', c=document.createElement('canvas'); c.width=c.height=32;
+  const ctx=c.getContext('2d'), pixels=new Map();
+  const rgb=q=>q[0]*65536+q[1]*256+q[2];
+  const dark=rgb(metal[1]), mid=rgb(metal[Math.floor(metal.length/2)]), light=rgb(metal[metal.length-1]);
+  const gold=0xf9bb56, white=0xfff0c7, ink=0x3a3a50, haft=0x915641, wrap=0xd48d4c;
+  const ornate=d>=8||rank==='legend'||rank==='epic', trim=ornate?gold:light;
+  const extra=d===5||d===9?3:d===10?2:0, broad=d===3||d===6||d===9;
+  // Local x points down the shaft, local y is perpendicular to the cutting edge.
+  const point=(x,y,col,flat=false)=>{
+    const tilt=side;
+    if(kind==='scythe'&&!side&&!flat)y=-y;
+    const u=8+Math.round(flat?(side?x:-x):tilt?x+.18*y:.76*x+.70*y);
+    const v=21+Math.round(flat?y-(kind==='bow'?2:0):tilt?y-(kind==='staff' ? .45 : .18)*x:-.70*x+.76*y);
+    // Keep the upper edge outside the face through the arm bob.
+    const offset=side?6:3;
+    pixels.set(v*32+(!flat&&v<=18?Math.max(u,8+offset):u),col);
+  };
+  const line=(x,y,a,b,col,flat=false)=>{
+    const n=Math.max(1,Math.ceil(2*Math.hypot(a-x,b-y)));
+    for(let i=0;i<=n;i++) point(x+(a-x)*i/n,y+(b-y)*i/n,col,flat);
+  };
+  const gem=(x,y,col=accent,flat=false)=>{
+    line(x-1,y,x+1,y,col,flat);line(x,y-1,x,y+1,col,flat);point(x,y,white,flat);
+  };
+  const handle=(a,b)=>{
+    line(a,0,b,0,haft); for(let x=a+2;x<b;x+=3) point(x,0,wrap);
+    point(a,0,trim); point(0,0,haft);
+  };
+  const guard=(x,r)=>{
+    line(x,-r,x,r,mid);
+    for(const k of [-1,1]){
+      point(x,k*r,trim);
+      if(d===4||d===7||d===10) line(x,k*r,x+(d===4?-2:2),k*(r+1),accent);
+      if(d===10){line(x,k*r,x+3,k*r,trim);point(x+3,k*r,white);}
+      if(d===9||d===6) line(x,k*r,x+2,k*r,trim);
+    }
+    if(d>=4||ornate) gem(x,0); else point(x,0,light);
+  };
+  const blade=['sword','dagger','greatsword','katana','rapier'].includes(kind);
+  if(blade){
+    const length=({sword:13,dagger:8,greatsword:17,katana:16,rapier:15})[kind]+extra;
+    const width=(kind==='greatsword'?2:kind==='rapier'||d===4?0:1)+(broad?1:0);
+    handle(kind==='greatsword'?-4:-2,3);
+    for(let x=3;x<=length;x++){
+      const y=kind==='katana'?-Math.round(2*(x/length)**3):id==='mire_fang'&&x>6?1:0;
+      const w=Math.min(width,length-x);
+      line(x,y-w,x,y+w,mid);
+      if(w) point(x,y+w,dark);
+      point(x,y-w,light);
+      if((d===2||d===8||d===10)&&x%3===0) point(x,y,accent);
+      if(d===6&&x%3===1) point(x,y+w+1,accent);
+      if(d===10&&x>4&&x<length-1) point(x,y,0xffda76);
+      if(d===9&&x===length-3)line(x,y-w-1,x,y+w+1,trim);
+      if(x===length-2 && id==='mire_fang')line(x,0,x+1,2,accent);
+    }
+    if(kind==='rapier'||d===7){line(2,2,-1,2,trim);line(-1,2,-2,0,trim);}
+    guard(2,kind==='dagger'?1:kind==='greatsword'?3:2);
+  } else if(kind==='bow'){
+    const r=5;
+    for(const k of [-1,1]){
+      line(0,0,-1,k*(r-3),mid,true);line(-1,k*(r-3),-4,k*r,light,true);
+      line(-4,k*r,-4,0,0xc5b6a1,true);
+      line(0,k,-1,3*k,trim,true);
+      if(broad||ornate)line(0,k*2,1,k*4,mid,true);
+      if(d>1)line(-4,k*r,-3+(d%3),k*(r+(d>=7?1:0)),accent,true);
+      if(d===4||d===6||d===9)line(0,k*2,2,k*3,accent,true);
+      if(d===7||d===10)line(-1,k*3,-3,k*3,gold,true);
+    }
+    line(0,-1,0,2,haft,true);
+    if(ornate)gem(1,0,accent,true);
+    if(d===10)line(-3,0,5,0,gold,true);
+  } else if(kind==='sling'){
+    const sx=side?8:-4;line(0,0,sx,0,haft,true);line(sx,2,sx,-2,haft,true);
+    for(const k of [-1,1]){
+      line(sx,-1,sx+k*3,-5,mid,true);line(sx+k*3,-5,sx,-4,wrap,true);
+      point(sx+k*3,-5,light,true);
+    }
+    point(sx,-4,dark,true);point(sx,1,trim,true);
+  } else if(kind==='crossbow'){
+    handle(-3,10);line(6,-3,6,3,mid);line(4,-4,6,-3,light);line(4,4,6,3,light);
+    line(4,-4,1,0,0xbcae9e);line(4,4,1,0,0xbcae9e);line(1,-1,9,-1,light);
+    point(10,0,trim);gem(4,0);
+  } else if(kind==='staff'||kind==='wand'){
+    const r=kind==='wand'?9:14;
+    handle(kind==='staff'?-3:-2,r-1);
+    for(const k of [-1,1]){
+      line(r-4,0,r-2,k*2,mid);line(r-2,k*2,r,k*2,trim);
+      if(ornate||kind==='staff') point(r+1,k*2,light);
+    }
+    gem(r,0);point(r+2,0,accent);
+  } else if(['hammer','battleaxe','mace','club'].includes(kind)){
+    const x=(kind==='club'?8:10)+extra, r=broad?4:3;
+    handle(-3,x+2);
+    for(let j=-r;j<=r;j++){
+      const w=kind==='battleaxe'?(j<0?3:1):kind==='club'?(Math.abs(j)<2?2:0):kind==='mace'?Math.max(0,3-Math.abs(j)):2;
+      line(x-w,j,x+w,j,j<0?mid:dark);point(x+w,j,light);
+      if(kind==='battleaxe'&&j===-r)line(x-4,j,x+4,j,light);
+      if(kind==='hammer'&&Math.abs(j)===r)line(x-3,j,x+3,j,trim);
+      if(kind==='hammer'&&Math.abs(j)<r)point(x-2,j,light);
+      if(kind==='mace'&&Math.abs(j)===2)line(x-2,j,x+2,j,trim);
+      if(kind==='club'&&j===0)line(x-3,0,x+1,0,wrap);
+    }
+    if(d===4||d===7||d===10)line(x-2,-2,x-4,-4,accent);
+    if(d===6||d===9)line(x+2,0,x+4,0,accent);
+    if(d>=2||ornate)gem(x,0);
+    point(x-4,0,trim);
+  } else if(['spear','halberd','trident','scythe'].includes(kind)){
+    const x=12+extra;
+    handle(-5,x);
+    if(kind==='scythe'){
+      line(x,-1,x-2,-4,mid);line(x-2,-4,x-4,-5,light);line(x-4,-5,x-6,-4,light);line(x-6,-4,x-7,-2,light);
+      line(x,0,x-4,-4,mid);line(x,0,x,-2,trim);
+      if(broad)line(x-1,0,x-3,-3,dark);
+    } else {
+      line(x,0,x+4,0,light);line(x+1,-1,x+1,1,mid);
+      if(kind==='trident') for(const k of [-1,1]){
+        line(x-1,0,x,k*3,mid);line(x,k*3,x+3,k*3,light);
+        if(ornate||broad)point(x+2,k*2,accent);
+      }
+      if(kind==='halberd'){
+        line(x-3,-3,x+2,-3,light);line(x-2,-2,x+1,-2,mid);line(x-1,-1,x,-1,mid);
+        line(x-1,0,x,3,trim);
+        if(broad)line(x-4,-4,x+2,-4,trim);
+      }
+      if(broad&&kind==='spear')line(x,-2,x,2,mid);
+    }
+    if(d===4||d===7||d===10)line(x-2,1,x-5,2,accent);
+    if(d===6||d===9)line(x-2,-1,x-3,-3,accent);
+    if(d>1||ornate)gem(x-1,0); else point(x-1,0,trim);
+  } else return null;
+  if(d===8||d===10)for(const x of [-2,2])point(x,0,accent);
+  if(d===10){point(-2,0,gold);point(-3,0,white);}
+  if(d===2)point(-1,0,accent);
+  if(!blade&&kind!=='bow'){
+    const neck=kind==='scythe'?8:kind==='spear'||kind==='halberd'||kind==='trident'?10:6;
+    if(d===8||d===10)line(3,0,neck,0,d===10?gold:accent);
+    if(d===7)line(neck,0,neck-2,-2,accent);
+    if(d===10){line(neck,0,neck-2,-2,gold);line(neck,0,neck-2,2,gold);}
+    if(d===9)line(neck,1,neck+3,1,accent);
+    if(id==='bogvine_trident'){line(5,1,11,-1,0x79ac45);point(10,-2,0xc5eb61);}
+  }
+  if(kind==='bow'){
+    const bow=[...pixels];pixels.clear();
+    for(const [i,col] of bow)pixels.set(i+(side?5:1)+Math.max(0,20-Math.floor(i/32)),col);
+
+    // Keep a visible grip between the hand and the raised riser.
+    for(let x=0;x<=(side?5:1);x++)pixels.set(21*32+8+x,mid);
+    pixels.set(20*32+(side?13:9),trim);
+  }
+  if(kind!=='sling'&&kind!=='bow'){
+    if(mat==='mithril')line(1,0,2,-2,0xc8fafa);
+    if(mat==='adamantite')line(2,1,3,2,0xe35f57);
+    if(mat==='rootsteel'){line(1,0,0,-2,0x85b345);point(0,-2,0xd0e575);}
+  }
+  point(0,0,haft,true);
+  const put=(i,col)=>{ctx.fillStyle='#'+col.toString(16).padStart(6,'0');ctx.fillRect(i%32,Math.floor(i/32),1,1);};
+  for(const i of pixels.keys())for(const step of [-1,1,-32,32])if(!pixels.has(i+step))put(i+step,ink);
+  for(const [i,col] of pixels)put(i,col);
+  return c;
+}
+// Render the finish on top of the existing directional attack animation.
+// No hit tests, timers for damage, or changes to the original attack frame rate.
+function finishPixels(f,mode,t,reach,angle,put) {
+  const legend=f.rank==='legend', epic=f.rank==='epic'||legend;
+  const cos=Math.cos(angle), sin=Math.sin(angle);
+  const dot=(x,y,col)=>put(Math.round(x*cos-y*sin),Math.round(x*sin+y*cos),col);
+  const distance=Math.min(27,reach||21), fade=1-t;
+  const sparks=(x,y)=>{
+    dot(x,y,0xfff7dc);
+    if(legend) for(const s of [-1,1]){dot(x+s,y,f.accent);dot(x,y+s,f.accent);}
+  };
+  if(mode==='slam'){
+    const r=2+12*t;
+    for(let i=0;i<(legend?12:8);i++){
+      const a=i*Math.PI/(legend?6:4);
+      dot(16+Math.cos(a)*r,Math.sin(a)*r,f.accent);
+      if(epic)dot(16+Math.cos(a)*(r-2),Math.sin(a)*(r-2),f.light);
+    }
+    if(legend) sparks(16+r,0);
+  }else if(mode==='sweep'){
+    const end=-1.08+2.16*Math.min(1,t*1.3);
+    for(let i=0;i<=18;i++){
+      const a=end-i*.054*Math.min(1,fade*2), r=distance-3-i*.14;
+      dot(Math.cos(a)*r,Math.sin(a)*r,i<4?0xfffbdb:f.accent);
+      if(epic&&i<13)dot(Math.cos(a)*(r-3),Math.sin(a)*(r-3),f.light);
+    }
+    if(legend)sparks(Math.cos(end)*(distance-2),Math.sin(end)*(distance-2));
+  }else{
+    const x=8+(distance-8)*t;
+    for(const k of [-1,1])for(let i=0;i<6;i++)dot(x-i,k*(2+i*.4),i<2?f.light:f.accent);
+    if(epic)sparks(x,0);
+  }
+}
+function weaponFlourish(sc,wp,aim){
+  const id=wpnId(wp), h=heldOf(id);
+  if(!h) return;
+  const f=weaponFinish(id,h);
+  sc.weaponFinishNow={colour:f.d>1||id==='brambleheart'||id==='mire_fang'||id==='bogvine_trident'?f.accent:f.light,until:sc.time.now+420};
+  if(opts.reduceMotion) return;
+  if(!['rare','epic','legend'].includes(f.rank)) return;
+  const mode=wp.kind!=='melee'?'shot':wp.style==='slam'?'slam':
+    ['stab','thrust'].includes(wp.style)?'thrust':'sweep';
+  const angle=Math.atan2(aim[1],aim[0]), p=sc.p;
+  const g=sc.add.graphics().setDepth(p.y+0.08);
+  sc.tweens.addCounter({from:0,to:1,duration:mode==='shot'?155:165,delay:mode==='shot'?130:190,
+    onUpdate:tw=>{
+      if(!g.scene) return;
+      const t=tw.getValue();
+      g.clear().setPosition(Math.round(p.x),Math.round(p.y)-6).setAlpha(Math.min(.88,3*(1-t)));
+      finishPixels(f,mode,t,wp.reach,angle,(x,y,c)=>g.fillStyle(c,1).fillRect(x,y,1,1));
+    },
+    onComplete:()=>g.destroy(), onStop:()=>{if(g.scene)g.destroy();}
+  });
+}
+
+// Only the two steel shades of the baked weapon and slash. Never tint the whole
+// character. Cache one transparent mask per action sheet, shared across drops.
+function attackSteel(sc,key) {
+  const k='steel_pixels_'+key;
+  if(sc.textures.exists(k)) return k;
+  const src=sc.textures.get(key).getSourceImage();
+  const c=document.createElement('canvas'); c.width=src.width; c.height=src.height;
+  const ctx=c.getContext('2d'); ctx.drawImage(src,0,0);
+  const im=ctx.getImageData(0,0,c.width,c.height), p=im.data;
+  for(let i=0;i<p.length;i+=4) {
+    const rgb=(p[i]<<16)|(p[i+1]<<8)|p[i+2];
+    if(rgb!==0xcce6ec&&rgb!==0x8fa1c8) p[i+3]=0;
+    else p[i]=p[i+1]=p[i+2]=rgb===0xcce6ec?255:162;
+  }
+  ctx.putImageData(im,0,0);
+  sc.textures.addSpriteSheet(k,c,{frameWidth:48,frameHeight:64});
+  return k;
+}
+
+function heldTex(id,view) {
+  const h=heldOf(id);
+  if(!h||typeof game==='undefined'||!game) return null;
+  const k='hw_'+id+'_'+view;
+  if(game.textures.exists(k)) return k;
+  const c=id==='brambleheart'?briarSword(view):smithWeapon(id,view,h);
+  if(!c) return null;
+  game.textures.addCanvas(k,c);
+  return k;
+}
+// damage numbers reuse a few text objects instead of making (and uploading) a new picture for every hit
 function popNum(sc, x, y, str, col, rise = 10, dur = 700) {
   const P = sc._nums = (sc._nums || []).filter(t => t.scene); let t = P.find(q => !q.busy);
   if (!t && P.length < 24) { t = sc.add.text(0, 0, '', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '11px', color: '#fff', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setDepth(9999).setResolution(4); P.push(t); }
@@ -2634,9 +2877,16 @@ class Farm extends Phaser.Scene {
     const put = (o, k, x, y, dz) => { if (!k || !this.textures.exists(k)) { if (k) armourLoad(k); return o.setVisible(false); } o.setTexture(k, o.type === 'Sprite' ? fr : undefined).setPosition(x, y).setDepth(s.depth + dz).setVisible(vis).setAlpha(s.alpha); if (s.isTinted) o.setTint(tint); else o.clearTint(); };
     put(G.pants, wearKey(S.equip.legs, key), s.x, s.y, .005); put(G.legs, wearKey(S.equip.feet, key), s.x, s.y, .01); put(G.torso, wearKey(S.equip.body, key), s.x, s.y, .02);
     { const hw = (HELD_ON || window.HELD_TEST) && key === 'farmer' && HAND[fr] && /^f_(idle|walk)_/.test((s.anims.currentAnim || {}).key || '') ? held() : null, g = hw && WEAPONS[hw.id] && GEAR.farmer[fr];
-      const view = g && (g[2] === 'left' || g[2] === 'right' ? 'side' : 'front'), k = g && heldTex(hw.id, view), H = k && HELD[heldOf(hw.id)[0]];
-      if (!k) G.held.setVisible(false); else { const flip = g[2] === 'down' || g[2] === 'left', [gx, gy] = H[view], back = g[2] === 'up' || (view === 'side' && heldOf(hw.id)[0] === 'staff');
-        G.held.setTexture(k).setFlipX(flip).setPosition(s.x - 24 + HAND[fr][0] - (flip ? 23 - gx : gx), s.y - 64 + HAND[fr][1] - gy).setDepth(s.depth + (back ? -.003 : .035)).setVisible(vis).setAlpha(s.alpha);
+      const view = g && (g[2] === 'left' || g[2] === 'right' ? 'side' : 'front'), k = g && heldTex(hw.id, view);
+      if (!k && this.weaponFinishNow?.until>=this.time.now && !s.isTinted && /^farmer_(sword|spear|hammer|sling|staff|bow|wand|orb|boomerang)$/.test(key)) {
+        G.held.setTexture(attackSteel(this,key),fr).setFlipX(false).setTint(this.weaponFinishNow.colour)
+          .setPosition(s.x-24,s.y-64).setDepth(s.depth+.034).setVisible(vis).setAlpha(s.alpha);
+      } else if (!k) G.held.setVisible(false);
+      else {
+        const flip=g[2]==='down'||g[2]==='left', briar=hw.id==='brambleheart';
+        const [gx,gy]=briar?HELD.sword[view]:[8,21], back=g[2]==='up';
+        G.held.setTexture(k).setFlipX(flip).setPosition(s.x-24+HAND[fr][0]-(flip?(briar?23:31)-gx:gx),s.y-64+HAND[fr][1]-gy)
+          .setDepth(s.depth+(back?-.003:.035)).setVisible(vis).setAlpha(s.alpha);
         if (s.isTinted) G.held.setTint(tint); else G.held.clearTint(); } }
     const a = (GEAR[key] || [])[fr]; if (!a) { G.head.setVisible(false); G.shield.setVisible(false); return; }
     const left = s.x - 24, top = s.y - 64, [ax, ay, d] = a;
@@ -5734,6 +5984,7 @@ Object.assign(Farm.prototype, {
     if (mastLv(wKind(Wp.id)) >= 50) { this.mstroke = (this.mstroke || 0) + 1; if (this.mstroke % 5 === 0) H.crit = 1; }   /* Masterstroke */
     const atk = H.atk * stMul(p, 'out') * big * skAtkMul(this, Wp, heavy), d = heroAim(this), kbx = heavy ? 3 : big > 1 ? 2 : 1; p.dir = this.dirOf(d[0], d[1], p.dir);
     bloomSwing(this,wKind(wpnId(Wp)),d,Wp.reach,gem?.el,heavy);
+    weaponFlourish(this,Wp,d);
     const anim = 'f_' + (Wp.anim || { melee: 'sword', ranged: 'sling', magic: 'staff' }[Wp.kind]) + '_' + p.dir;
     { const A = this.anims.get(anim); p.shootT = now + Math.min(360, A ? A.duration : 320); this.pspr.play(anim); }   // the swing or draw shows even while you run
     if (Wp.kind === 'melee') {
