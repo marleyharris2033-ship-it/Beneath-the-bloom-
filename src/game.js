@@ -1625,15 +1625,96 @@ const WEAR_RAMP = {
 // the later light and robe lines wear the hidden metals' colours, as their icons do
 Object.assign(WEAR_RAMP, { stalker: WEAR_RAMP.steel, windrunner: WEAR_RAMP.mithril, nightstalker: WEAR_RAMP.adamantite, rootwarden: WEAR_RAMP.rootsteel,
   sage: WEAR_RAMP.steel, starweaver: WEAR_RAMP.mithril, archmage: WEAR_RAMP.adamantite, rootmage: WEAR_RAMP.rootsteel });
+// Shield faces share native pixels between inventory, front and back. Edge views
+// are separate drawings so the rim and grip remain legible in profile.
+const shieldArt = {
+  copper_shield: {
+    face: ['..ooooo..','.ohhhhao.','ohkdakdao','ohdkwkdbo','ohkwywkao','oadkwkdbo','obkdakdbo','.oabbbao.','..ooooo..'],
+    edge: ['.oo.','ohao','ohbo','oabo','oybo','oabo','oabo','obdo','.oo.']
+  },
+  iron_shield: {
+    face: ['ooooooooo','ohhhhhhao','ohdsssdbo','oasdhdsao','oahhhhhao','oasdhdsao','obsdhdsbo','.obdhdbo.','..obabo..','...obo...','....o....'],
+    edge: ['oooo','ohso','ohso','oaso','ohso','oaso','oaso','.obo','.obo','.obo','..o.']
+  },
+  gold_shield: {
+    face: ['.oo.oyo.oo.','.oyoyhyoyo.','oahyyyyyhao','oybadhdabyo','oabdhchdbao','oabdmcmdbao','.obadhdabo.','..oybybyo..','...oyayo...','....obo....','.....o.....'],
+    edge: ['.oyo.','.oho.','oahbo','oyabo','ocabo','omabo','oyabo','.oabo','.obo.','..ob.','..o..']
+  },
+  steel_shield: {
+    face: ['.ooooooooo.','ohhhhaaahao','ohsnnannsbo','oasnnhnnsbo','oashhwhhsbo','oasnnhnnsbo','oasnnhnnsbo','oasnnhnnsbo','obsnnannsbo','obbbbbbbbbo','.ooooooooo.'],
+    edge: ['.ooo.','ohaso','ohsbo','oasbo','ohhbo','oasbo','oasbo','oasbo','oasbo','obdbo','.ooo.']
+  },
+  mithril_shield: {
+    face: ['o....o....o','oho.oho.oho','oahohchohao','.oahcmchao.','ohoahmhaoho','.oahcmchao.','..oahmhao..','.ohobmboho.','..o.obo.o..','....oao....','.....o.....'],
+    edge: ['...o.','..oho','.ohbo','ohabo','oahbo','ohabo','.oabo','..obo','..obo','..obo','...o.']
+  },
+  adamantite_shield: {
+    face: ['oao.ooo.oao','oahohahohao','.oadrrrdao.','oabdryrdbao','obdrywyrdbo','obbdryrdbbo','.oabdrdbao.','.oobadaboo.','...obabo...','....obo....','.....o.....'],
+    edge: ['..oao','.ohbo','.oabo','orabo','oyabo','orabo','.oabo','..obo','.oabo','..obo','...o.']
+  },
+  rootsteel_shield: {
+    face: ['.oo.oyo.oo.','olgoyhyoglo','oglhgyghlgo','.oglhyhlgo.','ogggyyygggo','ofgoywyogfo','.ofgyyygfo.','.oogayagoo.','...ogygo...','....obo....','.....o.....'],
+    edge: ['.oyo.','..ogo','.olgo','olhgo','ogybo','oyabo','ogabo','.ogbo','..ogo','..obo','...o.']
+  },
+  wooden_shield: {
+    face: ['..ooooo..','.owkawko.','owdkakdko','okdkakdko','owwwywwko','okdkakdko','okdkakdko','.okkwkdo.','..ooooo..'],
+    edge: ['.o.','owo','oko','oko','owo','oko','oko','odo','.o.']
+  },
+  ironbark_shield: {
+    face: ['...ooooo...','..ohhhhao..','.oakdwkdao.','ohwkdwkdkbo','oadkdsdkdao','oawdshsdwbo','oadkdsdkdbo','obwkdwkdkbo','.obkdwkdbo.','..oabbbao..','...ooooo...'],
+    edge: ['.ooo','ohso','oako','oako','oabo','ohbo','oabo','oako','obko','obso','.oo.']
+  },
+  mirewillow_shield: {
+    face: ['...oo.oo...','.ooglolgoo.','ogllgoglggo','ogggfofggfo','ofgfuwwfgfo','ofgfwywfgfo','ofggowoggfo','.ofgguggfo.','.ooffuffoo.','...okuko...','....ooo....'],
+    edge: ['..oo','olgo','ogfo','ogfo','owfo','oyfo','owfo','ogfo','.ofo','.oko','..o.']
+  },
+  rootwood_crest: {
+    face: ['.....o.....','..o.olo.o..','.ologggolo.','owgglylggwo','okogyyygoko','okkwgygwkko','.okkwuwkko.','.owkwuwkwo.','..okuuuko..','...owkwo...','....ooo....'],
+    edge: ['..o.','.olo','olgo','ogko','oyko','ogko','owko','owko','.oko','.oko','..o.']
+  }
+};
+function drawShield(id,dir) {
+  const icon=dir==='icon', side=dir==='left'||dir==='right';
+  const design=shieldArt[id], rows=side?design.edge:design.face;
+  const metal=WEAR_RAMP[id.split('_')[0]]||WEAR_RAMP.bark;
+  const ink={o:'#3a3a50',d:'#524052',k:'#87503c',w:'#bd7844',u:'#e8b573',
+    s:'#8590a7',n:'#414865',y:'#ffd46e',c:'#c8fbf1',m:'#3abcb7',r:'#db4351',
+    f:'#305047',g:'#619040',l:'#b1d25c'};
+  for(const [symbol,i] of [['b',1],['a',metal.length-2],['h',metal.length-1]])
+    ink[symbol]='rgb('+metal[i].join(',')+')';
+  if(id==='mirewillow_shield') ink.w='#fff6de';
+  if(id==='ironbark_shield') Object.assign(ink,{a:'#95a1af',h:'#cdd4df',b:'#62647a'});
+  const c=document.createElement('canvas'); c.width=c.height=icon?16:32;
+  const ctx=c.getContext('2d');
+  const cx=icon?8:side?8:dir==='up'?16:26;
+  const cy=icon?8:dir==='up'?24:25;
+  const left=cx-Math.floor(rows[0].length/2), top=cy-Math.floor(rows.length/2);
+  rows.forEach((row,y)=>{
+    for(let x=0;x<row.length;x++){
+      if(row[x]==='.') continue;
+      ctx.fillStyle=ink[row[x]];
+      ctx.fillRect(dir==='right'?31-left-x:left+x,top+y,1,1);
+    }
+  });
+  return c;
+}
+for(const id of Object.keys(shieldArt)){
+  ASSETS['i_'+id]=drawShield(id,'icon').toDataURL();
+  ITEMS[id].icon='i_'+id;
+  for(const d of ['down','left','right','up'])
+    ASSETS['hg_guard_'+id+'_'+d]=drawShield(id,d).toDataURL();
+}
+
 // guardian armour: the shape and colours it's worn in; null = not shown yet (the crown waits for a drawn head piece)
-const WEAR_GUARD = { padded_cap: { shape: 'hood', mat: 'fiber' }, padded_jacket: { shape: 'leather_vest', mat: 'fiber' }, ironbark_shield: { shape: 'wooden_shield', mat: 'bark' }, hollis_coat: { shape: 'wool_cloak', mat: 'navy' }, rootwood_crest: { shape: 'wooden_shield', mat: 'leaf' }, swiftstep_boots: { shape: 'leather_boots', mat: 'iron' }, champion_horns: { shape: 'horns', mat: 'leather' }, laurel_wreath: { shape: 'wreath', mat: 'leaf' }, bw_helm: { shape: 'bw_helm', mat: 'bark' }, bw_chest: { shape: 'bark_armour', mat: 'bark' }, bw_boots: { shape: 'leather_boots', mat: 'bark' }, bramble_crown: { shape: 'bramble_crown', mat: 'bark' },
-  mirewillow_shield: { shape: 'wooden_shield', mat: 'bark' }, bm_helm: { shape: 'iron_helm', mat: 'frost' }, bm_boots: { shape: 'leather_boots', mat: 'leaf' } };   /* the Hollows' gear (10 Dec 2026) */
+const WEAR_GUARD = { padded_cap: { shape: 'hood', mat: 'fiber' }, padded_jacket: { shape: 'leather_vest', mat: 'fiber' }, hollis_coat: { shape: 'wool_cloak', mat: 'navy' }, swiftstep_boots: { shape: 'leather_boots', mat: 'iron' }, champion_horns: { shape: 'horns', mat: 'leather' }, laurel_wreath: { shape: 'wreath', mat: 'leaf' }, bw_helm: { shape: 'bw_helm', mat: 'bark' }, bw_chest: { shape: 'bark_armour', mat: 'bark' }, bw_boots: { shape: 'leather_boots', mat: 'bark' }, bramble_crown: { shape: 'bramble_crown', mat: 'bark' },
+  bm_helm: { shape: 'iron_helm', mat: 'frost' }, bm_boots: { shape: 'leather_boots', mat: 'leaf' } };   /* the Hollows' gear (10 Dec 2026) */
 const WEAR_LEGS = { fiber_leggings: 'fiber', leather_leggings: 'leather', bark_greaves: 'bark', iron_greaves: 'iron', padded_trousers: 'fiber' };
 const WEAR_PC = { helm: 'iron_helm', chestplate: 'iron_chestplate', greaves: 'legs', boots: 'iron_boots', shield: 'wooden_shield', hood: 'hood', jerkin: 'leather_vest',
   trousers: 'legs', hat: 'wizard_hat', robe: 'wool_cloak', breeches: 'legs', slippers: 'fiber_boots' };
 // what a piece looks like on you: { shape, mat } (mat null: its own picture as drawn); null if it doesn't show (charms, rings)
 function wearOf(id) {
   const A = ARMOUR[id]; if (!A || !['head', 'body', 'legs', 'feet', 'hand'].includes(A.slot)) return null;
+  if (Object.hasOwn(shieldArt,id)) return { shape: 'guard_'+id, mat: null };
   if (Object.hasOwn(forgedHelms,id)) return { shape: 'forged_'+id, mat: null };
   if (WEAR_OWN.has(id)) return { shape: id, mat: null };
   if (WEAR_GUARD[id] !== undefined) return WEAR_GUARD[id];
