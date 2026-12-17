@@ -1032,7 +1032,7 @@ const ACH = [
   ['crab10', 'Pots and Pincers', 'Pull up 10 crab pots at the Lakeshore.', () => cnt('crab') >= 10],
   ['bred', 'New Life', 'Find an egg in the Sanctuary\'s nesting grove.', () => cnt('bred') >= 1],
   ['befriend', 'Wild at Heart', 'Befriend a wild Bloombeast visiting the Sanctuary.', () => cnt('befriend') >= 1] ];
-const ACH_SH = ['bogmother', 'willow50', 'lily10', 'bogtr5', 'shdex', 'shhomes', 'raid1', 'raid5', 'ladder10', 'crab10', 'bred', 'befriend'];   /* not counted in the demo's "every award" */
+const ACH_SH = ['bogmother', 'willow50', 'lily10', 'bogtr5', 'shdex', 'shhomes', 'raid1', 'raid5', 'ladder10', 'crab10', 'bred', 'befriend'];   /* the Hollows' and raids' awards (since 17 Dec 2026 the demo's "every award" counts them too) */
 let _achBusy = false;
 // one-time hints for the systems added on 8 Dec 2026 (polish pass): queued, then shown as a tutorial card when no fight, talk or window is on
 const HINTS = {
@@ -3851,12 +3851,13 @@ function rootBloom(sc, now) { const k = sc.textures.exists('site_tree') ? 'site_
   return out; }
 // the store page the demo's last card links to (the developer's to give; the button shows once it's set)
 const WISHLIST_URL = '';
-// after the demo's end: something to aim for in free play
-function afterQuest() { const dx = typeof dexFound === 'function' ? dexFound().length : 0, aw = ACH.filter(a => !ACH_SH.includes(a[0]) && (S.ach || {})[a[0]]).length, awN = ACH.length - ACH_SH.length;
-  return `<b>The Valley Goes On</b><div>Free play</div><small class="${dx >= RW_CREATURES.length ? 'ok' : ''}">${dx >= RW_CREATURES.length ? '✓' : '•'} Find every Rootwood Bloombeast (${Math.min(dx, RW_CREATURES.length)}/${RW_CREATURES.length})</small>`
-    + `<small class="${aw >= awN ? 'ok' : ''}">${aw >= awN ? '✓' : '•'} Earn every award (${aw}/${awN})</small><small>• The Sunken Hollows open in the full game</small>`; }
-function demoEnd() { modal(`<h2>Thank you for playing</h2><p>You've reached the end of the <b>Beneath the Bloom</b> demo: the Rootwood is restored.</p>
-  <p>Your save carries on. Keep farming, finish your Bloombeast collection, earn the rest of your awards and take on the Bramble Chief as often as you like. The Sunken Hollows open in the full game, and this save will carry over to it.</p>
+// after the demo's end (the Hollows restored): something to aim for in free play
+function afterQuest() { const dx = typeof dexIn === 'function' ? dexIn(RW_CREATURES) + dexIn(SH_CREATURES) : (typeof dexFound === 'function' ? dexFound().length : 0), dxN = RW_CREATURES.length + SH_CREATURES.length,
+    aw = ACH.filter(a => (S.ach || {})[a[0]]).length, awN = ACH.length;
+  return `<b>The Valley Goes On</b><div>Free play</div><small class="${dx >= dxN ? 'ok' : ''}">${dx >= dxN ? '✓' : '•'} Find every Bloombeast of the Rootwood and the Hollows (${Math.min(dx, dxN)}/${dxN})</small>`
+    + `<small class="${aw >= awN ? 'ok' : ''}">${aw >= awN ? '✓' : '•'} Earn every award (${aw}/${awN})</small><small>• Dustfall Canyon opens in the full game</small>`; }
+function demoEnd() { modal(`<h2>Thank you for playing</h2><p>You've reached the end of the <b>Beneath the Bloom</b> demo: the Rootwood and the Sunken Hollows are restored.</p>
+  <p>Your save carries on. Keep farming, hold the valley against the raids, finish your Bloombeast collection, earn the rest of your awards and take on the guardians on Hard and Nightmare. Dustfall Canyon opens in the full game, and this save will carry over to it.</p>
   <div class="row" style="justify-content:flex-end;gap:6px">${WISHLIST_URL ? '<button class="mbtn" id="mWish">Wishlist the full game</button>' : ''}<button class="mbtn go" id="mClose">Keep playing</button></div>`, () => { $('mClose').onclick = closeModal;
     if ($('mWish')) $('mWish').onclick = () => window.open(WISHLIST_URL, '_blank', 'noopener'); }); }
 Object.assign(Farm.prototype, {
@@ -3897,7 +3898,7 @@ Object.assign(Farm.prototype, {
       next => this.titleCard(next, 'ROOTWOOD RESTORED', 'The roots remember.'),
     ], () => { S.restored = 'done'; save(); document.body.classList.remove('cine'); this.restBusy = 0; ui();
       ppl.forEach(o => this.tweens.add({ targets: o.s, alpha: 0, duration: 600, delay: 400, onComplete: () => o.s.destroy() }));
-      this.tweens.add({ targets: g.spr, alpha: 0, duration: 600, delay: 400, onComplete: () => { g.x = GUIDE.camp[0] * T; g.y = GUIDE.camp[1] * T; g.spr.setPosition(g.x, g.y).setAlpha(1); g.dir = 'down'; } }); demoEnd(); }); },   /* Hollis heads home to his camp */
+      this.tweens.add({ targets: g.spr, alpha: 0, duration: 600, delay: 400, onComplete: () => { g.x = GUIDE.camp[0] * T; g.y = GUIDE.camp[1] * T; g.spr.setPosition(g.x, g.y).setAlpha(1); g.dir = 'down'; } }); setTimeout(() => toast('A new way has opened: the Sunken Hollows wait beyond the Rootgate.', 4200), 600); })   /* since 17 Dec 2026 the demo runs on to the end of chapter 2 (demoEnd, src/places.js) */; },   /* Hollis heads home to his camp */
 });
 Object.assign(Farm.prototype, {
   // Hollis stays close while he teaches you
