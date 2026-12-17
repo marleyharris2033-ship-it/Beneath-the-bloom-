@@ -673,6 +673,8 @@ const MAPGLYPH = { // tiny pixel symbols, 9×9, drawn once
   rw_trainer: ['.F.......', '.FRRRR...', '.FRRRRRR.', '.FRRRR...', '.F.......', '.F.......', '.F.......', 'FFF......', '.........'],
   rw_cursed: ['....P....', '...PPP...', '..PPpPP..', '..PpppP..', '...PPP...', '..SSSSS..', '.SSSSSSS.', '.........', '.........'],
   rw_shrine: ['....Y....', '...YgY...', '..YgggY..', '..YgggY..', '...YYY...', '..SSSSS..', '.SSSSSSS.', '.........', '.........'],
+  rw_puzzle: ['.........', '.SSS.YYY.', '.SSS.YYY.', '.SSS.YYY.', '.........', '.YYY.SSS.', '.YYY.SSS.', '.YYY.SSS.', '.........'],
+  rw_trap: ['.........', '.N.N.N.N.', 'NNNNNNNNN', '.........', '.N.N.N.N.', 'NNNNNNNNN', '.........', '..SSSSS..', '.........'],
   rw_waystone: ['...SSS...', '..SSSSS..', '..SSUSS..', '..SUUUS..', '..SSUSS..', '..SSSSS..', '.SSSSSSS.', '.........', '.........'],
   board: ['.........', '.NNNNNNN.', '.NWWWWWN.', '.NWWYWWN.', '.NWWWWWN.', '.NNNNNNN.', '..N...N..', '..N...N..', '.........'],
   smithy: ['......Y..', '.....Y.Y.', 'AAAAAAA..', '.AAAAAAAA', '..AAAAA..', '...AAA...', '..AAAAA..', '.AAAAAAA.', '.........'] };
@@ -748,7 +750,7 @@ function rwMapRender() { const R = S.run, G = R.graph, N = G.nodes, here = rwNod
       const event = st.discovery;
       if (event && RW_DISCOVERY[event.kind] && (event.state==='waiting' || event.state==='prize' || (cur && window.scene?.discovery?.mode)))
         tags.push(event.state==='prize' ? 'Reward' : RW_DISCOVERY[event.kind][1]);
-      if (RW_EXTRACT.includes(n.d) && !R.tut) tags.push('Waystone'); if (n.shrine) tags.push({ trader: 'Trader', cursed: 'Cursed shrine' }[n.alc] || 'Shrine'); if (n.ev === 'treasure') tags.push(st.chest ? 'Opened' : 'Treasure'); if (n.ev === 'trainer') tags.push('Trainer'); if (n.creature) tags.push(n.creature.done ? 'Freed' : 'Rescue'); if (n.dead) tags.push('Dead end'); if (n.flav && st.cleared) tags.push(RW_FLAV[n.flav].name); }
+      if (RW_EXTRACT.includes(n.d) && !R.tut) tags.push('Waystone'); if (n.shrine) tags.push({ trader: 'Trader', cursed: 'Cursed shrine' }[n.alc] || 'Shrine'); if (n.ev === 'treasure') tags.push(st.chest ? 'Opened' : 'Treasure'); if (n.ev === 'trainer') tags.push('Trainer'); if (n.kind === 'puzzle') tags.push('Puzzle'); if (n.kind === 'trap') tags.push('Traps'); if (n.field && (st.field || st.cleared)) tags.push(st.cache ? 'Secret found' : 'Secret'); if (n.creature) tags.push(n.creature.done ? 'Freed' : 'Rescue'); if (n.dead) tags.push('Dead end'); if (n.flav && st.cleared) tags.push(RW_FLAV[n.flav].name); }
     const pic = boss ? 'rw_guardian' : RW_MAP_EXTRA[n.ev] && vis ? RW_MAP_EXTRA[n.ev] : MAPGLYPH['rw_' + n.kind] ? 'rw_' + n.kind : MAPGLYPH[n.kind] ? n.kind : 'rw_clearing';
     o += `<g class="jmpr${vis || boss ? ' vis' : ''}${cur ? ' cur' : ''}${st.cleared ? ' done' : ''}">`;
     if (cur) o += `<circle cx="${x}" cy="${y}" r="${r + 5}" class="jmpy"/>`;

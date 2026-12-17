@@ -76,7 +76,7 @@ const RW_LORE = [
 // dead ends, and you can always walk back the way you came and try another passage. Nothing tells you what a passage leads to.
 // Every node has its own kind, reward theme, template and seed. Rescues (a villager's cage, and Fablemon when they arrive) sit at depths 6-7.
 const RW_GRAPH_V = 3;   // 2: nodes name a room template (src/rooms.js); 3: a web with dead ends and ways back
-const RW_KIND_NAME = { clearing: 'A clearing', logs: 'Fallen logs', pond: 'A pond', rocky: 'Rocky ground', ruins: 'Old ruins', workshop: 'A ruined workshop', crossroads: 'A crossroads', roots: 'A root tunnel', guardian: "The Guardian's glade" };
+const RW_KIND_NAME = { puzzle: 'An old puzzle', trap: 'A trap gauntlet', clearing: 'A clearing', logs: 'Fallen logs', pond: 'A pond', rocky: 'Rocky ground', ruins: 'Old ruins', workshop: 'A ruined workshop', crossroads: 'A crossroads', roots: 'A root tunnel', guardian: "The Guardian's glade" };
 // which room kinds suit a reward theme, and which kinds can sit where (a crossroads needs two ways on; the root tunnel is too narrow for them)
 const RW_THEME_KINDS = { ore: ['rocky', 'ruins', 'workshop'], forage: ['pond', 'clearing', 'logs'], wood: ['logs', 'roots', 'clearing'], danger: ['ruins', 'roots', 'rocky', 'pond'] };
 const RW_SINGLE_KINDS = ['clearing', 'logs', 'pond', 'rocky', 'ruins', 'crossroads'];
@@ -134,6 +134,7 @@ function rwGraphMake(seed, o) {   // o: { tut, rescue } -> { v, start, nodes: { 
       if (rwRegK() === 'hollows') { const L = SH_TRAINER_SP, a = Math.floor(spR * L.length), b0 = (a + 1 + Math.floor(spR * 7919 % 1 * (L.length - 1))) % L.length, b = L[b0] === L[a] ? (b0 + 1) % L.length : b0;   /* the bog's trainers: two Bloombeasts each, from the same roll */
         n.trainer = { who: ['sh_trainer_a', 'sh_trainer_b', 'sh_trainer_c'][who], name: SH_TRAINER_NAMES[nm % SH_TRAINER_NAMES.length], team: [L[a], L[b]] }; }
       else n.trainer = { who: ['trainer_a', 'trainer_b', 'trainer_c'][who], name: RW_TRAINER_NAMES[nm], team: [rwCreaturePick(n.d, n.kind, () => spR) || RW_TRAINER_SP[Math.floor(spR * RW_TRAINER_SP.length)]] }; } }
+  if (typeof trialPlan === 'function') trialPlan(all, seed);   /* puzzle rooms, trap gauntlets and field skills' caches (src/trials.js, 17 Dec 2026), from their own random stream */
   return { v: RW_GRAPH_V, start: '1', nodes };
 }
 // every room can be reached from the first and the guardian can be reached (a passage may lead only to a dead end); passages only go one depth deeper;
@@ -280,7 +281,7 @@ function rwValid(room) { const w = room.w, h = room.h, G = room.grid, seen = new
   return roomy < seen.size * .6 ? 'too cramped' : ''; }
 function rwBuild(R, depth, alcove, tpl, salt) {
   const N = rwNode(R), kind = alcove ? 'alcove' : N.kind, nz = (N.seed + salt * 131) % 997;   // nz: this room's own patch of the noise, so its edges and paths differ from run to run
-  const n = kind === 'guardian' ? 28 : kind === 'alcove' ? 16 : 24, w = tpl ? tpl.w : n, h = tpl ? tpl.h : n, c = w / 2, rand = mulberry((N.seed + (alcove ? 31 : 0) + salt * 7717) >>> 0), pick = a => a[Math.floor(rand() * a.length)];
+  const n = kind === 'guardian' ? 28 : kind === 'alcove' ? 16 : 24, w = tpl ? tpl.w : kind === 'trap' ? 16 : n, h = tpl ? tpl.h : kind === 'trap' ? 34 : n, c = w / 2, rand = mulberry((N.seed + (alcove ? 31 : 0) + salt * 7717) >>> 0), pick = a => a[Math.floor(rand() * a.length)];
   const room = { kind, w, h, depth, alcove, node: N.id, tpl: tpl ? tpl.id : null, grid: [], ter: [], props: [], nodes: [], spawns: [], gaps: [], exits: [], flav: alcove ? null : N.flav, rand };
   for (let y = 0; y < h; y++) { room.grid.push(new Array(w).fill(0)); room.ter.push(new Array(w).fill(0)); }
   const G = room.grid, inb = (x, y) => x >= 0 && y >= 0 && x < w && y < h, K = tpl ? 'tpl' : kind;
@@ -386,6 +387,8 @@ function rwBuild(R, depth, alcove, tpl, salt) {
     for (const [k, x, y] of [['site_flowers_pink', c - 2, c + 2], ['site_flowers_white', c + 1, c + 2], ['site_bush_pink', c - 6, c - 1], ['site_bush_white', c + 5, c - 1], ['site_flowers_pink_big', c + 2, c - 4], ['site_fern', c - 3, c - 5]]) prop(k, (x + .5) * T, (y + 1) * T - 1);
     for (let i = 0; i < 12; i++) prop(rand() < .5 ? 'site_petals' : 'site_petals_b', (c - 4 + rand() * 8) * T, (c - 2 + rand() * 6) * T, { flat: 1, flip: rand() < .5 }); }
   if (K === 'guardian') { for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, x = Math.round(c + Math.cos(a) * 9), y = Math.round(c + Math.sin(a) * 8); if (free(x, y)) { block(x, y); prop(i % 2 ? 'site_runestone_small' : 'rw_crystal_b', (x + .5) * T, (y + 1) * T, { glow: [i % 2 ? 0xB07BE0 : 0x5BC9D2, 14, -12] }); } } }
+  if (kind === 'puzzle' || kind === 'trap') trialLayout(room, { G, w, h, c, rand, depth, N, R, keep, nearGap });   /* src/trials.js */
+  else if (N.field && !alcove && !R.tut && kind !== 'guardian') fieldLayout(room, { G, w, h, c, rand: mulberry((N.seed ^ 0xF1E1D) >>> 0), depth, N, R, keep, nearGap });   /* a field skill's hidden cache, from its own random stream */
   // a trapped Fablemon: a clear spot away from the doors (worked out whether or not it's been freed, so the room never changes)
   if (N.creature && !alcove) { const q = spot(2) || spot(1) || spot(0); if (q) { room.creature = { x: q[0], y: q[1], sp: N.creature.sp, fabled: !!N.creature.fabled, done: !!N.creature.done }; reserve(q[0], q[1], 1); G[q[1]][q[0]] = 3; } }
   // inner trees and undergrowth: the forest's edge isn't a straight line
@@ -415,7 +418,7 @@ function rwBuild(R, depth, alcove, tpl, salt) {
     else if (room.pond && G[y + 1] && (G[y + 1][x] === 2 || (G[y - 1] && G[y - 1][x] === 2) || G[y][x + 1] === 2 || G[y][x - 1] === 2) && r < .6) room.deco.push([pick(['dc_reeds', 'dc_cattail', 'dc_cattail_s']), x, y, 1]);
     else if (edge < 6 && r < .2) room.deco.push(['tuft' + [1, 4, 5, 8, 9, 10, 11][Math.floor(rand() * 7)], x, y]); }
   // resources: three sockets, more on a matching branch; trees for wood, rocks for stone and ore, plants to forage
-  const N0 = kind === 'alcove' ? 0 : kind === 'guardian' ? 2 : 3, extra = (room.flav === 'ore' || room.flav === 'forage' || room.flav === 'wood' ? 3 : 0) + (N.dead ? 2 : 0);   // a dead end is worth the walk
+  const N0 = kind === 'alcove' || room.trial ? 0 : kind === 'guardian' ? 2 : 3, extra = room.trial ? 0 : (room.flav === 'ore' || room.flav === 'forage' || room.flav === 'wood' ? 3 : 0) + (N.dead ? 2 : 0);   // a dead end is worth the walk
   const kinds = { clearing: ['tree', 'forage', 'rock', 'forage'], logs: ['stump', 'tree', 'forage', 'forage'], pond: ['forage', 'forage', 'tree', 'rock'], workshop: ['copper', 'rock', 'copper', 'stump'],
     crossroads: ['tree', 'rock', 'forage', 'copper'], rocky: ['copper', 'rock', 'copper', 'iron', 'rock'], ruins: ['crystal', 'copper', 'forage', 'iron'], roots: ['tree', 'stump', 'forage', 'iron'], guardian: ['iron', 'crystal'] }[kind] || [];
   const socks = L => rwShuffle((L || []).map(([x, y]) => [mx(x), y]), rand), nodeS = socks(T0.nodes), foeS = socks(T0.spawns);
@@ -427,8 +430,8 @@ function rwBuild(R, depth, alcove, tpl, salt) {
     if (k === 'forage' && !R.tut && ((N.seed >>> 3) + s[0] * 31 + s[1] * 17) % RW_SEED.wild === 0) k = 'glowroot';
     else if (k === 'forage' && !R.tut && ((N.seed >>> 5) + s[0] * 13 + s[1] * 29) % EGG_NEST === 0) k = 'nest';   /* a Bloombeast nest (11 Dec 2026), also chosen by where it is */   /* decided from where it is, not by another roll, so rooms of a run already under way keep their layout */
     room.nodes.push({ k, x: s[0], y: s[1] }); if (k !== 'forage' && k !== 'glowroot' && k !== 'nest') G[s[1]][s[0]] = 3; }
-  // foes: a budget that grows with depth, spread round the room away from the way in
-  if (kind !== 'alcove') {
+  // foes: a budget that grows with depth, spread round the room away from the way in (none in a puzzle room or a trap gauntlet)
+  if (kind !== 'alcove' && !room.trial) {
     const RG = rwR(), PL = RG.pool || RW_POOL, pool = PL[Math.min(7, depth)] || PL[1]; let budget = 4 + depth * 1.6 + (room.flav === 'danger' ? 3 : 0); const list = [];
     if (R.tut) list.push(...[['en_slime', 'en_slime'], ['en_slime', 'en_wolf', 'en_slime'], ['en_gob_thief', 'en_gob_mace', 'en_gob_thief']][Math.min(2, depth - 1)]);
     else if (kind === 'guardian') list.push(RG.boss, ...RG.guard);
@@ -451,6 +454,7 @@ function rwBuild(R, depth, alcove, tpl, salt) {
   if (N.ev === 'treasure' && !alcove && !R.tut) { const s = spot(2) || spot(1); if (s) { room.chest = s; G[s[1]][s[0]] = 3; } }   /* a dead end's treasure, opened once the room is cleared */
   if (R.qf && R.qf.node === N.id && !R.qf.got && !alcove && !R.tut) { const s = spot(1) || spot(0, 300); if (s) { room.qfind = s; G[s[1]][s[0]] = 3; } }   /* a Sunken Hollows story find (Pip's satchels, the Glowfin, Hazel's book) */
   if (kind === 'ruins' && !R.tut && (S.vq || {}).abel === 'plans') { const s = spot(1); if (s) { room.plans = s; G[s[1]][s[0]] = 3; } }   /* Abel's building plans lie in old ruins */
+  if (room.field && room.field.mouth && !fieldReach(room)) fieldUndo(room);   /* a pocket whose mouth no floor reaches is walled up again */
   return room;
 }
 
@@ -488,6 +492,7 @@ class Expedition extends Farm {
       if (ev.key === 'k' || ev.key === 'K' || ev.key === 'Shift') this.heroDodge(); if (ev.key === 'j' || ev.key === 'J') this.attack();
       if (ev.key === 'i' || ev.key === 'I') openBag(); if (ev.key === 'Tab') { ev.preventDefault && ev.preventDefault(); openJournal('idx'); } });
     this.makeTall(); this.sealed = false; this.roomHit = false;
+    trialSetup(this);   /* a puzzle, a trap gauntlet or a field skill's cache (src/trials.js) */
     // gaps: the way in closes behind you once you're inside; ways on open when the room is clear
     for (const gp of room.gaps) { gp.open = gp.role === 'back' || gp.role === 'in' || this.cleared;   /* the way back is open until the thorns close it for a fight, and again afterwards */ if (!gp.open) this.closeGap(gp, true); }
     if (this.cleared) this.afterClear(true);
@@ -526,6 +531,7 @@ class Expedition extends Farm {
   // ---- collision on the room's own grid ----
   solidAt(tx, ty) { return tx < 0 || ty < 0 || tx >= this.room.w || ty >= this.room.h || this.room.grid[ty][tx] !== 0 || this.dyn.has(tx + ',' + ty); }
   passable(x, y) { return !this.solidAt(x, y); }
+  freeMove() { return Farm.prototype.freeMove.call(this) || trialFree(this); }
   free(px, py) { for (const [dx, dy] of [[-5, -5], [5, -5], [-5, -1], [5, -1]]) if (this.solidAt(Math.floor((px + dx) / T), Math.floor((py + dy) / T))) return false; return true; }
   spawnWild() {} tickClock() {} drawRain() {} updateGhost() {} makeGhost() {}
   light() { this.night.setAlpha(this.room.kind === 'guardian' ? .16 : this.room.kind === 'alcove' ? .1 : .05); }
@@ -591,6 +597,7 @@ class Expedition extends Farm {
     if (this.p.step && !this.p.act && !this.sleeping && wpnHeld()) return this.attack();   // on the move a weapon just attacks
     if (this.p.act || this.p.step || this.sleeping) return;
     const [fx, fy] = this.front(this.p), room = this.room, at = (x, y, w = 1, h = 1) => fx >= x && fx < x + w && fy >= y && fy < y + h;
+    if (trialUse(this, fx, fy)) return;
     if (room.shrine && at(...room.shrine)) return room.alc === 'cursed' ? this.cursedShrine() : this.shrine();
     if (this.trader && room.trader && at(room.trader[0], room.trader[1])) return this.openTrader();
     if (this.chest && room.chest && at(room.chest[0], room.chest[1])) return this.openChest();
@@ -615,7 +622,7 @@ class Expedition extends Farm {
   attack() { const h = held(); let wp = h && ITEMS[h.id].weapon ? h.id : null;
     if (!wp) { const i = S.inv.findIndex((q, k) => k < HOT && q && ITEMS[q.id].weapon); if (i >= 0 && this.wilds.some(w => w.aggro && w.hp > 0)) { S.sel = i; ui(); wp = S.inv[i].id; } }
     if (wp) this.heroAttack(WEAPONS[wp]); }
-  bump(x, y) {
+  bump(x, y) { if (trialBump(this, x, y)) return;
     const n = this.room.w, g = this.room.gaps.find(q => q.open && q.tiles.some(([a, b]) => (q.dir === 'n' && b === 0 && a === x && y < 0) || (q.dir === 's' && b === this.room.h - 1 && a === x && y >= this.room.h) || (q.dir === 'e' && a === n - 1 && b === y && x >= n) || (q.dir === 'w' && a === 0 && b === y && x < 0)));
     if (!g || this.going) return;
     if (g.role === 'out') return this.nextDepth(g);
@@ -678,7 +685,7 @@ class Expedition extends Farm {
   splitFoe(w) { const tx = Math.round(w.x / T), ty = Math.round((w.y - 4) / T);
     for (const dx of [-1, 1]) { const f = this.addFoe(w.sp, tx + dx, ty); f.small = true; f.twist = null; if (f.aura) { f.aura.destroy(); f.aura = null; } f.max = f.hp = Math.max(10, Math.round(w.max * .35)); f.lv = w.lv; f.spr.setScale(.75); f.aggro = true; f.target = 'hero'; f.cool = 0; f.t = .6; this.fx(f.x, f.y - 8, 'leaf_whirl'); }
     toast('It split in two!', 1400); }
-  openChest() { const c = this.chest; if (!c || c.open) return toast('Empty now.', 1200); if (!this.cleared) return toast('Deal with the foes first!', 1400);
+  openChest() { const c = this.chest; if (!c || c.open) return toast('Empty now.', 1200); if (!this.cleared) return toast(this.room.trial ? (this.room.trial.k === 'trap' ? 'Make it through the traps first!' : 'Solve the puzzle first!') : 'Deal with the foes first!', 1400);
     const d = S.run.depth, gold = Math.round(CHEST.gold(d) * (1 + sk('hidden_paths') / 100)), got = {}; c.open = true; bloomBurst(this,c.spr.x,c.spr.y-9,0xffcf70,'crown',15); stat('chest'); bountyEv('chest'); (S.run.rooms[this.roomKey] || {}).chest = 1; S.gold += gold; c.spr.setTint(0x9A8A7A); sfx('coin'); if(!calmBloom()) this.cam.flash(200, 255, 230, 160);
     const el0 = rwRegK() === 'hollows' && Math.random() < 1 / 11 ? 'Tide' : EL.order[Math.floor(Math.random() * EL.order.length)], id = runeId(el0, Math.random() < CHEST.uncommon ? 1 : 0), k = rwGain(id, 1);   /* in the Hollows Tide comes up twice as often as any other */ if (k) got[id] = k; const a = rwGain('amber', 1); if (a) got.amber = a; { const r = Math.random() < .3 ? 1 : 0, t = treatGet(r, 1); if (t) got[treatId(r)] = t; } if (Math.random() < EGG_CHEST) { const e = eggOf(), k3 = rwGain(e, 1); if (k3) got[e] = k3; } diffTreat(got);
     if (Math.random() < FOUND_ODDS.chest + sk('relic') / 100) { const f = foundPick('chest', d); if (f && rwGain(f, 1)) got[f] = 1; }   /* found gear (8 Dec 2026): a weapon from the region's metal */
@@ -831,13 +838,14 @@ class Expedition extends Farm {
     discoveryTick(this,dt);
     // the main button shows a hand when you face something to use, otherwise your attack
     { const [fx, fy] = this.front(p), room = this.room, at = (b) => b && fx >= b[0] && fx < b[0] + (b[2] || 1) && fy >= b[1] && fy < b[1] + (b[3] || 1);
-      const f = !!(discoveryNear(this) || at(room.shrine) || (this.trader && at(room.trader)) || (this.chest && !this.chest.open && at(room.chest)) || (this.trainer && at([this.trainer.x, this.trainer.y])) || (this.stone && room.extract && at(room.extract)) || (this.bram && !this.bram.free && at(room.rescue)) || (this.plans && room.plans && at(room.plans)) || (this.crit && !this.crit.free && at([room.creature.x, room.creature.y])) || (this.portal && Math.hypot(this.portal[0] - (fx * T + 8), this.portal[1] - (fy * T + 8)) < 20) || this.nodes.some(q => !q.gone && !q.lock && q.x === fx && q.y === fy));
+      const f = !!(trialFace(this, fx, fy) || discoveryNear(this) || at(room.shrine) || (this.trader && at(room.trader)) || (this.chest && !this.chest.open && at(room.chest)) || (this.trainer && at([this.trainer.x, this.trainer.y])) || (this.stone && room.extract && at(room.extract)) || (this.bram && !this.bram.free && at(room.rescue)) || (this.plans && room.plans && at(room.plans)) || (this.crit && !this.crit.free && at([room.creature.x, room.creature.y])) || (this.portal && Math.hypot(this.portal[0] - (fx * T + 8), this.portal[1] - (fy * T + 8)) < 20) || this.nodes.some(q => !q.gone && !q.lock && q.x === fx && q.y === fy));
       if (f !== this.facing) { this.facing = f; useBtn(); } }
     { const b = this.wilds.find(w => w.en && w.en.boss), el = $('boss'), show = !!b && b.aggro && b.hp > 0;
       if (show !== this.bossShown) { this.bossShown = show; el.style.display = show ? 'block' : 'none'; $('bossN').textContent = b ? b.en.name : ''; }
       if (show && b.hp !== this.bossHp) { this.bossHp = b.hp; $('bossHp').style.width = (b.hp / b.max * 100) + '%'; }
       if (show) { const dz = b.act === 'stagger', f = dz ? b.stT / BOSS_DAZE : Math.min(1, (b.poise || 0) / (b.max * BOSS_POISE)), v = Math.round(f * 100);
         if (v !== this.bossSt) { this.bossSt = v; $('bossSt').style.width = v + '%'; } el.classList.toggle('dazed', dz); } }
+    trialTick(this, dt);
     rwTick(this, dt);
   }
   // ---- the guardian's moves ----

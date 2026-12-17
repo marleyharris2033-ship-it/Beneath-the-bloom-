@@ -29,7 +29,7 @@ EXPLORE = """(async () => { const wait = ms => new Promise(r => setTimeout(r, ms
     const e = rwValid(room); if (e) bad.push(id + ' ' + e); if (sc.solidAt(sc.p.tx, sc.p.ty)) bad.push(id + ' arrive in a wall');
     if (room.kind !== n.kind || room.exits.map(g => g.to).join() !== n.to.join() || !!room.extract !== [4, 7].includes(n.d) || !!room.side !== !!n.shrine) bad.push(id + ' does not match the plan');
     if (room.exits.some(g => g.flav || g.sign)) bad.push(id + ' shows where a passage goes');
-    if (!sc.cleared && !room.spawns.length) bad.push(id + ' has no foes');
+    if (!sc.cleared && !room.spawns.length && !room.trial) bad.push(id + ' has no foes');
     log.push(id + ':' + (room.tpl || room.kind) + (n.dead ? ' (dead end)' : ''));
     sc.wilds.forEach(w => { if (w.en) w.hp = 0; }); sc.wilds = sc.wilds.filter(w => !w.en); sc.afterClear(true); if (!S.run.rooms[sc.roomKey].cleared) bad.push(id + ' not saved as cleared');
     for (const t of n.to) { sc = sc0(); if (S.run.rooms[t] && S.run.rooms[t].cleared) continue; const g = sc.room.exits.find(q => q.to === t); if (!g) { bad.push(id + ' has no passage to ' + t + ': in ' + S.run.node + '/' + sc.room.node + ' exits ' + sc.room.exits.map(q => q.to) + ' kind ' + sc.room.kind + ' tpl ' + sc.room.tpl + ' modal ' + modalOpen()); return; } if (!g.open) bad.push(id + ' passage shut'); sc.nextDepth(g); await settle(); await visit(t, id);
