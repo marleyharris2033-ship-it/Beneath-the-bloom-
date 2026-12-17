@@ -1798,18 +1798,96 @@ function detailHead(c, dir, set) {
     }
     return;
   }
-  if(t===0) return;
-  mark(side?11:12,18,['aaaaaaaa']);
-  if(t===1) mark(side?12:17,17,['bb','ww','bb'],dir==='right');
-  if(t>=2 && !back) mark(side?10:14,16,jewel,dir==='right');
-  if(t===3) mark(17,10,['.aa','ab','ab','.aa'],dir==='right');
-  if(t===4) mark(15,11,['..a','..w','awwwa','..w','..a'],dir==='right');
-  if(t===5) pair(8,15,['oo','oao','oroa','..oo']);
-  if(t===6) pair(8,14,['.oo','olo','ogoo','.oglo','..obo']);
+  if(line!=='robe') return;
+  const ramp=WEAR_RAMP[GEAR_A.robe.names[t].toLowerCase()];
+  Object.assign(colours,{'1':ramp[0],'2':ramp[1],'3':ramp[2],'4':ramp[3],'5':ramp[4],
+    '6':ramp[5],y:[253,211,105],u:[245,181,114],k:[109,67,60],p:[236,99,128],
+    n:[55,60,107],v:[85,78,147],c:[166,243,240],f:[57,101,65]});
+  ctx.clearRect(0,0,32,32);
+  if(dir==='icon'){
+    const icons=[
+      ['........oooo','......oo5443o','.....o5442ooo','....o54432o','....o443332o','...o4333332o','...okkkbyyko','..oo3333332oo','oo54444433322oo','o3322222222111o','.ooooooooooooo'],
+      ['.......oo','.....oo55oo','...oo554433oo','.oo5544433332oo','o55444333322221o','.oo433332222oby','...oo32222oo.by','...o2oooo21o.by','...o3333221o.oy','...o1111111o.ob','....ooooooo'],
+      ['.....oooooo','...oo544443oo','..o5443333454o','.o543222455432o','o54322455433221o','o3324oyyo322233o','o245oyccyo23542o','o54ooommooo4321o','.o321oyyo22211o','..oooooooooooo'],
+      ['......oooo','....oo5554oo','...o54443332o','..o5433yy3322o','..o433y333332o','.o4333y3333221o','.o32233yy32221o','.o22oooooo2221o','.o2o......o211o','.o2o......o211o','o32o......o2221o','ooo........ooooo'],
+      ['....oooo','...occcmo','..omnoommo','...oo.onvno','.....onvcvno','....ovvcccno','...onvvcvvnno','..oocmmmmmmcoo','ooonnnnnnnnnnooo','occcccccccccccco','.oooooooooooooo'],
+      ['.......oo','......oyo','...o.oy4yo.o','..oyoy434yoyo','..oyy43332yyo','..ob4333332bo','..oy3oyyo32yo','..obyoproyybo','..oyyoyyoyyyo','..obbbbbbbbbo','...oooooooooo'],
+      ['......oo..o','....oooloogo','...ogglggwooo','..ogllgowywgo','.oglgllggwggo','ogglgggggffggo','offfffgfffffgo','ouuvuuuuuuuubo','.oobbbbbbbboo','...oooooooo']
+    ];
+    const rows=icons[t];
+    mark(0,Math.floor((16-rows.length)/2),rows);
+    return;
+  }
+  const brim=(x,y,rows)=>{mark(x,y,rows);mark(x,y,rows,true);};
+  // Rows are measured from the brim upward. Moving the centre bends just the tip.
+  const widths=[
+    [8,8,7,7,6,6,5,5,4,4,3,3,3,2],
+    [8,8,8,8,8,7,6],
+    [8,9,9,10,10,10,9,9,8,7,5,3],
+    [9,9,9,9,9,9,9,8,8,7,6,5,3],
+    [9,8,8,7,7,6,6,5,5,4,4,4,4,3,2],
+    [8,8,8,8,8,7,7,6,5,4,4,3,2,1],
+    [11,12,12,11,11,10,9,8,7,6,4]
+  ][t];
+  const mirror=dir==='right'||back;
+  const front=(x,y,rows)=>mark(x,y,rows,dir==='right');
+  for(let i=0;i<widths.length;i++){
+    const width=widths[i], bend=t===0?Math.max(0,i-7):t===4?-Math.max(0,i-9):0;
+    let row='';
+    for(let x=-width;x<width;x++){
+      const edge=Math.min(x+width,width-1-x);
+      let ink=x<-1?'4':x<width-3?'3':'2';
+      if(x<0 && edge===1) ink='5';
+      if(t===2) ink='2345432'[Math.abs(x-i*2+28)%7];
+      if(t===4) ink=edge===1?'m':x<-1?'v':'n';
+      if(t===6) ink=i<2?'u':x<-1?'4':'3';
+      if(!edge||!i||x<-(widths[i+1]||0)||x>=(widths[i+1]||0)) ink='o';
+      row+=ink;
+    }
+    mark(16-width+bend,21-i,[row],mirror);
+  }
+  if(t===0){
+    mark(21,9,['ooo','o32o','..oo'],mirror);
+    mark(10,17,['kkkkkkkkkkkk','bbbbbbbbbbbb']);
+    mark(5,19,['..oooooooooooooooooo..','oo555444444444433333oo','o43333333333333222222o','.oooooooooooooooooooo']);
+    if(!back) front(side?10:16,16,['byyyb','bykko','byyyb']);
+  } else if(t===1){
+    for(let i=-4;i<=4;i++){
+      const w=11-2*Math.abs(i);
+      mark(16-w,14+i,['o'+(i===-4||i===4?'o':i===3?'2':i<0?'4':'3').repeat(2*w-2)+'o']);
+    }
+    mark(15,13,['yybbbbbb','.......ybo','.......oyo','.......obo','.......oyo','.......obo','.......oyo','.......oyo','.......oyo','.......obo','........o'],mirror);
+    mark(10,20,['222222222222']);
+  } else if(t===2){
+    brim(7,15,['12223445','54321123','34543211','12345543','..112344']);
+    if(!back) front(side?8:13,15,['..oo..','.oyyo.','oyccyo','obmmyo','.obbo.','..oo..']);
+  } else if(t===3){
+    if(side) front(15,19,['.2443221o','o2443322o','o2443221o','o2433211o','o4432211o','o43322221o','o33222221o','o322222221o','ooooooooooo']);
+    else if(back) pair(7,20,['o22222333','o23333333','o43333333','o43333322','o32222222','o32221111','o21111111','ooooooooo']);
+    else pair(6,18,['.o24554443','.o25433211','.o54321ooo','.o432oo','.o43o','.o43o','.o32o','.o32o','o332o','ooooo']);
+    if(!back) front(side?10:13,12,['..yyy.','.yw...','yw....','yw....','.yw...','..yyy.']);
+    else mark(14,16,['.aa.','awwa','.aa.']);
+  } else if(t===4){
+    mark(6,8,['..ooo','.ocmo','omnoo','omo','.o'],mirror);
+    mark(9,18,['cccccccccccccc','mmmmmmmmmmmmmm']);
+    brim(3,19,['oo..........','ocooooooooooo','oncmmmmmmmmmm','.onnnnnnnnnnn','..ooooooooooo']);
+    front(side?12:14,12,['..c..','..w..','cwwwc','..w..','..c..']);
+    if(!side) mark(19,14,['c..','.c.','..c'],mirror);
+  } else if(t===5){
+    pair(7,10,['o.......o','oyo....oy','oby...oy4','obyyooy43','.obyby433','.obyb4333','.obyy4333','.o3byy433','.o33byy33','.oyyybyyy','..bbbbbbb']);
+    if(!back) front(side?9:13,15,['..oo..','.oyyo.','oyppyo','obrryo','.oyyo.','..oo..']);
+    else mark(15,12,['yy','bb','yy','bb','yy','bb']);
+  } else {
+    brim(5,15,['.olgggggllg','olggggllggg','ogggllggggf','ofggggfffff','offffffbbbb','.ouwwuuuuuu','..ooooooooo']);
+    mark(14,8,['....oo','..oolo','.ollgo','..ogo','...o'],mirror);
+    mark(9,14,['ww','ww'],mirror);
+    mark(16,11,['.ww.','wwww','wyyw','.ww.'],mirror);
+    mark(20,15,['ww','ww'],mirror);
+  }
 }
 
 for(const [id,set] of regularSets) {
-  if(set.line!=='light'||set.slot!=='head') continue;
+  if(!['light','robe'].includes(set.line)||set.slot!=='head') continue;
   const icon=document.createElement('canvas'); icon.width=icon.height=16;
   detailHead(icon,'icon',set);
   ASSETS['i_'+id]=icon.toDataURL();
@@ -1843,6 +1921,9 @@ function detailCloth(c,W,set) {
           if(row===5) colour=t===0?[211,164,110]:t===4?trim:dark;
           if(row===6 && t===1 && dist===2) colour=[136,86,47];
           if(row===6 && t===2) colour=[154,55,59];
+         } else if(line==='robe') {
+          if(row===5) colour=t===1?[249,232,191]:t===4?[55,60,107]:t===5?[247,202,101]:dark;
+          if(row===6 && t===2 && dist===2) colour=[121,230,211];
         } else if(row===5 && t>=2) colour=dark;
         if(row===6 && t>=3 && (side?dist===1:dist===3)) colour=trim;
         if(row===7 && t>=5 && dist>=2) colour=ramp[ramp.length-1];
@@ -1863,10 +1944,17 @@ function detailCloth(c,W,set) {
         if(t===6 && row<=2) colour=dist>=3?ramp[4]:ramp[1];
         if(dir==='down' && dist===0 && row===(t===6?1:3)) colour=t===3?ramp[3]:brass;
       } else {
-        if(t>=1 && row===3) colour=dark;
-        if(t>=2 && dir==='down' && dist===0 && row===2) colour=trim;
-        if(t>=3 && row===2 && dist>=(side?1:4)) colour=trim;
-        if(t>=5 && row===4 && dist===2) colour=trim;
+        const gold=[247,202,101], ivory=[249,232,191], midnight=[55,60,107];
+        if(row===3) colour=dark;
+        if(t===0 && row===3) colour=dist===0?gold:[113,68,55];
+        if(t===1 && row<=2 && dist===2-row) colour=ivory;
+        if(t===2 && !side && x===row-2) colour=gold;
+        if(t===2 && dir==='down' && row===2 && dist===0) colour=[121,230,211];
+        if(t===3 && (dist>=3 || row===1)) colour=trim;
+        if(t===4) colour=dist===0&&row===2?ivory:dist===row||row===4?trim:midnight;
+        if(t===5 && (dist>=4||dist===1||row===3)) colour=gold;
+        if(t===6 && row<=2) colour=dist===0?gold:dist>=3?ramp[4]:ramp[1];
+        if(t===6 && row===4) colour=ivory;
       }
       if(colour) p.set(colour,i);
     }
@@ -1892,7 +1980,7 @@ function wearMake(k) {
     if (set && W.head) detailHead(c,W.sub,set);
     else if (set) detailCloth(c,W,set);
     if (W.id === 'bw_chest' || W.id === 'bw_boots') briarTrim(c, W.id === 'bw_boots');
-    if (W.head && HAIR_UNDER.has(W.shape) && game.textures.exists('hg_hair_' + W.sub)) { const h = game.textures.get('hg_hair_' + W.sub).getSourceImage(), o = document.createElement('canvas'); o.width = c.width; o.height = c.height;
+    if (W.head && (HAIR_UNDER.has(W.shape) || set?.line==='robe') && game.textures.exists('hg_hair_' + W.sub)) { const h = game.textures.get('hg_hair_' + W.sub).getSourceImage(), o = document.createElement('canvas'); o.width = c.width; o.height = c.height;
       const x = o.getContext('2d'); x.drawImage(h, 0, 0); x.drawImage(c, 0, 0); c = o; }   /* a crown, horns or wreath sits on your hair */
     done(c); }; img.onerror = () => _arLoading.delete(k); img.src = ASSETS[src]; }
 const HAIR_UNDER = new Set(['crown', 'horns', 'wreath']);
