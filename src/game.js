@@ -1690,9 +1690,30 @@ const shieldArt = {
     edge: ['..o.','.olo','olgo','ogko','oyko','ogko','owko','owko','.oko','.oko','..o.']
   }
 };
+// A shield's inventory icon at a full icon's size (17 Dec 2026, the developer: "Yes enlarge them"; the faces filled only 9-11 px of the
+// 16 px square). The face is doubled twice with the Scale2x rule (diagonals stay smooth), each icon pixel then takes the colour that
+// covers most of its share, and the outer ring is the slate outline again: drawn at the icon's own pixel, no stretched pixels.
+function shieldIconRows(rows, size = 15) {
+  const w = Math.max(...rows.map(r => r.length)), edge = (g, y, x) => [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([i, j]) => !g[y + j] || g[y + j][x + i] === undefined || g[y + j][x + i] === '.');
+  let g = rows.map(r => r.padEnd(w, '.').split('')); g = g.map((r, y) => r.map((ch, x) => ch === 'o' && edge(g, y, x) ? '.' : ch));   // the outline comes off, and goes back on one pixel wide at the end
+  { const ys = g.map((r, y) => r.some(ch => ch !== '.') ? y : -1).filter(y => y >= 0), xs = [...Array(w).keys()].filter(x => g.some(r => r[x] !== '.'));
+    g = g.slice(ys[0], ys[ys.length - 1] + 1).map(r => r.slice(xs[0], xs[xs.length - 1] + 1)); }
+  const up = g => { const H = g.length, W = g[0].length, at = (y, x) => (g[y] && g[y][x] !== undefined ? g[y][x] : '.'), o = Array.from({ length: H * 2 }, () => Array(W * 2));
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const E = g[y][x], B = at(y - 1, x), D = at(y, x - 1), F = at(y, x + 1), Hh = at(y + 1, x);
+      o[2 * y][2 * x] = D === B && B !== F && D !== Hh ? D : E; o[2 * y][2 * x + 1] = B === F && B !== D && F !== Hh ? F : E;
+      o[2 * y + 1][2 * x] = D === Hh && D !== B && Hh !== F ? D : E; o[2 * y + 1][2 * x + 1] = Hh === F && D !== Hh && B !== F ? F : E; }
+    return o; };
+  g = up(up(g)); const H4 = g.length, W4 = g[0].length, k = (size - 2) / Math.max(H4, W4), oh = Math.max(1, Math.round(H4 * k)), ow = Math.max(1, Math.round(W4 * k)), out = [];
+  for (let y = 0; y < oh; y++) { let row = ''; for (let x = 0; x < ow; x++) { const n = {};
+      for (let v = Math.floor(y * H4 / oh); v < Math.ceil((y + 1) * H4 / oh); v++) for (let u = Math.floor(x * W4 / ow); u < Math.ceil((x + 1) * W4 / ow); u++) n[g[v][u]] = (n[g[v][u]] || 0) + 1;
+      let best = '.', bn = -1; for (const [ch, m] of Object.entries(n)) if (m > bn || (m === bn && ch !== '.')) { best = ch; bn = m; } row += best; }
+    out.push(row); }
+  const P = ['.'.repeat(ow + 2), ...out.map(r => '.' + r + '.'), '.'.repeat(ow + 2)].map(r => r.split(''));
+  return P.map((r, y) => r.map((ch, x) => ch === '.' && [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([i, j]) => P[y + j] && P[y + j][x + i] && P[y + j][x + i] !== '.') ? 'o' : ch).join(''));
+}
 function drawShield(id,dir) {
   const icon=dir==='icon', side=dir==='left'||dir==='right';
-  const design=shieldArt[id], rows=side?design.edge:design.face;
+  const design=shieldArt[id], rows=icon?shieldIconRows(design.face):side?design.edge:design.face;
   const metal=WEAR_RAMP[id.split('_')[0]]||WEAR_RAMP.bark;
   const ink={o:'#3a3a50',d:'#524052',k:'#87503c',w:'#bd7844',u:'#e8b573',
     s:'#8590a7',n:'#414865',y:'#ffd46e',c:'#c8fbf1',m:'#3abcb7',r:'#db4351',
