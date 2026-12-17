@@ -1598,7 +1598,7 @@ function wearOf(id) {
   const m = /^(?:elm_)?([a-z]+)_([a-z]+)$/.exec(id); if (!m) return null; let [, mat, pc] = m, shape = WEAR_PC[pc];
   if (!shape || !WEAR_RAMP[mat]) return null;
   if (id.startsWith('elm_') && pc === 'helm') shape = 'horned_helm';
-  else if (pc === 'helm' && !['copper', 'iron'].includes(mat)) shape = 'plumed_helm';
+  else if (pc === 'helm' && !['copper', 'iron'].includes(mat)) shape = mat === 'steel' ? 'plumed_helm' : mat === 'adamantite' ? 'horned_helm' : 'iron_helm';
   else if (pc === 'boots' && WEAR_RAMP[mat] && ['hunter', 'ranger', 'pathfinder', 'stalker', 'windrunner', 'nightstalker', 'rootwarden'].includes(mat)) shape = 'leather_boots';
   return { shape, mat };
 }
@@ -1627,6 +1627,115 @@ function wearPaint(src, shape, mat, legsOnly) {
       memo.set(key, o); }
     if (o === null) d[i + 3] = 0; else if (o) { d[i] = o[0]; d[i + 1] = o[1]; d[i + 2] = o[2]; } }
   g.putImageData(im, 0, 0); return c; }
+// Regular smithy sets. Index by exact item so guardian, elemental and costume pieces keep their own art.
+const regularSets = new Map();
+for (const [line, spec] of Object.entries(GEAR_A)) GEAR_T.forEach((metal, tier) => {
+  const mat = spec.names ? spec.names[tier].toLowerCase() : metal.id;
+  for (const [piece, slot] of spec.pc) regularSets.set(mat+'_'+piece, {line, tier, slot});
+});
+
+// Tiny badges share a palette with their corresponding seams. Coordinates are in the native 32px head cell.
+const tierTrim = [[246,184,122],[212,208,225],[255,228,136],[181,207,223],[201,250,240],[252,164,106],[246,213,113]];
+function detailHead(c, dir, set) {
+  const {tier:t, line, slot} = set;
+  const ctx = c.getContext('2d'), side = dir==='left'||dir==='right', back = dir==='up';
+  const colours = {o:[58,58,80], d:[85,59,65], a:tierTrim[t], b:[194,128,55], g:[116,178,75],
+    l:[193,223,101], r:[201,65,69], m:[79,191,186], w:[251,242,203], s:[103,121,146]};
+  function mark(x,y,rows,mirror=false) {
+    rows.forEach((row,j) => {
+      for (let i=0;i<row.length;i++) {
+        const col=colours[row[i]]; if (!col) continue;
+        ctx.fillStyle='rgb('+col.join(',')+')';
+        ctx.fillRect(mirror ? 31-x-i : x+i,y+j,1,1);
+      }
+    });
+  }
+  const pair=(x,y,rows) => {
+    if(dir!=='left') mark(x,y,rows);
+    if(dir!=='right') mark(x,y,rows,true);
+  };
+  const jewel=['.oo.','oawo','o'+['bb','ss','mm','rr','mm','rr','gg'][t]+'o','.oo.'];
+  if(slot==='hand') {
+    if(!side && t>0) mark(back?14:23,back?22:24,t===1?['.ss.','saas','saas','.ss.']:jewel);
+    if(!side && t>=3) mark(back?13:22,back?20:22,['a....a','.aaaa.']);
+    return;
+  }
+  if(line==='heavy') {
+    if(t===0) pair(10,18,['ad','dd']);
+    if(t===2) pair(8,12,['o..','oa.','oba','oab','oob']);
+    if(t===4) pair(5,12,['oo','oao','.oaoo','.omwao','..omao','...omo','....o']);
+    if(t===6) pair(6,10,['.oo','olo.oo','ogoolo','.ogalo','.oaglo','..oago','...oo']);
+    if(t>=2 && !back) mark(side?9:14,16,jewel,dir==='right');
+    return;
+  }
+  if(line==='light') {
+    if(t===0) return;
+    const feather = [null,['.oo','ogo','.olo','.ogo','..o'],['oo','owo','oawo','.obo','.obo','..o'],
+      ['.oo','oso','oaso','.oso','..o'],['oo','oao','omao','.oaoo','.omao','..omo','...o'],
+      ['o...o','oro.oo','oaroro','.orroo','.oro','..o'],['.oo','olo.oo','ogoolo','.oglo','.obo','..o']][t];
+    if(t>=5) pair(6,11,feather);
+    else mark(side?7:6,17-feather.length,feather,dir==='left'||back);
+    if(!side && !back) mark(11,18,['aa......aa']);
+    if(t>=3 && !back) mark(side?10:14,15,jewel,dir==='right');
+    return;
+  }
+  if(t===0) return;
+  mark(side?11:12,18,['aaaaaaaa']);
+  if(t===1) mark(side?12:17,17,['bb','ww','bb'],dir==='right');
+  if(t>=2 && !back) mark(side?10:14,16,jewel,dir==='right');
+  if(t===3) mark(17,10,['.aa','ab','ab','.aa'],dir==='right');
+  if(t===4) mark(15,11,['..a','..w','awwwa','..w','..a'],dir==='right');
+  if(t===5) pair(8,15,['oo','oao','oroa','..oo']);
+  if(t===6) pair(8,14,['.oo','olo','ogoo','.oglo','..obo']);
+}
+
+// The build places torso pixels at anchor+14..18, boots below them.
+// Only colour existing fabric or metal. Never extend into a hand, weapon or empty area.
+function detailCloth(c,W,set) {
+  const frames=GEAR[W.sub], ramp=WEAR_RAMP[W.mat];
+  if(!frames || !ramp) return;
+  const ctx=c.getContext('2d'), im=ctx.getImageData(0,0,c.width,c.height), p=im.data;
+  const {tier:t,line,slot}=set, trim=tierTrim[t], dark=ramp[1];
+  frames.forEach((frame,n)=>{
+    if(!frame) return;
+    const [ax,ay,dir]=frame, side=dir==='right'||dir==='left';
+    const left=n*48%c.width, top=Math.floor(n*48/c.width)*64;
+    for(let y=slot==='feet'?19:14;y<=(slot==='feet'?23:18);y++) for(let x=-9;x<9;x++){
+      if(ax+x<0||ax+x>=48||ay+y>=64||ay+y<0) continue;
+      const i=4*((top+ay+y)*c.width+left+ax+x);
+      if(!p[i+3]) continue;
+      // The leather source has a peach band in its waist and boot layers.
+      if(line==='light' && ((p[i]===255&&p[i+1]===203&&p[i+2]===176)||(p[i]===246&&p[i+1]===174&&p[i+2]===159))
+          && (slot==='feet'||(y===16 && Math.abs(x+.5)<=(side?1.5:3.5)))) {
+        p.set(slot==='feet'?dark:ramp[2],i);
+      }
+      if(!ramp.some(([r,g,b])=>p[i]===r&&p[i+1]===g&&p[i+2]===b)) continue;
+      const dist=Math.floor(Math.abs(x+.5)), row=y-14;
+      let colour;
+      if(slot==='feet') {
+        if(row===5 && t>=2) colour=dark;
+        if(row===6 && t>=3 && (side?dist===1:dist===3)) colour=trim;
+        if(row===7 && t>=5 && dist>=2) colour=ramp[ramp.length-1];
+      } else if(line==='heavy') {
+        if(t===0 && dist===3 && row===2) colour=trim;
+        if(t>=2 && dist>=(side?1:4) && row===1) colour=trim;
+        if(t>=3 && dist>=(side?1:4) && row===2) colour=dark;
+        if(t>=4 && dir==='down' && dist===Math.abs(row-2) && row<=2) colour=trim;
+      } else if(line==='light') {
+        if(!side && (x===row-2 || (t>=5 && x===1-row))) colour=dark;
+        if(t>=2 && row===1 && dist>=(side?1:4)) colour=trim;
+        if(t>=3 && row===3 && dist===0 && dir==='down') colour=trim;
+      } else {
+        if(t>=1 && row===3) colour=dark;
+        if(t>=2 && dir==='down' && dist===0 && row===2) colour=trim;
+        if(t>=3 && row===2 && dist>=(side?1:4)) colour=trim;
+        if(t>=5 && row===4 && dist===2) colour=trim;
+      }
+      if(colour) p.set(colour,i);
+    }
+  });
+  ctx.putImageData(im,0,0);
+}
 function wearMake(k) {
   const W = _wearSrc[k]; if (!W || typeof game === 'undefined' || !game) return; _arLoading.add(k);
   const done = c => { _arLoading.delete(k); if (game.textures.exists(k)) return; if (W.head) game.textures.addCanvas(k, c); else game.textures.addSpriteSheet(k, c, { frameWidth: 48, frameHeight: 64 }); };
@@ -1642,6 +1751,9 @@ function wearMake(k) {
   if (W.shape === 'legs') { if (!game.textures.exists(W.sub)) return _arLoading.delete(k); return done(wearPaint(game.textures.get(W.sub).getSourceImage(), 'legs', W.mat, true)); }
   const src = W.head ? `hg_${W.shape}_${W.sub}` : `ar_${W.shape}_${W.sub}`; if (!ASSETS[src]) return _arLoading.delete(k);
   const img = new Image(); img.onload = () => { let c = wearPaint(img, W.shape, W.mat);
+    const set = regularSets.get(W.id);
+    if (set && W.head) detailHead(c,W.sub,set);
+    else if (set) detailCloth(c,W,set);
     if (W.id === 'bw_chest' || W.id === 'bw_boots') briarTrim(c, W.id === 'bw_boots');
     if (W.head && HAIR_UNDER.has(W.shape) && game.textures.exists('hg_hair_' + W.sub)) { const h = game.textures.get('hg_hair_' + W.sub).getSourceImage(), o = document.createElement('canvas'); o.width = c.width; o.height = c.height;
       const x = o.getContext('2d'); x.drawImage(h, 0, 0); x.drawImage(c, 0, 0); c = o; }   /* a crown, horns or wreath sits on your hair */
