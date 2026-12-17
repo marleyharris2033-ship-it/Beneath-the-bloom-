@@ -3745,6 +3745,7 @@ function questList() { const out = [], Q = QUESTS[S.intro], L = Q && S.quest && 
   else if (S.intro === 'gate') add('story', S.gateTold ? `<b>A Voice Beneath the Roots</b><div>The Rootgate is awake</div><small>• Enter the Rootgate: step into the hollow at its foot</small><small>• Find the source of the mysterious voice</small>` : `<b>Into the Unknown</b><div>The Rootgate</div><small>• Follow Hollis to the Rootgate</small>`, 1);
   else if (L) add('story', `<b>${L.title || QUEST_TITLE[S.intro] + (Q.length > 1 ? ` ${S.quest.i + 1}/${Q.length}` : '')}</b><div>${L.name}</div>${L.goals.map(g => `<small class="${questDone(g) ? 'ok' : ''}">${questDone(g) ? '✓' : '•'} ${g[2]}${g[1] > 1 ? ` (${Math.min(S.quest.n[g[0]] || 0, g[1])}/${g[1]})` : ''}</small>`).join('')}`, 1);
   else add('story', vQuest() || restoreQuest() || (S.restored === 'done' ? (shQuest() || raidMain() || afterQuest()) : ''), 1);   /* shQuest: the Sunken Hollows story (src/hollows.js) */
+  for (const [id, h] of vSide()) add(id, h);
   for (const [id, h] of homeQuests()) add('home_' + id, h);
   if (typeof shSide === 'function') for (const [id, h] of shSide()) add(id, h);
   if (S.runeQ === 'stone' || S.runeQ === 'socket') { const has = hasRune();
@@ -3835,10 +3836,12 @@ Object.assign(Farm.prototype, {
 // the demo's end card says thank you. S.restored is then 'done': the Rootgate keeps its flowers (rootBloom) and play goes on.
 const RESTORE_WHO = ['bram', 'iris', 'rowan', 'abel'];
 const restoreReady = () => RESTORE_WHO.every(id => bTier(id) > 0);   /* the developer, 8 Dec 2026: the ending comes once all four homes stand */
-function restoreQuest() { if (S.restored === 'done' || (S.vq || {}).abel !== 'done') return '';
-  const built = RESTORE_WHO.filter(id => bTier(id) > 0).length, all = built === 4;
-  return `<b>Rootwood Restored</b><div>A valley again</div>`
-    + `<small class="${all ? 'ok' : ''}">${all ? '✓' : '•'} Build all four Rootwood homes (${built}/4)</small>`
+function restoreQuest() { const V = S.villagers || {}, q = S.vq || {}; if (S.restored === 'done' || !V.abel) return '';   /* from Abel's rescue (was: his errand done) */
+  const built = RESTORE_WHO.filter(id => bTier(id) > 0).length, all = built === 4, B = { bram: 'smithy', iris: 'clinic', rowan: 'ranch', abel: 'workshop' };
+  const line = id => { const nm = VILLAGER[id] ? VILLAGER[id].split(' ')[0] : id, st = resState(id), b = (TOWN_B[B[id]] || {}).name || `${nm}'s ${B[id]}`;
+    return bTier(id) > 0 ? `<small class="ok">✓ ${b}</small>` : st === 'construction' ? `<small>• ${b}: being built</small>`
+      : (q[id] != null && q[id] !== 'done') ? `<small>• ${b}: first finish ${nm}'s errand</small>` : `<small>• ${b}: talk to ${nm} about building it</small>`; };
+  return `<b>Rootwood Restored</b><div>A valley again</div>${RESTORE_WHO.map(line).join('')}`
     + `<small>• ${all ? 'Go to the Rootgate: everyone is gathering there' : 'Then visit the Rootgate'}</small>`; }
 // flowers on the Rootgate: blossom over its crown and flowers round its roots (the site's own flower pictures); `now` skips the opening
 function rootBloom(sc, now) { const k = sc.textures.exists('site_tree') ? 'site_tree' : 'rootgate', src = sc.textures.get(k).getSourceImage(), W = src.width, H = src.height;
@@ -4139,8 +4142,7 @@ function axeQuest() { if (S.axeQ !== 'need' || !smithBuilt()) return ''; const h
 // -> 'done'; abel 'plans' -> 'got' -> 'done'. Their buildings come when their art does.
 function rwCaged() { const V = S.villagers || {}, q = S.vq || {};
   if (!V.bram) return 'bram'; if (!smithBuilt()) return null;
-  if (!V.iris) return 'iris'; if (q.iris !== 'done') return null;
-  if (!V.rowan) return 'rowan'; if (q.rowan !== 'done') return null;
+  if (!V.iris) return 'iris'; if (!V.rowan) return 'rowan';   /* since 17 Dec 2026 the rescues don't wait on each other's errands (as in the Hollows) */
   return V.abel ? null : 'abel'; }
 const VQ_NEED = { iris: 5, rowan: 3 };   /* herbs for Iris, Bloombeasts freed for Rowan */
 // Rowan's count (9 Dec 2026, the developer: "it should count if you've freed the bloombeasts before you find him as well as from trainers"):
@@ -4153,12 +4155,17 @@ function vQuest() { const V = S.villagers || {}, q = S.vq || {}; if (!V.bram || 
   const box = (t, sub, ls, rw) => `<b>${t}</b><div>${sub}</div>` + ls.map(([ok, x]) => `<small class="${ok ? 'ok' : ''}">${ok ? '✓' : '•'} ${x}</small>`).join('')
     + (rw ? `<small style="opacity:.75">Reward: ${Object.entries(V_REWARD[rw]).map(([k, n]) => k === 'gold' ? n + 'g' : n + ' ' + itemName(k)).join(', ')}</small>` : '');
   if (who === 'iris') return box('Deeper Roots', 'Another voice beneath the roots', [[0, 'Someone is caged deep in the Rootwood (room 6 or 7)'], [0, 'Find them and set them free']]);
-  if (V.iris && q.iris === 'herbs') { const n = invCount('herb'); return box('Gather Medicinal Herbs', "Iris's medicine", [[n >= VQ_NEED.iris, `Pick Medicinal Herbs in the Rootwood (${Math.min(n, VQ_NEED.iris)}/${VQ_NEED.iris})`], [0, "Bring them to Iris at Hollis's camp"]], 'iris'); }
   if (who === 'rowan') return box('Lost in the Thicket', 'Iris heard someone calling', [[0, 'Someone else is caged deep in the Rootwood (room 6 or 7)'], [0, 'Find them and set them free']]);
-  if (V.rowan && typeof q.rowan === 'number') return box('Find the Missing Companions', "Rowan's scattered herd", [[rowanFreed() >= VQ_NEED.rowan, `Free Bloombeasts from cages or trainers (${Math.min(rowanFreed(), VQ_NEED.rowan)}/${VQ_NEED.rowan})`], [0, "Tell Rowan at Hollis's camp"]], 'rowan');
   if (who === 'abel') return box('The Bramble Chief', "The Chief's prisoner", [[0, `Defeat ${EN.en_orc_chief.name} at the end of the Rootwood`], [0, 'Free the one it holds captive']]);
-  if (V.abel && (q.abel === 'plans' || q.abel === 'got')) return box('Recover the Building Plans', "Abel's plans", [[q.abel === 'got', 'Find the plans in an old ruin in the Rootwood'], [0, "Bring them to Abel at Hollis's camp"]], 'abel');
   return ''; }
+// the Rootwood villagers' errands are side quests since 17 Dec 2026 (each one still readies that villager's home, and so Rootwood Restored)
+function vSide() { const V = S.villagers || {}, q = S.vq || {}, out = []; if (!V.bram || !smithBuilt()) return out;
+  const box = (t, sub, ls, rw) => `<b>${t}</b><div>${sub}</div>` + ls.map(([ok, x]) => `<small class="${ok ? 'ok' : ''}">${ok ? '✓' : '•'} ${x}</small>`).join('')
+    + (rw ? `<small style="opacity:.75">Reward: ${Object.entries(V_REWARD[rw]).map(([k, n]) => k === 'gold' ? n + 'g' : n + ' ' + itemName(k)).join(', ')}</small>` : '');
+  if (V.iris && q.iris === 'herbs') { const n = invCount('herb'); out.push(['v_iris', box('Gather Medicinal Herbs', "Iris's medicine", [[n >= VQ_NEED.iris, `Pick Medicinal Herbs in the Rootwood (${Math.min(n, VQ_NEED.iris)}/${VQ_NEED.iris})`], [0, "Bring them to Iris at Hollis's camp"]], 'iris')]); }
+  if (V.rowan && typeof q.rowan === 'number') out.push(['v_rowan', box('Find the Missing Companions', "Rowan's scattered herd", [[rowanFreed() >= VQ_NEED.rowan, `Free Bloombeasts from cages or trainers (${Math.min(rowanFreed(), VQ_NEED.rowan)}/${VQ_NEED.rowan})`], [0, "Tell Rowan at Hollis's camp"]], 'rowan')]);
+  if (V.abel && (q.abel === 'plans' || q.abel === 'got')) out.push(['v_abel', box('Recover the Building Plans', "Abel's plans", [[q.abel === 'got', 'Find the plans in an old ruin in the Rootwood'], [0, "Bring them to Abel at Hollis's camp"]], 'abel')]);
+  return out; }
 // talking to Iris, Rowan or Abel at the camp: their quest, then a word about their trade
 const V_CHAT = {
   iris: ["{happy}Herbs, a clean pot and a steady hand. That's all medicine really is.", "{think}When we've a proper clinic, I'll make salves for you and medicine for your Bloombeasts.", "{worried}Do be careful down there. I can mend most things, but I'd rather not have to."],

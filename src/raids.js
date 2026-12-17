@@ -10,11 +10,11 @@
 // - Miss one (asleep, away) and it is settled on its own: enough defences hold it for half the reward, too few and the crystal is hurt.
 //   The crystal mends RAID_MEND of itself each morning; USE on it with a crystal mends half. A lost raid leaves it at a quarter.
 // - S.raid (new field): { tut: 'done', next: day, chp: crystal health share 0-1, last: day of the last raid }.
-const RAID_FIRST = 2, RAID_EVERY = [6, 8], RAID_AT = 20 * 60, RAID_TILL = 25 * 60, RAID_MEND = .2, RAID_CRYSTAL_HP = 1200;
+const RAID_FIRST = 2, RAID_EVERY = [6, 8], RAID_AT = 20 * 60, RAID_TILL = 25 * 60, RAID_MEND = .2, RAID_CRYSTAL_HP = 3000;   /* 3000 (was 1200) and RAID_HIT .5 (was .8), 17 Dec 2026: the playtest bot's crystal fell in seconds once a few raiders reached it, so defences hardly mattered */
 // raids are fought at the Sunken Hollows' strength (11 Dec 2026, the developer: "Why are they at the level of the first region after the end of
 // the second?" and "I want this raid to be quite hard"): the Hollows' deep foes at its last room's level (or yours, if higher), a level more
 // for every two raids won; more waves, more foes, elites from the third wave. Starting values, the developer's to tune.
-const RAID_LV_CAP = 34, RAID_HIT = .8;
+const RAID_LV_CAP = 34, RAID_HIT = .5;
 // 16 Dec 2026, the developer: "there was no phase for me to put any defence down", "the raid just started instantly when Hollis was giving me
 // the description", "the raids need to be quite hard, send me enemies and more rounds, and more elites". Every number a starting value.
 // A raid now opens with a preparation phase: RAID_PREP seconds (they only count down while no window or talk is open; Begin starts it early)
@@ -355,11 +355,11 @@ function raidTick(sc, dt) { if (sc.scene.key !== 'farm' || S.run) return; const 
   if (G.q.length && (G.qt-=dt)<=0) {
     G.qt=RAID_SPAWN_GAP;
     const entry=G.q.shift(), el=entry.startsWith('elite:'), k=el?entry.slice(6):entry;
-    const [sx, sy] = G.spawns[Math.floor(Math.random() * G.spawns.length)]; raidFoe(sc, k, sx, sy, G.lv + G.wave - 1, el); raidUi(G); }
+    const [sx, sy] = G.spawns[Math.floor(Math.random() * G.spawns.length)]; raidFoe(sc, k, sx, sy, G.lv + Math.floor((G.wave - 1) / 2), el);   /* a level every two waves (was every wave, 17 Dec 2026: a ten-wave night ended nine levels up) */ raidUi(G); }
   // defences: Hollis's temporary towers in the first raid, your own placed ones after
   const towers = G.temp.map(t => ({ k: t.k, x: t.x, y: t.y, key: 'tmp' + t.x + ',' + t.y }));
-  if (!G.tut) for (const [k, o] of Object.entries(S.objs)) if (o && TOWER[o.t] && !brokenFort(o)) { const [x, y] = k.split(',').map(Number); towers.push({ k: o.t, x: x * T + 8, y: y * T + (TOWER[o.t].floor ? 8 : -4), key: k }); }
-  const foes = sc.wilds.filter(w => w.raid && w.hp > 0), tDmg = 6 + G.lv * 1.8;
+  for (const [k, o] of Object.entries(S.objs)) if (o && TOWER[o.t] && !brokenFort(o)) {   /* the first raid counts them too (17 Dec 2026: Hollis's traps round his fire) */ const [x, y] = k.split(',').map(Number); towers.push({ k: o.t, x: x * T + 8, y: y * T + (TOWER[o.t].floor ? 8 : -4), key: k }); }
+  const foes = sc.wilds.filter(w => w.raid && w.hp > 0), tDmg = 8 + G.lv * 2.6;   /* was 6 + 1.8 a level (17 Dec 2026): towers hardly dented a night's raiders */
   if (G.forts) fortTick(sc,G,foes,dt);
   for (const t of towers) { const D = TOWER[t.k]; if ((G.cd[t.key] = (G.cd[t.key] || 0) - dt) > 0) continue;
     const distance = w => Math.hypot(w.x - t.x, w.y - 8 - t.y);

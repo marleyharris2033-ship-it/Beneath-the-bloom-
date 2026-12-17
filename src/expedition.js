@@ -49,7 +49,7 @@ const EN = {
 // each region's foes: levels (first room, last room before the guardian, the guardian; elites two above), the pools by depth, its elite and guardian
 const RW_REG = {
   rootwood: { lv: [1, 9, 12], elite: 'en_orc_grunt', boss: 'en_orc_chief', guard: ['en_gob_spear', 'en_gob_archer', 'en_gob_spear'], short: 'the Chief' },
-  hollows: { lv: [11, 20, 24], elite: 'en_sh_brute', boss: 'en_sh_chief', guard: ['en_sh_spear', 'en_sh_hunter', 'en_sh_spear'], short: 'the Bog Mother',
+  hollows: { lv: [11, 20, 22], elite: 'en_sh_brute', boss: 'en_sh_chief', guard: ['en_sh_spear', 'en_sh_hunter', 'en_sh_spear'], short: 'the Bog Mother',
     pool: { 1: ['en_sh_fly', 'en_sh_gob', 'en_sh_slime', 'en_sh_fly'], 2: ['en_sh_gob', 'en_sh_slime', 'en_sh_eye', 'en_sh_hound', 'en_sh_fly'],
       3: ['en_sh_eye', 'en_sh_spear', 'en_sh_hound', 'en_sh_turtle', 'en_sh_fly'], 4: ['en_sh_spear', 'en_sh_eye', 'en_sh_hunter', 'en_sh_turtle', 'en_sh_hydra'],
       5: ['en_sh_turtle', 'en_sh_hydra', 'en_sh_hunter', 'en_sh_eye', 'en_sh_spear', 'en_sh_hound'], 6: ['en_sh_hydra', 'en_sh_hunter', 'en_sh_turtle', 'en_sh_spear', 'en_sh_eye'],
