@@ -1711,14 +1711,91 @@ function detailHead(c, dir, set) {
     return;
   }
   if(line==='light') {
-    if(t===0) return;
-    const feather = [null,['.oo','ogo','.olo','.ogo','..o'],['oo','owo','oawo','.obo','.obo','..o'],
-      ['.oo','oso','oaso','.oso','..o'],['oo','oao','omao','.oaoo','.omao','..omo','...o'],
-      ['o...o','oro.oo','oaroro','.orroo','.oro','..o'],['.oo','olo.oo','ogoolo','.oglo','.obo','..o']][t];
-    if(t>=5) pair(6,11,feather);
-    else mark(side?7:6,17-feather.length,feather,dir==='left'||back);
-    if(!side && !back) mark(11,18,['aa......aa']);
-    if(t>=3 && !back) mark(side?10:14,15,jewel,dir==='right');
+    // Native 32px cells. Half widths start at y=9. Preserve eyes at y=25 and end above shoulders.
+    const widths=[
+      [0,0,0,0,4,6,7,8,8,9,9,9,9,8,8,8,8,7,0],
+      [0,0,0,2,4,5,6,7,8,9,10,11,10,8,8,8,7,7,0],
+      [0,0,0,0,4,6,7,8,8,8,9,9,9,8,8,7,7,7,0],
+      [1,2,3,4,5,6,7,8,8,9,9,9,9,9,9,9,9,10,10],
+      [0,0,0,0,3,5,7,7,8,8,8,8,8,8,8,8,8,8,7],
+      [0,0,0,0,4,6,7,8,8,9,9,9,9,9,9,9,9,8,8],
+      [0,0,0,3,5,7,8,9,9,9,9,10,10,9,9,10,10,9,8]
+    ][t];
+    const ramp=WEAR_RAMP[GEAR_A.light.names[t].toLowerCase()];
+    Object.assign(colours,{'1':ramp[0],'2':ramp[1],'3':ramp[2],'4':ramp[3],'5':ramp[4],
+      '6':ramp[5],k:[105,66,48],u:[220,172,118],v:[252,219,161],p:[164,52,66],h:[245,139,102]});
+    ctx.clearRect(0,0,32,32);
+    if(dir==='icon'){
+      const icons=[
+        ['....oooooooo','..oo55544433oo','.o544443333222o','.o443333222222o','ouvuvvvuvuvuvuuo','ovvuuvuvuuvuuuko','.okkkukkukukkko','.ouuoooooooouko','.ouko......ouko','.oko........oko','..o..........o'],
+        ['ooo','ohpo...ooo','.ohpo.o554o','..opoo54443o','..ob54444332o','..ob443333322o','.obvkkkkkkkkko','o55555554444433o','o33332222222222o','.oooooooooooooo'],
+        ['....oooooooo','..oo55544433oo','.o544444333322o','.o444333322222o','o334455ovbo4432o','o455544obko3332o','.o2222222211oppo','..oooooooooo.opo','.............o2o','............o2po','............ooo'],
+        ['.......oo','......o54o','.....o5443o','....o544333o','...o54444332o','..o4443333322o','.o432245542212o','.o2245oooo5421o','.o45oo....oo41o','.o3o........o1o','.o2o........o1o','o32o11111111o12o','o2o2222222222o1o','ooo..........ooo'],
+        ['oo............oo','oao..oooooo..oao','omooo554433ooomo','.oawo444332oawo','.omao333322oamo','..owaokwwkoawo','...omkbmmbkmo','....ooobbooo','.......oo'],
+        ['oo............oo','o4o..........o4o','o4ho........oh4o','o4hpooooooooph4o','o3pp54444332pp3o','.o334443333223o','.o253333333352o','.o225522225522o','.o22oo5555oo12o','.o21..oooo..11o','.o2o........o1o','..o..........o'],
+        ['......oooo','.....olllgo','....olglggo','..oooolggoooo','.ogllgoggogllgo','olllggooogglllo','oggoogovboggoogo','oo.oglobkoglo.oo','..oglo.oo.oglo','..ooo......ooo']
+      ];
+      const rows=icons[t];
+      mark(0,Math.floor((16-rows.length)/2),rows);
+      return;
+    }
+    for(let i=0;i<widths.length;i++){
+      const y=i+9, w=widths[i];
+      let row='';
+      for(let x=16-w;x<16+w;x++){
+        const d=Math.floor(Math.abs(x-15.5)), edge=w-d-1;
+        const opening=[5,6,6,5,5,5,5][t];
+        const brow=[22,21,22,20,21,21,21][t]+([3,5,6].includes(t)?Math.floor(d/2):0);
+        const gap=back?-1:side?(y>=22?15:0):(y>=brow?opening:0);
+        const inside=side?x-gap:d-gap;
+        const rim=!back && gap>0 && inside===0;
+        let ink=edge===0||i===0||widths[i-1]<=d||(!widths[i+1]&&y<27)?'o':
+          y>=23?'2':edge===1?'3':x<15&&y<17?'5':y<19?'4':'3';
+        if(back && y>=22 && edge>0) ink=y===22?'1':y===23?'3':'2';
+        if(back && y===26 && edge>0) ink='1';
+        if(!back && gap && inside<0) ink='.';
+        else if(rim) ink='o';
+        else if(side && y>=22 && x===16) ink='1';
+        else if(side && y>=22 && x>16 && y===23 && edge>0) ink='3';
+        row+=ink;
+      }
+      mark(16-w,y,[row],dir==='right');
+    }
+    const profile=(x,y,rows)=>mark(x,y,rows,dir==='right');
+    const band=rows=>profile(8,19,rows);
+    if(t===0){ // Hunter — sheepskin trapper cap
+      band(['uvuvvvuvuvvvuvuu','vvuuvuvvuvuuuvuk','kukkuukkukkukukk']);
+      if(side) profile(15,21,['okuuo','ouuko','ouuko','ouuko','okuko','.ooo']);
+      else pair(8,21,['okuo','ouko','ouko','ouko','oko','.o']);
+    } else if(t===1){ // Ranger — turned brim and a single pheasant feather
+      profile(7,18,['.kkkkkkkkkkkkkkkk.','o6555555444444333o','o4433333333333222o','.oooooooooooooooo.']);
+      mark(4,10,['ooo','ohpo','ohhpo','.ohpo','.ohhpo','..ohpo','...obo','....obo','.....ob'],side?dir==='left':back);
+      mark(9,17,['.oo','ovbo','obo'],side?dir==='left':back);
+    } else if(t===2){ // Pathfinder — wrapped scarf and trailing knot
+      band(['3344555555555443','4555554444433332','2222222222211111']);
+      if(!back) profile(side?9:14,18,['.oo.','ovbo','obko','.oo.']);
+      mark(back?6:21,19,['.ooo','o54po','o32oo','.o4po','.op4po','..o2poo','..o22ppo','...oo22o','.....oo'],back?false:dir==='right');
+    } else if(t===3){ // Stalker — deep folded cowl
+      if(side) profile(8,19,['o5433321','o2222221','ooooooo1','......o1','......o1']);
+      else if(!back) pair(8,18,['.1112345','11134555','13455ooo','345oo','4oo','o']);
+      else mark(12,16,['5......5','.5....5.','..5..5..','...55...']);
+      if(!back) profile(side?10:11,27,[side?'o11111':'1111111111',side?'o22222':'2222222222']);
+    } else if(t===4){ // Windrunner — swept silver wings
+      band(['kkkkkkkkkkkkkkkk','bbbbbbbbbbbbbbbb']);
+      pair(3,12,['ooo','oawo','.oawo','.omawo','..omaaoo','..oawwao','...omamo','....ooo']);
+      if(!back) profile(side?9:14,18,['.oo.','owao','ommo','.oo.']);
+      if(side) profile(16,20,['waamo','.wamo','..omo','...o']);
+    } else if(t===5){ // Nightstalker — tufted ears, angular eye line
+      pair(6,9,['oo','o4o','o45o','o4h5o','o4hp5o','o3hpp5o','o32222o','.o2332']);
+      if(back) pair(9,20,['.1....1','..15.51','...1511','....11.']);
+      if(!side&&!back) pair(8,18,['2......2','o52...22','.o65222o','..oo55o','....oo']);
+      else if(side) profile(8,19,['.2222552','24555oo','ooooo']);
+    } else { // Rootwarden — a layered oak canopy
+      pair(5,14,['....ooooo','..ooggllo','.ogllggo','olgggoo','ogooo.gg','oo..oglo','...ollo','..oggo','..ooo']);
+      profile(side?9:13,10,['..oo..','.ollo.','olglgo','olglgo','.oggo.','..oo..']);
+      if(!back) profile(side?9:14,18,['.oo.','ovbo','obbo','.oo.']);
+      else pair(10,19,['.ogllg','ogllgg','oooogl','...ogo','..oo..']);
+    }
     return;
   }
   if(t===0) return;
@@ -1729,6 +1806,13 @@ function detailHead(c, dir, set) {
   if(t===4) mark(15,11,['..a','..w','awwwa','..w','..a'],dir==='right');
   if(t===5) pair(8,15,['oo','oao','oroa','..oo']);
   if(t===6) pair(8,14,['.oo','olo','ogoo','.oglo','..obo']);
+}
+
+for(const [id,set] of regularSets) {
+  if(set.line!=='light'||set.slot!=='head') continue;
+  const icon=document.createElement('canvas'); icon.width=icon.height=16;
+  detailHead(icon,'icon',set);
+  ASSETS['i_'+id]=icon.toDataURL();
 }
 
 // The build places torso pixels at anchor+14..18, boots below them.
@@ -1755,7 +1839,11 @@ function detailCloth(c,W,set) {
       const dist=Math.floor(Math.abs(x+.5)), row=y-14;
       let colour;
       if(slot==='feet') {
-        if(row===5 && t>=2) colour=dark;
+        if(line==='light') {
+          if(row===5) colour=t===0?[211,164,110]:t===4?trim:dark;
+          if(row===6 && t===1 && dist===2) colour=[136,86,47];
+          if(row===6 && t===2) colour=[154,55,59];
+        } else if(row===5 && t>=2) colour=dark;
         if(row===6 && t>=3 && (side?dist===1:dist===3)) colour=trim;
         if(row===7 && t>=5 && dist>=2) colour=ramp[ramp.length-1];
       } else if(line==='heavy') {
@@ -1764,9 +1852,16 @@ function detailCloth(c,W,set) {
         if(t>=3 && dist>=(side?1:4) && row===2) colour=dark;
         if(t>=4 && dir==='down' && dist===Math.abs(row-2) && row<=2) colour=trim;
       } else if(line==='light') {
-        if(!side && (x===row-2 || (t>=5 && x===1-row))) colour=dark;
-        if(t>=2 && row===1 && dist>=(side?1:4)) colour=trim;
-        if(t>=3 && row===3 && dist===0 && dir==='down') colour=trim;
+        const hide=[110,68,47], brass=[235,177,87], fur=[239,202,144];
+        if(row===3) colour=dark;
+        if(t===0 && row===1) colour=dist>=2?fur:hide;
+        if(t===1 && !side && (x===row-2||x===row-3)) colour=hide;
+        if(t===2 && row<=2 && (row===1||x>=1)) colour=[193,69,65];
+        if(t===3 && !side && (x===row-2||x===1-row)) colour=ramp[0];
+        if(t===4 && (dist>=4||dist===row-1)) colour=trim;
+        if(t===5 && dist>=(side?1:3)) colour=row===2?[185,50,64]:ramp[0];
+        if(t===6 && row<=2) colour=dist>=3?ramp[4]:ramp[1];
+        if(dir==='down' && dist===0 && row===(t===6?1:3)) colour=t===3?ramp[3]:brass;
       } else {
         if(t>=1 && row===3) colour=dark;
         if(t>=2 && dir==='down' && dist===0 && row===2) colour=trim;
