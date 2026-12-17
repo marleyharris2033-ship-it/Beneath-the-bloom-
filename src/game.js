@@ -1557,6 +1557,48 @@ function briarTrim(c, boots) {
   return c;
 }
 
+// Native head cells. Keep the original iron template available for other tiers and guardian recolours.
+const forgedHelms = {
+  copper_helm: {
+    palette: ['#3a3a50','#693c39','#974a32','#c96e40','#e99b58','#ffcf84','#805041'],
+    dome: ['......oooo','....oo5444','...o544433','..o5443333','..o4433333','..o3322222','..o1166666','..o5611656','.o44444444','o533333333','oooooooooo'],
+    front: ['..o16o','...o6o','...o1o','....o'],
+    back: ['..o2222222','...o111111','....oooooo'],
+    side: ['......oooooooo','....oo54443333oo','...o544433333322o','..o5444333333222o','..o4433333333222o','..o3322222222222o','..o1666666666666o','..o5611656116511o','.o444444444433332o','o53333333333322222o','ooooooooooooooooooo','........o16o2222o','........o56o111o','........o16oooo','.........oo'],
+    icon: ['.....oooooo','...oo544433oo','..o5444333322o','..o4433333222o','..o3322222222o','..o1656666511o','.o444444444332o','o53333333332222o','oooooooooooooooo','..o16o1111o61o','...o6o....o6o','...oo......oo']
+  },
+  iron_helm: {
+    palette: ['#3a3a50','#51546e','#747b99','#9fa8c2','#c5cde0','#edf1fc','#d69a58'],
+    dome: ['........oo','.......o54','.....oo452','....o34252','...o443252','..o5433252','..o4333252','..o3333252','..o2222242','..o1661121','..o4333343'],
+    front: ['..o32ooo42','..o32o.o32','..o23o..oo','..o22o','..o12o','...o1o','....o'],
+    back: ['..o2222222','..o1333333','..o2222222','...o111111','....oooooo'],
+    side: ['.........ooo','.......oo542o','.....oo543222oo','....o5433333222o','...o543333333222o','..o5433333333222o','..o4333333333222o','..o4333333332222o','..o2222222222222o','..o1111661111111o','.o44333333333332o','.o32oooo332o2222o','.o2o..o432o33332o','..o...o232o2222o','........o232o1o','........o22ooo','........o1o','.........o'],
+    icon: ['.......oo','.....oo54oo','....o432523o','...o54325222o','..o5433252222o','..o4333242222o','.o211611216112o','.o443333433332o','.o32ooo42ooo32o','.o32o1o32o1o22o','.o22o.o32o.o22o','.o12o..oo..o21o','..o1o......o1o','...o........o']
+  }
+};
+function forgedSprite(id,dir) {
+  const design=forgedHelms[id], icon=dir==='icon', size=icon?16:32;
+  const c=document.createElement('canvas'); c.width=c.height=size;
+  const g=c.getContext('2d'), side=dir==='left'||dir==='right';
+  const rows=icon?design.icon:side?design.side:design.dome.concat(dir==='up'?design.back:design.front);
+  const top=icon?Math.floor((16-rows.length)/2):id==='iron_helm'?10:12;
+  rows.forEach((row,y)=>{
+    for(let i=0;i<row.length;i++){
+      if(row[i]==='.') continue;
+      const x=icon?i:i+6;
+      g.fillStyle=design.palette[row[i]==='o'?0:row[i]];
+      g.fillRect(dir==='right'?31-x:x,top+y,1,1);
+      if(!icon&&!side) g.fillRect(31-x,top+y,1,1);
+    }
+  });
+  return c;
+}
+for(const id of Object.keys(forgedHelms)){
+  ASSETS['i_'+id]=forgedSprite(id,'icon').toDataURL();
+  for(const dir of ['down','left','right','up'])
+    ASSETS['hg_forged_'+id+'_'+dir]=forgedSprite(id,dir).toDataURL();
+}
+
 const WEAR_OWN = new Set(['straw_hat', 'stone_helm', 'leather_cap', 'iron_helm', 'flower_crown', 'fiber_tunic', 'bark_armour', 'leather_vest', 'wool_cloak', 'iron_chestplate', 'fiber_boots', 'leather_boots', 'iron_boots', 'wooden_shield']);
 const WEAR_RAMP = {
   copper: [[96, 48, 40], [130, 66, 46], [166, 90, 54], [198, 118, 66], [226, 150, 88], [244, 190, 126]],
@@ -1592,6 +1634,7 @@ const WEAR_PC = { helm: 'iron_helm', chestplate: 'iron_chestplate', greaves: 'le
 // what a piece looks like on you: { shape, mat } (mat null: its own picture as drawn); null if it doesn't show (charms, rings)
 function wearOf(id) {
   const A = ARMOUR[id]; if (!A || !['head', 'body', 'legs', 'feet', 'hand'].includes(A.slot)) return null;
+  if (Object.hasOwn(forgedHelms,id)) return { shape: 'forged_'+id, mat: null };
   if (WEAR_OWN.has(id)) return { shape: id, mat: null };
   if (WEAR_GUARD[id] !== undefined) return WEAR_GUARD[id];
   if (WEAR_LEGS[id]) return { shape: 'legs', mat: WEAR_LEGS[id] };
@@ -1661,7 +1704,6 @@ function detailHead(c, dir, set) {
     return;
   }
   if(line==='heavy') {
-    if(t===0) pair(10,18,['ad','dd']);
     if(t===2) pair(8,12,['o..','oa.','oba','oab','oob']);
     if(t===4) pair(5,12,['oo','oao','.oaoo','.omwao','..omao','...omo','....o']);
     if(t===6) pair(6,10,['.oo','olo.oo','ogoolo','.ogalo','.oaglo','..oago','...oo']);
