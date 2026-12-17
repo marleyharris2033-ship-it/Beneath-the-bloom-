@@ -1440,8 +1440,8 @@ function heroAim(sc) { const a = aimPad || controls.pad.aim || sc.aim || DV[sc.p
 const WEAR = JSON.parse(ASSETS.ui_wear || '{}');
 // Rootwood guardian. Native pixels, with the same anchors as draw_headgear.py and draw_held.py.
 const BRIAR_COLOURS = {
-  o:'#3a3a50', d:'#593846', b:'#884e42', w:'#b46c48', a:'#e5a965', y:'#ffda83',
-  f:'#355345', g:'#668638', l:'#a8c94f', r:'#b12847', p:'#ff6061', m:'#80c783', h:'#e0f8ad'
+  o:'#3a3a50', d:'#63424d', b:'#985b49', w:'#c98659', a:'#e5a965', y:'#ffda83',
+  f:'#426252', g:'#668638', l:'#a8c94f', r:'#b12847', p:'#ff6061', m:'#80c783', h:'#e0f8ad'
 };
 function briarSprite(size, parts, flip = false) {
   const c = document.createElement('canvas'); c.width = c.height = size;
@@ -1472,20 +1472,20 @@ function briarHead(crown, dir) {
       if (back) pair(7,22,['obbddwwbb','odwwbdbbw','.obbwwdbb','.odbbbwdd','..ooodbbb','.....oooo']);
       else pair(7,23,['obdo','.odo','.odo','..o']);
     }
-    const branch = ['...oo','o.oao','oaoao','obawoo','.odwawo','..oodwbo','....oodo','......o'];
-    if (side) parts.push([6,9,branch,true]); else pair(3,9,branch);
+    const branch = ['..oo','o.oao','oaowo','.obawo','..oodo','....o'];
+    if (side) parts.push([7,11,branch,true]); else pair(5,11,branch);
   }
   const leaf = ['...ooooo','.oolllggo','olggoogfo','ogoofgfo','oo..ooo'];
-  const berries = ['..oo..','.opro.','oprpro','orrrro','.orro.','..oo..'];
+  const berries = ['.oo.','opro','orro','.oo.'];
   if (crown) {
     pair(7,16,['.o....o','.og..og..','oogooogo.','ogllggogo','.ofggglll','..oooffgg','.....oooo']);
-    if (side) parts.push([16,17,berries]);
-    else pair(6,17,['.oo','opro','orro','.oo']);
+    if (side) parts.push([19,18,berries]);
+    else pair(5,18,['.oo','opro','orro','.oo']);
   }
   if (side) parts.push([10,16,leaf],[7,17,berries]);
   else {
     pair(7,16,leaf);
-    if (!back) parts.push([13,16,berries]);
+    if (!back) parts.push([14,17,berries]);
     else pair(13,18,['oog','ogf','oo.']);
   }
   return briarSprite(32,parts,dir === 'right');
@@ -1532,7 +1532,10 @@ function briarTrim(c, boots) {
       const i=((top+y)*c.width+left+x)*4;
       if (!d[i+3]) continue;
       const shade=ramp.findIndex(([r,g,b]) => d[i]===r && d[i+1]===g && d[i+2]===b);
-      if (shade<0) continue;
+      if (shade<0) {
+        if (boots && d[i]===255 && d[i+1]===203 && d[i+2]===176) d.set(rgb.d,i);
+        continue;
+      }
       x0=Math.min(x,x0); x1=Math.max(x,x1); y0=Math.min(y,y0); y1=Math.max(y,y1);
       pixels.push([i,x,y,shade]);
     }
@@ -1543,9 +1546,9 @@ function briarTrim(c, boots) {
         const phase=(x-x0)%5;
         if (row<height-1 && (row===1+Math.floor(phase/2) || row===3-Math.floor(phase/2))) colour=shade<1?'b':'a';
       } else if (row<4 && dx >= (x1-x0)*.26) {
-        colour='ffggl'[shade];
+        colour='fggll'[shade];
       } else if (row===Math.floor(height*.7)) {
-        colour=dx<1?'y':'d';
+        colour='d';
       } else if ((row+Math.floor(dx/2))%3===0) colour=shade<2?'d':'b';
       d.set(rgb[colour],i);
     }
