@@ -2356,7 +2356,7 @@ class Farm extends Phaser.Scene {
     if (S.objs[fx + ',' + fy]) return false; // walkable traps still occupy their tile
     if ((it.w || 1) > 1) { for (let i = 1; i < it.w; i++) if (!this.canPlace(fx + i, fy, { ...it, w: 1 })) return false; }
     if (it.grows && S.paths[fx + ',' + fy]) return false;
-    if (blocked(fx, fy) || ter[fy][fx] || S.soil[fx + ',' + fy] || inCamp(fx, fy)) return false;
+    if (blocked(fx, fy) || ter[fy][fx] || S.soil[fx + ',' + fy] || (inCamp(fx, fy) && !(this.raid && this.raid.tut && this.raid.prep && raidDefItem(it)))) return false;   /* the first raid: traps round Hollis's fire */
     if (this.animals.some(b => Math.hypot(b.x - fx * T - 8, b.y - fy * T - 12) < 12)) return false;
     return !it.water || nearWater(fx, fy);
   }
@@ -5432,6 +5432,7 @@ Object.assign(Farm.prototype, {
 // at you (7 Dec 2026 audit), so backing off during its wind-up isn't enough: dodge it.
   combat(dt) {
     dt *= this._slow || 1;   /* a perfect dodge slows the foes */
+    if (this.raid && document.body.classList.contains('talking')) return;   /* a raid holds still while someone talks */
     const p = this.p, m = this.mon, now = this.time.now; this.statusTick(dt); this.selfStTick(dt);
     for (const w of [...this.wilds]) {
       if (w.hp <= 0 || w.act === 'faint' || w.script) continue; if (w.cool > 0) w.cool -= dt;
@@ -5629,7 +5630,7 @@ function showMorning(sc) {
 }
 Object.assign(Farm.prototype, {
   tickClock(dt) {
-    if (modalOpen() || this.sleeping) return; this.clockAcc = (this.clockAcc || 0) + dt;
+    if (modalOpen() || this.sleeping || (this.raid && !this.raid.done)) return; this.clockAcc = (this.clockAcc || 0) + dt;   /* the clock stands still while a raid is on */
     while (this.clockAcc >= .7) { this.clockAcc -= .7; S.time++; if (S.time % 2 === 0 && this.machTick) this.machTick(); if (S.time % 10 === 0) { ui(); this.light && this.light(); if (S.time % 60 === 0) { save(); if (workers().length && this.cookJob && this.scene.key === 'farm') this.cookJob(); } }
       if (S.time >= 26 * 60) { this.sleep(true); break; } }
   },

@@ -15,6 +15,16 @@ const RAID_FIRST = 2, RAID_EVERY = [6, 8], RAID_AT = 20 * 60, RAID_TILL = 25 * 6
 // the second?" and "I want this raid to be quite hard"): the Hollows' deep foes at its last room's level (or yours, if higher), a level more
 // for every two raids won; more waves, more foes, elites from the third wave. Starting values, the developer's to tune.
 const RAID_LV_CAP = 34, RAID_HIT = .8;
+// 16 Dec 2026, the developer: "there was no phase for me to put any defence down", "the raid just started instantly when Hollis was giving me
+// the description", "the raids need to be quite hard, send me enemies and more rounds, and more elites". Every number a starting value.
+// A raid now opens with a preparation phase: RAID_PREP seconds (they only count down while no window or talk is open; Begin starts it early)
+// to place, repair and upgrade defences and choose guards; the clock stands still while a raid is on, and nothing moves while someone talks.
+const RAID_PREP = 90, RAID_TUT_TRAPS = 4, RAID_SPAWN_GAP = .5;
+const RAID_WAVES = won => Math.min(10, 6 + Math.floor(won / 2));   /* was 4 + won/2, at most 7 */
+const RAID_FOES = (wave, won, tut) => tut ? 4 + 2 * wave : 5 + 2 * wave + Math.min(8, won);   /* was 3 + 2 a wave (+2 + won x1.5 after the first) */
+const RAID_ELITES = (wave, waves, won, tut) => tut ? (wave === waves ? 2 : wave >= 3 ? 1 : 0)
+  : wave === waves ? Math.min(5, 3 + Math.floor(won / 3)) : wave >= 2 ? 1 + Math.floor((wave - 2) / 3) : 0;   /* was 1 from wave 3 and 2 on the last */
+const raidDefItem = it => !!it && [...Object.keys(TOWER), ...Object.keys(DEFENCE)].some(k => ITEMS[k] === it);
 const raidLv = tut => Math.min(RAID_LV_CAP, Math.max(RW_REG.hollows.lv[1] - (tut ? 2 : 0), S.hero.lv - (tut ? 2 : 0)) + (tut ? 0 : Math.floor((S.raidsWon || 0) / 2)));
 // the crystal's level (S.raid.clv, new field): each level shelters one more Bloombeast defender and gives the crystal more health
 const CRYSTAL_UP = { 2: { gold: 2000, crystal: 8, iron_bar: 10, mirewillow_log: 20 }, 3: { gold: 5000, crystal: 15, gold_bar: 8, bog_pearl: 5 }, 4: { gold: 10000, crystal: 25, gold_bar: 15, amber: 10 } };
@@ -160,14 +170,13 @@ function wavePack(G,n) {
   return G.plan.packs[n===G.waves?4:(n-1)%4];
 }
 function queueNightWave(G) {
-  const {ids}=wavePack(G,G.wave), won=Math.min(8,S.raidsWon||0);
-  const count=3+2*G.wave+(G.tut?0:2+won+Math.floor(won/2));
+  const {ids}=wavePack(G,G.wave), won=S.raidsWon||0;
+  const count=RAID_FOES(G.wave,won,G.tut);
   const offset=Math.floor(Math.random()*ids.length);
   for (let i=0;i<count;i++) G.q.push(ids[(offset+i)%ids.length]);
-  const final=G.wave===G.waves;
-  const extra=final?(G.tut?1:2):!G.tut && G.wave>=3?1:0;
+  const extra=RAID_ELITES(G.wave,G.waves,won,G.tut);
   const leaders=G.plan.elites.length?G.plan.elites:ids;
-  for (let i=0;i<extra;i++) G.q.push('elite:'+leaders[(G.wave+i)%leaders.length]);
+  for (let i=0;i<extra;i++) G.q.push('elite:'+leaders[(G.wave+i)%leaders.length]);   /* the elites lead the wave's tail */
 }
 // Damage stays on the placed object. No crops, homes, traps or inventory items qualify.
 function defenceLimit(o) {
@@ -242,23 +251,38 @@ function raidStart(sc, P) { const R = raidS(), tut = !P && R.tut !== 'done'; let
   else { const c = raidCrystal(); if (!c) { R.next = S.day + 1; save(); questUi(); toast('Something moved at the edge of the woods, then went away. Place the Settlement Crystal before the next raid.', 4200); return; } tx = c[0] + 1; ty = c[1]; }
   const plan=nightPlan(sc);
   if (!plan) { toast('Raid sprites unavailable. Reopen the game.'); return; }
-  rwAnims(sc); if (!P) { R.last = S.day; save(); }
-  const won = S.raidsWon || 0, waves = tut || P ? 3 : Math.min(7, 4 + Math.floor(won / 2)), lv = raidLv(tut || P);
+  rwAnims(sc);
+  const won = S.raidsWon || 0, waves = P ? 3 : tut ? 4 : RAID_WAVES(won), lv = raidLv(tut || P);
   const max = tut || P ? 1e9 : crystalHp(), hp = tut || P ? max : Math.max(1, Math.round(max * (R.chp == null ? 1 : R.chp)));
-  const G = sc.raid = { tut: tut || !!P, practice: !!P, wave: 0, waves, lv, q: [], qt: 0, pause: 2.5, tx, ty, x: tx * T + 8, y: ty * T + 8, hp, max, spawns: null, cd: {}, temp: [], plan, kills: 0 };
-  if (!G.tut) { G.crew=raidCrew(); G.help={}; G.honours=R.fought||0; G.targets=raidBuildings(); G.forts=villageForts(); G.extraPause=fortStats().bell*2; }
-  G.flow = raidFlow(sc, tx, ty); { const far = [...G.flow.entries()].filter(([, d]) => d >= 16 && d <= 22).map(([k]) => k.split(',').map(Number));   /* foes come from open ground 16-22 steps away */
-    G.spawns = far.length ? Array.from({ length: 6 }, (_, i) => far[Math.floor((i + Math.random()) * far.length / 6)]) : raidSpawns(sc, tx, ty, 17); }
+  const G = sc.raid = { tut: tut || !!P, practice: !!P, wave: 0, waves, lv, q: [], qt: 0, pause: 2.5, tx, ty, x: tx * T + 8, y: ty * T + 8, hp, max, spawns: null, cd: {}, temp: [], plan, kills: 0, prep: !P, prepT: RAID_PREP };
+  sc.events.once('shutdown', () => raidUi(null));   /* leaving the farm mid-preparation: the raid sets itself up again when you're back */
   if (tut || P) for (const [dx, dy] of [[-3, -1], [3, -1], [0, 3]]) { const x = (tx + dx) * T + 8, y = (ty + dy + 1) * T; G.temp.push({ k: 'tw_watch', x, y: y - 8, spr: sc.add.image(x, y, 'tw_watch').setOrigin(.5, 1).setDepth(y - 2) }); }
-  if (!tut && !P) raidDefenders(sc, G);
   raidUi(G); SND.jingle && SND.jingle('quest');
-  if (P) toast('Raid practice: three waves. Keep them off the training post!', 2600);
-  else if (tut && sc.guide) sc.guideTalk([["{worried}There. Hear that? Out past the road. Something's coming for the camp.", "{idea}I've put up three old watchtowers round the fire. They'll shoot anything that comes close.", "{think}You and your Bloombeast catch whatever gets past them. Keep them off the fire!"]], null);
-  else toast('A night raid! Foes are coming for the crystal.', 3200); }
+  if (P) { toast('Raid practice: three waves. Keep them off the training post!', 2600); raidBegin(sc); }
+  else if (tut && sc.guide) sc.guideTalk([["{worried}There. Hear that? Out past the road. Something's coming for the camp.", "{idea}I've put up three old watchtowers round the fire. And here, take these bramble traps."],
+    ["{think}Lay them on the ways into camp. Anything that crosses one gets slowed and scratched.", "{happy}Tell me when you're ready. Don't take too long, mind. They won't wait forever."]], () => raidTutTraps(sc));
+  else if (tut) raidTutTraps(sc);
+  else toast('Raiders are gathering at the edge of the woods! Place and mend your defences and set your guards at the crystal, then press Begin.', 4600); }
+function raidTutTraps(sc) { const R = raidS(); if (R.tutTraps) return; R.tutTraps = 1;   /* S.raid.tutTraps (new field): Hollis's traps are given once */
+  const rest = invAdd('tw_trap', RAID_TUT_TRAPS); if (typeof toHotbar === 'function') toHotbar('tw_trap'); save(); ui();
+  toast(rest < RAID_TUT_TRAPS ? `+${RAID_TUT_TRAPS - rest} Bramble Trap. Place them round the camp, then press Begin.` : 'Make room in your inventory for the traps.', 3600); }
+// the end of the preparation: the night's first wave
+function raidBegin(sc) { const G = sc.raid, R = raidS(); if (!G || G.done || G.began) return; G.prep = false; G.began = true; G.pause = 2;
+  if (!G.practice) { R.last = S.day; save(); }
+  if (!G.tut) { G.max = crystalHp(); G.hp = Math.max(1, Math.round(G.max * (R.chp == null ? 1 : R.chp)));   /* walls built while preparing count */
+    G.crew=raidCrew(); G.help={}; G.honours=R.fought||0; G.targets=raidBuildings(); G.forts=villageForts(); G.extraPause=fortStats().bell*2; raidDefenders(sc, G); }
+  G.flow = raidFlow(sc, G.tx, G.ty); { const far = [...G.flow.entries()].filter(([, d]) => d >= 16 && d <= 22).map(([k]) => k.split(',').map(Number));   /* foes come from open ground 16-22 steps away */
+    G.spawns = far.length ? Array.from({ length: 6 }, (_, i) => far[Math.floor((i + Math.random()) * far.length / 6)]) : raidSpawns(sc, G.tx, G.ty, 17); }
+  if (!G.practice) toast(G.tut ? 'Here they come! Keep them off the fire!' : `Here they come! ${G.waves} waves tonight.`, 2600);
+  raidUi(G); }
 function raidUi(G) { let el = $('raidUI'); if (!G) { if (el) el.remove(); return; }
-  if (!el) { el = document.createElement('div'); el.id = 'raidUI'; document.body.appendChild(el); }
-  const alive = window.scene ? scene.wilds.filter(w => w.raid && w.hp > 0).length + G.q.length : 0;
-  el.innerHTML = `<b>${G.tut ? 'Defend the camp' : wavePack(G,G.wave||1).name}</b><span>Wave ${Math.max(1, G.wave)} of ${G.waves}${alive ? ` · ${alive} foe${alive === 1 ? '' : 's'}` : ''}</span>${G.tut ? '' : `<i><i style="width:${Math.round(100 * G.hp / G.max)}%"></i></i>`}`; }
+  if (!el) { el = document.createElement('div'); el.id = 'raidUI'; el.innerHTML = '<b></b><span></span><i><i></i></i><button class="rgo" type="button">Begin</button>'; document.body.appendChild(el);
+    el.querySelector('.rgo').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (window.scene && scene.raid && scene.raid.prep) raidBegin(scene); }); }
+  const alive = window.scene ? scene.wilds.filter(w => w.raid && w.hp > 0).length + G.q.length : 0, [b, sp, bar, go] = el.children;
+  el.classList.toggle('prep', !!G.prep);
+  if (G.prep) { b.textContent = G.tut ? 'Get ready' : 'Prepare your defences'; sp.textContent = `${G.waves} waves tonight · they come in ${Math.max(0, Math.ceil(G.prepT))}s`; }
+  else { b.textContent = G.tut ? 'Defend the camp' : wavePack(G,G.wave||1).name; sp.textContent = `Wave ${Math.max(1, G.wave)} of ${G.waves}${alive ? ` · ${alive} foe${alive === 1 ? '' : 's'}` : ''}`; }
+  bar.style.display = G.tut ? 'none' : ''; bar.firstChild.style.width = Math.round(100 * G.hp / G.max) + '%'; go.style.display = G.prep && !document.body.classList.contains('talking') ? 'block' : 'none'; }   /* Begin waits until Hollis has finished */
 // the first raid and placing the crystal are the end of chapter 2's story, so they sit in the main quest box
 // A seed stays on the tree until collected. Existing crystals keep their original ID.
 ITEMS.tree_seed={name:'Crystal Seed',icon:'tree_seed',place:'obj',w:2,stack:1,desc:'A gift from the Rootgate. Plant on two clear tiles to grow a Settlement Crystal.'};
@@ -305,9 +329,14 @@ const raidMain=()=>!raidOpen()?'':crystalOwed()?'<b>The Crystal Seed</b><div>Wal
   :seedOwned()?'<b>The Crystal Seed</b><div>Plant the Crystal Seed on two clear tiles in the village.</div>'
   :raidS().tut!=='done'||(!raidCrystal()&&invCount('raid_crystal'))?raidQuest():'';
 function raidTick(sc, dt) { if (sc.scene.key !== 'farm' || S.run) return; const G = sc.raid;
-  if (!G) { if (raidDue() && S.time >= RAID_AT && S.time < RAID_TILL && !modalOpen() && !sc.sleeping && !document.body.classList.contains('talking') && !document.body.classList.contains('cine')) raidStart(sc); return; }
+  if (!G) { if (raidDue() && S.time >= RAID_AT && S.time < RAID_TILL && !modalOpen() && !sc.sleeping && !document.body.classList.contains('talking') && !document.body.classList.contains('cine')) {
+      if (raidS().tut !== 'done' && Math.hypot(sc.p.x / T - 80, sc.p.y / T - 96) > 16) { if ((sc.raidNag = (sc.raidNag || 0) - dt) <= 0) { sc.raidNag = 40; toast("It's past 8 pm. Hollis is waiting for you at his camp.", 3200); } return; }   /* the first raid waits until you're at the camp */
+      raidStart(sc); } return; }
   if (G.done) return;
   if (sc.sleeping) return raidEnd(sc, 'ko');
+  const talk = document.body.classList.contains('talking') || document.body.classList.contains('cine');
+  if (G.prep) { if (!talk && !modalOpen() && (G.prepT -= dt) <= 0) raidBegin(sc); if ((G.ui = (G.ui || 0) - dt) <= 0) { G.ui = .25; raidUi(G); } return; }
+  if (talk) return;   /* the waves wait while someone talks */
   if (G.practice && S.hero.hp <= 1) return raidEnd(sc, 'lost');
   // waves
   if (!G.q.length && !sc.wilds.some(w => w.raid && w.hp > 0)) { if (G.wave >= G.waves) return raidEnd(sc, 'won');
@@ -324,7 +353,7 @@ function raidTick(sc, dt) { if (sc.scene.key !== 'farm' || S.run) return; const 
     }
   }
   if (G.q.length && (G.qt-=dt)<=0) {
-    G.qt=.7;
+    G.qt=RAID_SPAWN_GAP;
     const entry=G.q.shift(), el=entry.startsWith('elite:'), k=el?entry.slice(6):entry;
     const [sx, sy] = G.spawns[Math.floor(Math.random() * G.spawns.length)]; raidFoe(sc, k, sx, sy, G.lv + G.wave - 1, el); raidUi(G); }
   // defences: Hollis's temporary towers in the first raid, your own placed ones after
@@ -476,7 +505,7 @@ function raidEnd(sc, how) { const G = sc.raid, R = raidS(); if (!G || G.done) re
       G.award=RAID_HONOURS.find(([n])=>n===R.fought)?.[1];
     }
     raidReport(G,tut?'Camp saved':'Village defended',got,defXp);
-    if (tut) { R.tut = 'done'; R.seed = 'owed'; R.next = S.day + RAID_EVERY[0]; R.chp = 1; save(); questUi();
+    if (tut) { raidTrapsBack(); R.tut = 'done'; R.seed = 'owed'; R.next = S.day + RAID_EVERY[0]; R.chp = 1; save(); questUi();
       const tell=()=>toast(`Raid beaten! +${got}. Visit the Rootgate for its Crystal Seed.`,4200);
       if (sc.guide) sc.guideTalk([["{happy}That's the last of them. Look up at the Rootgate!", "{idea}See that blue light in the branches? The old tree has grown a seed for us.", "Go to the hollow and catch it. Plant it in the village, where we can stand guard around it."]],tell);
       else tell(); }
@@ -484,8 +513,12 @@ function raidEnd(sc, how) { const G = sc.raid, R = raidS(); if (!G || G.done) re
     ui(); save(); return; }
   if (how === 'lost') { R.chp = .25; raidReport(G,'Crystal cracked'); R.next = S.day + RAID_EVERY[0]; save(); questUi(); toast('The crystal cracked and the raiders fled with the dawn. Mend it before the next raid (USE on it with a crystal).', 4600); return; }
   // knocked out: settled on its own, like a missed raid
-  if (tut) { raidReport(G,'Camp defence interrupted'); R.last = null; save(); return; }   /* the first raid waits for you */
+  if (tut) { raidTrapsBack(); raidReport(G,'Camp defence interrupted'); R.last = null; save(); return; }   /* the first raid waits for you */
   raidAuto(G); }
+// traps laid in Hollis's camp for the first raid come back to your inventory afterwards (the camp is his)
+function raidTrapsBack() { let n = 0; for (const k of Object.keys(S.objs || {})) { const o = S.objs[k], [x, y] = k.split(',').map(Number);
+    if (o && (TOWER[o.t] || DEFENCE[o.t]) && inCamp(x, y)) { if (invAdd(o.t, 1)) continue; delete S.objs[k]; n++; if (window.scene && scene.drawObj && scene.objSpr) scene.drawObj(k); } }
+  if (n) { save(); ui(); setTimeout(() => toast(`Picked up ${n} trap${n > 1 ? 's' : ''} from Hollis's camp.`, 2600), 4800); } }
 // a raid you weren't there for (asleep, away, knocked out): enough defences hold it
 function raidAuto(G) { const R = raidS(); if (!raidOpen() || R.tut !== 'done') return;
   let pow = defList().length * 1.5 + fortStats().wall/20 + fortStats().bell*.4 + villageForts().filter(f=>['shrine','decoy','gate'].includes(f.kind)).reduce((a,f)=>a+f.tier*.4,0); for (const o of Object.values(S.objs || {})) if (o && TOWER[o.t] && !brokenFort(o)) pow += o.t === 'tw_brazier' ? 1.5 : o.t === 'tw_trap' ? .5 : (TOWER[o.t].power || 1);
