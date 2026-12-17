@@ -1438,6 +1438,122 @@ function heroAim(sc) { const a = aimPad || controls.pad.aim || sc.aim || DV[sc.p
 // boots, the shield's shape. Light leather: hood, leather vest, trousers, leather boots. Robes: wizard hat, wool cloak, breeches, fibre
 // boots. Elemental: horned helm and iron plate in the element's colours.
 const WEAR = JSON.parse(ASSETS.ui_wear || '{}');
+// Rootwood guardian. Native pixels, with the same anchors as draw_headgear.py and draw_held.py.
+const BRIAR_COLOURS = {
+  o:'#3a3a50', d:'#593846', b:'#884e42', w:'#b46c48', a:'#e5a965', y:'#ffda83',
+  f:'#355345', g:'#668638', l:'#a8c94f', r:'#b12847', p:'#ff6061', m:'#80c783', h:'#e0f8ad'
+};
+function briarSprite(size, parts, flip = false) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const g = c.getContext('2d');
+  for (const [left, top, rows, reflect] of parts) rows.forEach((row, j) => {
+    for (let i = 0; i < row.length; i++) {
+      if (row[i] === '.') continue;
+      const x = reflect ? size - 1 - left - i : left + i;
+      g.fillStyle = BRIAR_COLOURS[row[i]];
+      g.fillRect(flip ? size - 1 - x : x, top+j, 1, 1);
+    }
+  });
+  return c;
+}
+function briarHead(crown, dir) {
+  const side = dir === 'left' || dir === 'right', back = dir === 'up', parts = [];
+  const pair = (x,y,rows) => { parts.push([x,y,rows], [x,y,rows,true]); };
+  if (!crown) {
+    if (side) parts.push([7,12,[
+      '......ooooooo','....oowwwwbbboo','...owwaawbbbwbbo','..owwwwbbdbbwwbbo',
+      '.owwbbbdwwbbdbbdo','.obbddwwwwbbdbbdo','obddwwwbbdbbwwbbdo','odwwbbbdwbbbdwbbdo',
+      'owbbddwwwwbbddbbdo','obddwwwbbbdwbbdddo','oooobbbddwwwbbdbdo','....ooodwwbbbdbbdo',
+      '.......oobbdwwbbdo','.........odwwbbdo','..........obbbdo','...........oooo'
+    ]]);
+    else {
+      pair(7,12,['.......oo','.....oowa','...oowbww','..owwwdbw','.owwbdwwb','.obbdwwbb',
+        'owbdwwbbd','obdwwbbdw','odwwbbdww','owbbddwwb','obbdbbbdd','obdoooooo']);
+      if (back) pair(7,22,['obbddwwbb','odwwbdbbw','.obbwwdbb','.odbbbwdd','..ooodbbb','.....oooo']);
+      else pair(7,23,['obdo','.odo','.odo','..o']);
+    }
+    const branch = ['...oo','o.oao','oaoao','obawoo','.odwawo','..oodwbo','....oodo','......o'];
+    if (side) parts.push([6,9,branch,true]); else pair(3,9,branch);
+  }
+  const leaf = ['...ooooo','.oolllggo','olggoogfo','ogoofgfo','oo..ooo'];
+  const berries = ['..oo..','.opro.','oprpro','orrrro','.orro.','..oo..'];
+  if (crown) {
+    pair(7,16,['.o....o','.og..og..','oogooogo.','ogllggogo','.ofggglll','..oooffgg','.....oooo']);
+    if (side) parts.push([16,17,berries]);
+    else pair(6,17,['.oo','opro','orro','.oo']);
+  }
+  if (side) parts.push([10,16,leaf],[7,17,berries]);
+  else {
+    pair(7,16,leaf);
+    if (!back) parts.push([13,16,berries]);
+    else pair(13,18,['oog','ogf','oo.']);
+  }
+  return briarSprite(32,parts,dir === 'right');
+}
+const BRIAR_BLADE = [
+  '............oo','...........oho','........o.ohmo','........oohmo','.......ohhmo',
+  '......ohhmmmo','..o..ohhmoooo','..ogohhmo','.olgromo','..oprrogo',
+  '.owborrogo','.owbo.ooo','oabo','ooo'
+];
+function briarSword(view) {
+  return briarSprite(24,view === 'front' ? [[0,0,BRIAR_BLADE]] : [[0,0,[
+    '....oo...o','...olgo.omo..oo','..oorroohmooohooo','odwbprrhhhhhhhhhmo',
+    'oooorrommmmmmmmoo','...oggoooomoooo','....oo....o'
+  ]]]);
+}
+const BRIAR_ICONS = {
+  bw_helm:['...o...oo...o...','o.oaooowwoooao.o','oaowowwbbwwowoao','.owbowbwwbowbwo','..odwwbbbbwwdo',
+    '..oogggppgggoo','.olllgprrpglllo','ogggoforrofogggo','oooowwboobwwoooo',
+    '.owwbboooobbwwo','.obbooddddoobbo','.odoodooooododo','..odo......odo','...o........o'],
+  bw_chest:['...oo......oo','..olgoooooolgo','.ollgwwddwwgllo','olggfbwwwwbfgglo','ogoogdbwwbdgoogo','ooogowbddbwogooo',
+    '..oobwwbbwwboo','...oddbwwbddo','...obboyyobbo','...oddoaaoddo','..obwwoooowwbo','..owbdbwwbdbwo','..obgobwwbogbo','..ogo.obbo.ogo','...o...oo...o'],
+  bw_boots:['.oooooo..oooooo','.owwwbo..owwwbo','.obbbdo..obbbdo','.oddaao..oddaao','.oawdbo..oawdbo','.obwado..obwado','.oaawbo..oaawbo',
+    '.owbbdo..owbbdo','oawwbbo.oawwbbo','owbbbdo.owbbbdo','odddddo.odddddo','ooooooo.ooooooo'],
+  bramble_crown:['..o..........o','.ogo........ogo','oggoo......ooggo','ogfo..o..o..ofgo','.orpoogoogoorpo','.orroglrrlgorro',
+    '..oglgprrpglgo','...ooforrofoo','......orro','.......oo'],
+  brambleheart:BRIAR_BLADE
+};
+for (const [id, rows] of Object.entries(BRIAR_ICONS)) {
+  const x = Math.floor((16-Math.max(...rows.map(r => r.length)))/2);
+  ASSETS['i_'+id] = briarSprite(16,[[x,Math.floor((16-rows.length)/2),rows]]).toDataURL();
+}
+
+// Keep the original per-frame occlusion masks (hands, tools and legs can cross the armour).
+// Work in local bounds so the decoration travels with the animation.
+function briarTrim(c, boots) {
+  const ctx = c.getContext('2d'), im = ctx.getImageData(0,0,c.width,c.height), d = im.data;
+  const ramp = WEAR_RAMP.bark, colours = ['d','d','b','w','a'];
+  const rgb = Object.fromEntries(Object.entries(BRIAR_COLOURS).map(([k,v]) =>
+    [k, v.slice(1).match(/../g).map(h => parseInt(h,16))]));
+  for (let top=0; top+64<=c.height; top+=64) for (let left=0; left+48<=c.width; left+=48) {
+    const pixels = [];
+    let x0=48, x1=-1, y0=64, y1=-1;
+    for (let y=0; y<64; y++) for (let x=0; x<48; x++) {
+      const i=((top+y)*c.width+left+x)*4;
+      if (!d[i+3]) continue;
+      const shade=ramp.findIndex(([r,g,b]) => d[i]===r && d[i+1]===g && d[i+2]===b);
+      if (shade<0) continue;
+      x0=Math.min(x,x0); x1=Math.max(x,x1); y0=Math.min(y,y0); y1=Math.max(y,y1);
+      pixels.push([i,x,y,shade]);
+    }
+    for (const [i,x,y,shade] of pixels) {
+      const dx=Math.abs(x-(x0+x1)/2), row=y-y0, height=y1-y0+1;
+      let colour=colours[shade];
+      if (boots) {
+        const phase=(x-x0)%5;
+        if (row<height-1 && (row===1+Math.floor(phase/2) || row===3-Math.floor(phase/2))) colour=shade<1?'b':'a';
+      } else if (row<4 && dx >= (x1-x0)*.26) {
+        colour='ffggl'[shade];
+      } else if (row===Math.floor(height*.7)) {
+        colour=dx<1?'y':'d';
+      } else if ((row+Math.floor(dx/2))%3===0) colour=shade<2?'d':'b';
+      d.set(rgb[colour],i);
+    }
+  }
+  ctx.putImageData(im,0,0);
+  return c;
+}
+
 const WEAR_OWN = new Set(['straw_hat', 'stone_helm', 'leather_cap', 'iron_helm', 'flower_crown', 'fiber_tunic', 'bark_armour', 'leather_vest', 'wool_cloak', 'iron_chestplate', 'fiber_boots', 'leather_boots', 'iron_boots', 'wooden_shield']);
 const WEAR_RAMP = {
   copper: [[96, 48, 40], [130, 66, 46], [166, 90, 54], [198, 118, 66], [226, 150, 88], [244, 190, 126]],
@@ -1465,7 +1581,7 @@ const WEAR_RAMP = {
 Object.assign(WEAR_RAMP, { stalker: WEAR_RAMP.steel, windrunner: WEAR_RAMP.mithril, nightstalker: WEAR_RAMP.adamantite, rootwarden: WEAR_RAMP.rootsteel,
   sage: WEAR_RAMP.steel, starweaver: WEAR_RAMP.mithril, archmage: WEAR_RAMP.adamantite, rootmage: WEAR_RAMP.rootsteel });
 // guardian armour: the shape and colours it's worn in; null = not shown yet (the crown waits for a drawn head piece)
-const WEAR_GUARD = { padded_cap: { shape: 'hood', mat: 'fiber' }, padded_jacket: { shape: 'leather_vest', mat: 'fiber' }, ironbark_shield: { shape: 'wooden_shield', mat: 'bark' }, hollis_coat: { shape: 'wool_cloak', mat: 'navy' }, rootwood_crest: { shape: 'wooden_shield', mat: 'leaf' }, swiftstep_boots: { shape: 'leather_boots', mat: 'iron' }, champion_horns: { shape: 'horns', mat: 'leather' }, laurel_wreath: { shape: 'wreath', mat: 'leaf' }, bw_helm: { shape: 'iron_helm', mat: 'leaf' }, bw_chest: { shape: 'iron_chestplate', mat: 'leaf' }, bw_boots: { shape: 'iron_boots', mat: 'leaf' }, bramble_crown: { shape: 'crown', mat: 'gold' },
+const WEAR_GUARD = { padded_cap: { shape: 'hood', mat: 'fiber' }, padded_jacket: { shape: 'leather_vest', mat: 'fiber' }, ironbark_shield: { shape: 'wooden_shield', mat: 'bark' }, hollis_coat: { shape: 'wool_cloak', mat: 'navy' }, rootwood_crest: { shape: 'wooden_shield', mat: 'leaf' }, swiftstep_boots: { shape: 'leather_boots', mat: 'iron' }, champion_horns: { shape: 'horns', mat: 'leather' }, laurel_wreath: { shape: 'wreath', mat: 'leaf' }, bw_helm: { shape: 'bw_helm', mat: 'bark' }, bw_chest: { shape: 'bark_armour', mat: 'bark' }, bw_boots: { shape: 'leather_boots', mat: 'bark' }, bramble_crown: { shape: 'bramble_crown', mat: 'bark' },
   mirewillow_shield: { shape: 'wooden_shield', mat: 'bark' }, bm_helm: { shape: 'iron_helm', mat: 'frost' }, bm_boots: { shape: 'leather_boots', mat: 'leaf' } };   /* the Hollows' gear (10 Dec 2026) */
 const WEAR_LEGS = { fiber_leggings: 'fiber', leather_leggings: 'leather', bark_greaves: 'bark', iron_greaves: 'iron', padded_trousers: 'fiber' };
 const WEAR_PC = { helm: 'iron_helm', chestplate: 'iron_chestplate', greaves: 'legs', boots: 'iron_boots', shield: 'wooden_shield', hood: 'hood', jerkin: 'leather_vest',
@@ -1488,7 +1604,7 @@ const _wearSrc = {};
 function wearKey(id, sub) {
   const w = id && wearOf(id); if (!w) return null; const sl = ARMOUR[id].slot;
   const k = w.shape === 'legs' ? `lg_${id}_${sub}` : sl === 'head' || sl === 'hand' ? (w.mat ? `hgw_${id}_${sub}` : `hg_${w.shape}_${sub}`) : (w.mat ? `aw_${id}_${sub}` : `ar_${w.shape}_${sub}`);
-  if (!_wearSrc[k] && w.mat) _wearSrc[k] = { ...w, sub, head: sl === 'head' || sl === 'hand' };
+  if (!_wearSrc[k] && w.mat) _wearSrc[k] = { ...w, id, sub, head: sl === 'head' || sl === 'hand' };
   return k;
 }
 // armour layer sheets are 7 MB each once decoded; only the ones you wear are kept
@@ -1511,9 +1627,19 @@ function wearPaint(src, shape, mat, legsOnly) {
 function wearMake(k) {
   const W = _wearSrc[k]; if (!W || typeof game === 'undefined' || !game) return; _arLoading.add(k);
   const done = c => { _arLoading.delete(k); if (game.textures.exists(k)) return; if (W.head) game.textures.addCanvas(k, c); else game.textures.addSpriteSheet(k, c, { frameWidth: 48, frameHeight: 64 }); };
+  if (W.id === 'bw_helm' || W.id === 'bramble_crown') {
+    const crown = W.id === 'bramble_crown', c = briarHead(crown,W.sub);
+    if (crown && game.textures.exists('hg_hair_'+W.sub)) {
+      const g = c.getContext('2d'); g.globalCompositeOperation = 'destination-over';
+      g.drawImage(game.textures.get('hg_hair_'+W.sub).getSourceImage(),0,0);
+      g.globalCompositeOperation = 'source-over';
+    }
+    return done(c);
+  }
   if (W.shape === 'legs') { if (!game.textures.exists(W.sub)) return _arLoading.delete(k); return done(wearPaint(game.textures.get(W.sub).getSourceImage(), 'legs', W.mat, true)); }
   const src = W.head ? `hg_${W.shape}_${W.sub}` : `ar_${W.shape}_${W.sub}`; if (!ASSETS[src]) return _arLoading.delete(k);
   const img = new Image(); img.onload = () => { let c = wearPaint(img, W.shape, W.mat);
+    if (W.id === 'bw_chest' || W.id === 'bw_boots') briarTrim(c, W.id === 'bw_boots');
     if (W.head && HAIR_UNDER.has(W.shape) && game.textures.exists('hg_hair_' + W.sub)) { const h = game.textures.get('hg_hair_' + W.sub).getSourceImage(), o = document.createElement('canvas'); o.width = c.width; o.height = c.height;
       const x = o.getContext('2d'); x.drawImage(h, 0, 0); x.drawImage(c, 0, 0); c = o; }   /* a crown, horns or wreath sits on your hair */
     done(c); }; img.onerror = () => _arLoading.delete(k); img.src = ASSETS[src]; }
@@ -1554,6 +1680,7 @@ function heldPaint(src, mat, gem) {
 // the picture of a weapon in the hand, side on or not; made on first ask
 function heldTex(id, view) {
   const h = heldOf(id); if (!h || typeof game === 'undefined' || !game) return null; const k = `hw_${id}_${view}`; if (game.textures.exists(k)) return k;
+  if (id === 'brambleheart') { game.textures.addCanvas(k,briarSword(view)); return k; }
   const src = `hd_${h[0]}_${view}`; if (!game.textures.exists(src)) return null;
   game.textures.addCanvas(k, heldPaint(game.textures.get(src).getSourceImage(), h[1], h[2])); return k; }// damage numbers reuse a few text objects instead of making (and uploading) a new picture for every hit
 function popNum(sc, x, y, str, col, rise = 10, dur = 700) {
