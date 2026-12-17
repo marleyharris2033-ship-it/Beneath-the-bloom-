@@ -1426,7 +1426,7 @@ function skHud() { const K = skS(), box = $('ults'); if (!box) return; const key
   if (box.dataset.k !== key) { box.dataset.k = key; box.innerHTML = K.ults.map((id, k) => id && SK_ULT[id] ? `<div class="ult" data-u="${k}" title="${SKILLS[id].name}" style="--c:${SK_TREES[SKILLS[id].tree].col}">${bl(SK_TREES[SKILLS[id].tree].icon, '1px', 'act')}<i class="cd"></i></div>` : '').join(''); }
   for (const el of box.children) { const id = K.ults[+el.dataset.u]; el.style.setProperty('--cd', Math.min(1, (K.cd[id] || 0) / (SK_ULT[id].cd * 1000)).toFixed(3)); } }
 // where a bow or staff points: a drag on the attack button first, then the way you last moved (any angle), then the way you face
-function heroAim(sc) { const a = aimPad || controls.pad.aim || sc.aim || DV[sc.p.dir]; const n = Math.hypot(a[0], a[1]) || 1; return [a[0] / n, a[1] / n]; }
+function heroAim(sc) { const a = aimPad || controls.pad.aim || (typeof mouse !== 'undefined' && mouse.aim(sc)) || sc.aim || DV[sc.p.dir]; const n = Math.hypot(a[0], a[1]) || 1; return [a[0] / n, a[1] / n]; }
 // a small arrow at your feet shows where your attack will go while you hold any weapon (4 Dec 2026: melee too, not only bows, slings and staffs)
 // ---------- memory and effects in big fights (4 Dec 2026) ----------
 // ---------- worn gear (8 Dec 2026, the developer: "Put all of these in the game") ----------
@@ -2399,7 +2399,7 @@ function popNum(sc, x, y, str, col, rise = 10, dur = 700) {
   t.tw = sc.tweens.add({ targets: t, y: y - rise, alpha: 0, duration: dur, onComplete: () => { t.busy = false; t.tw = null; t.setVisible(false); } }); return t; }
 function aimMark(sc) { const h = held(), Wp = h && WEAPONS[h.id], on = !!Wp && !sc.sleeping && !modalOpen();
   if (!sc.aimG || !sc.aimG.scene) sc.aimG = sc.add.graphics().setDepth(9990);   /* a new room rebuilds the scene and takes the old arrow with it */ const g = sc.aimG; g.clear(); if (!on) return;
-  const [ax, ay] = heroAim(sc), cx = sc.p.x, cy = sc.p.y - 8, px = -ay, py = ax, r0 = 13, r1 = 21, hot = !!(aimPad || controls.pad.aim);
+  const [ax, ay] = heroAim(sc), cx = sc.p.x, cy = sc.p.y - 8, px = -ay, py = ax, r0 = 13, r1 = 21, hot = !!(aimPad || controls.pad.aim || mouse.aim(sc));
   g.fillStyle(0x3A3A50, .55); g.fillTriangle(cx + ax * (r1 + 1.5), cy + ay * (r1 + 1.5), cx + ax * r0 + px * 5, cy + ay * r0 + py * 5, cx + ax * r0 - px * 5, cy + ay * r0 - py * 5);
   g.fillStyle(hot ? 0xF8D239 : 0xFFF6DC, hot ? .95 : .7); g.fillTriangle(cx + ax * r1, cy + ay * r1, cx + ax * (r0 + 1) + px * 3.5, cy + ay * (r0 + 1) + py * 3.5, cx + ax * (r0 + 1) - px * 3.5, cy + ay * (r0 + 1) - py * 3.5); }
 function skTick(dt) { const K = skS(); let any = false; for (const id of Object.keys(K.cd)) { if (K.cd[id] > 0) { K.cd[id] = Math.max(0, K.cd[id] - dt * 1000); any = true; } else delete K.cd[id]; } if (any || !$('ults').dataset.k) skHud(); }
@@ -3696,6 +3696,42 @@ const controls = (() => {
     if (sc.blocking || key || bumper || pointer !== null) refresh(sc);
   }
   return { pad, poll, reset };
+})();
+
+/* The mouse on a computer (17 Dec 2026, the developer: "does this work on pc ... with wasd and mouse support?"). With a weapon in hand the
+   cursor aims while you walk with WASD: the left button swings (hold it to charge a heavy blow, let go to strike), the right button dodges.
+   Holding anything else, the left button uses it (hold to keep working). A click first turns you towards the cursor. The wheel changes the hotbar slot.
+   The cursor aims only while the mouse is in use (moved or clicked in the last MOUSE_IDLE ms, or a button held); a touch puts it away,
+   so phones and keyboard-only play are as before. Only presses on the game's own canvas count, never on the HUD or a menu. */
+const MOUSE_IDLE = 4000;
+const mouse = (() => {
+  const m = { x: 0, y: 0, t: -1e9, down: false };
+  const free = () => { const sc = window.scene; return !!(sc && sc.p && sc.cam && !modalOpen() && !J && !bagOpen() && !sc.picking && !sc.sleeping); };
+  const onCanvas = e => e.target && e.target.tagName === 'CANVAS';
+  addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; m.x = e.clientX; m.y = e.clientY; m.t = performance.now(); }, { passive: true });
+  addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse') { m.t = -1e9; return; }
+    m.x = e.clientX; m.y = e.clientY;
+    if (!onCanvas(e) || !free()) return;
+    m.t = performance.now();
+    if (e.button === 2) { e.preventDefault(); window.scene.heroDodge && window.scene.heroDodge(); return; }
+    if (e.button !== 0) return;
+    const sc = window.scene, p = sc.p;
+    if (!p.act && sc.dirOf) { const w = at(sc); if (w) { const dx = w[0] - p.x, dy = w[1] - (p.y - 8); if (Math.hypot(dx, dy) > 6) p.dir = sc.dirOf(dx, dy, p.dir); } }
+    m.down = true; actHeld = true;
+  });
+  const up = e => { if (e.pointerType !== 'mouse' || !m.down || (e.type === 'pointerup' && e.button !== 0)) return; m.down = false; actHeld = false; if (e.type !== 'pointerup') window.scene?.heavyEnd?.(false); };
+  for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, up);
+  addEventListener('blur', () => { if (m.down) { m.down = false; actHeld = false; } });
+  addEventListener('contextmenu', e => { if (onCanvas(e)) e.preventDefault(); });
+  addEventListener('wheel', e => { if (!onCanvas(e) || !free() || !e.deltaY) return; e.preventDefault(); const n = performance.now(); if (n - (m.wt || 0) < 90) return; m.wt = n; select(S.sel + (e.deltaY > 0 ? 1 : -1)); }, { passive: false });
+  // the cursor's spot in the world: the canvas may be scaled to the window, so go through its box
+  function at(sc) { const c = sc.game && sc.game.canvas; if (!c) return null; const r = c.getBoundingClientRect(); if (!r.width || !r.height) return null;
+    const gx = (m.x - r.left) * sc.scale.width / r.width, gy = (m.y - r.top) * sc.scale.height / r.height, w = sc.cam.getWorldPoint(gx, gy); return [w.x, w.y]; }
+  // a unit vector from the player towards the cursor, or null when the mouse isn't in use
+  m.aim = sc => { if (!(m.down || performance.now() - m.t < MOUSE_IDLE) || !sc || !sc.p || !sc.cam || !wpnHeld()) return null;
+    const w = at(sc); if (!w) return null; const dx = w[0] - sc.p.x, dy = w[1] - (sc.p.y - 8), d = Math.hypot(dx, dy); return d > 6 ? [dx / d, dy / d] : null; };
+  return m;
 })();
 
 // Only direct enemy blows can be guarded. Keep invulnerability and perfect dodges first.
