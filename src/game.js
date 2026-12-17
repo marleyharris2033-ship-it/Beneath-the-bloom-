@@ -1438,6 +1438,167 @@ function heroAim(sc) { const a = aimPad || controls.pad.aim || sc.aim || DV[sc.p
 // boots, the shield's shape. Light leather: hood, leather vest, trousers, leather boots. Robes: wizard hat, wool cloak, breeches, fibre
 // boots. Elemental: horned helm and iron plate in the element's colours.
 const WEAR = JSON.parse(ASSETS.ui_wear || '{}');
+// Rootwood guardian. Native pixels, with the same anchors as draw_headgear.py and draw_held.py.
+const BRIAR_COLOURS = {
+  o:'#3a3a50', d:'#63424d', b:'#985b49', w:'#c98659', a:'#e5a965', y:'#ffda83',
+  f:'#426252', g:'#668638', l:'#a8c94f', r:'#b12847', p:'#ff6061', m:'#80c783', h:'#e0f8ad'
+};
+function briarSprite(size, parts, flip = false) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const g = c.getContext('2d');
+  for (const [left, top, rows, reflect] of parts) rows.forEach((row, j) => {
+    for (let i = 0; i < row.length; i++) {
+      if (row[i] === '.') continue;
+      const x = reflect ? size - 1 - left - i : left + i;
+      g.fillStyle = BRIAR_COLOURS[row[i]];
+      g.fillRect(flip ? size - 1 - x : x, top+j, 1, 1);
+    }
+  });
+  return c;
+}
+function briarHead(crown, dir) {
+  const side = dir === 'left' || dir === 'right', back = dir === 'up', parts = [];
+  const pair = (x,y,rows) => { parts.push([x,y,rows], [x,y,rows,true]); };
+  if (!crown) {
+    if (side) parts.push([7,12,[
+      '......ooooooo','....oowwwwbbboo','...owwaawbbbwbbo','..owwwwbbdbbwwbbo',
+      '.owwbbbdwwbbdbbdo','.obbddwwwwbbdbbdo','obddwwwbbdbbwwbbdo','odwwbbbdwbbbdwbbdo',
+      'owbbddwwwwbbddbbdo','obddwwwbbbdwbbdddo','oooobbbddwwwbbdbdo','....ooodwwbbbdbbdo',
+      '.......oobbdwwbbdo','.........odwwbbdo','..........obbbdo','...........oooo'
+    ]]);
+    else {
+      pair(7,12,['.......oo','.....oowa','...oowbww','..owwwdbw','.owwbdwwb','.obbdwwbb',
+        'owbdwwbbd','obdwwbbdw','odwwbbdww','owbbddwwb','obbdbbbdd','obdoooooo']);
+      if (back) pair(7,22,['obbddwwbb','odwwbdbbw','.obbwwdbb','.odbbbwdd','..ooodbbb','.....oooo']);
+      else pair(7,23,['obdo','.odo','.odo','..o']);
+    }
+    const branch = ['..oo','o.oao','oaowo','.obawo','..oodo','....o'];
+    if (side) parts.push([7,11,branch,true]); else pair(5,11,branch);
+  }
+  const leaf = ['...ooooo','.oolllggo','olggoogfo','ogoofgfo','oo..ooo'];
+  const berries = ['.oo.','opro','orro','.oo.'];
+  if (crown) {
+    pair(7,16,['.o....o','.og..og..','oogooogo.','ogllggogo','.ofggglll','..oooffgg','.....oooo']);
+    if (side) parts.push([19,18,berries]);
+    else pair(5,18,['.oo','opro','orro','.oo']);
+  }
+  if (side) parts.push([10,16,leaf],[7,17,berries]);
+  else {
+    pair(7,16,leaf);
+    if (!back) parts.push([14,17,berries]);
+    else pair(13,18,['oog','ogf','oo.']);
+  }
+  return briarSprite(32,parts,dir === 'right');
+}
+const BRIAR_BLADE = [
+  '............oo','...........oho','........o.ohmo','........oohmo','.......ohhmo',
+  '......ohhmmmo','..o..ohhmoooo','..ogohhmo','.olgromo','..oprrogo',
+  '.owborrogo','.owbo.ooo','oabo','ooo'
+];
+function briarSword(view) {
+  return briarSprite(24,view === 'front' ? [[0,0,BRIAR_BLADE]] : [[0,0,[
+    '....oo...o','...olgo.omo..oo','..oorroohmooohooo','odwbprrhhhhhhhhhmo',
+    'oooorrommmmmmmmoo','...oggoooomoooo','....oo....o'
+  ]]]);
+}
+const BRIAR_ICONS = {
+  bw_helm:['...o...oo...o...','o.oaooowwoooao.o','oaowowwbbwwowoao','.owbowbwwbowbwo','..odwwbbbbwwdo',
+    '..oogggppgggoo','.olllgprrpglllo','ogggoforrofogggo','oooowwboobwwoooo',
+    '.owwbboooobbwwo','.obbooddddoobbo','.odoodooooododo','..odo......odo','...o........o'],
+  bw_chest:['...oo......oo','..olgoooooolgo','.ollgwwddwwgllo','olggfbwwwwbfgglo','ogoogdbwwbdgoogo','ooogowbddbwogooo',
+    '..oobwwbbwwboo','...oddbwwbddo','...obboyyobbo','...oddoaaoddo','..obwwoooowwbo','..owbdbwwbdbwo','..obgobwwbogbo','..ogo.obbo.ogo','...o...oo...o'],
+  bw_boots:['.oooooo..oooooo','.owwwbo..owwwbo','.obbbdo..obbbdo','.oddaao..oddaao','.oawdbo..oawdbo','.obwado..obwado','.oaawbo..oaawbo',
+    '.owbbdo..owbbdo','oawwbbo.oawwbbo','owbbbdo.owbbbdo','odddddo.odddddo','ooooooo.ooooooo'],
+  bramble_crown:['..o..........o','.ogo........ogo','oggoo......ooggo','ogfo..o..o..ofgo','.orpoogoogoorpo','.orroglrrlgorro',
+    '..oglgprrpglgo','...ooforrofoo','......orro','.......oo'],
+  brambleheart:BRIAR_BLADE
+};
+for (const [id, rows] of Object.entries(BRIAR_ICONS)) {
+  const x = Math.floor((16-Math.max(...rows.map(r => r.length)))/2);
+  ASSETS['i_'+id] = briarSprite(16,[[x,Math.floor((16-rows.length)/2),rows]]).toDataURL();
+}
+
+// Keep the original per-frame occlusion masks (hands, tools and legs can cross the armour).
+// Work in local bounds so the decoration travels with the animation.
+function briarTrim(c, boots) {
+  const ctx = c.getContext('2d'), im = ctx.getImageData(0,0,c.width,c.height), d = im.data;
+  const ramp = WEAR_RAMP.bark, colours = ['d','d','b','w','a'];
+  const rgb = Object.fromEntries(Object.entries(BRIAR_COLOURS).map(([k,v]) =>
+    [k, v.slice(1).match(/../g).map(h => parseInt(h,16))]));
+  for (let top=0; top+64<=c.height; top+=64) for (let left=0; left+48<=c.width; left+=48) {
+    const pixels = [];
+    let x0=48, x1=-1, y0=64, y1=-1;
+    for (let y=0; y<64; y++) for (let x=0; x<48; x++) {
+      const i=((top+y)*c.width+left+x)*4;
+      if (!d[i+3]) continue;
+      const shade=ramp.findIndex(([r,g,b]) => d[i]===r && d[i+1]===g && d[i+2]===b);
+      if (shade<0) {
+        if (boots && d[i]===255 && d[i+1]===203 && d[i+2]===176) d.set(rgb.d,i);
+        continue;
+      }
+      x0=Math.min(x,x0); x1=Math.max(x,x1); y0=Math.min(y,y0); y1=Math.max(y,y1);
+      pixels.push([i,x,y,shade]);
+    }
+    for (const [i,x,y,shade] of pixels) {
+      const dx=Math.abs(x-(x0+x1)/2), row=y-y0, height=y1-y0+1;
+      let colour=colours[shade];
+      if (boots) {
+        const phase=(x-x0)%5;
+        if (row<height-1 && (row===1+Math.floor(phase/2) || row===3-Math.floor(phase/2))) colour=shade<1?'b':'a';
+      } else if (row<4 && dx >= (x1-x0)*.26) {
+        colour='fggll'[shade];
+      } else if (row===Math.floor(height*.7)) {
+        colour='d';
+      } else if ((row+Math.floor(dx/2))%3===0) colour=shade<2?'d':'b';
+      d.set(rgb[colour],i);
+    }
+  }
+  ctx.putImageData(im,0,0);
+  return c;
+}
+
+// Native head cells. Keep the original iron template available for other tiers and guardian recolours.
+const forgedHelms = {
+  copper_helm: {
+    palette: ['#3a3a50','#693c39','#974a32','#c96e40','#e99b58','#ffcf84','#805041'],
+    dome: ['......oooo','....oo5444','...o544433','..o5443333','..o4433333','..o3322222','..o1166666','..o5611656','.o44444444','o533333333','oooooooooo'],
+    front: ['..o16o','...o6o','...o1o','....o'],
+    back: ['..o2222222','...o111111','....oooooo'],
+    side: ['......oooooooo','....oo54443333oo','...o544433333322o','..o5444333333222o','..o4433333333222o','..o3322222222222o','..o1666666666666o','..o5611656116511o','.o444444444433332o','o53333333333322222o','ooooooooooooooooooo','........o16o2222o','........o56o111o','........o16oooo','.........oo'],
+    icon: ['.....oooooo','...oo544433oo','..o5444333322o','..o4433333222o','..o3322222222o','..o1656666511o','.o444444444332o','o53333333332222o','oooooooooooooooo','..o16o1111o61o','...o6o....o6o','...oo......oo']
+  },
+  iron_helm: {
+    palette: ['#3a3a50','#51546e','#747b99','#9fa8c2','#c5cde0','#edf1fc','#d69a58'],
+    dome: ['........oo','.......o54','.....oo452','....o34252','...o443252','..o5433252','..o4333252','..o3333252','..o2222242','..o1661121','..o4333343'],
+    front: ['..o32ooo42','..o32o.o32','..o23o..oo','..o22o','..o12o','...o1o','....o'],
+    back: ['..o2222222','..o1333333','..o2222222','...o111111','....oooooo'],
+    side: ['.........ooo','.......oo542o','.....oo543222oo','....o5433333222o','...o543333333222o','..o5433333333222o','..o4333333333222o','..o4333333332222o','..o2222222222222o','..o1111661111111o','.o44333333333332o','.o32oooo332o2222o','.o2o..o432o33332o','..o...o232o2222o','........o232o1o','........o22ooo','........o1o','.........o'],
+    icon: ['.......oo','.....oo54oo','....o432523o','...o54325222o','..o5433252222o','..o4333242222o','.o211611216112o','.o443333433332o','.o32ooo42ooo32o','.o32o1o32o1o22o','.o22o.o32o.o22o','.o12o..oo..o21o','..o1o......o1o','...o........o']
+  }
+};
+function forgedSprite(id,dir) {
+  const design=forgedHelms[id], icon=dir==='icon', size=icon?16:32;
+  const c=document.createElement('canvas'); c.width=c.height=size;
+  const g=c.getContext('2d'), side=dir==='left'||dir==='right';
+  const rows=icon?design.icon:side?design.side:design.dome.concat(dir==='up'?design.back:design.front);
+  const top=icon?Math.floor((16-rows.length)/2):id==='iron_helm'?10:12;
+  rows.forEach((row,y)=>{
+    for(let i=0;i<row.length;i++){
+      if(row[i]==='.') continue;
+      const x=icon?i:i+6;
+      g.fillStyle=design.palette[row[i]==='o'?0:row[i]];
+      g.fillRect(dir==='right'?31-x:x,top+y,1,1);
+      if(!icon&&!side) g.fillRect(31-x,top+y,1,1);
+    }
+  });
+  return c;
+}
+for(const id of Object.keys(forgedHelms)){
+  ASSETS['i_'+id]=forgedSprite(id,'icon').toDataURL();
+  for(const dir of ['down','left','right','up'])
+    ASSETS['hg_forged_'+id+'_'+dir]=forgedSprite(id,dir).toDataURL();
+}
+
 const WEAR_OWN = new Set(['straw_hat', 'stone_helm', 'leather_cap', 'iron_helm', 'flower_crown', 'fiber_tunic', 'bark_armour', 'leather_vest', 'wool_cloak', 'iron_chestplate', 'fiber_boots', 'leather_boots', 'iron_boots', 'wooden_shield']);
 const WEAR_RAMP = {
   copper: [[96, 48, 40], [130, 66, 46], [166, 90, 54], [198, 118, 66], [226, 150, 88], [244, 190, 126]],
@@ -1464,22 +1625,104 @@ const WEAR_RAMP = {
 // the later light and robe lines wear the hidden metals' colours, as their icons do
 Object.assign(WEAR_RAMP, { stalker: WEAR_RAMP.steel, windrunner: WEAR_RAMP.mithril, nightstalker: WEAR_RAMP.adamantite, rootwarden: WEAR_RAMP.rootsteel,
   sage: WEAR_RAMP.steel, starweaver: WEAR_RAMP.mithril, archmage: WEAR_RAMP.adamantite, rootmage: WEAR_RAMP.rootsteel });
+// Shield faces share native pixels between inventory, front and back. Edge views
+// are separate drawings so the rim and grip remain legible in profile.
+const shieldArt = {
+  copper_shield: {
+    face: ['..ooooo..','.ohhhhao.','ohkdakdao','ohdkwkdbo','ohkwywkao','oadkwkdbo','obkdakdbo','.oabbbao.','..ooooo..'],
+    edge: ['.oo.','ohao','ohbo','oabo','oybo','oabo','oabo','obdo','.oo.']
+  },
+  iron_shield: {
+    face: ['ooooooooo','ohhhhhhao','ohdsssdbo','oasdhdsao','oahhhhhao','oasdhdsao','obsdhdsbo','.obdhdbo.','..obabo..','...obo...','....o....'],
+    edge: ['oooo','ohso','ohso','oaso','ohso','oaso','oaso','.obo','.obo','.obo','..o.']
+  },
+  gold_shield: {
+    face: ['.oo.oyo.oo.','.oyoyhyoyo.','oahyyyyyhao','oybadhdabyo','oabdhchdbao','oabdmcmdbao','.obadhdabo.','..oybybyo..','...oyayo...','....obo....','.....o.....'],
+    edge: ['.oyo.','.oho.','oahbo','oyabo','ocabo','omabo','oyabo','.oabo','.obo.','..ob.','..o..']
+  },
+  steel_shield: {
+    face: ['.ooooooooo.','ohhhhaaahao','ohsnnannsbo','oasnnhnnsbo','oashhwhhsbo','oasnnhnnsbo','oasnnhnnsbo','oasnnhnnsbo','obsnnannsbo','obbbbbbbbbo','.ooooooooo.'],
+    edge: ['.ooo.','ohaso','ohsbo','oasbo','ohhbo','oasbo','oasbo','oasbo','oasbo','obdbo','.ooo.']
+  },
+  mithril_shield: {
+    face: ['o....o....o','oho.oho.oho','oahohchohao','.oahcmchao.','ohoahmhaoho','.oahcmchao.','..oahmhao..','.ohobmboho.','..o.obo.o..','....oao....','.....o.....'],
+    edge: ['...o.','..oho','.ohbo','ohabo','oahbo','ohabo','.oabo','..obo','..obo','..obo','...o.']
+  },
+  adamantite_shield: {
+    face: ['oao.ooo.oao','oahohahohao','.oadrrrdao.','oabdryrdbao','obdrywyrdbo','obbdryrdbbo','.oabdrdbao.','.oobadaboo.','...obabo...','....obo....','.....o.....'],
+    edge: ['..oao','.ohbo','.oabo','orabo','oyabo','orabo','.oabo','..obo','.oabo','..obo','...o.']
+  },
+  rootsteel_shield: {
+    face: ['.oo.oyo.oo.','olgoyhyoglo','oglhgyghlgo','.oglhyhlgo.','ogggyyygggo','ofgoywyogfo','.ofgyyygfo.','.oogayagoo.','...ogygo...','....obo....','.....o.....'],
+    edge: ['.oyo.','..ogo','.olgo','olhgo','ogybo','oyabo','ogabo','.ogbo','..ogo','..obo','...o.']
+  },
+  wooden_shield: {
+    face: ['..ooooo..','.owkawko.','owdkakdko','okdkakdko','owwwywwko','okdkakdko','okdkakdko','.okkwkdo.','..ooooo..'],
+    edge: ['.o.','owo','oko','oko','owo','oko','oko','odo','.o.']
+  },
+  ironbark_shield: {
+    face: ['...ooooo...','..ohhhhao..','.oakdwkdao.','ohwkdwkdkbo','oadkdsdkdao','oawdshsdwbo','oadkdsdkdbo','obwkdwkdkbo','.obkdwkdbo.','..oabbbao..','...ooooo...'],
+    edge: ['.ooo','ohso','oako','oako','oabo','ohbo','oabo','oako','obko','obso','.oo.']
+  },
+  mirewillow_shield: {
+    face: ['...oo.oo...','.ooglolgoo.','ogllgoglggo','ogggfofggfo','ofgfuwwfgfo','ofgfwywfgfo','ofggowoggfo','.ofgguggfo.','.ooffuffoo.','...okuko...','....ooo....'],
+    edge: ['..oo','olgo','ogfo','ogfo','owfo','oyfo','owfo','ogfo','.ofo','.oko','..o.']
+  },
+  rootwood_crest: {
+    face: ['.....o.....','..o.olo.o..','.ologggolo.','owgglylggwo','okogyyygoko','okkwgygwkko','.okkwuwkko.','.owkwuwkwo.','..okuuuko..','...owkwo...','....ooo....'],
+    edge: ['..o.','.olo','olgo','ogko','oyko','ogko','owko','owko','.oko','.oko','..o.']
+  }
+};
+function drawShield(id,dir) {
+  const icon=dir==='icon', side=dir==='left'||dir==='right';
+  const design=shieldArt[id], rows=side?design.edge:design.face;
+  const metal=WEAR_RAMP[id.split('_')[0]]||WEAR_RAMP.bark;
+  const ink={o:'#3a3a50',d:'#524052',k:'#87503c',w:'#bd7844',u:'#e8b573',
+    s:'#8590a7',n:'#414865',y:'#ffd46e',c:'#c8fbf1',m:'#3abcb7',r:'#db4351',
+    f:'#305047',g:'#619040',l:'#b1d25c'};
+  for(const [symbol,i] of [['b',1],['a',metal.length-2],['h',metal.length-1]])
+    ink[symbol]='rgb('+metal[i].join(',')+')';
+  if(id==='mirewillow_shield') ink.w='#fff6de';
+  if(id==='ironbark_shield') Object.assign(ink,{a:'#95a1af',h:'#cdd4df',b:'#62647a'});
+  const c=document.createElement('canvas'); c.width=c.height=icon?16:32;
+  const ctx=c.getContext('2d');
+  const cx=icon?8:side?8:dir==='up'?16:26;
+  const cy=icon?8:dir==='up'?24:25;
+  const left=cx-Math.floor(rows[0].length/2), top=cy-Math.floor(rows.length/2);
+  rows.forEach((row,y)=>{
+    for(let x=0;x<row.length;x++){
+      if(row[x]==='.') continue;
+      ctx.fillStyle=ink[row[x]];
+      ctx.fillRect(dir==='right'?31-left-x:left+x,top+y,1,1);
+    }
+  });
+  return c;
+}
+for(const id of Object.keys(shieldArt)){
+  ASSETS['i_'+id]=drawShield(id,'icon').toDataURL();
+  ITEMS[id].icon='i_'+id;
+  for(const d of ['down','left','right','up'])
+    ASSETS['hg_guard_'+id+'_'+d]=drawShield(id,d).toDataURL();
+}
+
 // guardian armour: the shape and colours it's worn in; null = not shown yet (the crown waits for a drawn head piece)
-const WEAR_GUARD = { padded_cap: { shape: 'hood', mat: 'fiber' }, padded_jacket: { shape: 'leather_vest', mat: 'fiber' }, ironbark_shield: { shape: 'wooden_shield', mat: 'bark' }, hollis_coat: { shape: 'wool_cloak', mat: 'navy' }, rootwood_crest: { shape: 'wooden_shield', mat: 'leaf' }, swiftstep_boots: { shape: 'leather_boots', mat: 'iron' }, champion_horns: { shape: 'horns', mat: 'leather' }, laurel_wreath: { shape: 'wreath', mat: 'leaf' }, bw_helm: { shape: 'iron_helm', mat: 'leaf' }, bw_chest: { shape: 'iron_chestplate', mat: 'leaf' }, bw_boots: { shape: 'iron_boots', mat: 'leaf' }, bramble_crown: { shape: 'crown', mat: 'gold' },
-  mirewillow_shield: { shape: 'wooden_shield', mat: 'bark' }, bm_helm: { shape: 'iron_helm', mat: 'frost' }, bm_boots: { shape: 'leather_boots', mat: 'leaf' } };   /* the Hollows' gear (10 Dec 2026) */
+const WEAR_GUARD = { padded_cap: { shape: 'hood', mat: 'fiber' }, padded_jacket: { shape: 'leather_vest', mat: 'fiber' }, hollis_coat: { shape: 'wool_cloak', mat: 'navy' }, swiftstep_boots: { shape: 'leather_boots', mat: 'iron' }, champion_horns: { shape: 'horns', mat: 'leather' }, laurel_wreath: { shape: 'wreath', mat: 'leaf' }, bw_helm: { shape: 'bw_helm', mat: 'bark' }, bw_chest: { shape: 'bark_armour', mat: 'bark' }, bw_boots: { shape: 'leather_boots', mat: 'bark' }, bramble_crown: { shape: 'bramble_crown', mat: 'bark' },
+  bm_helm: { shape: 'iron_helm', mat: 'frost' }, bm_boots: { shape: 'leather_boots', mat: 'leaf' } };   /* the Hollows' gear (10 Dec 2026) */
 const WEAR_LEGS = { fiber_leggings: 'fiber', leather_leggings: 'leather', bark_greaves: 'bark', iron_greaves: 'iron', padded_trousers: 'fiber' };
 const WEAR_PC = { helm: 'iron_helm', chestplate: 'iron_chestplate', greaves: 'legs', boots: 'iron_boots', shield: 'wooden_shield', hood: 'hood', jerkin: 'leather_vest',
   trousers: 'legs', hat: 'wizard_hat', robe: 'wool_cloak', breeches: 'legs', slippers: 'fiber_boots' };
 // what a piece looks like on you: { shape, mat } (mat null: its own picture as drawn); null if it doesn't show (charms, rings)
 function wearOf(id) {
   const A = ARMOUR[id]; if (!A || !['head', 'body', 'legs', 'feet', 'hand'].includes(A.slot)) return null;
+  if (Object.hasOwn(shieldArt,id)) return { shape: 'guard_'+id, mat: null };
+  if (Object.hasOwn(forgedHelms,id)) return { shape: 'forged_'+id, mat: null };
   if (WEAR_OWN.has(id)) return { shape: id, mat: null };
   if (WEAR_GUARD[id] !== undefined) return WEAR_GUARD[id];
   if (WEAR_LEGS[id]) return { shape: 'legs', mat: WEAR_LEGS[id] };
   const m = /^(?:elm_)?([a-z]+)_([a-z]+)$/.exec(id); if (!m) return null; let [, mat, pc] = m, shape = WEAR_PC[pc];
   if (!shape || !WEAR_RAMP[mat]) return null;
   if (id.startsWith('elm_') && pc === 'helm') shape = 'horned_helm';
-  else if (pc === 'helm' && !['copper', 'iron'].includes(mat)) shape = 'plumed_helm';
+  else if (pc === 'helm' && !['copper', 'iron'].includes(mat)) shape = mat === 'steel' ? 'plumed_helm' : mat === 'adamantite' ? 'horned_helm' : 'iron_helm';
   else if (pc === 'boots' && WEAR_RAMP[mat] && ['hunter', 'ranger', 'pathfinder', 'stalker', 'windrunner', 'nightstalker', 'rootwarden'].includes(mat)) shape = 'leather_boots';
   return { shape, mat };
 }
@@ -1488,7 +1731,7 @@ const _wearSrc = {};
 function wearKey(id, sub) {
   const w = id && wearOf(id); if (!w) return null; const sl = ARMOUR[id].slot;
   const k = w.shape === 'legs' ? `lg_${id}_${sub}` : sl === 'head' || sl === 'hand' ? (w.mat ? `hgw_${id}_${sub}` : `hg_${w.shape}_${sub}`) : (w.mat ? `aw_${id}_${sub}` : `ar_${w.shape}_${sub}`);
-  if (!_wearSrc[k] && w.mat) _wearSrc[k] = { ...w, sub, head: sl === 'head' || sl === 'hand' };
+  if (!_wearSrc[k] && w.mat) _wearSrc[k] = { ...w, id, sub, head: sl === 'head' || sl === 'hand' };
   return k;
 }
 // armour layer sheets are 7 MB each once decoded; only the ones you wear are kept
@@ -1508,13 +1751,317 @@ function wearPaint(src, shape, mat, legsOnly) {
       memo.set(key, o); }
     if (o === null) d[i + 3] = 0; else if (o) { d[i] = o[0]; d[i + 1] = o[1]; d[i + 2] = o[2]; } }
   g.putImageData(im, 0, 0); return c; }
+// Regular smithy sets. Index by exact item so guardian, elemental and costume pieces keep their own art.
+const regularSets = new Map();
+for (const [line, spec] of Object.entries(GEAR_A)) GEAR_T.forEach((metal, tier) => {
+  const mat = spec.names ? spec.names[tier].toLowerCase() : metal.id;
+  for (const [piece, slot] of spec.pc) regularSets.set(mat+'_'+piece, {line, tier, slot});
+});
+
+// Tiny badges share a palette with their corresponding seams. Coordinates are in the native 32px head cell.
+const tierTrim = [[246,184,122],[212,208,225],[255,228,136],[181,207,223],[201,250,240],[252,164,106],[246,213,113]];
+function detailHead(c, dir, set) {
+  const {tier:t, line, slot} = set;
+  const ctx = c.getContext('2d'), side = dir==='left'||dir==='right', back = dir==='up';
+  const colours = {o:[58,58,80], d:[85,59,65], a:tierTrim[t], b:[194,128,55], g:[116,178,75],
+    l:[193,223,101], r:[201,65,69], m:[79,191,186], w:[251,242,203], s:[103,121,146]};
+  function mark(x,y,rows,mirror=false) {
+    rows.forEach((row,j) => {
+      for (let i=0;i<row.length;i++) {
+        const col=colours[row[i]]; if (!col) continue;
+        ctx.fillStyle='rgb('+col.join(',')+')';
+        ctx.fillRect(mirror ? 31-x-i : x+i,y+j,1,1);
+      }
+    });
+  }
+  const pair=(x,y,rows) => {
+    if(dir!=='left') mark(x,y,rows);
+    if(dir!=='right') mark(x,y,rows,true);
+  };
+  const jewel=['.oo.','oawo','o'+['bb','ss','mm','rr','mm','rr','gg'][t]+'o','.oo.'];
+  if(slot==='hand') {
+    if(!side && t>0) mark(back?14:23,back?22:24,t===1?['.ss.','saas','saas','.ss.']:jewel);
+    if(!side && t>=3) mark(back?13:22,back?20:22,['a....a','.aaaa.']);
+    return;
+  }
+  if(line==='heavy') {
+    if(t===2) pair(8,12,['o..','oa.','oba','oab','oob']);
+    if(t===4) pair(5,12,['oo','oao','.oaoo','.omwao','..omao','...omo','....o']);
+    if(t===6) pair(6,10,['.oo','olo.oo','ogoolo','.ogalo','.oaglo','..oago','...oo']);
+    if(t>=2 && !back) mark(side?9:14,16,jewel,dir==='right');
+    return;
+  }
+  if(line==='light') {
+    // Native 32px cells. Half widths start at y=9. Preserve eyes at y=25 and end above shoulders.
+    const widths=[
+      [0,0,0,0,4,6,7,8,8,9,9,9,9,8,8,8,8,7,0],
+      [0,0,0,2,4,5,6,7,8,9,10,11,10,8,8,8,7,7,0],
+      [0,0,0,0,4,6,7,8,8,8,9,9,9,8,8,7,7,7,0],
+      [1,2,3,4,5,6,7,8,8,9,9,9,9,9,9,9,9,10,10],
+      [0,0,0,0,3,5,7,7,8,8,8,8,8,8,8,8,8,8,7],
+      [0,0,0,0,4,6,7,8,8,9,9,9,9,9,9,9,9,8,8],
+      [0,0,0,3,5,7,8,9,9,9,9,10,10,9,9,10,10,9,8]
+    ][t];
+    const ramp=WEAR_RAMP[GEAR_A.light.names[t].toLowerCase()];
+    Object.assign(colours,{'1':ramp[0],'2':ramp[1],'3':ramp[2],'4':ramp[3],'5':ramp[4],
+      '6':ramp[5],k:[105,66,48],u:[220,172,118],v:[252,219,161],p:[164,52,66],h:[245,139,102]});
+    ctx.clearRect(0,0,32,32);
+    if(dir==='icon'){
+      const icons=[
+        ['....oooooooo','..oo55544433oo','.o544443333222o','.o443333222222o','ouvuvvvuvuvuvuuo','ovvuuvuvuuvuuuko','.okkkukkukukkko','.ouuoooooooouko','.ouko......ouko','.oko........oko','..o..........o'],
+        ['ooo','ohpo...ooo','.ohpo.o554o','..opoo54443o','..ob54444332o','..ob443333322o','.obvkkkkkkkkko','o55555554444433o','o33332222222222o','.oooooooooooooo'],
+        ['....oooooooo','..oo55544433oo','.o544444333322o','.o444333322222o','o334455ovbo4432o','o455544obko3332o','.o2222222211oppo','..oooooooooo.opo','.............o2o','............o2po','............ooo'],
+        ['.......oo','......o54o','.....o5443o','....o544333o','...o54444332o','..o4443333322o','.o432245542212o','.o2245oooo5421o','.o45oo....oo41o','.o3o........o1o','.o2o........o1o','o32o11111111o12o','o2o2222222222o1o','ooo..........ooo'],
+        ['oo............oo','oao..oooooo..oao','omooo554433ooomo','.oawo444332oawo','.omao333322oamo','..owaokwwkoawo','...omkbmmbkmo','....ooobbooo','.......oo'],
+        ['oo............oo','o4o..........o4o','o4ho........oh4o','o4hpooooooooph4o','o3pp54444332pp3o','.o334443333223o','.o253333333352o','.o225522225522o','.o22oo5555oo12o','.o21..oooo..11o','.o2o........o1o','..o..........o'],
+        ['......oooo','.....olllgo','....olglggo','..oooolggoooo','.ogllgoggogllgo','olllggooogglllo','oggoogovboggoogo','oo.oglobkoglo.oo','..oglo.oo.oglo','..ooo......ooo']
+      ];
+      const rows=icons[t];
+      mark(0,Math.floor((16-rows.length)/2),rows);
+      return;
+    }
+    for(let i=0;i<widths.length;i++){
+      const y=i+9, w=widths[i];
+      let row='';
+      for(let x=16-w;x<16+w;x++){
+        const d=Math.floor(Math.abs(x-15.5)), edge=w-d-1;
+        const opening=[5,6,6,5,5,5,5][t];
+        const brow=[22,21,22,20,21,21,21][t]+([3,5,6].includes(t)?Math.floor(d/2):0);
+        const gap=back?-1:side?(y>=22?15:0):(y>=brow?opening:0);
+        const inside=side?x-gap:d-gap;
+        const rim=!back && gap>0 && inside===0;
+        let ink=edge===0||i===0||widths[i-1]<=d||(!widths[i+1]&&y<27)?'o':
+          y>=23?'2':edge===1?'3':x<15&&y<17?'5':y<19?'4':'3';
+        if(back && y>=22 && edge>0) ink=y===22?'1':y===23?'3':'2';
+        if(back && y===26 && edge>0) ink='1';
+        if(!back && gap && inside<0) ink='.';
+        else if(rim) ink='o';
+        else if(side && y>=22 && x===16) ink='1';
+        else if(side && y>=22 && x>16 && y===23 && edge>0) ink='3';
+        row+=ink;
+      }
+      mark(16-w,y,[row],dir==='right');
+    }
+    const profile=(x,y,rows)=>mark(x,y,rows,dir==='right');
+    const band=rows=>profile(8,19,rows);
+    if(t===0){ // Hunter — sheepskin trapper cap
+      band(['uvuvvvuvuvvvuvuu','vvuuvuvvuvuuuvuk','kukkuukkukkukukk']);
+      if(side) profile(15,21,['okuuo','ouuko','ouuko','ouuko','okuko','.ooo']);
+      else pair(8,21,['okuo','ouko','ouko','ouko','oko','.o']);
+    } else if(t===1){ // Ranger — turned brim and a single pheasant feather
+      profile(7,18,['.kkkkkkkkkkkkkkkk.','o6555555444444333o','o4433333333333222o','.oooooooooooooooo.']);
+      mark(4,10,['ooo','ohpo','ohhpo','.ohpo','.ohhpo','..ohpo','...obo','....obo','.....ob'],side?dir==='left':back);
+      mark(9,17,['.oo','ovbo','obo'],side?dir==='left':back);
+    } else if(t===2){ // Pathfinder — wrapped scarf and trailing knot
+      band(['3344555555555443','4555554444433332','2222222222211111']);
+      if(!back) profile(side?9:14,18,['.oo.','ovbo','obko','.oo.']);
+      mark(back?6:21,19,['.ooo','o54po','o32oo','.o4po','.op4po','..o2poo','..o22ppo','...oo22o','.....oo'],back?false:dir==='right');
+    } else if(t===3){ // Stalker — deep folded cowl
+      if(side) profile(8,19,['o5433321','o2222221','ooooooo1','......o1','......o1']);
+      else if(!back) pair(8,18,['.1112345','11134555','13455ooo','345oo','4oo','o']);
+      else mark(12,16,['5......5','.5....5.','..5..5..','...55...']);
+      if(!back) profile(side?10:11,27,[side?'o11111':'1111111111',side?'o22222':'2222222222']);
+    } else if(t===4){ // Windrunner — swept silver wings
+      band(['kkkkkkkkkkkkkkkk','bbbbbbbbbbbbbbbb']);
+      pair(3,12,['ooo','oawo','.oawo','.omawo','..omaaoo','..oawwao','...omamo','....ooo']);
+      if(!back) profile(side?9:14,18,['.oo.','owao','ommo','.oo.']);
+      if(side) profile(16,20,['waamo','.wamo','..omo','...o']);
+    } else if(t===5){ // Nightstalker — tufted ears, angular eye line
+      pair(6,9,['oo','o4o','o45o','o4h5o','o4hp5o','o3hpp5o','o32222o','.o2332']);
+      if(back) pair(9,20,['.1....1','..15.51','...1511','....11.']);
+      if(!side&&!back) pair(8,18,['2......2','o52...22','.o65222o','..oo55o','....oo']);
+      else if(side) profile(8,19,['.2222552','24555oo','ooooo']);
+    } else { // Rootwarden — a layered oak canopy
+      pair(5,14,['....ooooo','..ooggllo','.ogllggo','olgggoo','ogooo.gg','oo..oglo','...ollo','..oggo','..ooo']);
+      profile(side?9:13,10,['..oo..','.ollo.','olglgo','olglgo','.oggo.','..oo..']);
+      if(!back) profile(side?9:14,18,['.oo.','ovbo','obbo','.oo.']);
+      else pair(10,19,['.ogllg','ogllgg','oooogl','...ogo','..oo..']);
+    }
+    return;
+  }
+  if(line!=='robe') return;
+  const ramp=WEAR_RAMP[GEAR_A.robe.names[t].toLowerCase()];
+  Object.assign(colours,{'1':ramp[0],'2':ramp[1],'3':ramp[2],'4':ramp[3],'5':ramp[4],
+    '6':ramp[5],y:[253,211,105],u:[245,181,114],k:[109,67,60],p:[236,99,128],
+    n:[55,60,107],v:[85,78,147],c:[166,243,240],f:[57,101,65]});
+  ctx.clearRect(0,0,32,32);
+  if(dir==='icon'){
+    const icons=[
+      ['........oooo','......oo5443o','.....o5442ooo','....o54432o','....o443332o','...o4333332o','...okkkbyyko','..oo3333332oo','oo54444433322oo','o3322222222111o','.ooooooooooooo'],
+      ['.......oo','.....oo55oo','...oo554433oo','.oo5544433332oo','o55444333322221o','.oo433332222oby','...oo32222oo.by','...o2oooo21o.by','...o3333221o.oy','...o1111111o.ob','....ooooooo'],
+      ['.....oooooo','...oo544443oo','..o5443333454o','.o543222455432o','o54322455433221o','o3324oyyo322233o','o245oyccyo23542o','o54ooommooo4321o','.o321oyyo22211o','..oooooooooooo'],
+      ['......oooo','....oo5554oo','...o54443332o','..o5433yy3322o','..o433y333332o','.o4333y3333221o','.o32233yy32221o','.o22oooooo2221o','.o2o......o211o','.o2o......o211o','o32o......o2221o','ooo........ooooo'],
+      ['....oooo','...occcmo','..omnoommo','...oo.onvno','.....onvcvno','....ovvcccno','...onvvcvvnno','..oocmmmmmmcoo','ooonnnnnnnnnnooo','occcccccccccccco','.oooooooooooooo'],
+      ['.......oo','......oyo','...o.oy4yo.o','..oyoy434yoyo','..oyy43332yyo','..ob4333332bo','..oy3oyyo32yo','..obyoproyybo','..oyyoyyoyyyo','..obbbbbbbbbo','...oooooooooo'],
+      ['......oo..o','....oooloogo','...ogglggwooo','..ogllgowywgo','.oglgllggwggo','ogglgggggffggo','offfffgfffffgo','ouuvuuuuuuuubo','.oobbbbbbbboo','...oooooooo']
+    ];
+    const rows=icons[t];
+    mark(0,Math.floor((16-rows.length)/2),rows);
+    return;
+  }
+  const brim=(x,y,rows)=>{mark(x,y,rows);mark(x,y,rows,true);};
+  // Rows are measured from the brim upward. Moving the centre bends just the tip.
+  const widths=[
+    [8,8,7,7,6,6,5,5,4,4,3,3,3,2],
+    [8,8,8,8,8,7,6],
+    [8,9,9,10,10,10,9,9,8,7,5,3],
+    [9,9,9,9,9,9,9,8,8,7,6,5,3],
+    [9,8,8,7,7,6,6,5,5,4,4,4,4,3,2],
+    [8,8,8,8,8,7,7,6,5,4,4,3,2,1],
+    [11,12,12,11,11,10,9,8,7,6,4]
+  ][t];
+  const mirror=dir==='right'||back;
+  const front=(x,y,rows)=>mark(x,y,rows,dir==='right');
+  for(let i=0;i<widths.length;i++){
+    const width=widths[i], bend=t===0?Math.max(0,i-7):t===4?-Math.max(0,i-9):0;
+    let row='';
+    for(let x=-width;x<width;x++){
+      const edge=Math.min(x+width,width-1-x);
+      let ink=x<-1?'4':x<width-3?'3':'2';
+      if(x<0 && edge===1) ink='5';
+      if(t===2) ink='2345432'[Math.abs(x-i*2+28)%7];
+      if(t===4) ink=edge===1?'m':x<-1?'v':'n';
+      if(t===6) ink=i<2?'u':x<-1?'4':'3';
+      if(!edge||!i||x<-(widths[i+1]||0)||x>=(widths[i+1]||0)) ink='o';
+      row+=ink;
+    }
+    mark(16-width+bend,21-i,[row],mirror);
+  }
+  if(t===0){
+    mark(21,9,['ooo','o32o','..oo'],mirror);
+    mark(10,17,['kkkkkkkkkkkk','bbbbbbbbbbbb']);
+    mark(5,19,['..oooooooooooooooooo..','oo555444444444433333oo','o43333333333333222222o','.oooooooooooooooooooo']);
+    if(!back) front(side?10:16,16,['byyyb','bykko','byyyb']);
+  } else if(t===1){
+    for(let i=-4;i<=4;i++){
+      const w=11-2*Math.abs(i);
+      mark(16-w,14+i,['o'+(i===-4||i===4?'o':i===3?'2':i<0?'4':'3').repeat(2*w-2)+'o']);
+    }
+    mark(15,13,['yybbbbbb','.......ybo','.......oyo','.......obo','.......oyo','.......obo','.......oyo','.......oyo','.......oyo','.......obo','........o'],mirror);
+    mark(10,20,['222222222222']);
+  } else if(t===2){
+    brim(7,15,['12223445','54321123','34543211','12345543','..112344']);
+    if(!back) front(side?8:13,15,['..oo..','.oyyo.','oyccyo','obmmyo','.obbo.','..oo..']);
+  } else if(t===3){
+    if(side) front(15,19,['.2443221o','o2443322o','o2443221o','o2433211o','o4432211o','o43322221o','o33222221o','o322222221o','ooooooooooo']);
+    else if(back) pair(7,20,['o22222333','o23333333','o43333333','o43333322','o32222222','o32221111','o21111111','ooooooooo']);
+    else pair(6,18,['.o24554443','.o25433211','.o54321ooo','.o432oo','.o43o','.o43o','.o32o','.o32o','o332o','ooooo']);
+    if(!back) front(side?10:13,12,['..yyy.','.yw...','yw....','yw....','.yw...','..yyy.']);
+    else mark(14,16,['.aa.','awwa','.aa.']);
+  } else if(t===4){
+    mark(6,8,['..ooo','.ocmo','omnoo','omo','.o'],mirror);
+    mark(9,18,['cccccccccccccc','mmmmmmmmmmmmmm']);
+    brim(3,19,['oo..........','ocooooooooooo','oncmmmmmmmmmm','.onnnnnnnnnnn','..ooooooooooo']);
+    front(side?12:14,12,['..c..','..w..','cwwwc','..w..','..c..']);
+    if(!side) mark(19,14,['c..','.c.','..c'],mirror);
+  } else if(t===5){
+    pair(7,10,['o.......o','oyo....oy','oby...oy4','obyyooy43','.obyby433','.obyb4333','.obyy4333','.o3byy433','.o33byy33','.oyyybyyy','..bbbbbbb']);
+    if(!back) front(side?9:13,15,['..oo..','.oyyo.','oyppyo','obrryo','.oyyo.','..oo..']);
+    else mark(15,12,['yy','bb','yy','bb','yy','bb']);
+  } else {
+    brim(5,15,['.olgggggllg','olggggllggg','ogggllggggf','ofggggfffff','offffffbbbb','.ouwwuuuuuu','..ooooooooo']);
+    mark(14,8,['....oo','..oolo','.ollgo','..ogo','...o'],mirror);
+    mark(9,14,['ww','ww'],mirror);
+    mark(16,11,['.ww.','wwww','wyyw','.ww.'],mirror);
+    mark(20,15,['ww','ww'],mirror);
+  }
+}
+
+for(const [id,set] of regularSets) {
+  if(!['light','robe'].includes(set.line)||set.slot!=='head') continue;
+  const icon=document.createElement('canvas'); icon.width=icon.height=16;
+  detailHead(icon,'icon',set);
+  ASSETS['i_'+id]=icon.toDataURL();
+}
+
+// The build places torso pixels at anchor+14..18, boots below them.
+// Only colour existing fabric or metal. Never extend into a hand, weapon or empty area.
+function detailCloth(c,W,set) {
+  const frames=GEAR[W.sub], ramp=WEAR_RAMP[W.mat];
+  if(!frames || !ramp) return;
+  const ctx=c.getContext('2d'), im=ctx.getImageData(0,0,c.width,c.height), p=im.data;
+  const {tier:t,line,slot}=set, trim=tierTrim[t], dark=ramp[1];
+  frames.forEach((frame,n)=>{
+    if(!frame) return;
+    const [ax,ay,dir]=frame, side=dir==='right'||dir==='left';
+    const left=n*48%c.width, top=Math.floor(n*48/c.width)*64;
+    for(let y=slot==='feet'?19:14;y<=(slot==='feet'?23:18);y++) for(let x=-9;x<9;x++){
+      if(ax+x<0||ax+x>=48||ay+y>=64||ay+y<0) continue;
+      const i=4*((top+ay+y)*c.width+left+ax+x);
+      if(!p[i+3]) continue;
+      // The leather source has a peach band in its waist and boot layers.
+      if(line==='light' && ((p[i]===255&&p[i+1]===203&&p[i+2]===176)||(p[i]===246&&p[i+1]===174&&p[i+2]===159))
+          && (slot==='feet'||(y===16 && Math.abs(x+.5)<=(side?1.5:3.5)))) {
+        p.set(slot==='feet'?dark:ramp[2],i);
+      }
+      if(!ramp.some(([r,g,b])=>p[i]===r&&p[i+1]===g&&p[i+2]===b)) continue;
+      const dist=Math.floor(Math.abs(x+.5)), row=y-14;
+      let colour;
+      if(slot==='feet') {
+        if(line==='light') {
+          if(row===5) colour=t===0?[211,164,110]:t===4?trim:dark;
+          if(row===6 && t===1 && dist===2) colour=[136,86,47];
+          if(row===6 && t===2) colour=[154,55,59];
+         } else if(line==='robe') {
+          if(row===5) colour=t===1?[249,232,191]:t===4?[55,60,107]:t===5?[247,202,101]:dark;
+          if(row===6 && t===2 && dist===2) colour=[121,230,211];
+        } else if(row===5 && t>=2) colour=dark;
+        if(row===6 && t>=3 && (side?dist===1:dist===3)) colour=trim;
+        if(row===7 && t>=5 && dist>=2) colour=ramp[ramp.length-1];
+      } else if(line==='heavy') {
+        if(t===0 && dist===3 && row===2) colour=trim;
+        if(t>=2 && dist>=(side?1:4) && row===1) colour=trim;
+        if(t>=3 && dist>=(side?1:4) && row===2) colour=dark;
+        if(t>=4 && dir==='down' && dist===Math.abs(row-2) && row<=2) colour=trim;
+      } else if(line==='light') {
+        const hide=[110,68,47], brass=[235,177,87], fur=[239,202,144];
+        if(row===3) colour=dark;
+        if(t===0 && row===1) colour=dist>=2?fur:hide;
+        if(t===1 && !side && (x===row-2||x===row-3)) colour=hide;
+        if(t===2 && row<=2 && (row===1||x>=1)) colour=[193,69,65];
+        if(t===3 && !side && (x===row-2||x===1-row)) colour=ramp[0];
+        if(t===4 && (dist>=4||dist===row-1)) colour=trim;
+        if(t===5 && dist>=(side?1:3)) colour=row===2?[185,50,64]:ramp[0];
+        if(t===6 && row<=2) colour=dist>=3?ramp[4]:ramp[1];
+        if(dir==='down' && dist===0 && row===(t===6?1:3)) colour=t===3?ramp[3]:brass;
+      } else {
+        const gold=[247,202,101], ivory=[249,232,191], midnight=[55,60,107];
+        if(row===3) colour=dark;
+        if(t===0 && row===3) colour=dist===0?gold:[113,68,55];
+        if(t===1 && row<=2 && dist===2-row) colour=ivory;
+        if(t===2 && !side && x===row-2) colour=gold;
+        if(t===2 && dir==='down' && row===2 && dist===0) colour=[121,230,211];
+        if(t===3 && (dist>=3 || row===1)) colour=trim;
+        if(t===4) colour=dist===0&&row===2?ivory:dist===row||row===4?trim:midnight;
+        if(t===5 && (dist>=4||dist===1||row===3)) colour=gold;
+        if(t===6 && row<=2) colour=dist===0?gold:dist>=3?ramp[4]:ramp[1];
+        if(t===6 && row===4) colour=ivory;
+      }
+      if(colour) p.set(colour,i);
+    }
+  });
+  ctx.putImageData(im,0,0);
+}
 function wearMake(k) {
   const W = _wearSrc[k]; if (!W || typeof game === 'undefined' || !game) return; _arLoading.add(k);
   const done = c => { _arLoading.delete(k); if (game.textures.exists(k)) return; if (W.head) game.textures.addCanvas(k, c); else game.textures.addSpriteSheet(k, c, { frameWidth: 48, frameHeight: 64 }); };
+  if (W.id === 'bw_helm' || W.id === 'bramble_crown') {
+    const crown = W.id === 'bramble_crown', c = briarHead(crown,W.sub);
+    if (crown && game.textures.exists('hg_hair_'+W.sub)) {
+      const g = c.getContext('2d'); g.globalCompositeOperation = 'destination-over';
+      g.drawImage(game.textures.get('hg_hair_'+W.sub).getSourceImage(),0,0);
+      g.globalCompositeOperation = 'source-over';
+    }
+    return done(c);
+  }
   if (W.shape === 'legs') { if (!game.textures.exists(W.sub)) return _arLoading.delete(k); return done(wearPaint(game.textures.get(W.sub).getSourceImage(), 'legs', W.mat, true)); }
   const src = W.head ? `hg_${W.shape}_${W.sub}` : `ar_${W.shape}_${W.sub}`; if (!ASSETS[src]) return _arLoading.delete(k);
   const img = new Image(); img.onload = () => { let c = wearPaint(img, W.shape, W.mat);
-    if (W.head && HAIR_UNDER.has(W.shape) && game.textures.exists('hg_hair_' + W.sub)) { const h = game.textures.get('hg_hair_' + W.sub).getSourceImage(), o = document.createElement('canvas'); o.width = c.width; o.height = c.height;
+    const set = regularSets.get(W.id);
+    if (set && W.head) detailHead(c,W.sub,set);
+    else if (set) detailCloth(c,W,set);
+    if (W.id === 'bw_chest' || W.id === 'bw_boots') briarTrim(c, W.id === 'bw_boots');
+    if (W.head && (HAIR_UNDER.has(W.shape) || set?.line==='robe') && game.textures.exists('hg_hair_' + W.sub)) { const h = game.textures.get('hg_hair_' + W.sub).getSourceImage(), o = document.createElement('canvas'); o.width = c.width; o.height = c.height;
       const x = o.getContext('2d'); x.drawImage(h, 0, 0); x.drawImage(c, 0, 0); c = o; }   /* a crown, horns or wreath sits on your hair */
     done(c); }; img.onerror = () => _arLoading.delete(k); img.src = ASSETS[src]; }
 const HAIR_UNDER = new Set(['crown', 'horns', 'wreath']);
@@ -1526,10 +2073,7 @@ function armourTidy() { if (typeof game === 'undefined' || !game) return; for (c
 
 // ---------- the weapon in your hand (8 Dec 2026, the developer: "work out how we can make all of the weapons show in your characters hand
 // while walking about") ----------
-// While you stand or walk holding a weapon, a small drawing of its kind (tools/art/draw_held.py: hd_<kind>_front, _side) sits in the hand
-// the build found in that frame (ui_hand). Facing you or away it points up and out; side on it's held out in front (a staff leans back
-// behind you). Its metal takes the weapon's material and a staff's or wand's stone its element or tier (heldPaint). Swings still use the
-// attack sheets, which draw their own weapon. Approved by the developer on 8 Dec 2026 ("Switch on as drawn"); HELD_ON turns them off.
+// Standing and walking use native weapon cells on the per-frame ui_hand grip. Attacks retain their original sheets.
 const HELD_ON = true;
 const HAND = JSON.parse(ASSETS.ui_hand || '{}'), HELD = JSON.parse(ASSETS.ui_held || '{}');
 Object.assign(WEAR_RAMP, { wood: [[70, 52, 48], [92, 74, 68], [123, 91, 58], [170, 143, 90], [206, 180, 120]], stone: [[70, 70, 94], [96, 92, 100], [124, 118, 120], [156, 150, 144], [190, 184, 172]] });
@@ -1544,18 +2088,265 @@ function heldOf(id) {
   if (!WEAPONS[id]) return null; if (HELD_ODD[id]) { const [k, m, g] = HELD_ODD[id]; return [k, m, g || HELD_GEM[m] || m]; }
   const x = /^(?:elm_)?([a-z]+)_([a-z]+)$/.exec(id.replace(/^f\d+_/, '')); if (!x) return null; const k = HELD_AS[x[2]] || (x[2] === 'slingshot' ? 'sling' : x[2]), m = x[1] === 'golden' ? 'gold' : x[1];
   return HELD[k] && WEAR_RAMP[m] ? [k, m, HELD_GEM[m] || m] : null; }
-function heldPaint(src, mat, gem) {
-  const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(src, 0, 0);
-  const im = g.getImageData(0, 0, c.width, c.height), d = im.data, R = WEAR_RAMP[mat], Gm = WEAR_RAMP[gem] || R;
-  const SL = [[86, 89, 114], [108, 110, 133], [139, 139, 171], [178, 174, 203], [216, 208, 224]].map(q => q[0] << 16 | q[1] << 8 | q[2]), GEM = { [60 << 16 | 163 << 8 | 178]: Gm.length - 3, [176 << 16 | 224 << 8 | 234]: Gm.length - 1 };
-  for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; const key = d[i] << 16 | d[i + 1] << 8 | d[i + 2], k = SL.indexOf(key);
-    const o = k >= 0 ? R[Math.round(k * (R.length - 1) / 4)] : GEM[key] !== undefined ? Gm[GEM[key]] : null; if (o) { d[i] = o[0]; d[i + 1] = o[1]; d[i + 2] = o[2]; } }
-  g.putImageData(im, 0, 0); return c; }
-// the picture of a weapon in the hand, side on or not; made on first ask
-function heldTex(id, view) {
-  const h = heldOf(id); if (!h || typeof game === 'undefined' || !game) return null; const k = `hw_${id}_${view}`; if (game.textures.exists(k)) return k;
-  const src = `hd_${h[0]}_${view}`; if (!game.textures.exists(src)) return null;
-  game.textures.addCanvas(k, heldPaint(game.textures.get(src).getSourceImage(), h[1], h[2])); return k; }// damage numbers reuse a few text objects instead of making (and uploading) a new picture for every hit
+// Keep a weapon's design number as well as its metal. All held art uses the
+// same grip in a 32px cell, except the existing hand-drawn Brambleheart.
+function weaponFinish(id,h) {
+  const drop=FOUND[id], d=drop?.d || 1, mat=h[1], metal=WEAR_RAMP[mat];
+  const accent={2:0xa9e889,3:0xeba46d,4:0x77d6ff,5:0x83aeff,6:0xff785e,7:0x8be8ff,8:0xca91ff,9:0xe38aff,10:0xffce55};
+  const special={mire_fang:0x96ec86,bogvine_trident:0x81e8c1,angler_trident:0x86dfff,brambleheart:0xb0e267,
+    iris_staff:0xffadce,bram_axe:0xffa14d,abel_mallet:0xb3da70,rowan_crossbow:0x83e6c0};
+  const rank=drop?.r || (special[id]?'epic':rarity(id));
+  const rgb=q=>q[0]*65536+q[1]*256+q[2];
+  const jewel=WEAR_RAMP[h[2]]||metal;
+  return {d,rank,mat,metal,light:rgb(metal[metal.length-1]),accent:special[id]||accent[d]||rgb(jewel[jewel.length-1])};
+}
+function smithWeapon(id,view,h) {
+  const kind=h[0], {d,mat,metal,accent,rank}=weaponFinish(id,h);
+  const side=view==='side', c=document.createElement('canvas'); c.width=c.height=32;
+  const ctx=c.getContext('2d'), pixels=new Map();
+  const rgb=q=>q[0]*65536+q[1]*256+q[2];
+  const dark=rgb(metal[1]), mid=rgb(metal[Math.floor(metal.length/2)]), light=rgb(metal[metal.length-1]);
+  const gold=0xf9bb56, white=0xfff0c7, ink=0x3a3a50, haft=0x915641, wrap=0xd48d4c;
+  const ornate=d>=8||rank==='legend'||rank==='epic', trim=ornate?gold:light;
+  const extra=d===5||d===9?3:d===10?2:0, broad=d===3||d===6||d===9;
+  // Local x points down the shaft, local y is perpendicular to the cutting edge.
+  const point=(x,y,col,flat=false)=>{
+    const tilt=side;
+    if(kind==='scythe'&&!side&&!flat)y=-y;
+    const u=8+Math.round(flat?(side?x:-x):tilt?x+.18*y:.76*x+.70*y);
+    const v=21+Math.round(flat?y-(kind==='bow'?2:0):tilt?y-(kind==='staff' ? .45 : .18)*x:-.70*x+.76*y);
+    // Keep the upper edge outside the face through the arm bob.
+    const offset=side?6:3;
+    pixels.set(v*32+(!flat&&v<=18?Math.max(u,8+offset):u),col);
+  };
+  const line=(x,y,a,b,col,flat=false)=>{
+    const n=Math.max(1,Math.ceil(2*Math.hypot(a-x,b-y)));
+    for(let i=0;i<=n;i++) point(x+(a-x)*i/n,y+(b-y)*i/n,col,flat);
+  };
+  const gem=(x,y,col=accent,flat=false)=>{
+    line(x-1,y,x+1,y,col,flat);line(x,y-1,x,y+1,col,flat);point(x,y,white,flat);
+  };
+  const handle=(a,b)=>{
+    line(a,0,b,0,haft); for(let x=a+2;x<b;x+=3) point(x,0,wrap);
+    point(a,0,trim); point(0,0,haft);
+  };
+  const guard=(x,r)=>{
+    line(x,-r,x,r,mid);
+    for(const k of [-1,1]){
+      point(x,k*r,trim);
+      if(d===4||d===7||d===10) line(x,k*r,x+(d===4?-2:2),k*(r+1),accent);
+      if(d===10){line(x,k*r,x+3,k*r,trim);point(x+3,k*r,white);}
+      if(d===9||d===6) line(x,k*r,x+2,k*r,trim);
+    }
+    if(d>=4||ornate) gem(x,0); else point(x,0,light);
+  };
+  const blade=['sword','dagger','greatsword','katana','rapier'].includes(kind);
+  if(blade){
+    const length=({sword:13,dagger:8,greatsword:17,katana:16,rapier:15})[kind]+extra;
+    const width=(kind==='greatsword'?2:kind==='rapier'||d===4?0:1)+(broad?1:0);
+    handle(kind==='greatsword'?-4:-2,3);
+    for(let x=3;x<=length;x++){
+      const y=kind==='katana'?-Math.round(2*(x/length)**3):id==='mire_fang'&&x>6?1:0;
+      const w=Math.min(width,length-x);
+      line(x,y-w,x,y+w,mid);
+      if(w) point(x,y+w,dark);
+      point(x,y-w,light);
+      if((d===2||d===8||d===10)&&x%3===0) point(x,y,accent);
+      if(d===6&&x%3===1) point(x,y+w+1,accent);
+      if(d===10&&x>4&&x<length-1) point(x,y,0xffda76);
+      if(d===9&&x===length-3)line(x,y-w-1,x,y+w+1,trim);
+      if(x===length-2 && id==='mire_fang')line(x,0,x+1,2,accent);
+    }
+    if(kind==='rapier'||d===7){line(2,2,-1,2,trim);line(-1,2,-2,0,trim);}
+    guard(2,kind==='dagger'?1:kind==='greatsword'?3:2);
+  } else if(kind==='bow'){
+    const r=5;
+    for(const k of [-1,1]){
+      line(0,0,-1,k*(r-3),mid,true);line(-1,k*(r-3),-4,k*r,light,true);
+      line(-4,k*r,-4,0,0xc5b6a1,true);
+      line(0,k,-1,3*k,trim,true);
+      if(broad||ornate)line(0,k*2,1,k*4,mid,true);
+      if(d>1)line(-4,k*r,-3+(d%3),k*(r+(d>=7?1:0)),accent,true);
+      if(d===4||d===6||d===9)line(0,k*2,2,k*3,accent,true);
+      if(d===7||d===10)line(-1,k*3,-3,k*3,gold,true);
+    }
+    line(0,-1,0,2,haft,true);
+    if(ornate)gem(1,0,accent,true);
+    if(d===10)line(-3,0,5,0,gold,true);
+  } else if(kind==='sling'){
+    const sx=side?8:-4;line(0,0,sx,0,haft,true);line(sx,2,sx,-2,haft,true);
+    for(const k of [-1,1]){
+      line(sx,-1,sx+k*3,-5,mid,true);line(sx+k*3,-5,sx,-4,wrap,true);
+      point(sx+k*3,-5,light,true);
+    }
+    point(sx,-4,dark,true);point(sx,1,trim,true);
+  } else if(kind==='crossbow'){
+    handle(-3,10);line(6,-3,6,3,mid);line(4,-4,6,-3,light);line(4,4,6,3,light);
+    line(4,-4,1,0,0xbcae9e);line(4,4,1,0,0xbcae9e);line(1,-1,9,-1,light);
+    point(10,0,trim);gem(4,0);
+  } else if(kind==='staff'||kind==='wand'){
+    const r=kind==='wand'?9:14;
+    handle(kind==='staff'?-3:-2,r-1);
+    for(const k of [-1,1]){
+      line(r-4,0,r-2,k*2,mid);line(r-2,k*2,r,k*2,trim);
+      if(ornate||kind==='staff') point(r+1,k*2,light);
+    }
+    gem(r,0);point(r+2,0,accent);
+  } else if(['hammer','battleaxe','mace','club'].includes(kind)){
+    const x=(kind==='club'?8:10)+extra, r=broad?4:3;
+    handle(-3,x+2);
+    for(let j=-r;j<=r;j++){
+      const w=kind==='battleaxe'?(j<0?3:1):kind==='club'?(Math.abs(j)<2?2:0):kind==='mace'?Math.max(0,3-Math.abs(j)):2;
+      line(x-w,j,x+w,j,j<0?mid:dark);point(x+w,j,light);
+      if(kind==='battleaxe'&&j===-r)line(x-4,j,x+4,j,light);
+      if(kind==='hammer'&&Math.abs(j)===r)line(x-3,j,x+3,j,trim);
+      if(kind==='hammer'&&Math.abs(j)<r)point(x-2,j,light);
+      if(kind==='mace'&&Math.abs(j)===2)line(x-2,j,x+2,j,trim);
+      if(kind==='club'&&j===0)line(x-3,0,x+1,0,wrap);
+    }
+    if(d===4||d===7||d===10)line(x-2,-2,x-4,-4,accent);
+    if(d===6||d===9)line(x+2,0,x+4,0,accent);
+    if(d>=2||ornate)gem(x,0);
+    point(x-4,0,trim);
+  } else if(['spear','halberd','trident','scythe'].includes(kind)){
+    const x=12+extra;
+    handle(-5,x);
+    if(kind==='scythe'){
+      line(x,-1,x-2,-4,mid);line(x-2,-4,x-4,-5,light);line(x-4,-5,x-6,-4,light);line(x-6,-4,x-7,-2,light);
+      line(x,0,x-4,-4,mid);line(x,0,x,-2,trim);
+      if(broad)line(x-1,0,x-3,-3,dark);
+    } else {
+      line(x,0,x+4,0,light);line(x+1,-1,x+1,1,mid);
+      if(kind==='trident') for(const k of [-1,1]){
+        line(x-1,0,x,k*3,mid);line(x,k*3,x+3,k*3,light);
+        if(ornate||broad)point(x+2,k*2,accent);
+      }
+      if(kind==='halberd'){
+        line(x-3,-3,x+2,-3,light);line(x-2,-2,x+1,-2,mid);line(x-1,-1,x,-1,mid);
+        line(x-1,0,x,3,trim);
+        if(broad)line(x-4,-4,x+2,-4,trim);
+      }
+      if(broad&&kind==='spear')line(x,-2,x,2,mid);
+    }
+    if(d===4||d===7||d===10)line(x-2,1,x-5,2,accent);
+    if(d===6||d===9)line(x-2,-1,x-3,-3,accent);
+    if(d>1||ornate)gem(x-1,0); else point(x-1,0,trim);
+  } else return null;
+  if(d===8||d===10)for(const x of [-2,2])point(x,0,accent);
+  if(d===10){point(-2,0,gold);point(-3,0,white);}
+  if(d===2)point(-1,0,accent);
+  if(!blade&&kind!=='bow'){
+    const neck=kind==='scythe'?8:kind==='spear'||kind==='halberd'||kind==='trident'?10:6;
+    if(d===8||d===10)line(3,0,neck,0,d===10?gold:accent);
+    if(d===7)line(neck,0,neck-2,-2,accent);
+    if(d===10){line(neck,0,neck-2,-2,gold);line(neck,0,neck-2,2,gold);}
+    if(d===9)line(neck,1,neck+3,1,accent);
+    if(id==='bogvine_trident'){line(5,1,11,-1,0x79ac45);point(10,-2,0xc5eb61);}
+  }
+  if(kind==='bow'){
+    const bow=[...pixels];pixels.clear();
+    for(const [i,col] of bow)pixels.set(i+(side?5:1)+Math.max(0,20-Math.floor(i/32)),col);
+
+    // Keep a visible grip between the hand and the raised riser.
+    for(let x=0;x<=(side?5:1);x++)pixels.set(21*32+8+x,mid);
+    pixels.set(20*32+(side?13:9),trim);
+  }
+  if(kind!=='sling'&&kind!=='bow'){
+    if(mat==='mithril')line(1,0,2,-2,0xc8fafa);
+    if(mat==='adamantite')line(2,1,3,2,0xe35f57);
+    if(mat==='rootsteel'){line(1,0,0,-2,0x85b345);point(0,-2,0xd0e575);}
+  }
+  point(0,0,haft,true);
+  const put=(i,col)=>{ctx.fillStyle='#'+col.toString(16).padStart(6,'0');ctx.fillRect(i%32,Math.floor(i/32),1,1);};
+  for(const i of pixels.keys())for(const step of [-1,1,-32,32])if(!pixels.has(i+step))put(i+step,ink);
+  for(const [i,col] of pixels)put(i,col);
+  return c;
+}
+// Render the finish on top of the existing directional attack animation.
+// No hit tests, timers for damage, or changes to the original attack frame rate.
+function finishPixels(f,mode,t,reach,angle,put) {
+  const legend=f.rank==='legend', epic=f.rank==='epic'||legend;
+  const cos=Math.cos(angle), sin=Math.sin(angle);
+  const dot=(x,y,col)=>put(Math.round(x*cos-y*sin),Math.round(x*sin+y*cos),col);
+  const distance=Math.min(27,reach||21), fade=1-t;
+  const sparks=(x,y)=>{
+    dot(x,y,0xfff7dc);
+    if(legend) for(const s of [-1,1]){dot(x+s,y,f.accent);dot(x,y+s,f.accent);}
+  };
+  if(mode==='slam'){
+    const r=2+12*t;
+    for(let i=0;i<(legend?12:8);i++){
+      const a=i*Math.PI/(legend?6:4);
+      dot(16+Math.cos(a)*r,Math.sin(a)*r,f.accent);
+      if(epic)dot(16+Math.cos(a)*(r-2),Math.sin(a)*(r-2),f.light);
+    }
+    if(legend) sparks(16+r,0);
+  }else if(mode==='sweep'){
+    const end=-1.08+2.16*Math.min(1,t*1.3);
+    for(let i=0;i<=18;i++){
+      const a=end-i*.054*Math.min(1,fade*2), r=distance-3-i*.14;
+      dot(Math.cos(a)*r,Math.sin(a)*r,i<4?0xfffbdb:f.accent);
+      if(epic&&i<13)dot(Math.cos(a)*(r-3),Math.sin(a)*(r-3),f.light);
+    }
+    if(legend)sparks(Math.cos(end)*(distance-2),Math.sin(end)*(distance-2));
+  }else{
+    const x=8+(distance-8)*t;
+    for(const k of [-1,1])for(let i=0;i<6;i++)dot(x-i,k*(2+i*.4),i<2?f.light:f.accent);
+    if(epic)sparks(x,0);
+  }
+}
+function weaponFlourish(sc,wp,aim){
+  const id=wpnId(wp), h=heldOf(id);
+  if(!h) return;
+  const f=weaponFinish(id,h);
+  sc.weaponFinishNow={colour:f.d>1||id==='brambleheart'||id==='mire_fang'||id==='bogvine_trident'?f.accent:f.light,until:sc.time.now+420};
+  if(opts.reduceMotion) return;
+  if(!['rare','epic','legend'].includes(f.rank)) return;
+  const mode=wp.kind!=='melee'?'shot':wp.style==='slam'?'slam':
+    ['stab','thrust'].includes(wp.style)?'thrust':'sweep';
+  const angle=Math.atan2(aim[1],aim[0]), p=sc.p;
+  const g=sc.add.graphics().setDepth(p.y+0.08);
+  sc.tweens.addCounter({from:0,to:1,duration:mode==='shot'?155:165,delay:mode==='shot'?130:190,
+    onUpdate:tw=>{
+      if(!g.scene) return;
+      const t=tw.getValue();
+      g.clear().setPosition(Math.round(p.x),Math.round(p.y)-6).setAlpha(Math.min(.88,3*(1-t)));
+      finishPixels(f,mode,t,wp.reach,angle,(x,y,c)=>g.fillStyle(c,1).fillRect(x,y,1,1));
+    },
+    onComplete:()=>g.destroy(), onStop:()=>{if(g.scene)g.destroy();}
+  });
+}
+
+// Only the two steel shades of the baked weapon and slash. Never tint the whole
+// character. Cache one transparent mask per action sheet, shared across drops.
+function attackSteel(sc,key) {
+  const k='steel_pixels_'+key;
+  if(sc.textures.exists(k)) return k;
+  const src=sc.textures.get(key).getSourceImage();
+  const c=document.createElement('canvas'); c.width=src.width; c.height=src.height;
+  const ctx=c.getContext('2d'); ctx.drawImage(src,0,0);
+  const im=ctx.getImageData(0,0,c.width,c.height), p=im.data;
+  for(let i=0;i<p.length;i+=4) {
+    const rgb=(p[i]<<16)|(p[i+1]<<8)|p[i+2];
+    if(rgb!==0xcce6ec&&rgb!==0x8fa1c8) p[i+3]=0;
+    else p[i]=p[i+1]=p[i+2]=rgb===0xcce6ec?255:162;
+  }
+  ctx.putImageData(im,0,0);
+  sc.textures.addSpriteSheet(k,c,{frameWidth:48,frameHeight:64});
+  return k;
+}
+
+function heldTex(id,view) {
+  const h=heldOf(id);
+  if(!h||typeof game==='undefined'||!game) return null;
+  const k='hw_'+id+'_'+view;
+  if(game.textures.exists(k)) return k;
+  const c=id==='brambleheart'?briarSword(view):smithWeapon(id,view,h);
+  if(!c) return null;
+  game.textures.addCanvas(k,c);
+  return k;
+}
+// damage numbers reuse a few text objects instead of making (and uploading) a new picture for every hit
 function popNum(sc, x, y, str, col, rise = 10, dur = 700) {
   const P = sc._nums = (sc._nums || []).filter(t => t.scene); let t = P.find(q => !q.busy);
   if (!t && P.length < 24) { t = sc.add.text(0, 0, '', { fontFamily: 'Fable, Georgia, serif', fontStyle: 'bold', fontSize: '11px', color: '#fff', stroke: '#3A3A50', strokeThickness: 3 }).setOrigin(.5).setDepth(9999).setResolution(4); P.push(t); }
@@ -2086,9 +2877,16 @@ class Farm extends Phaser.Scene {
     const put = (o, k, x, y, dz) => { if (!k || !this.textures.exists(k)) { if (k) armourLoad(k); return o.setVisible(false); } o.setTexture(k, o.type === 'Sprite' ? fr : undefined).setPosition(x, y).setDepth(s.depth + dz).setVisible(vis).setAlpha(s.alpha); if (s.isTinted) o.setTint(tint); else o.clearTint(); };
     put(G.pants, wearKey(S.equip.legs, key), s.x, s.y, .005); put(G.legs, wearKey(S.equip.feet, key), s.x, s.y, .01); put(G.torso, wearKey(S.equip.body, key), s.x, s.y, .02);
     { const hw = (HELD_ON || window.HELD_TEST) && key === 'farmer' && HAND[fr] && /^f_(idle|walk)_/.test((s.anims.currentAnim || {}).key || '') ? held() : null, g = hw && WEAPONS[hw.id] && GEAR.farmer[fr];
-      const view = g && (g[2] === 'left' || g[2] === 'right' ? 'side' : 'front'), k = g && heldTex(hw.id, view), H = k && HELD[heldOf(hw.id)[0]];
-      if (!k) G.held.setVisible(false); else { const flip = g[2] === 'down' || g[2] === 'left', [gx, gy] = H[view], back = g[2] === 'up' || (view === 'side' && heldOf(hw.id)[0] === 'staff');
-        G.held.setTexture(k).setFlipX(flip).setPosition(s.x - 24 + HAND[fr][0] - (flip ? 23 - gx : gx), s.y - 64 + HAND[fr][1] - gy).setDepth(s.depth + (back ? -.003 : .035)).setVisible(vis).setAlpha(s.alpha);
+      const view = g && (g[2] === 'left' || g[2] === 'right' ? 'side' : 'front'), k = g && heldTex(hw.id, view);
+      if (!k && this.weaponFinishNow?.until>=this.time.now && !s.isTinted && /^farmer_(sword|spear|hammer|sling|staff|bow|wand|orb|boomerang)$/.test(key)) {
+        G.held.setTexture(attackSteel(this,key),fr).setFlipX(false).setTint(this.weaponFinishNow.colour)
+          .setPosition(s.x-24,s.y-64).setDepth(s.depth+.034).setVisible(vis).setAlpha(s.alpha);
+      } else if (!k) G.held.setVisible(false);
+      else {
+        const flip=g[2]==='down'||g[2]==='left', briar=hw.id==='brambleheart';
+        const [gx,gy]=briar?HELD.sword[view]:[8,21], back=g[2]==='up';
+        G.held.setTexture(k).setFlipX(flip).setPosition(s.x-24+HAND[fr][0]-(flip?(briar?23:31)-gx:gx),s.y-64+HAND[fr][1]-gy)
+          .setDepth(s.depth+(back?-.003:.035)).setVisible(vis).setAlpha(s.alpha);
         if (s.isTinted) G.held.setTint(tint); else G.held.clearTint(); } }
     const a = (GEAR[key] || [])[fr]; if (!a) { G.head.setVisible(false); G.shield.setVisible(false); return; }
     const left = s.x - 24, top = s.y - 64, [ax, ay, d] = a;
@@ -5186,6 +5984,7 @@ Object.assign(Farm.prototype, {
     if (mastLv(wKind(Wp.id)) >= 50) { this.mstroke = (this.mstroke || 0) + 1; if (this.mstroke % 5 === 0) H.crit = 1; }   /* Masterstroke */
     const atk = H.atk * stMul(p, 'out') * big * skAtkMul(this, Wp, heavy), d = heroAim(this), kbx = heavy ? 3 : big > 1 ? 2 : 1; p.dir = this.dirOf(d[0], d[1], p.dir);
     bloomSwing(this,wKind(wpnId(Wp)),d,Wp.reach,gem?.el,heavy);
+    weaponFlourish(this,Wp,d);
     const anim = 'f_' + (Wp.anim || { melee: 'sword', ranged: 'sling', magic: 'staff' }[Wp.kind]) + '_' + p.dir;
     { const A = this.anims.get(anim); p.shootT = now + Math.min(360, A ? A.duration : 320); this.pspr.play(anim); }   // the swing or draw shows even while you run
     if (Wp.kind === 'melee') {
