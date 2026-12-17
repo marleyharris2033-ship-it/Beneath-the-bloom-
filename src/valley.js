@@ -300,6 +300,8 @@ function bloomBend(sc,o,t,wind,amp) {
   o.bend=(o.bend||0)+(contact-(o.bend||0))*(1-Math.exp(-14*(sc.bloomFX?.dt||.016)));
   o.im.x=o.bx+Math.round(Math.sin(t*1.9-x*.027+y*.01+o.ph*.15)*amp*wind+o.bend);
 }
+// colours drawn by the farm life keep to the game palette (palNear in src/game.js; tests load this file alone)
+const palN = c => typeof palNear === 'function' ? palNear(c) : c;
 // Farm life stays in scene-local state. No save fields or gameplay RNG.
 function farmBreeze(t,storm=false) {
   return (.52+.42*Math.sin(t*.61)+.26*Math.sin(t*1.37))*(storm?1.65:1);
@@ -322,7 +324,7 @@ function farmStamp(g,name,x,y,flip=false,alpha=1){
     const row=rows[j];
     for(let i=0;i<row.length;){
       const start=i,k=row[i++]; while(row[i]===k)i++;
-      if(k!=='.')g.fillStyle(farmInk[k],alpha).fillRect(x+(flip?row.length-i:start),y+j,i-start,1);
+      if(k!=='.')g.fillStyle(palN(farmInk[k]),alpha).fillRect(x+(flip?row.length-i:start),y+j,i-start,1);
     }
   }
 }
@@ -335,10 +337,10 @@ function farmWater(sc,f,q,wet,snow) {
   for(const p of sc.farmPads||[]){
     if(!f.inside(p.x,p.y))continue;
     const x=p.x,y=p.y+(q?Math.round(.8*Math.sin(t*2+p.ph)):0);
-    g.fillStyle(0x17704b).fillEllipse(x,y+1,11+p.s*2,6+p.s);
-    g.fillStyle(0x49a92f).fillEllipse(x,y,10+p.s*2,5+p.s);
-    g.fillStyle(0x3a93b0).fillRect(x,y-1,4,1);
-    if(p.flower)g.fillStyle(0xebe4f2).fillRect(x-2,y-2,3,2).fillStyle(0xf2b22b).fillRect(x-1,y-2,1,1);
+    g.fillStyle(palN(0x17704b)).fillEllipse(x,y+1,11+p.s*2,6+p.s);
+    g.fillStyle(palN(0x49a92f)).fillEllipse(x,y,10+p.s*2,5+p.s);
+    g.fillStyle(palN(0x3a93b0)).fillRect(x,y-1,4,1);
+    if(p.flower)g.fillStyle(palN(0xebe4f2)).fillRect(x-2,y-2,3,2).fillStyle(palN(0xf2b22b)).fillRect(x-1,y-2,1,1);
     if(!q||snow)continue;
     const u=(t+p.ph)%8;
     if(p.kind===0){
@@ -348,26 +350,26 @@ function farmWater(sc,f,q,wet,snow) {
         farmStamp(g,'leap',x-3+v*10,y-5-9*Math.sin(v*Math.PI)+6*v);
       }else if(u<4.25||u>7.55){
         const enter=u>7.55,r=enter?(u-7.55)/.45:(u-3.48)/.77;
-        g.lineStyle(1,0xc2f6ef,.8*(1-r)).strokeEllipse(x+(enter?0:10),y+(enter?0:6),5+r*14,2+r*6);
+        g.lineStyle(1,palN(0xc2f6ef),.8*(1-r)).strokeEllipse(x+(enter?0:10),y+(enter?0:6),5+r*14,2+r*6);
       }
     }else if(p.kind===1&&!wet&&q>1){
       const dx=Math.round(x+15*Math.sin(u*Math.PI/4)),dy=Math.round(y-9+4*Math.sin(u*Math.PI/2));
-      g.fillStyle(0x3a3a50).fillRect(dx-2,dy,6,1);
+      g.fillStyle(palN(0x3a3a50)).fillRect(dx-2,dy,6,1);
       const span=Math.sin(t*29)>0?3:1;
-      g.fillStyle(0xbceef2,.9).fillRect(dx,dy-span,2,span*2+1);
+      g.fillStyle(palN(0xbceef2),.9).fillRect(dx,dy-span,2,span*2+1);
     }
   }
 }
 function farmLife(sc,f,q,wet,snow) {
   const t=f.t,wind=farmBreeze(t,wet),day=(sc.nightA||0)<.14&&!snow&&!wet;
-  const x=HOUSE.x*T,y=HOUSE.y*T;
-  if(f.inside(x+88,y+50)||f.inside(x+88,y+120)){
+  const hs=typeof HOUSE!=='undefined'?HOUSE:null,x=hs?hs.x*T:0,y=hs?hs.y*T:0;   /* the farmhouse's chimney and windows (tests load this file alone) */
+  if(hs&&(f.inside(x+88,y+50)||f.inside(x+88,y+120))){
     farmStamp(f.top,'chimney',x+99,y+22);
     if(q){
       for(let i=0;i<4;i++){
         const u=(t*.48+i*.25)%1,w=3+Math.floor(6*u);
         const px=Math.round(x+105+u*(7+wind*11)+Math.sin(u*8+t)*2-w/2),py=Math.round(y+20-32*u);
-        f.top.fillStyle(0xf7e7d9,.55*(1-u)).fillRect(px,py,w,w-1).fillRect(px+1,py-1,w-2,1);
+        f.top.fillStyle(palN(0xf7e7d9),.55*(1-u)).fillRect(px,py,w,w-1).fillRect(px+1,py-1,w-2,1);
       }
     }
     const night=sc.nightA||0;
@@ -391,9 +393,9 @@ function farmLife(sc,f,q,wet,snow) {
         const o=sc.soilSpr?.[k];if(!o)continue;
         const xx=i*T+8, yy=j*T+15, im=o.crop;
         if(o.farmWasWet===false&&soil.w&&!wet)
-          for(let n=-1;n<=1;n++)bloomDot(f,q,'chip',xx,yy-4,0x87e2ff,.32,18*n,-16,1);
+          for(let n=-1;n<=1;n++)bloomDot(f,q,'chip',xx,yy-4,palN(0x87e2ff),.32,18*n,-16,1);
         if(o.farmRipe&&!soil.c&&Math.hypot(sc.p.x-xx,sc.p.y-yy)<50){
-          for(let n=-2;n<=2;n++)bloomDot(f,q,'chip',xx,yy-7,n%2?0x72b748:0xf6cf64,.42,13*n,-26+Math.abs(n)*3,2);
+          for(let n=-2;n<=2;n++)bloomDot(f,q,'chip',xx,yy-7,n%2?palN(0x72b748):palN(0xf6cf64),.42,13*n,-26+Math.abs(n)*3,2);
         }
         if(o.farmEmpty&&soil.c)o.farmStart=t;
         o.farmEmpty=!soil.c;o.farmWasWet=!!soil.w;o.farmRipe=!!soil.c&&cropRipe(soil.c);
@@ -414,7 +416,7 @@ function farmLife(sc,f,q,wet,snow) {
     const lift=b.ripe&&pulse<.48?2*Math.sin(pulse*Math.PI/.48):0;
     const sprout=b.start!=null&&t-b.start<.4?2*Math.sin((t-b.start)*Math.PI/.4):0;
     b.im.y=b.y-Math.round(lift+sprout);
-    if(b.ripe&&pulse<.25&&q>1)f.top.fillStyle(0xffec9d,.9).fillRect(b.im.x+4,b.y-18,1,3).fillRect(b.im.x+3,b.y-17,3,1);
+    if(b.ripe&&pulse<.25&&q>1)f.top.fillStyle(palN(0xffec9d),.9).fillRect(b.im.x+4,b.y-18,1,3).fillRect(b.im.x+3,b.y-17,3,1);
   }
   if(!day||sc.raid)return;
   for(let i=0;i<f.blooms.length;i+=2){
@@ -446,7 +448,7 @@ function bloomShore(sc,f,v,q,wet,snow) {
         if(q>1&&sc.scene.key==='farm'&&!snow&&h%17===3&&row[i-1]===2&&row[i+1]===2&&grid[j-1]?.[i]===2&&grid[j+1]?.[i]===2){
           const angle=t*.9+h%30,sx=x+4+Math.sin(angle)*13,sy=y+5+Math.sin(angle*2)*4;
           farmStamp(g,'fish',sx,sy,Math.cos(angle)<0,.54);
-          if((t+h%11)%11<.7)g.lineStyle(1,0xc0ffff,.42).strokeEllipse(x+8,y+8,6+(t+h%11)%11*12,4);
+          if((t+h%11)%11<.7)g.lineStyle(1,palN(0xc0ffff),.42).strokeEllipse(x+8,y+8,6+(t+h%11)%11*12,4);
         }
         const crest=Math.round(Math.sin(t*2+i*.8+j));
         if(grid[j-1]?.[i]!==2) {
@@ -498,8 +500,8 @@ function bloomTown(sc,f,v,q,wet,snow) {
       const u=((t+x*.13+y*.21)%9)/4;
       if(u<1){
         const lx=Math.round(x-12+u*19+Math.sin(11*u)*5+wind*4),ly=Math.round(y-51+u*49);
-        f.top.fillStyle(0x547934,1-u*u).fillRect(lx,ly,3,1);
-        f.top.fillStyle(0xd7dc58,1-u*u).fillRect(lx+(Math.sin(u*18)>0?2:0),ly-1,2,1);
+        f.top.fillStyle(palN(0x547934),1-u*u).fillRect(lx,ly,3,1);
+        f.top.fillStyle(palN(0xd7dc58),1-u*u).fillRect(lx+(Math.sin(u*18)>0?2:0),ly-1,2,1);
       }
     }
     if(q && wet && f.rand()<f.dt*.9) bloomDot(f,q,'chip',x+f.rand()*20-10,y-28,0xabdfef,.42,-4,42,1,0,true);
@@ -554,7 +556,7 @@ function bloomTown(sc,f,v,q,wet,snow) {
         im.y=base-(working&&Math.sin(t*7+x)>.6?1:0);
       }else if(working&&MACH[o.t].fire){
         gl.fillStyle(0xff943a,.25+.08*Math.sin(t*13)).fillEllipse(x,y+6,19,13);
-        if(f.rand()<f.dt*6)bloomDot(f,q,'chip',x,y,0xffc75b,.42,f.rand()*18-9,-35,1,0,true);
+        if(f.rand()<f.dt*6)bloomDot(f,q,'chip',x,y,palN(0xffc75b),.42,f.rand()*18-9,-35,1,0,true);
       }
     }
     if(o.wear && q && f.rand()<f.dt*2) bloomDot(f,q,'smoke',x,y,0x654f54,1.5,5,-12,2,0,true);

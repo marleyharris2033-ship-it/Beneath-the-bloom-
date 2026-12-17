@@ -9,7 +9,8 @@ const pref={matches:false};
 const ctx=vm.createContext({S,T:16,ter,opts,W:34,H:22,Phaser:{BlendModes:{ADD:1}},
   TOWN_B:{smith:{w:8,h:4,door:3}},ROOTGATE:{door:[5,4]},DOOR:{x:8,y:7},DEFENCE:{bell:{kind:'bell'}},
   STATUS:{burn:{el:'Ember'}},SPECIES:{fox:{type:'Ember'}},matchMedia:()=>pref,rwSwamp:()=>true,
-  held:()=>({id:'staff'}),runeOf:()=>null,sockOf:()=>null,WEAPONS:{staff:{el:'Tide'}}});
+  held:()=>({id:'staff'}),runeOf:()=>null,sockOf:()=>null,WEAPONS:{staff:{el:'Tide'}},
+  HOUSE:{x:1,y:1},MACH:{},machReady:()=>true,cropRipe:()=>false});
 const run=s=>vm.runInContext(s,ctx);
 run(game.slice(game.indexOf('const EL = {'),game.indexOf('\n};',game.indexOf('const EL = {'))+3));
 run(valley.slice(valley.indexOf('// Bloom visual layers')));
