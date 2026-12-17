@@ -1194,7 +1194,7 @@ body.hudEdit #guard.btn{display:grid!important}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 170, OW = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '17 Dec 15:20';
+const T = 16, W = 170, OW = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '17 Dec 15:31';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -8207,7 +8207,18 @@ function rwBuild(R, depth, alcove, tpl, salt) {
   for (let y = 0; y < h; y++) { room.grid.push(new Array(w).fill(0)); room.ter.push(new Array(w).fill(0)); }
   const G = room.grid, inb = (x, y) => x >= 0 && y >= 0 && x < w && y < h, K = tpl ? 'tpl' : kind;
   // a template may be mirrored left to right: mx() for a single tile, mw() for the left edge of something `len` tiles wide
-  const flip = !!tpl && !tpl.noflip && rand() < .5, mx = x => flip ? w - 1 - x : x, mw = (x, len) => flip ? w - x - len : x;
+  // the ways in and on sit on the side the run map draws them (17 Dec 2026, the developer: "the exits for each room don't coincide with where they
+  // lead on the map so it's confusing"): a single way on leans towards the room it leads to, the way in towards the room(s) it comes from
+  const GN = R.graph && R.graph.nodes, lean = cols => { if (alcove || !cols.length) return 0; const s = cols.map(q => Math.abs(q - N.col) < .15 ? 0 : Math.sign(q - N.col));
+      return s.every(v => v === s[0]) ? s[0] : 0; },
+    sideAt = (l, mid) => { const e = kind === 'roots' ? 7 : 4; return l < 0 ? Math.min(e, mid) : l > 0 ? Math.max(w - 4 - e, mid) : mid; };   /* roots rooms: just inside their thick walls */
+  const leanOut = GN && N.to.length === 1 ? lean([GN[N.to[0]].col]) : 0, leanIn = GN ? lean(Object.values(GN).filter(q => q.to.includes(N.id)).map(q => q.col)) : 0;
+  // a template's own ways in and on are mirrored, when it may be, so they lean the same way (the coin is still tossed, so nothing else moves)
+  let flip = !!tpl && !tpl.noflip && rand() < .5;
+  if (tpl && !tpl.noflip && (tpl.out != null || tpl.in != null)) { const want = tpl.out != null && leanOut ? [tpl.out, leanOut] : tpl.in != null && leanIn ? [tpl.in, leanIn] : null;
+    if (want && want[0] + 2 !== w / 2) flip = (want[0] + 2 < w / 2) === (want[1] > 0); }
+  const mx = x => flip ? w - 1 - x : x, mw = (x, len) => flip ? w - x - len : x;
+
   const inside = (shapes, x, y) => (shapes || []).some(q => q[0] === 'e' ? ((x - q[1]) / q[3]) ** 2 + ((y - q[2]) / q[4]) ** 2 + (VG.fbm(x / 2.3 + nz, y / 2.3 + nz) - .5) * .5 < 1 : x >= q[1] && x < q[1] + q[3] && y >= q[2] && y < q[2] + q[4]);
   const cage = tpl && tpl.cage ? [mx(tpl.cage[0]), tpl.cage[1]] : [c, 7], stone = tpl && tpl.stone ? [mx(tpl.stone[0]), tpl.stone[1]] : [c + 3, 4];
   // the forest wall: three tiles deep, bulging in and out with the noise
@@ -8226,7 +8237,7 @@ function rwBuild(R, depth, alcove, tpl, salt) {
       G[y][x] = 0; g.tiles.push([x, y]); }
     room.gaps.push(g); return g; };
   // where the ways in and out sit: a template can move them (and they mirror with it)
-  const T0 = tpl || {}, gIn = T0.in != null ? mw(T0.in, 4) : c - 2, gOut = T0.out != null ? mw(T0.out, 4) : c - 2, gOuts = (T0.outs || [4, w - 8]).map(a => mw(a, 4)).sort((a, b) => a - b), gSide = T0.side != null ? T0.side : h / 2 - 2;
+  const T0 = tpl || {}, gIn = T0.in != null ? mw(T0.in, 4) : sideAt(leanIn, c - 2), gOut = T0.out != null ? mw(T0.out, 4) : sideAt(leanOut, c - 2), gOuts = (T0.outs || [4, w - 8]).map(a => mw(a, 4)).sort((a, b) => a - b), gSide = T0.side != null ? T0.side : h / 2 - 2;
   if (alcove) gap('w', c - 2, 'back');
   else {
     gap('s', gIn, 'in');
