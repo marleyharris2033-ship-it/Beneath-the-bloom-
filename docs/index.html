@@ -1194,7 +1194,7 @@ body.hudEdit #guard.btn{display:grid!important}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 170, OW = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '17 Dec 20:46';
+const T = 16, W = 170, OW = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '17 Dec 20:53';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -8468,7 +8468,8 @@ function farmBreeze(t,storm=false) {
   return (.52+.42*Math.sin(t*.61)+.26*Math.sin(t*1.37))*(storm?1.65:1);
 }
 const farmInk={o:0x3a3a50,d:0x565972,w:0xfff5d5,a:0xf5bd4d,r:0xd97444,
-  b:0x79524c,l:0xa9d750,g:0x49944a,f:0x205d52,c:0x97e9eb,m:0x4889a0,s:0x98a3ba};
+  b:0x79524c,l:0xa9d750,g:0x49944a,f:0x205d52,c:0x97e9eb,m:0x4889a0,s:0x98a3ba,
+  k:0x46465e,e:0x5e5051,n:0x716467,p:0x978072,h:0xb69c85,i:0xc3ac90};   /* the chimney's stone: the palette's stone ramp */
 const farmArt={
   bee:['.w.w.','oaora','.ooo.'],beeUp:['..w..','.wcw.','oaora','.ooo.'],
   perch:['...ooo.','..oswoo','..ossra','oobdrr.','.oswwo.','..ooo..','..b.b..'],
@@ -8477,7 +8478,8 @@ const farmArt={
   frog:['.oo.oo.','oloollo','ogllggo','.gwwg..','ggffgg.'],
   leap:['....oo.','..ogllo','.ggwwg.','ggff...','l..g...'],
   fish:['....ff...','f..fmmff.','.ffmmccfo','f..fffff.'],
-  chimney:['oooooooooooo','osssssssssdo','oddddddddddo','.obrrbrrrro.','.obbbbbbbbo.','.orrrbrrrbo.','.obbbbbbbbo.','.obrrrbrrro.','.obbbbbbbbo.','.orrrbrrrbo.','.obbbbbbbbo.','.obrrrbrrro.','.obbbbbbbbo.','.oooooooooo.']
+  // a stone chimney stack standing on the right-hand roof slope beside the ridge: its cap and flue seen from above, its front face below
+  chimney:['.oooooooo.','oiiiiiiiho','ohkkkkkkno','onnnnnnnno','oooooooooo','.oihpiiho.','.opppnppo.','.ohpiihpo.','.onpppnpo.','.oihpiiho.','.opppnppo.','.ohpiihpo.','.onpppnpo.','.oeneeneo.','.oooooooo.']
 };
 function farmStamp(g,name,x,y,flip=false,alpha=1){
   const rows=farmArt[name]; x=Math.round(x); y=Math.round(y);
@@ -8525,11 +8527,13 @@ function farmLife(sc,f,q,wet,snow) {
   const t=f.t,wind=farmBreeze(t,wet),day=(sc.nightA||0)<.14&&!snow&&!wet;
   const hs=typeof HOUSE!=='undefined'?HOUSE:null,x=hs?hs.x*T:0,y=hs?hs.y*T:0;   /* the farmhouse's chimney and windows (tests load this file alone) */
   if(hs&&(f.inside(x+88,y+50)||f.inside(x+88,y+120))){
-    farmStamp(f.top,'chimney',x+99,y+22);
+    // its shadow falls down and to the right across the tiles (17 Dec 2026, the developer: "Make the chimney fit"; it used to sit on the roof's edge, half off the tiles, flat on)
+    f.top.fillStyle(palN(0x3a3a50),.34).fillRect(x+106,y+31,2,13).fillRect(x+108,y+34,1,11).fillRect(x+98,y+43,11,2);
+    farmStamp(f.top,'chimney',x+96,y+28);
     if(q){
       for(let i=0;i<4;i++){
         const u=(t*.48+i*.25)%1,w=3+Math.floor(6*u);
-        const px=Math.round(x+105+u*(7+wind*11)+Math.sin(u*8+t)*2-w/2),py=Math.round(y+20-32*u);
+        const px=Math.round(x+101+u*(7+wind*11)+Math.sin(u*8+t)*2-w/2),py=Math.round(y+28-32*u);
         f.top.fillStyle(palN(0xf7e7d9),.55*(1-u)).fillRect(px,py,w,w-1).fillRect(px+1,py-1,w-2,1);
       }
     }
