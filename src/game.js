@@ -1438,6 +1438,23 @@ function heroAim(sc) { const a = aimPad || controls.pad.aim || sc.aim || DV[sc.p
 // boots, the shield's shape. Light leather: hood, leather vest, trousers, leather boots. Robes: wizard hat, wool cloak, breeches, fibre
 // boots. Elemental: horned helm and iron plate in the element's colours.
 const WEAR = JSON.parse(ASSETS.ui_wear || '{}');
+// The game's palette (art/fablemon_sampled_palette.gpl), 17 Dec 2026, the developer: "recolour to fit the games colour palette".
+// The armour, shields and weapons drawn below in code keep the game's metal ramps (WEAR_RAMP) and whatever colours the picture they
+// sit on already had; every other colour they bring is moved to the nearest palette colour (palFix), so nothing new is off-palette.
+const GPL = [0x3a3a50, 0x46465e, 0x565972, 0x6c6e85, 0x7d7f99, 0x8b8bab, 0x9da3b7, 0xb2aecb, 0xc6bdd5, 0xd8d0e0, 0xebe4f2, 0xf8f8f8, 0x37854e, 0x479757, 0x53a65d, 0x1a5249, 0x17704b, 0x268b49, 0x49a92f, 0x64b63b, 0x9bc246, 0x34555d, 0x3a93b0, 0x3ca3b2, 0x5bc9d2, 0x6b4b30, 0x7b5b3a, 0xaa8f5a, 0xca8854, 0xe6ae55, 0xe8bb5b, 0x5c4a44, 0x6b5052, 0xa85f46, 0xb5754d, 0xc18452, 0xdaa463, 0xe0b870, 0x5e5051, 0x716467, 0x978072, 0xb69c85, 0xc3ac90, 0x6b383b, 0x7d3846, 0x943c3f, 0xa14f44, 0xab4a36, 0xaa5e56, 0xb57972, 0xbf8b78, 0xc49d85, 0xcb2a2a, 0x941366, 0xf2b22b, 0xf8d239];
+const _palNear = new Map();
+function palNear(c) { let b = _palNear.get(c); if (b !== undefined) return b; const r = c >> 16, g = c >> 8 & 255, bl = c & 255; let best = 1e9;
+  for (const q of GPL) { const dr = r - (q >> 16), dg = g - (q >> 8 & 255), db = bl - (q & 255), rm = (r + (q >> 16)) / 2, d = (2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db; if (d < best) { best = d; b = q; } }
+  _palNear.set(c, b); return b; }
+let _palKeep = null;
+function palKeep() { if (_palKeep) return _palKeep; const k = new Set(GPL); let ramps = null; try { ramps = WEAR_RAMP; } catch (e) { return k; }
+  for (const R of Object.values(ramps)) for (const q of R) k.add(q[0] << 16 | q[1] << 8 | q[2]); return (_palKeep = k); }
+function palColours(c) { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, o = new Set(); for (let i = 0; i < d.length; i += 4) if (d[i + 3]) o.add(d[i] << 16 | d[i + 1] << 8 | d[i + 2]); return o; }
+function palFix(c, keep) { const g = c.getContext('2d'), im = g.getImageData(0, 0, c.width, c.height), d = im.data, base = palKeep();
+  for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; const q = d[i] << 16 | d[i + 1] << 8 | d[i + 2]; if (base.has(q) || (keep && keep.has(q))) continue;
+    const n = palNear(q); d[i] = n >> 16; d[i + 1] = n >> 8 & 255; d[i + 2] = n & 255; }
+  g.putImageData(im, 0, 0); return c; }
+const palHex = c => palNear(c);   // a colour drawn straight onto the screen (trails, sparks)
 // Rootwood guardian. Native pixels, with the same anchors as draw_headgear.py and draw_held.py.
 const BRIAR_COLOURS = {
   o:'#3a3a50', d:'#63424d', b:'#985b49', w:'#c98659', a:'#e5a965', y:'#ffda83',
@@ -1454,7 +1471,7 @@ function briarSprite(size, parts, flip = false) {
       g.fillRect(flip ? size - 1 - x : x, top+j, 1, 1);
     }
   });
-  return c;
+  return palFix(c);
 }
 function briarHead(crown, dir) {
   const side = dir === 'left' || dir === 'right', back = dir === 'up', parts = [];
@@ -1591,7 +1608,7 @@ function forgedSprite(id,dir) {
       if(!icon&&!side) g.fillRect(31-x,top+y,1,1);
     }
   });
-  return c;
+  return palFix(c);
 }
 for(const id of Object.keys(forgedHelms)){
   ASSETS['i_'+id]=forgedSprite(id,'icon').toDataURL();
@@ -1696,7 +1713,7 @@ function drawShield(id,dir) {
       ctx.fillRect(dir==='right'?31-left-x:left+x,top+y,1,1);
     }
   });
-  return c;
+  return palFix(c);
 }
 for(const id of Object.keys(shieldArt)){
   ASSETS['i_'+id]=drawShield(id,'icon').toDataURL();
@@ -1971,7 +1988,7 @@ for(const [id,set] of regularSets) {
   if(!['light','robe'].includes(set.line)||set.slot!=='head') continue;
   const icon=document.createElement('canvas'); icon.width=icon.height=16;
   detailHead(icon,'icon',set);
-  ASSETS['i_'+id]=icon.toDataURL();
+  ASSETS['i_'+id]=palFix(icon).toDataURL();
 }
 
 // The build places torso pixels at anchor+14..18, boots below them.
@@ -2057,10 +2074,11 @@ function wearMake(k) {
   if (W.shape === 'legs') { if (!game.textures.exists(W.sub)) return _arLoading.delete(k); return done(wearPaint(game.textures.get(W.sub).getSourceImage(), 'legs', W.mat, true)); }
   const src = W.head ? `hg_${W.shape}_${W.sub}` : `ar_${W.shape}_${W.sub}`; if (!ASSETS[src]) return _arLoading.delete(k);
   const img = new Image(); img.onload = () => { let c = wearPaint(img, W.shape, W.mat);
-    const set = regularSets.get(W.id);
+    const set = regularSets.get(W.id), briar = W.id === 'bw_chest' || W.id === 'bw_boots', had = set || briar ? palColours(c) : null;
     if (set && W.head) detailHead(c,W.sub,set);
     else if (set) detailCloth(c,W,set);
-    if (W.id === 'bw_chest' || W.id === 'bw_boots') briarTrim(c, W.id === 'bw_boots');
+    if (briar) briarTrim(c, W.id === 'bw_boots');
+    if (had) palFix(c, had);   /* the details keep to the palette; the picture's own colours stay */
     if (W.head && (HAIR_UNDER.has(W.shape) || set?.line==='robe') && game.textures.exists('hg_hair_' + W.sub)) { const h = game.textures.get('hg_hair_' + W.sub).getSourceImage(), o = document.createElement('canvas'); o.width = c.width; o.height = c.height;
       const x = o.getContext('2d'); x.drawImage(h, 0, 0); x.drawImage(c, 0, 0); c = o; }   /* a crown, horns or wreath sits on your hair */
     done(c); }; img.onerror = () => _arLoading.delete(k); img.src = ASSETS[src]; }
@@ -2260,7 +2278,7 @@ function smithWeapon(id,view,h) {
   const put=(i,col)=>{ctx.fillStyle='#'+col.toString(16).padStart(6,'0');ctx.fillRect(i%32,Math.floor(i/32),1,1);};
   for(const i of pixels.keys())for(const step of [-1,1,-32,32])if(!pixels.has(i+step))put(i+step,ink);
   for(const [i,col] of pixels)put(i,col);
-  return c;
+  return palFix(c);
 }
 // Render the finish on top of the existing directional attack animation.
 // No hit tests, timers for damage, or changes to the original attack frame rate.
@@ -2295,41 +2313,45 @@ function finishPixels(f,mode,t,reach,angle,put) {
     if(epic)sparks(x,0);
   }
 }
+// The finish follows the swing itself (17 Dec 2026, the developer: "I noticed some animation issues fix them"): it used to run on its own
+// timer, so the trail showed before the attack sheet's slash and hung on after it, and the slash was flattened into one tinted colour.
+// Now the trail is drawn only on the frames where the sheet's blow lands (FIN_WIN, frame numbers of the 10-frame attack sheets) and
+// moves with them, and the sheet's own blade and slash take the weapon's metal in two shades (attackMetal) instead of a flat tint.
+const FIN_WIN = { sweep: [7, 9], thrust: [5, 8], slam: [6, 8], shot: [5, 7] };
 function weaponFlourish(sc,wp,aim){
   const id=wpnId(wp), h=heldOf(id);
-  if(!h) return;
-  const f=weaponFinish(id,h);
-  sc.weaponFinishNow={colour:f.d>1||id==='brambleheart'||id==='mire_fang'||id==='bogvine_trident'?f.accent:f.light,until:sc.time.now+420};
+  if(sc.finishFx){ if(sc.finishFx.g.scene) sc.finishFx.g.destroy(); sc.finishFx=null; }
+  if(!h) { sc.weaponFinishNow=null; return; }
+  const f=weaponFinish(id,h), anim='f_'+(wp.anim||{melee:'sword',ranged:'sling',magic:'staff'}[wp.kind])+'_'+sc.p.dir;
+  sc.weaponFinishNow=['iron','steel'].includes(f.mat)?null:{mat:f.mat,anim,until:sc.time.now+600};
   if(opts.reduceMotion) return;
   if(!['rare','epic','legend'].includes(f.rank)) return;
   const mode=wp.kind!=='melee'?'shot':wp.style==='slam'?'slam':
     ['stab','thrust'].includes(wp.style)?'thrust':'sweep';
-  const angle=Math.atan2(aim[1],aim[0]), p=sc.p;
-  const g=sc.add.graphics().setDepth(p.y+0.08);
-  sc.tweens.addCounter({from:0,to:1,duration:mode==='shot'?155:165,delay:mode==='shot'?130:190,
-    onUpdate:tw=>{
-      if(!g.scene) return;
-      const t=tw.getValue();
-      g.clear().setPosition(Math.round(p.x),Math.round(p.y)-6).setAlpha(Math.min(.88,3*(1-t)));
-      finishPixels(f,mode,t,wp.reach,angle,(x,y,c)=>g.fillStyle(c,1).fillRect(x,y,1,1));
-    },
-    onComplete:()=>g.destroy(), onStop:()=>{if(g.scene)g.destroy();}
-  });
+  sc.finishFx={f,mode,anim,angle:Math.atan2(aim[1],aim[0]),reach:wp.reach,g:sc.add.graphics()};
 }
-
-// Only the two steel shades of the baked weapon and slash. Never tint the whole
-// character. Cache one transparent mask per action sheet, shared across drops.
-function attackSteel(sc,key) {
-  const k='steel_pixels_'+key;
+function finishTick(sc){
+  const F=sc.finishFx; if(!F) return; const s=sc.pspr, ca=s&&s.anims.currentAnim;
+  if(!F.g.scene||!ca||ca.key!==F.anim||!s.anims.isPlaying){ if(F.g.scene) F.g.destroy(); sc.finishFx=null; return; }
+  const n=s.anims.currentFrame?s.anims.currentFrame.index-1:0, [a,b]=FIN_WIN[F.mode]; F.g.clear();
+  if(n<a||n>b||!s.visible) return;
+  const t=(n-a+.5)/(b-a+1), p=sc.p;
+  F.g.setPosition(Math.round(p.x),Math.round(p.y)-6).setDepth(s.depth+.08).setAlpha(Math.min(.88,2.4*(1-t)+.2));
+  finishPixels(F.f,F.mode,t,F.reach,F.angle,(x,y,c)=>F.g.fillStyle(palHex(c),1).fillRect(x,y,1,1));
+}
+// the attack sheet's own blade and slash (its two steel shades) in the weapon's metal, light and mid; made once a sheet and metal
+function attackMetal(sc,key,mat) {
+  const k='atk_'+mat+'_'+key;
   if(sc.textures.exists(k)) return k;
+  const R=WEAR_RAMP[mat]; if(!R) return null;
+  const hi=R[R.length-1], mid=R[Math.max(0,R.length-3)];
   const src=sc.textures.get(key).getSourceImage();
   const c=document.createElement('canvas'); c.width=src.width; c.height=src.height;
   const ctx=c.getContext('2d'); ctx.drawImage(src,0,0);
   const im=ctx.getImageData(0,0,c.width,c.height), p=im.data;
   for(let i=0;i<p.length;i+=4) {
     const rgb=(p[i]<<16)|(p[i+1]<<8)|p[i+2];
-    if(rgb!==0xcce6ec&&rgb!==0x8fa1c8) p[i+3]=0;
-    else p[i]=p[i+1]=p[i+2]=rgb===0xcce6ec?255:162;
+    if(rgb===0xcce6ec) p.set(hi,i); else if(rgb===0x8fa1c8) p.set(mid,i); else p[i+3]=0;
   }
   ctx.putImageData(im,0,0);
   sc.textures.addSpriteSheet(k,c,{frameWidth:48,frameHeight:64});
@@ -2873,13 +2895,15 @@ class Farm extends Phaser.Scene {
   }
   syncGear() {
     const s = this.pspr, G = this.gear; if (!G || !s || !s.frame) return;
+    finishTick(this);
     const key = s.texture.key, fr = +s.frame.name, vis = s.visible && s.alpha > 0, tint = s.tintTopLeft;
     const put = (o, k, x, y, dz) => { if (!k || !this.textures.exists(k)) { if (k) armourLoad(k); return o.setVisible(false); } o.setTexture(k, o.type === 'Sprite' ? fr : undefined).setPosition(x, y).setDepth(s.depth + dz).setVisible(vis).setAlpha(s.alpha); if (s.isTinted) o.setTint(tint); else o.clearTint(); };
     put(G.pants, wearKey(S.equip.legs, key), s.x, s.y, .005); put(G.legs, wearKey(S.equip.feet, key), s.x, s.y, .01); put(G.torso, wearKey(S.equip.body, key), s.x, s.y, .02);
     { const hw = (HELD_ON || window.HELD_TEST) && key === 'farmer' && HAND[fr] && /^f_(idle|walk)_/.test((s.anims.currentAnim || {}).key || '') ? held() : null, g = hw && WEAPONS[hw.id] && GEAR.farmer[fr];
       const view = g && (g[2] === 'left' || g[2] === 'right' ? 'side' : 'front'), k = g && heldTex(hw.id, view);
-      if (!k && this.weaponFinishNow?.until>=this.time.now && !s.isTinted && /^farmer_(sword|spear|hammer|sling|staff|bow|wand|orb|boomerang)$/.test(key)) {
-        G.held.setTexture(attackSteel(this,key),fr).setFlipX(false).setTint(this.weaponFinishNow.colour)
+      const fin = this.weaponFinishNow, ak = !k && fin && fin.until>=this.time.now && !s.isTinted && (s.anims.currentAnim||{}).key===fin.anim && /^farmer_(sword|spear|hammer|sling|staff|bow|wand|orb|boomerang)$/.test(key) ? attackMetal(this,key,fin.mat) : null;
+      if (ak) {
+        G.held.setTexture(ak,fr).setFlipX(s.flipX).clearTint()
           .setPosition(s.x-24,s.y-64).setDepth(s.depth+.034).setVisible(vis).setAlpha(s.alpha);
       } else if (!k) G.held.setVisible(false);
       else {
