@@ -1153,7 +1153,7 @@ body.bagopen #hotbar{z-index:24}
 #fishUI .fpips{display:flex;justify-content:space-between;margin-top:5px}#fishUI .fpips i{display:inline-block;width:10px;height:10px;margin:0 2px;border-radius:50%;background:#46465E;border:1px solid #6C6E85}#fishUI .fpips i.on{background:#F2B22B}#fishUI .fpips i.x{background:#CB2A2A}
 #fishUI.hit .fbar{animation:fhit .25s}#fishUI.miss .fbar{animation:fmiss .3s}@keyframes fhit{50%{box-shadow:0 0 0 3px #F2B22B}}@keyframes fmiss{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 #raidUI{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translateX(-50%);z-index:60;background:rgba(36,30,40,.88);color:#F4E8CC;border:2px solid #3A3A50;border-radius:8px;padding:5px 12px;font-family:Fable,Georgia,serif;text-align:center;min-width:170px;pointer-events:none}#raidUI b{display:block;font-size:14px;color:#F2B22B}#raidUI span{font-size:12px}#raidUI>i{display:block;height:6px;background:#46465E;border-radius:3px;margin-top:4px;overflow:hidden}#raidUI>i>i{display:block;height:100%;background:#5BC9D2}#raidUI.hit{animation:raidHit .3s}@keyframes raidHit{0%{transform:translateX(-50%) scale(1.06)}100%{transform:translateX(-50%) scale(1)}}#guard.btn{position:absolute;right:96px;bottom:86px;width:58px;min-width:58px;height:58px;padding:0;background:#565972;touch-action:none;place-items:center}
-#raidUI .rgo{display:none;pointer-events:auto;width:fit-content;margin:6px auto 2px;font:700 14px Fable,Georgia,serif;color:#2E2A1C;background:#F2B22B;border:2px solid #3A3A50;border-radius:6px;padding:6px 18px;cursor:pointer}#raidUI.prep{padding-bottom:7px;min-width:250px}@media (orientation:portrait){#raidUI,#raidUI.prep{top:calc(env(safe-area-inset-top) + 122px);left:auto;right:8px;transform:none;min-width:0;width:min(46vw,200px)}}   /* portrait: beside the quest box, clear of the top buttons */
+#raidUI .rgo{display:none;pointer-events:auto;width:fit-content;margin:6px auto 2px;font:700 14px Fable,Georgia,serif;color:#2E2A1C;background:#F2B22B;border:2px solid #3A3A50;border-radius:6px;padding:6px 18px;cursor:pointer}#raidUI.prep{padding-bottom:7px;min-width:250px}@media (orientation:portrait){#raidUI,#raidUI.prep{top:calc(env(safe-area-inset-top) + 122px);left:auto;right:8px;transform:none;min-width:0;width:min(46vw,200px)}#raidUI.hit{animation:raidHitP .3s}}@keyframes raidHitP{0%{transform:scale(1.06)}100%{transform:none}}body.raiding #quest{display:none!important}   /* portrait: under the top buttons on the right (its pop when the crystal is hit keeps it there); the quest box hides while a raid is on */
 #guard[hidden]{display:none}
 body.hudEdit #guard.btn{display:grid!important}
 #guard.held{background:#17704B;outline:3px solid #F8D239}
@@ -1194,7 +1194,7 @@ body.hudEdit #guard.btn{display:grid!important}
 // three save slots, all kept on this device. Slot 1 uses the original key, so a save made before slots existed is simply slot 1.
 const SLOT_KEYS = ['fmFarm2', 'fmFarm2_s2', 'fmFarm2_s3'];
 const SLOT = (() => { try { return Math.min(2, Math.max(0, +(localStorage.getItem('bloomSlot') || 0) || 0)); } catch (e) { return 0; } })();
-const T = 16, W = 170, OW = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '17 Dec 14:49';
+const T = 16, W = 170, OW = 144, H = 112, SAVE = SLOT_KEYS[SLOT], BUILD = '17 Dec 15:05';
 // the valley (1 Dec 2026): the farmstead sits at O inside a big open valley with the Rootgate, room for a town, wilds, a river and a lake
 const O = { x: 20, y: 52 };
 const $ = id => document.getElementById(id);
@@ -3082,6 +3082,7 @@ class Farm extends Phaser.Scene {
     if (!this.anims.exists('f_idle_down')) this.makeAnims();
     this.makeProps();
     for (const [x, y, k0] of S.extra) if ((occ[y][x] < 0 || DEB[occ[y][x]].gone) && !inCamp(x, y)) { const k = k0 || 'weeds'; occ[y][x] = DEB.length; DEB.push({ k, x, y, hp: DEBRIS[k].hp, v: (x + y) % 4, extra: 1 }); }
+    townTidy();   /* weeds and loose stones round the town's buildings (17 Dec 2026) */
     for (const d of DEB) { d.spr = null; if (!d.gone) this.drawDeb(d); }
     // dug soil joins up: one picture for each mix of neighbours (up, right, down, left), built from the single soil patch so beds have no grass showing between tiles
     if (!this.textures.exists('soil_d_0')) { const src = tt.getSourceImage();
@@ -3124,7 +3125,9 @@ class Farm extends Phaser.Scene {
     this.startGuide();
     if (window._morning) showMorning(this); else if (S.intro === 'done') toast(dateStr());
   }
-  applyZoom() { const w = this.scale.width, h = this.scale.height; this.cam.setZoom(Math.max(1, Math.round(Math.min(w, h) / (T * 13)))); this.night.setSize(w, h); }
+  applyZoom() { const w = this.scale.width, h = this.scale.height, z = Math.max(1, Math.round(Math.min(w, h) / (T * 13))); this.cam.setZoom(z); this.night.setSize(w, h);
+    /* a run room upright: room below its bottom edge, so you aren't hidden under the joystick and buttons when you come in at the bottom (17 Dec 2026) */
+    if (this.scene.key === 'rootwood' && this.room) { const R = this.room, low = h > w ? Math.max(3, Math.ceil(.27 * h / (z * T))) : 3; this.cam.setBounds(-3 * T, -3 * T, (R.w + 6) * T, (R.h + 3 + low) * T); } }
 
   // ---------- world ----------
   makeGround() {
@@ -4260,7 +4263,7 @@ function applyHud() {
     if (r.bottom > innerHeight) ny -= r.bottom - innerHeight; if (r.top + (ny - ty) < 0) ny -= r.top + (ny - ty);
     if (nx !== tx || ny !== ty) put(nx, ny); }
 }
-addEventListener('resize', () => { applyHud(); if (window._hudDraw) window._hudDraw(); });
+addEventListener('resize', () => { slotFit(); applyHud(); if (window._hudDraw) window._hudDraw(); });
 function hudEdit(on) {
   const old = $('hudEd'); if (old) old.remove(); window._hudDraw = null; document.body.classList.toggle('hudEdit', on);
   const qb = $('quest');   // with no quest the box is empty and hidden, so the editor fills it with a sample you can size; it goes again when you finish
@@ -4338,6 +4341,9 @@ function toast(t, ms = 1800) { if (/^Quest complete/.test(t)) { sfx('quest'); SN
 function dateStr() { return `${WEEK[(S.day - 1) % 7]}, Day ${S.day}`; }
 function timeStr() { const t = S.time % (24 * 60), h = Math.floor(t / 60), m = t % 60; return `${(h + 11) % 12 + 1}:${String(m - m % 10).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; }
 function slotSize() { return Math.max(24, Math.min(40, Math.floor((Math.min(innerWidth, 640) - 96) / 12))); }
+// the hotbar's slot size follows the screen's width (17 Dec 2026: it was only set in ui(), so after turning the phone the HUD was laid out with the
+// other orientation's slots and the hotbar was left shrunk to a sliver); true when it changed
+function slotFit() { const v = slotSize() + 'px'; if (slotFit.v === v) return false; slotFit.v = v; document.documentElement.style.setProperty('--s', v); return true; }
 
 function slotHTML(i, sl, cls = '') {
   if (!sl) return `<div class="slot ${cls}" data-i="${i}"></div>`;
@@ -4389,7 +4395,7 @@ function ui() { achCheck(); teamUi(); SND.music(musicNow()); if (!(S.quest && QU
   if (ui.lv && S.hero.lv > ui.lv) { const b = $('lvB'); b.classList.remove('up'); void b.offsetWidth; b.classList.add('up'); setTimeout(() => b.classList.remove('up'), 1400); } ui.lv = S.hero.lv;   /* a level up: the level box pops gold */
   $('heroN').textContent = `${Math.max(0, Math.round(S.hero.hp))}/${heroMax()}`; $('enN').textContent = `${Math.round(S.energy)}/${MAX_EN}`; $('monN').textContent = `${Math.max(0, Math.round(S.mon.hp))}/${monMax()}`;
   hudSt();
-  document.documentElement.style.setProperty('--s', slotSize() + 'px');
+  if (slotFit()) applyHud();   /* the slot size changed (the screen turned): lay the HUD out again, or the hotbar keeps the old one's shrink */
   const hb = $('hotbar'); hb.classList.toggle('min', hbMin);
   hb.innerHTML = S.inv.slice(0, HOT).map((sl, i) => slotHTML(i, sl, i === S.sel ? 'on' : '')).join('') + `<button id="hbTab" aria-label="Hide or show the hotbar">${hbMin ? '▴' : '▾'}</button>`;
   useBtn();
@@ -5505,6 +5511,13 @@ function resTalk(sc, id) { if (sc.resFollow !== id && keepsake(sc, id)) return t
   return false; }
 // back to where rwValley stands them at camp (cancelling, or leaving the farm, costs nothing and builds nothing)
 function resHome(sc, id) { const R = RESIDENTS[id], v = sc[R.spr]; sc.resFollow = null; questUi(); if (!v) return; const [cx, cy] = GUIDE.camp, [dx, dy] = CAMP_SPOT[id] || [2, 0], x = (cx + dx) * T, y = (cy + dy) * T + 2; v.setPosition(x, y).setDepth(y); if (sc.anims.exists(R.anim + 'idle_down')) v.play(R.anim + 'idle_down', true); }
+// a tidy yard (17 Dec 2026, a look at the town: ferns and stones grew right up to the walls and doorsteps): weeds and loose stones within a tile of
+// a building, and two rows in front of its door, are cleared; trees and boulders stay. Old saves get theirs when the farm next loads.
+function townTidy() { for (const r of Object.values(S.res || {})) { const B = r && r.x != null && TOWN_B[r.b]; if (!B) continue;
+  const at = (x, y) => { const d = debAt(x, y); if (!d || d.gone || DEBRIS[d.k].tree || DEBRIS[d.k].hp > 2) return; d.gone = true; if (d.spr) { d.spr.destroy(); d.spr = null; }
+    if (d.extra) S.extra = S.extra.filter(([a, b]) => a !== d.x || b !== d.y); else S.cleared[d.x + ',' + d.y] = 'gone'; };
+  for (let j = -1; j <= B.h + 1; j++) for (let i = -1; i <= B.w; i++) at(r.x + i, r.y + j);
+  const dx = r.x + (B.door || 0); for (let j = B.h + 1; j <= B.h + 2; j++) for (let i = -1; i <= 1; i++) at(dx + i, r.y + j); } }
 // choosing the spot: the building's footprint and a row in front of its door must be clear, open ground inside the town. Weeds and
 // loose stones in the way are cleared as it goes up; trees, boulders, water, paths, soil, fences and anything you have placed are not.
 function resPlace(sc, id) { const R = RESIDENTS[id], B = TOWN_B[R.b]; if (resRec(id) && resRec(id).x != null) return;
@@ -5514,7 +5527,7 @@ function resPlace(sc, id) { const R = RESIDENTS[id], B = TOWN_B[R.b]; if (resRec
     done: (x0, y0) => { if (resRec(id) && resRec(id).x != null) return; if (costLack(B.cost).length) return toast('You no longer have what it costs.');
       costPay(B.cost);
       for (let j = 0; j < B.h + 1; j++) for (let i = 0; i < B.w; i++) { const d = debAt(x0 + i, y0 + j); if (!d) continue; d.gone = true; if (d.spr) { d.spr.destroy(); d.spr = null; } if (d.extra) S.extra = S.extra.filter(([x, y]) => x !== d.x || y !== d.y); else S.cleared[d.x + ',' + d.y] = 'gone'; }
-      (S.res = S.res || {})[id] = { state: 'construction', b: R.b, x: x0, y: y0, day: S.day }; sc.resFollow = null; save(); ui(); sc.drawSites(); townNpcs(sc);
+      (S.res = S.res || {})[id] = { state: 'construction', b: R.b, x: x0, y: y0, day: S.day }; townTidy(); sc.resFollow = null; save(); ui(); sc.drawSites(); townNpcs(sc);
       if (sc.p.tx >= x0 && sc.p.tx < x0 + B.w && sc.p.ty >= y0 && sc.p.ty < y0 + B.h) sc.setTile(x0 + B.door, y0 + B.h);   /* you are never walled in */
       questUi(); toast(`${B.name} will be built overnight. ${R.first} is staying with it.`, 3400); if (R.placed) sc.guideTalk(R.placed, null, R.first); } });
 }
@@ -10925,7 +10938,7 @@ const diffNow = () => DIFF[(S.run && S.run.diff) || 'normal'] || DIFF.normal;
 function diffFoe(w, RL, E) { const D = diffNow(); if (!D.lv) return; w.lv += D.lv; Object.assign(w, foeStats(w.lv, RL, E)); w.max = Math.round(w.max * D.hp); w.atk *= D.atk; }
 function diffTreat(got) { const D = diffNow(); if (D.treat < 0) return; const t = treatGet(D.treat, 1); if (t && got) got[treatId(D.treat)] = (got[treatId(D.treat)] || 0) + t; }
 function diffHtml() { const cur = diffOpen(S.diff || 'normal') ? S.diff || 'normal' : 'normal';
-  return Object.entries(DIFF).map(([k, D]) => { const open = diffOpen(k); return `<button class="jcard${k === cur ? ' on' : ''}${open ? '' : ' off'}" data-a="diff" data-k="${k}" style="display:block;width:100%;text-align:left"><b>${k === cur ? '✓ ' : ''}${D.name}</b><small>${open ? D.say : 'Opens after the Bog Mother.'}</small></button>`; }).join(''); }
+  return Object.entries(DIFF).map(([k, D]) => { const open = diffOpen(k); return `<button class="jcard${k === cur ? ' on' : ''}${open ? '' : ' off'}" data-a="diff" data-k="${k}" style="display:block;width:100%;text-align:left"><b>${k === cur ? '✓ ' : ''}${D.name}</b><small style="display:block;margin-top:2px">${open ? D.say : 'Opens after the Bog Mother.'}</small></button>`; }).join(''); }
 
 // A visit belongs to the scene. The save only needs the day, clock and placed homes.
 // Pair neighbours differently each day, then swap hosts in the evening.
@@ -11577,7 +11590,7 @@ function raidBegin(sc) { const G = sc.raid, R = raidS(); if (!G || G.done || G.b
     G.spawns = far.length ? Array.from({ length: 6 }, (_, i) => far[Math.floor((i + Math.random()) * far.length / 6)]) : raidSpawns(sc, G.tx, G.ty, 17); }
   if (!G.practice) toast(G.tut ? 'Here they come! Keep them off the fire!' : `Here they come! ${G.waves} waves tonight.`, 2600);
   raidUi(G); }
-function raidUi(G) { let el = $('raidUI'); if (!G) { if (el) el.remove(); return; }
+function raidUi(G) { let el = $('raidUI'); document.body.classList.toggle('raiding', !!G); if (!G) { if (el) el.remove(); return; }   /* raiding: the quest box steps aside for the raid's banner (17 Dec 2026) */
   if (!el) { el = document.createElement('div'); el.id = 'raidUI'; el.innerHTML = '<b></b><span></span><i><i></i></i><button class="rgo" type="button">Begin</button>'; document.body.appendChild(el);
     el.querySelector('.rgo').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (window.scene && scene.raid && scene.raid.prep) raidBegin(scene); }); }
   const alive = window.scene ? scene.wilds.filter(w => w.raid && w.hp > 0).length + G.q.length : 0, [b, sp, bar, go] = el.children;
@@ -11814,17 +11827,19 @@ function raidEnd(sc, how) { const G = sc.raid, R = raidS(); if (!G || G.done) re
     else { R.next = S.day + RAID_EVERY[0] + Math.floor(Math.random() * (RAID_EVERY[1] - RAID_EVERY[0] + 1)); toast(`The raid is beaten! +${got}.${defXp}`, 3600); }
     ui(); save(); return; }
   if (how === 'lost') { R.chp = .25; raidReport(G,'Crystal cracked'); R.next = S.day + RAID_EVERY[0]; save(); questUi(); toast('The crystal cracked and the raiders fled with the dawn. Mend it before the next raid (USE on it with a crystal).', 4600); return; }
-  // knocked out: settled on its own, like a missed raid
+  // knocked out: the raiders reach the crystal while you're down, a lost night (17 Dec 2026, the developer's yes: being knocked out used to be settled
+  // like a missed raid, so strong enough defences won it for you)
   if (tut) { raidTrapsBack(); raidReport(G,'Camp defence interrupted'); R.last = null; save(); return; }   /* the first raid waits for you */
-  raidAuto(G); }
+  R.chp = .25; raidReport(G,'Crystal cracked'); R.next = S.day + RAID_EVERY[0]; save(); questUi();
+  toast('You were knocked out and the raiders reached the crystal. Mend it before the next raid (USE on it with a crystal).', 4600); }
 // traps laid in Hollis's camp for the first raid come back to your inventory afterwards (the camp is his)
 function raidTrapsBack() { let n = 0; for (const k of Object.keys(S.objs || {})) { const o = S.objs[k], [x, y] = k.split(',').map(Number);
     if (o && (TOWER[o.t] || DEFENCE[o.t]) && inCamp(x, y)) { if (invAdd(o.t, 1)) continue; delete S.objs[k]; n++; if (window.scene && scene.drawObj && scene.objSpr) scene.drawObj(k); } }
   if (n) { save(); ui(); setTimeout(() => toast(`Picked up ${n} trap${n > 1 ? 's' : ''} from Hollis's camp.`, 2600), 4800); } }
-// a raid you weren't there for (asleep, away, knocked out): enough defences hold it
+// a raid you weren't there for (asleep or away): enough defences hold it
 function raidAuto(G) { const R = raidS(); if (!raidOpen() || R.tut !== 'done') return;
   let pow = defList().length * 1.5 + fortStats().wall/20 + fortStats().bell*.4 + villageForts().filter(f=>['shrine','decoy','gate'].includes(f.kind)).reduce((a,f)=>a+f.tier*.4,0); for (const o of Object.values(S.objs || {})) if (o && TOWER[o.t] && !brokenFort(o)) pow += o.t === 'tw_brazier' ? 1.5 : o.t === 'tw_trap' ? .5 : (TOWER[o.t].power || 1);
-  const need = 5 + (S.raidsWon || 0); R.last = S.day; R.next = S.day + RAID_EVERY[0] + 1;
+  const need = 8 + 2 * (S.raidsWon || 0); R.last = S.day;   /* was 5 + raids won (17 Dec 2026): sleeping through a raid shouldn't be the easy way */ R.next = S.day + RAID_EVERY[0] + 1;
   if (raidCrystal() && pow >= need) { S.raidsWon = (S.raidsWon || 0) + 1; const got = raidReward(true); R.chp = Math.max(.4, (R.chp == null ? 1 : R.chp) - .15); raidReport(G,'The village held',got,'',true); setTimeout(() => toast(`A raid came in the night and your defences held. +${got}.`, 4200), 2600); }
   else { R.chp = Math.max(.1, (R.chp == null ? 1 : R.chp) - .4); raidReport(G,'The crystal was damaged','','',true); setTimeout(() => toast(`A raid came in the night. With ${pow ? 'too few defences' : 'no defences'} the crystal took a beating. Build more round it.`, 4400), 2600); }
   save(); }

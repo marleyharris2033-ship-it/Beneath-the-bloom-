@@ -153,7 +153,7 @@ const diffNow = () => DIFF[(S.run && S.run.diff) || 'normal'] || DIFF.normal;
 function diffFoe(w, RL, E) { const D = diffNow(); if (!D.lv) return; w.lv += D.lv; Object.assign(w, foeStats(w.lv, RL, E)); w.max = Math.round(w.max * D.hp); w.atk *= D.atk; }
 function diffTreat(got) { const D = diffNow(); if (D.treat < 0) return; const t = treatGet(D.treat, 1); if (t && got) got[treatId(D.treat)] = (got[treatId(D.treat)] || 0) + t; }
 function diffHtml() { const cur = diffOpen(S.diff || 'normal') ? S.diff || 'normal' : 'normal';
-  return Object.entries(DIFF).map(([k, D]) => { const open = diffOpen(k); return `<button class="jcard${k === cur ? ' on' : ''}${open ? '' : ' off'}" data-a="diff" data-k="${k}" style="display:block;width:100%;text-align:left"><b>${k === cur ? '✓ ' : ''}${D.name}</b><small>${open ? D.say : 'Opens after the Bog Mother.'}</small></button>`; }).join(''); }
+  return Object.entries(DIFF).map(([k, D]) => { const open = diffOpen(k); return `<button class="jcard${k === cur ? ' on' : ''}${open ? '' : ' off'}" data-a="diff" data-k="${k}" style="display:block;width:100%;text-align:left"><b>${k === cur ? '✓ ' : ''}${D.name}</b><small style="display:block;margin-top:2px">${open ? D.say : 'Opens after the Bog Mother.'}</small></button>`; }).join(''); }
 
 // A visit belongs to the scene. The save only needs the day, clock and placed homes.
 // Pair neighbours differently each day, then swap hosts in the evening.

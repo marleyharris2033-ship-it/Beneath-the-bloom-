@@ -1895,6 +1895,7 @@ class Farm extends Phaser.Scene {
     if (!this.anims.exists('f_idle_down')) this.makeAnims();
     this.makeProps();
     for (const [x, y, k0] of S.extra) if ((occ[y][x] < 0 || DEB[occ[y][x]].gone) && !inCamp(x, y)) { const k = k0 || 'weeds'; occ[y][x] = DEB.length; DEB.push({ k, x, y, hp: DEBRIS[k].hp, v: (x + y) % 4, extra: 1 }); }
+    townTidy();   /* weeds and loose stones round the town's buildings (17 Dec 2026) */
     for (const d of DEB) { d.spr = null; if (!d.gone) this.drawDeb(d); }
     // dug soil joins up: one picture for each mix of neighbours (up, right, down, left), built from the single soil patch so beds have no grass showing between tiles
     if (!this.textures.exists('soil_d_0')) { const src = tt.getSourceImage();
@@ -1937,7 +1938,9 @@ class Farm extends Phaser.Scene {
     this.startGuide();
     if (window._morning) showMorning(this); else if (S.intro === 'done') toast(dateStr());
   }
-  applyZoom() { const w = this.scale.width, h = this.scale.height; this.cam.setZoom(Math.max(1, Math.round(Math.min(w, h) / (T * 13)))); this.night.setSize(w, h); }
+  applyZoom() { const w = this.scale.width, h = this.scale.height, z = Math.max(1, Math.round(Math.min(w, h) / (T * 13))); this.cam.setZoom(z); this.night.setSize(w, h);
+    /* a run room upright: room below its bottom edge, so you aren't hidden under the joystick and buttons when you come in at the bottom (17 Dec 2026) */
+    if (this.scene.key === 'rootwood' && this.room) { const R = this.room, low = h > w ? Math.max(3, Math.ceil(.27 * h / (z * T))) : 3; this.cam.setBounds(-3 * T, -3 * T, (R.w + 6) * T, (R.h + 3 + low) * T); } }
 
   // ---------- world ----------
   makeGround() {
@@ -3073,7 +3076,7 @@ function applyHud() {
     if (r.bottom > innerHeight) ny -= r.bottom - innerHeight; if (r.top + (ny - ty) < 0) ny -= r.top + (ny - ty);
     if (nx !== tx || ny !== ty) put(nx, ny); }
 }
-addEventListener('resize', () => { applyHud(); if (window._hudDraw) window._hudDraw(); });
+addEventListener('resize', () => { slotFit(); applyHud(); if (window._hudDraw) window._hudDraw(); });
 function hudEdit(on) {
   const old = $('hudEd'); if (old) old.remove(); window._hudDraw = null; document.body.classList.toggle('hudEdit', on);
   const qb = $('quest');   // with no quest the box is empty and hidden, so the editor fills it with a sample you can size; it goes again when you finish
@@ -3151,6 +3154,9 @@ function toast(t, ms = 1800) { if (/^Quest complete/.test(t)) { sfx('quest'); SN
 function dateStr() { return `${WEEK[(S.day - 1) % 7]}, Day ${S.day}`; }
 function timeStr() { const t = S.time % (24 * 60), h = Math.floor(t / 60), m = t % 60; return `${(h + 11) % 12 + 1}:${String(m - m % 10).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; }
 function slotSize() { return Math.max(24, Math.min(40, Math.floor((Math.min(innerWidth, 640) - 96) / 12))); }
+// the hotbar's slot size follows the screen's width (17 Dec 2026: it was only set in ui(), so after turning the phone the HUD was laid out with the
+// other orientation's slots and the hotbar was left shrunk to a sliver); true when it changed
+function slotFit() { const v = slotSize() + 'px'; if (slotFit.v === v) return false; slotFit.v = v; document.documentElement.style.setProperty('--s', v); return true; }
 
 function slotHTML(i, sl, cls = '') {
   if (!sl) return `<div class="slot ${cls}" data-i="${i}"></div>`;
@@ -3202,7 +3208,7 @@ function ui() { achCheck(); teamUi(); SND.music(musicNow()); if (!(S.quest && QU
   if (ui.lv && S.hero.lv > ui.lv) { const b = $('lvB'); b.classList.remove('up'); void b.offsetWidth; b.classList.add('up'); setTimeout(() => b.classList.remove('up'), 1400); } ui.lv = S.hero.lv;   /* a level up: the level box pops gold */
   $('heroN').textContent = `${Math.max(0, Math.round(S.hero.hp))}/${heroMax()}`; $('enN').textContent = `${Math.round(S.energy)}/${MAX_EN}`; $('monN').textContent = `${Math.max(0, Math.round(S.mon.hp))}/${monMax()}`;
   hudSt();
-  document.documentElement.style.setProperty('--s', slotSize() + 'px');
+  if (slotFit()) applyHud();   /* the slot size changed (the screen turned): lay the HUD out again, or the hotbar keeps the old one's shrink */
   const hb = $('hotbar'); hb.classList.toggle('min', hbMin);
   hb.innerHTML = S.inv.slice(0, HOT).map((sl, i) => slotHTML(i, sl, i === S.sel ? 'on' : '')).join('') + `<button id="hbTab" aria-label="Hide or show the hotbar">${hbMin ? '▴' : '▾'}</button>`;
   useBtn();
@@ -4318,6 +4324,13 @@ function resTalk(sc, id) { if (sc.resFollow !== id && keepsake(sc, id)) return t
   return false; }
 // back to where rwValley stands them at camp (cancelling, or leaving the farm, costs nothing and builds nothing)
 function resHome(sc, id) { const R = RESIDENTS[id], v = sc[R.spr]; sc.resFollow = null; questUi(); if (!v) return; const [cx, cy] = GUIDE.camp, [dx, dy] = CAMP_SPOT[id] || [2, 0], x = (cx + dx) * T, y = (cy + dy) * T + 2; v.setPosition(x, y).setDepth(y); if (sc.anims.exists(R.anim + 'idle_down')) v.play(R.anim + 'idle_down', true); }
+// a tidy yard (17 Dec 2026, a look at the town: ferns and stones grew right up to the walls and doorsteps): weeds and loose stones within a tile of
+// a building, and two rows in front of its door, are cleared; trees and boulders stay. Old saves get theirs when the farm next loads.
+function townTidy() { for (const r of Object.values(S.res || {})) { const B = r && r.x != null && TOWN_B[r.b]; if (!B) continue;
+  const at = (x, y) => { const d = debAt(x, y); if (!d || d.gone || DEBRIS[d.k].tree || DEBRIS[d.k].hp > 2) return; d.gone = true; if (d.spr) { d.spr.destroy(); d.spr = null; }
+    if (d.extra) S.extra = S.extra.filter(([a, b]) => a !== d.x || b !== d.y); else S.cleared[d.x + ',' + d.y] = 'gone'; };
+  for (let j = -1; j <= B.h + 1; j++) for (let i = -1; i <= B.w; i++) at(r.x + i, r.y + j);
+  const dx = r.x + (B.door || 0); for (let j = B.h + 1; j <= B.h + 2; j++) for (let i = -1; i <= 1; i++) at(dx + i, r.y + j); } }
 // choosing the spot: the building's footprint and a row in front of its door must be clear, open ground inside the town. Weeds and
 // loose stones in the way are cleared as it goes up; trees, boulders, water, paths, soil, fences and anything you have placed are not.
 function resPlace(sc, id) { const R = RESIDENTS[id], B = TOWN_B[R.b]; if (resRec(id) && resRec(id).x != null) return;
@@ -4327,7 +4340,7 @@ function resPlace(sc, id) { const R = RESIDENTS[id], B = TOWN_B[R.b]; if (resRec
     done: (x0, y0) => { if (resRec(id) && resRec(id).x != null) return; if (costLack(B.cost).length) return toast('You no longer have what it costs.');
       costPay(B.cost);
       for (let j = 0; j < B.h + 1; j++) for (let i = 0; i < B.w; i++) { const d = debAt(x0 + i, y0 + j); if (!d) continue; d.gone = true; if (d.spr) { d.spr.destroy(); d.spr = null; } if (d.extra) S.extra = S.extra.filter(([x, y]) => x !== d.x || y !== d.y); else S.cleared[d.x + ',' + d.y] = 'gone'; }
-      (S.res = S.res || {})[id] = { state: 'construction', b: R.b, x: x0, y: y0, day: S.day }; sc.resFollow = null; save(); ui(); sc.drawSites(); townNpcs(sc);
+      (S.res = S.res || {})[id] = { state: 'construction', b: R.b, x: x0, y: y0, day: S.day }; townTidy(); sc.resFollow = null; save(); ui(); sc.drawSites(); townNpcs(sc);
       if (sc.p.tx >= x0 && sc.p.tx < x0 + B.w && sc.p.ty >= y0 && sc.p.ty < y0 + B.h) sc.setTile(x0 + B.door, y0 + B.h);   /* you are never walled in */
       questUi(); toast(`${B.name} will be built overnight. ${R.first} is staying with it.`, 3400); if (R.placed) sc.guideTalk(R.placed, null, R.first); } });
 }

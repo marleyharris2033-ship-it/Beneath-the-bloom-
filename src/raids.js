@@ -275,7 +275,7 @@ function raidBegin(sc) { const G = sc.raid, R = raidS(); if (!G || G.done || G.b
     G.spawns = far.length ? Array.from({ length: 6 }, (_, i) => far[Math.floor((i + Math.random()) * far.length / 6)]) : raidSpawns(sc, G.tx, G.ty, 17); }
   if (!G.practice) toast(G.tut ? 'Here they come! Keep them off the fire!' : `Here they come! ${G.waves} waves tonight.`, 2600);
   raidUi(G); }
-function raidUi(G) { let el = $('raidUI'); if (!G) { if (el) el.remove(); return; }
+function raidUi(G) { let el = $('raidUI'); document.body.classList.toggle('raiding', !!G); if (!G) { if (el) el.remove(); return; }   /* raiding: the quest box steps aside for the raid's banner (17 Dec 2026) */
   if (!el) { el = document.createElement('div'); el.id = 'raidUI'; el.innerHTML = '<b></b><span></span><i><i></i></i><button class="rgo" type="button">Begin</button>'; document.body.appendChild(el);
     el.querySelector('.rgo').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (window.scene && scene.raid && scene.raid.prep) raidBegin(scene); }); }
   const alive = window.scene ? scene.wilds.filter(w => w.raid && w.hp > 0).length + G.q.length : 0, [b, sp, bar, go] = el.children;
@@ -512,17 +512,19 @@ function raidEnd(sc, how) { const G = sc.raid, R = raidS(); if (!G || G.done) re
     else { R.next = S.day + RAID_EVERY[0] + Math.floor(Math.random() * (RAID_EVERY[1] - RAID_EVERY[0] + 1)); toast(`The raid is beaten! +${got}.${defXp}`, 3600); }
     ui(); save(); return; }
   if (how === 'lost') { R.chp = .25; raidReport(G,'Crystal cracked'); R.next = S.day + RAID_EVERY[0]; save(); questUi(); toast('The crystal cracked and the raiders fled with the dawn. Mend it before the next raid (USE on it with a crystal).', 4600); return; }
-  // knocked out: settled on its own, like a missed raid
+  // knocked out: the raiders reach the crystal while you're down, a lost night (17 Dec 2026, the developer's yes: being knocked out used to be settled
+  // like a missed raid, so strong enough defences won it for you)
   if (tut) { raidTrapsBack(); raidReport(G,'Camp defence interrupted'); R.last = null; save(); return; }   /* the first raid waits for you */
-  raidAuto(G); }
+  R.chp = .25; raidReport(G,'Crystal cracked'); R.next = S.day + RAID_EVERY[0]; save(); questUi();
+  toast('You were knocked out and the raiders reached the crystal. Mend it before the next raid (USE on it with a crystal).', 4600); }
 // traps laid in Hollis's camp for the first raid come back to your inventory afterwards (the camp is his)
 function raidTrapsBack() { let n = 0; for (const k of Object.keys(S.objs || {})) { const o = S.objs[k], [x, y] = k.split(',').map(Number);
     if (o && (TOWER[o.t] || DEFENCE[o.t]) && inCamp(x, y)) { if (invAdd(o.t, 1)) continue; delete S.objs[k]; n++; if (window.scene && scene.drawObj && scene.objSpr) scene.drawObj(k); } }
   if (n) { save(); ui(); setTimeout(() => toast(`Picked up ${n} trap${n > 1 ? 's' : ''} from Hollis's camp.`, 2600), 4800); } }
-// a raid you weren't there for (asleep, away, knocked out): enough defences hold it
+// a raid you weren't there for (asleep or away): enough defences hold it
 function raidAuto(G) { const R = raidS(); if (!raidOpen() || R.tut !== 'done') return;
   let pow = defList().length * 1.5 + fortStats().wall/20 + fortStats().bell*.4 + villageForts().filter(f=>['shrine','decoy','gate'].includes(f.kind)).reduce((a,f)=>a+f.tier*.4,0); for (const o of Object.values(S.objs || {})) if (o && TOWER[o.t] && !brokenFort(o)) pow += o.t === 'tw_brazier' ? 1.5 : o.t === 'tw_trap' ? .5 : (TOWER[o.t].power || 1);
-  const need = 5 + (S.raidsWon || 0); R.last = S.day; R.next = S.day + RAID_EVERY[0] + 1;
+  const need = 8 + 2 * (S.raidsWon || 0); R.last = S.day;   /* was 5 + raids won (17 Dec 2026): sleeping through a raid shouldn't be the easy way */ R.next = S.day + RAID_EVERY[0] + 1;
   if (raidCrystal() && pow >= need) { S.raidsWon = (S.raidsWon || 0) + 1; const got = raidReward(true); R.chp = Math.max(.4, (R.chp == null ? 1 : R.chp) - .15); raidReport(G,'The village held',got,'',true); setTimeout(() => toast(`A raid came in the night and your defences held. +${got}.`, 4200), 2600); }
   else { R.chp = Math.max(.1, (R.chp == null ? 1 : R.chp) - .4); raidReport(G,'The crystal was damaged','','',true); setTimeout(() => toast(`A raid came in the night. With ${pow ? 'too few defences' : 'no defences'} the crystal took a beating. Build more round it.`, 4400), 2600); }
   save(); }
